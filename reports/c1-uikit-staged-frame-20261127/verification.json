@@ -1,0 +1,114 @@
+{
+  "status": "passed",
+  "base_commit": "8df0afbb5d19d0ba189602cb95668b9753fa05fb",
+  "runtime": {
+    "architecture": "arm64",
+    "deviceId": "55C57F60-E458-40CD-A3CA-888A36CA3928",
+    "deviceName": "NoteCore-StagedHost-c8ad0561c02746bba40c197955c64c3f",
+    "modelName": "iPhone 18 Pro",
+    "osBuildNumber": "24A434",
+    "osVersion": "27.0",
+    "platform": "iOS Simulator"
+  },
+  "tests_passed": 2,
+  "jvm_tests": 828,
+  "android_art": {
+    "status": "passed",
+    "apk_sha256": "2900384e1510f945ab74984d53c04a6fe9bde8f1f00916e088225f9cabe1f22c",
+    "tests": 153,
+    "fingerprint": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys"
+  },
+  "observations": {
+    "active_rgba": [
+      63,
+      159,
+      95,
+      255
+    ],
+    "charge_at_second_tile": 2577372,
+    "commit_callbacks": 1,
+    "fallback_middle_rgba": [
+      127,
+      255,
+      127,
+      255
+    ],
+    "fallback_rgba": [
+      63,
+      159,
+      95,
+      255
+    ],
+    "final_middle_rgba": [
+      127,
+      255,
+      127,
+      255
+    ],
+    "final_rgba": [
+      63,
+      159,
+      95,
+      255
+    ],
+    "live_draw_counts": [
+      1,
+      3,
+      5
+    ],
+    "original_rgba": [
+      127,
+      63,
+      191,
+      255
+    ],
+    "publications": 1,
+    "slices": [
+      4,
+      6,
+      8
+    ],
+    "stroke_count": 3,
+    "trace_id": "c1-uikit-window-staged-ink-v1"
+  },
+  "uikit_non_bitmap_provider_events": [
+    "2026-11-27 23:21:19.229678+0800 NoteCorePreview[19305:265109] NOTECORE_RENDER frame-presented w=200 h=200 charged=480000 bitmap=0 source=provider",
+    "2026-11-27 23:21:19.856455+0800 NoteCorePreview[19305:265109] NOTECORE_RENDER frame-presented w=200 h=200 charged=480000 bitmap=0 source=provider"
+  ],
+  "source_and_framework_sha256": {
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "74b725f232e1e79a1a3e6cca9b042fc8be0782c103476ff7980c945a3be68a26",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "f8c33990cdf907d19ad3c7cc521fd18fdf6908454056a3b9e59e828b5ee7eacb",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "caa6c6719add506aa39d43f2bc9ba2f3056bdcdbaff9fe5510006adfcda1b7fd",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "5b0b061460a65e358a85c9296acdf4eeeb856e500bd104a66b08ff088d08bf94",
+    "ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift": "a675cc33c90c09cfc17d5732ed9a31fd26ece5a95e0f4f7bd2177967f7d5df63",
+    "ios-app/NoteCorePreview/BoundedOwnerExecutor.swift": "2b078f555ffb0ecd1cc73e98be84889f79b746b185b493c2d483a8e98c0d307e",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "1f60850121ca17a75a5fda783fe74529e7b12a8e5df5b94a2a0322bd5375a5b0",
+    "canvas-core/src/iosMain/kotlin/dev/notecore/canvas/prototype/AppleBrushRenderExperiment.kt": "b67bf7c5269d34c01f4df660ec49282132229bd2a72e5cd646423ca549588433",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "b5dbacb34834054bdf48ada5dd277b8f1063018bf8716bb7864a9f41422b2a58",
+    "shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework/NoteCanvasPrototype": "fff7e97691480a94939f8f5d6a4f1a9c979a16e00937bd70bec9a66285624e0f",
+    "canvas-core/src/jvmAndAndroidMain/kotlin/dev/notecore/canvas/prototype/BrushRenderExecutorPoc.kt": "27363804591e04cc5829f9ffa2c7f7d6784c8f5ac57d6941cf50ad0c31d1c1b8",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPocTest.kt": "b93a94581e09fdd7bba8cfed5a60bb27dcce3a5ce39afa0b37a67585fcc2c2a4",
+    "canvas-core/src/jvmAndAndroidTest/kotlin/dev/notecore/canvas/prototype/BrushRenderExecutorPocTest.kt": "22c63bd42bbf5a067aaeaa2007d9d14d971951fafb6599812cb3ac1a0e8f5ad4"
+  },
+  "executables_sha256": {
+    "build/staged-host-20261127-derived/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview": "001944900e779cc795957379e48dddf8455190e3ad8736562651c249c8208867",
+    "build/staged-host-20261127-derived/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests": "eebfb1514fefc7e778aa3cabd83a48dd94f021ea1952866c1e6d3cb8609a05b9"
+  },
+  "raw_evidence_sha256": {
+    "ios-runtime-summary.json": "75c9175d67aca07d94ab7685c775fb4254d06e7579b18eea91e2b2cdadb7bdf1",
+    "ios-tests.json": "437ba376971f71eb5dc234bc231b264600e8ca544c69d9e5097114c7ea530b3e",
+    "ios-handoff.json": "b7dd2c5ff6f245c74611e430d1c2b4f94481f3e661255036a140c19648a04c23",
+    "ios-tests.stdout.log": "66116a70f534c644bc46a6b5471925c7843744a2d457fbe09ef996f61e90fc36",
+    "ios-tests.stderr.log": "3d462ac81cfb79806ccbf78764f739737ca02b8943f0347da4a8cafb1119de0b",
+    "ios-framework-build.log": "123a6a62f244bde6ece6fb529ea2bd1812dd41e65ccab710b93ea17d5f7c56b5",
+    "jvm-tests.log": "08502a0892084f65687f1059027a2b1cfc01179b1e7cfbe0aa286d41f6cdf24a",
+    "architecture.log": "86716dec9b02de90b40cfe2af88c2f35693d237d7a328b9e6b2a8a522de2a358",
+    "android-build.log": "0554fb83fe249de89dcae4a3b718a229fafced56674b366a0b31eb7d21495e24",
+    "staged-host-art.w5LlXJ-instrument.log": "43a225d539a4c0ea597b5005a365159f7a8ab224811711ebecc2654255f1757c",
+    "staged-host-art.w5LlXJ-fingerprint.txt": "26810751a272e4ea481416f938e3a7c91cac2c34b64f1feea3ba0108b19b923d",
+    "staged-host-art.w5LlXJ-crash.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "archive_sha256": "e96e6cd7dec5930baa113e66e5f4f82730717db734516b6403a0653dd7eb27c6",
+  "adoption": "Retain one complete-frame reservation through serial tile ACKs and enqueue the next slice after ACK. Keep incomplete atlas bytes private. The original UIKit presenter publishes only the completed provider and uses canonical fallback during assembly.",
+  "scope": "Actual attached UIWindow redraws in a temporary iOS 27 simulator, original PreviewModel and InkUIView, explicit UIKit synthetic touch callbacks and opt-in staged original renderer. Verified small multi-tile MONOLINE viewport and independent bitmap samples. JVM verifies shared executor interleaving and stale receipt refusal. Historical dense S2 mixed payload, Android App host, panel timing and physical verification are outside this result."
+}

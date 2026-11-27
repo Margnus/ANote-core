@@ -6,11 +6,13 @@ internal sealed interface BrushRenderAdmissionPoc {
     data class Rejected(val reason: String) : BrushRenderAdmissionPoc
 }
 internal class BrushRenderComputationPoc private constructor(
-    val id: BrushRenderIdPoc, val pixels: BrushTilePixelsPoc?, val failure: String?,
+    val id: BrushRenderIdPoc, val pixels: BrushTilePixelsPoc?, val failure: String?, val hasMoreTiles: Boolean, val tileIndex: Int,
 ) {
     companion object {
-        internal fun completed(id: BrushRenderIdPoc, pixels: BrushTilePixelsPoc?, failure: String?) =
-            BrushRenderComputationPoc(id, pixels, failure)
+        internal fun completed(id: BrushRenderIdPoc, pixels: BrushTilePixelsPoc?, failure: String?, tileIndex: Int = 0) =
+            BrushRenderComputationPoc(id, pixels, failure, false, tileIndex)
+        internal fun moreTiles(id: BrushRenderIdPoc, tileIndex: Int) =
+            BrushRenderComputationPoc(id, null, null, true, tileIndex)
     }
 }
 
@@ -21,14 +23,29 @@ internal class BrushRenderJobPoc internal constructor(
     val id: BrushRenderIdPoc, catalog: ChunkedBrushPoc?, val frame: FrameToken,
     val layer: LayerId, val grid: BrushPixelGridPoc, val rgb: Int, val workingBytes: Long,
     val nativeCopyAllowanceBytes: Long, val peakBytes: Long, val maxEdgeTests: Long,
-    scene: SceneSnapshot? = null, private val swept: Boolean = false,
+    scene: SceneSnapshot? = null, private val swept: Boolean = false, private val stagedPage: Boolean = false,
 ) {
     private var input: ChunkedBrushPoc? = catalog
     private var pageInput: SceneSnapshot? = scene
-    internal fun clearUnsubmittedInput() { input = null; pageInput = null }
+    // Only the serial worker touches this between dispatch and ACK. The owner drops it
+    // on terminal rejection or cancellation after the executor releases its references.
+    private var staging: BrushTilePixelsPoc.Companion.Composition? = null
+    private var nextTile = 0
+    private var awaitingTileAck = false
+    internal fun allowNextTile() {
+        check(awaitingTileAck)
+        awaitingTileAck = false
+    }
+    internal fun clearUnsubmittedInput() { input = null; pageInput = null; staging = null }
     fun execute(cancelled: () -> Boolean = { false }): BrushRenderComputationPoc {
         pageInput?.let { scene ->
-            try { return executePage(scene, cancelled) } finally { clearUnsubmittedInput() }
+            check(!awaitingTileAck) { "The previous tile is still awaiting ACK" }
+            var keepStaging = false
+            try {
+                return executePage(scene, cancelled).also { keepStaging = it.hasMoreTiles }
+            } finally {
+                if (!keepStaging) clearUnsubmittedInput()
+            }
         }
         val catalog = checkNotNull(input) { "Job has already executed or was not dispatched" }
         try {
@@ -51,9 +68,16 @@ internal class BrushRenderJobPoc internal constructor(
     }
 
     private fun executePage(scene: SceneSnapshot, cancelled: () -> Boolean): BrushRenderComputationPoc {
-        fun failure(reason: String) = BrushRenderComputationPoc.completed(id, null, reason)
+        val tileIndex = nextTile
+        fun failure(reason: String) = BrushRenderComputationPoc.completed(id, null, reason, tileIndex)
         if (cancelled()) return failure("cancelled")
-        val output = BrushTilePixelsPoc.Companion.Composition(frame, layer, grid)
+        val output = staging ?: BrushTilePixelsPoc.Companion.Composition(frame, layer, grid)
+        val columns = (grid.width + 127) / 128
+        val rows = (grid.height + 127) / 128
+        val xCoordinates = if (stagedPage) (nextTile % columns * 128).let { it..it }
+            else 0 until grid.width step 128
+        val yCoordinates = if (stagedPage) (nextTile / columns * 128).let { it..it }
+            else 0 until grid.height step 128
         var remaining = maxEdgeTests
         var failed: String? = null
         // Iteration preserves the immutable scene's canonical draw order, including empty pages.
@@ -71,7 +95,7 @@ internal class BrushRenderJobPoc internal constructor(
                 is ChunkedBrushBuild.Rejected -> { failed = built.reason; return@forEachObject }
                 ChunkedBrushBuild.Cancelled -> { failed = "cancelled"; return@forEachObject }
             }
-            for (y in 0 until grid.height step 128) for (x in 0 until grid.width step 128) {
+            for (y in yCoordinates) for (x in xCoordinates) {
                 if (failed != null) return@forEachObject
                 val tile = BrushTileGridPoc(PointD(grid.origin.x + x * grid.pixelSize, grid.origin.y + y * grid.pixelSize),
                     minOf(128, grid.width - x), minOf(128, grid.height - y), grid.pixelSize, grid.samplesPerAxis)
@@ -90,11 +114,16 @@ internal class BrushRenderJobPoc internal constructor(
         }
         if (failed != null) return failure(failed!!)
         if (cancelled()) return failure("cancelled")
-        return BrushRenderComputationPoc.completed(id, output.finish(), null)
+        if (stagedPage && ++nextTile < columns * rows) {
+            staging = output
+            awaitingTileAck = true
+            return BrushRenderComputationPoc.moreTiles(id, tileIndex)
+        }
+        return BrushRenderComputationPoc.completed(id, output.finish(), null, tileIndex)
     }
 }
 
-internal enum class BrushRenderAckPoc { PUBLISHED, DISCARDED, FAILED, QUARANTINED, NOT_READY }
+internal enum class BrushRenderAckPoc { PUBLISHED, CONTINUE, DISCARDED, FAILED, QUARANTINED, NOT_READY }
 internal class BrushRenderReaderPoc internal constructor(private val lease: ResourceLease<BrushTilePixelsPoc>, val nativeCopyAllowanceBytes: Long) {
     val frame: FrameToken get() = lease.value.frame
     val layer: LayerId get() = lease.value.ownerLayer
@@ -113,6 +142,7 @@ internal class BrushRenderOwnerPoc(
 ) {
     private class Pending(val job: BrushRenderJobPoc, val reservation: ResourceReservation) {
         var result: WorkResult<BrushRenderComputationPoc>? = null
+        var tileIndex = 0
         var cancelled = false
         var quarantined = false
     }
@@ -137,7 +167,7 @@ internal class BrushRenderOwnerPoc(
      */
     fun admitPage(scene: SceneSnapshot, frame: FrameToken, expectedLayer: LayerId, grid: BrushPixelGridPoc,
         workingBytes: Long = 1024 * 1024, nativeCopyAllowanceBytes: Long = 0,
-        maxEdgeTests: Long = 20_000_000,
+        maxEdgeTests: Long = 20_000_000, staged: Boolean = false,
     ): BrushRenderAdmissionPoc {
         checkOwner(); require(workingBytes > 0 && nativeCopyAllowanceBytes >= 0 && maxEdgeTests > 0)
         if (closed) return BrushRenderAdmissionPoc.Rejected("closed")
@@ -166,7 +196,7 @@ internal class BrushRenderOwnerPoc(
             is ReservationResult.Rejected -> return BrushRenderAdmissionPoc.Rejected("pool-${reserved.reason.name.lowercase()}")
         }
         val job = BrushRenderJobPoc(BrushRenderIdPoc(), null, frame, layer, grid, 0, workingBytes,
-            nativeCopyAllowanceBytes, peak, maxEdgeTests, scene)
+            nativeCopyAllowanceBytes, peak, maxEdgeTests, scene, stagedPage = staged)
         pending[job.id] = Pending(job, reservation)
         return BrushRenderAdmissionPoc.Accepted(job)
     }
@@ -228,7 +258,8 @@ internal class BrushRenderOwnerPoc(
     fun receive(job: BrushRenderJobPoc, result: WorkResult<BrushRenderComputationPoc>): Boolean {
         checkOwner(); val entry = pending[job.id]?.takeIf { it.job === job && !it.quarantined } ?: return false
         if (entry.result != null) return entry.result === result // Idempotent retry of exact delivery.
-        if (result is WorkResult.Succeeded && result.value.id !== job.id) return false
+        if (result is WorkResult.Succeeded && (result.value.id !== job.id || result.value.tileIndex != entry.tileIndex))
+            return false
         entry.result = result; return true
     }
 
@@ -239,14 +270,21 @@ internal class BrushRenderOwnerPoc(
         checkOwner(); val entry = pending[job.id]?.takeIf { it.job === job } ?: return BrushRenderAckPoc.NOT_READY
         val result = entry.result ?: return BrushRenderAckPoc.NOT_READY
         if (result is WorkResult.OutcomeUnknown) { entry.quarantined = true; return BrushRenderAckPoc.QUARANTINED }
+        val computation = (result as? WorkResult.Succeeded)?.value
+        val publish = !closed && !entry.cancelled && gate.canPublish(job.frame) && layer == job.layer
+        if (computation?.hasMoreTiles == true && publish) {
+            job.allowNextTile()
+            entry.tileIndex++
+            entry.result = null
+            return BrushRenderAckPoc.CONTINUE
+        }
         pending.remove(job.id)
-        val pixels = (result as? WorkResult.Succeeded)?.value?.pixels
+        val pixels = computation?.pixels
         if (pixels == null) {
             job.clearUnsubmittedInput(); check(pool.cancelUnallocated(entry.reservation))
-            return BrushRenderAckPoc.FAILED
+            return if (computation?.hasMoreTiles == true) BrushRenderAckPoc.DISCARDED else BrushRenderAckPoc.FAILED
         }
         val reservation = checkNotNull(pool.settleReservation(entry.reservation, pixels.logicalBytes + job.nativeCopyAllowanceBytes))
-        val publish = !closed && !entry.cancelled && gate.canPublish(job.frame) && layer == job.layer
         val publication = if (publish) pool.publish(reservation, job.id, pixels) else pool.publishRetired(reservation, pixels)
         check(publication is ResourcePublication.Resident || publication is ResourcePublication.RetiredAfterClose || publication is ResourcePublication.Retired)
         releaseUnused()

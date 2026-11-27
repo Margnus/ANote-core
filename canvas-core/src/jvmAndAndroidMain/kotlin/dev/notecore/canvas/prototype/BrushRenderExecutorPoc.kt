@@ -46,10 +46,10 @@ internal class BrushRenderExecutorPoc(
     }
     fun submitPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, grid: BrushPixelGridPoc,
         workingBytes: Long = 1024 * 1024, nativeCopyAllowanceBytes: Long = 0,
-        maxEdgeTests: Long = 20_000_000,
+        maxEdgeTests: Long = 20_000_000, staged: Boolean = false,
     ): BrushRenderAdmissionPoc {
         executor.checkOwnerThread()
-        return dispatch(owner.admitPage(scene, frame, layer, grid, workingBytes, nativeCopyAllowanceBytes, maxEdgeTests))
+        return dispatch(owner.admitPage(scene, frame, layer, grid, workingBytes, nativeCopyAllowanceBytes, maxEdgeTests, staged))
     }
     private fun dispatch(admission: BrushRenderAdmissionPoc): BrushRenderAdmissionPoc {
         if (admission !is BrushRenderAdmissionPoc.Accepted) return admission
@@ -89,9 +89,15 @@ internal class BrushRenderExecutorPoc(
     fun settleAfterDrain(): List<Pair<BrushRenderIdPoc, BrushRenderAckPoc>> {
         executor.checkOutsideDrain()
         val outstanding = executor.status().entries
-        val settled = acknowledged.map { job ->
+        val settled = acknowledged.mapNotNull { job ->
             check(outstanding.none { it.ticket === dispatched[job.id]?.ticket })
-            val result = owner.acknowledge(job)
+            var result = owner.acknowledge(job)
+            if (result == BrushRenderAckPoc.CONTINUE) {
+                // Yield to work already queued on the original executor between tile ACKs.
+                if (dispatch(BrushRenderAdmissionPoc.Accepted(job)) is BrushRenderAdmissionPoc.Accepted)
+                    return@mapNotNull null
+                result = BrushRenderAckPoc.FAILED
+            }
             if (result != BrushRenderAckPoc.QUARANTINED) dispatched.remove(job.id)
             job.id to result
         }

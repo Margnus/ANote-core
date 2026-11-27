@@ -200,11 +200,12 @@ final class BrushRenderHostTests: XCTestCase {
         try await eventually { finished && observer == nil }
     }
     @MainActor private func preview(before: @escaping () throws -> Void = {},
-        release: @escaping (Bool) throws -> Void = { _ in }
+        release: @escaping (Bool) throws -> Void = { _ in }, staged: Bool = false
     ) throws -> (PreviewModel, InkUIView) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-ink-host-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let model = PreviewModel(directory: directory, beforeInkCompute: before, inkReleaseBoundary: release)
+        let model = PreviewModel(directory: directory, beforeInkCompute: before, inkReleaseBoundary: release,
+            stagedInkRendering: staged)
         model.create()
         let note = try XCTUnwrap(model.current)
         XCTAssertTrue(note.setPaper(width: 200, height: 200, paper: .blank))
@@ -273,18 +274,18 @@ final class BrushRenderHostTests: XCTestCase {
     @MainActor func testWindowDrawsActiveInkThenCompleteFrameWithoutDoubleAlpha() async throws {
         let lock = NSLock()
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
-        var arm = false
+        var slices = 0
+        var pauseAt: Int?
         let (model, view) = try preview(before: {
             let pause = lock.withLock {
-                let pause = arm
-                arm = false
-                return pause
+                slices += 1
+                return pauseAt == slices
             }
             if pause {
                 entered.signal()
                 guard release.wait(timeout: .now() + 6) == .success else { throw AppleBrushImageFailureExperiment.copy }
             }
-        })
+        }, staged: true)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive })
         let previousWindow = scene.windows.first { $0.isKeyWindow }
@@ -308,6 +309,7 @@ final class BrushRenderHostTests: XCTestCase {
         XCTAssertTrue(view.window === window)
         try await eventually { model.inkFrameDraws > 0 }
         let liveInitialDraws = model.inkFrameDraws
+        XCTAssertEqual(lock.withLock { slices }, 4)
         let original = try pixel(viewImage(view), 50, 40)
         XCTAssertEqual(view.note.strokeCount, 2)
         var edits = 0
@@ -331,7 +333,8 @@ final class BrushRenderHostTests: XCTestCase {
         XCTAssertEqual(active[3], 255)
 
         let previousPublications = model.inkFramePublications
-        lock.withLock { arm = true }
+        // Leave the second tile waiting after the first tile has been ACKed.
+        lock.withLock { pauseAt = slices + 2 }
         touch.seconds = 3
         view.touchesEnded([touch], with: nil)
         XCTAssertFalse(view.note.hasActiveStroke)
@@ -339,6 +342,9 @@ final class BrushRenderHostTests: XCTestCase {
         XCTAssertEqual(edits, 1)
         try await eventually { entered.wait(timeout: .now()) == .success }
         XCTAssertEqual(model.inkFramePublications, previousPublications)
+        XCTAssertEqual(lock.withLock { slices }, 6)
+        XCTAssertGreaterThan(model.inkChargedBytes, 480_000)
+        let chargeAtSecondTile = model.inkChargedBytes
         let beforeFallback = model.inkFrameDraws
         let fallbackImage = viewImage(view)
         let fallback = try pixel(fallbackImage, 50, 40)
@@ -348,6 +354,7 @@ final class BrushRenderHostTests: XCTestCase {
         release.signal()
         try await eventually { model.inkFramePublications == previousPublications + 1 && model.inkFrameDraws > beforeFallback }
         let liveFinalDraws = model.inkFrameDraws
+        XCTAssertEqual(lock.withLock { slices }, 8)
         let finalImage = viewImage(view)
         let final = try pixel(finalImage, 50, 40)
         let finalMiddle = try pixel(finalImage, 62, 40)
@@ -357,7 +364,8 @@ final class BrushRenderHostTests: XCTestCase {
         }
 
         let evidence: [String: Any] = [
-            "trace_id": "c1-uikit-window-ink-handoff-v1",
+            "trace_id": "c1-uikit-window-staged-ink-v1",
+            "slices": [4, 6, lock.withLock { slices }], "charge_at_second_tile": chargeAtSecondTile,
             "live_draw_counts": [liveInitialDraws, liveActiveDraws, liveFinalDraws],
             "original_rgba": original, "active_rgba": active, "fallback_rgba": fallback, "final_rgba": final,
             "fallback_middle_rgba": fallbackMiddle, "final_middle_rgba": finalMiddle,

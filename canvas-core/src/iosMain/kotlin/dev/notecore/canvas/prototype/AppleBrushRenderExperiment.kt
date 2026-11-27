@@ -60,6 +60,18 @@ class AppleBrushOwnerExperiment(
     fun admitPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
         width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
         maxEdgeTests: Long = 20_000_000,
+    ): AppleBrushJobExperiment? = admitPageMode(scene, frame, layer, originX, originY, width, height, pixelSize,
+        workingBytes, nativeAllowance, maxEdgeTests, staged = false)
+
+    fun admitStagedPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
+        width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
+        maxEdgeTestsPerTile: Long,
+    ): AppleBrushJobExperiment? = admitPageMode(scene, frame, layer, originX, originY, width, height, pixelSize,
+        workingBytes, nativeAllowance, maxEdgeTestsPerTile, staged = true)
+
+    private fun admitPageMode(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
+        width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
+        maxEdgeTests: Long, staged: Boolean,
     ): AppleBrushJobExperiment? {
         check()
         if (workingBytes <= 0 || nativeAllowance < 0 || maxEdgeTests <= 0 || width !in 1..4096 || height !in 1..4096 || width.toLong() * height > 8388608 ||
@@ -69,7 +81,7 @@ class AppleBrushOwnerExperiment(
             kotlin.math.abs(originY + ((height - 1) / 128) * 128 * pixelSize) > 1e9) return null
         return (owner.admitPage(scene, frame, layer,
             BrushFrameGridPoc(PointD(originX, originY), width, height, pixelSize, 4),
-            workingBytes, nativeAllowance, maxEdgeTests) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
+            workingBytes, nativeAllowance, maxEdgeTests, staged) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
     }
     fun receive(job: AppleBrushJobExperiment, result: AppleBrushResultExperiment): Boolean = owner.receive(job.job, result.result)
     fun acknowledge(job: AppleBrushJobExperiment): String = owner.acknowledge(job.job).name

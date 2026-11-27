@@ -89,6 +89,7 @@ final class PreviewModel: ObservableObject {
     @Published var transferBusy = false
     private let directory: URL
     private let beforeInkCompute: () throws -> Void
+    private let stagedInkRendering: Bool
     private let inkReleaseBoundary: (Bool) throws -> Void
     private let ledger = PreviewSaveLedger(maxDocuments: 8, byteBudget: 32 * 1024 * 1024,
         ownerCheck: { precondition(Thread.isMainThread) })
@@ -314,7 +315,8 @@ final class PreviewModel: ObservableObject {
             inkPending = try! renderer.submitPage(scene: root.scene, frame: frame, layer: note.currentPage.layerId,
                 originX: key.originX, originY: key.originY, width: key.width, height: key.height, pixelSize: key.pixelSize,
                 nativeAllowance: Int64(key.width) * Int64(key.height) * 8, workingBytes: 2 * 1024 * 1024,
-                maxEdgeTests: 100000000, beforeCompute: beforeInkCompute)
+                maxEdgeTests: stagedInkRendering ? 20_000_000 : 100_000_000, staged: stagedInkRendering,
+                beforeCompute: beforeInkCompute)
             inkRetryOnProgress = inkPending == nil
         }
         return false
@@ -323,6 +325,7 @@ final class PreviewModel: ObservableObject {
     private let beforeOpenRead: () throws -> Void
     init(directory: URL? = nil, beforeInkCompute: @escaping () throws -> Void = {},
          inkReleaseBoundary: @escaping (Bool) throws -> Void = { _ in }, documentBudget: DocumentBudget? = nil,
+         stagedInkRendering: Bool = false,
          storageWorkBytes: Int64 = 256 * 1024 * 1024, exportResultByteLimit: Int = 32 * 1024 * 1024, catalogResultByteLimit: Int64 = 2 * 1024 * 1024, beforeOpenRead: @escaping () throws -> Void = {}, observeWriteBoundary: @escaping (PreviewWriteBoundary) -> Void = { _ in }) {
         precondition(Thread.isMainThread)
         precondition(storageWorkBytes > 0)
@@ -335,6 +338,7 @@ final class PreviewModel: ObservableObject {
         self.observeWriteBoundary = observeWriteBoundary
         self.documentBudget = documentBudget
         self.beforeInkCompute = beforeInkCompute; self.inkReleaseBoundary = inkReleaseBoundary
+        self.stagedInkRendering = stagedInkRendering
         self.directory = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("PreviewNotes", isDirectory: true)
         ownerKeepAlive = self
         refresh()

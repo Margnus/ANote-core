@@ -51,6 +51,49 @@ class BrushRenderExecutorPocTest {
             assertTrue(saved); assertTrue(shared.status().isDrained)
         } finally { e.close(); shared.stopAccepting(); shared.awaitWorkerStop(5000); shared.drainResults(); e.settleAfterDrain() }
     }
+    @Test fun stagedPageYieldsToExistingSharedExecutorWorkBetweenTiles() {
+        val page = BrushFullFrameFixture
+        val fixture = BrushTileImageFixture
+        val shared = BoundedOwnerExecutor(2, 4194304, "staged-render-with-other-work")
+        val otherEntered = CountDownLatch(1)
+        val releaseOther = CountDownLatch(1)
+        val renderer = BrushRenderExecutorPoc(fixture.frame, fixture.layer, 1048576, 2097152,
+            sharedExecutor = shared)
+        try {
+            val job = assertIs<BrushRenderAdmissionPoc.Accepted>(renderer.submitPage(page.scene(),
+                fixture.frame, fixture.layer, page.grid, workingBytes = 1048576, staged = true)).job
+            assertIs<WorkAdmission.Accepted>(shared.submit(8, {
+                otherEntered.countDown()
+                check(releaseOther.await(5, TimeUnit.SECONDS))
+                Unit
+            }) { ResultDisposition.ACKNOWLEDGED })
+            assertTrue(otherEntered.await(5, TimeUnit.SECONDS))
+            assertEquals(1, shared.drainResults(limit = 1).acknowledged)
+            assertTrue(renderer.settleAfterDrain().isEmpty())
+            assertEquals(listOf(OwnedWorkStage.RUNNING, OwnedWorkStage.QUEUED),
+                shared.status().entries.map { it.stage })
+            assertEquals(job.peakBytes, renderer.chargedBytes)
+            assertNull(renderer.borrow(job))
+            releaseOther.countDown()
+            ready(renderer, 2)
+            assertTrue(renderer.drain().isEmpty())
+            ready(renderer, 1)
+            assertTrue(renderer.drain().isEmpty())
+            ready(renderer, 1)
+            assertEquals(BrushRenderAckPoc.PUBLISHED, renderer.drain().single().second)
+            val reader = assertNotNull(renderer.borrow(job))
+            page.assertSeam(reader)
+            renderer.returnReader(reader)
+        } finally {
+            releaseOther.countDown()
+            renderer.close()
+            shared.stopAccepting()
+            assertTrue(shared.awaitWorkerStop(5000))
+            renderer.drain()
+            assertTrue(renderer.isDrained)
+        }
+    }
+
     private val f = BrushTileImageFixture
     private fun submit(e: BrushRenderExecutorPoc, frame: FrameToken = f.frame, c: ChunkedBrushPoc = f.catalog()) =
         assertIs<BrushRenderAdmissionPoc.Accepted>(e.submit(c, frame, f.layer, f.grid, f.rgb, 65536, 8192)).job

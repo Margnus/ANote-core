@@ -5,10 +5,16 @@ import NoteCanvasPrototype
 // Experiment only. Reuses the existing worker and Kotlin resource authority, no payload queue.
 final class AppleBrushDispatchExperiment {
     let job: AppleBrushJobExperiment
+    fileprivate let beforeCompute: () throws -> Void
+    fileprivate let permitDelivery: () throws -> Bool
     fileprivate var ticket: AppleWorkTicket?
     private let lock = NSLock()
     private var cancelled = false
-    fileprivate init(_ job: AppleBrushJobExperiment) { self.job = job }
+    fileprivate init(_ job: AppleBrushJobExperiment, beforeCompute: @escaping () throws -> Void,
+        permitDelivery: @escaping () throws -> Bool
+    ) {
+        self.job = job; self.beforeCompute = beforeCompute; self.permitDelivery = permitDelivery
+    }
     fileprivate func cancel() { lock.lock(); cancelled = true; lock.unlock() }
     fileprivate func isCancelled() -> Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
 }
@@ -53,24 +59,34 @@ final class AppleBrushRenderExperiment {
         originX: Double = 0.25, originY: Double = 8, width: Int32 = 64, height: Int32 = 32,
         pixelSize: Double = 0.5, nativeAllowance: Int64 = 16384,
         workingBytes: Int64 = 65536,
-        maxEdgeTests: Int64 = 20000000,
+        maxEdgeTests: Int64 = 20000000, staged: Bool = false,
         beforeCompute: @escaping () throws -> Void = {},
         permitDelivery: @escaping () throws -> Bool = { true }
     ) throws -> AppleBrushDispatchExperiment? {
         try executor.checkOwner()
-        guard let job = owner.admitPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
-            width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
-            maxEdgeTests: maxEdgeTests) else { return nil }
+        let admitted = staged
+            ? owner.admitStagedPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
+                width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes,
+                nativeAllowance: nativeAllowance, maxEdgeTestsPerTile: maxEdgeTests)
+            : owner.admitPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
+                width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes,
+                nativeAllowance: nativeAllowance, maxEdgeTests: maxEdgeTests)
+        guard let job = admitted else { return nil }
         return try dispatch(job, beforeCompute: beforeCompute, permitDelivery: permitDelivery)
     }
     private func dispatch(_ job: AppleBrushJobExperiment, beforeCompute: @escaping () throws -> Void,
         permitDelivery: @escaping () throws -> Bool
     ) throws -> AppleBrushDispatchExperiment? {
-        let item = AppleBrushDispatchExperiment(job)
-        let admission = try executor.submit(input: item, chargedBytes: job.peakBytes, compute: { input in
+        let item = AppleBrushDispatchExperiment(job, beforeCompute: beforeCompute, permitDelivery: permitDelivery)
+        guard try submitSlice(item) else { precondition(owner.reject(job: job)); return nil }
+        dispatched[ObjectIdentifier(item)] = item
+        return item
+    }
+    private func submitSlice(_ item: AppleBrushDispatchExperiment) throws -> Bool {
+        let admission = try executor.submit(input: item, chargedBytes: item.job.peakBytes, compute: { input in
             precondition(!Thread.isMainThread && Thread.current.name == "NoteCore.bounded.worker")
             do {
-                try beforeCompute()
+                try input.beforeCompute()
                 return input.job.execute { KotlinBoolean(bool: input.isCancelled()) }
             } catch { return input.job.unknown(message: String(reflecting: error)) }
         }, receive: { [self] input, result in
@@ -79,12 +95,12 @@ final class AppleBrushRenderExperiment {
             case .succeeded(let output): precondition(owner.receive(job: input.job, result: output))
             case .outcomeUnknown: preconditionFailure("Experiment compute must convert thrown failures once")
             }
-            guard try permitDelivery() else { return .retryRequired }
+            guard try input.permitDelivery() else { return .retryRequired }
             acknowledged.append(input); return .acknowledged
         })
-        guard case .accepted(let ticket) = admission else { precondition(owner.reject(job: job)); return nil }
-        item.ticket = ticket; dispatched[ObjectIdentifier(item)] = item
-        return item
+        guard case .accepted(let ticket) = admission else { return false }
+        item.ticket = ticket
+        return true
     }
     func drain() throws -> [String] {
         _ = try executor.drainResults()
@@ -94,9 +110,15 @@ final class AppleBrushRenderExperiment {
         try executor.checkOutsideDrain()
         // Only here has drain returned and cleared executor input/result closures, including locals.
         let outstanding = try executor.status().entries
-        let results = acknowledged.map { item -> String in
+        let results = try acknowledged.compactMap { item -> String? in
             precondition(!outstanding.contains { $0.ticket === item.ticket })
-            let ack = owner.acknowledge(job: item.job)
+            var ack = owner.acknowledge(job: item.job)
+            if ack == "CONTINUE" {
+                // Resubmit at the tail after ACK so other owner work gets a turn.
+                if try submitSlice(item) { return nil }
+                precondition(owner.reject(job: item.job))
+                ack = "FAILED"
+            }
             if ack != "QUARANTINED" { dispatched.removeValue(forKey: ObjectIdentifier(item)) }
             receive(item, ack)
             return ack
