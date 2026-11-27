@@ -70,6 +70,7 @@ EXPECTED = {
     'testNativeMixedTileDependenciesAndProviderRetirement()',
     'testProviderUnknownReconciliationRequiresRealReleaseReceipt()',
     'testPreviewUIViewConsumesSharedFrameThenDetachKeepsStorageUsable()',
+    'testWindowDrawsActiveInkThenCompleteFrameWithoutDoubleAlpha()',
     'testPreviewViewDisappearsWhileRenderRunsAndModelAcknowledgesAfterClose()',
     'testPreviewUnknownReleaseStaysWithModelUntilReadOnlyReconciliation()',
     'testPreviewPageViewportAndSizeChangeUseCompleteFallbackBeforeNewFrame()',

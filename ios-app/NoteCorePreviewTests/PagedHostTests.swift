@@ -2653,7 +2653,7 @@ final class PagedHostTests: XCTestCase {
 
 
 /// Synthetic UIKit API callbacks only: no injected OS event or real Pencil/latency claim.
-private final class SyntheticInkTouch: UITouch {
+final class SyntheticInkTouch: UITouch {
     var position: CGPoint
     var seconds: TimeInterval
     init(_ x: Double, _ seconds: TimeInterval) { self.position = CGPoint(x: x, y: 100); self.seconds = seconds; super.init() }

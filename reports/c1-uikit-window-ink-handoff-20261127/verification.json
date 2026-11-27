@@ -1,0 +1,88 @@
+{
+  "status": "passed",
+  "base_commit": "372801589cc74a14b808b5abbfbbab27b65cac8d",
+  "runtime": {
+    "architecture": "arm64",
+    "deviceId": "6B9CF673-30F4-4250-B9A8-FE76688D0935",
+    "deviceName": "NoteCore-InkWindow-f49ad65cdad64099935c7d655b3e7770",
+    "modelName": "iPhone 18 Pro",
+    "osBuildNumber": "24A434",
+    "osVersion": "27.0",
+    "platform": "iOS Simulator"
+  },
+  "tests_passed": 2,
+  "observations": {
+    "active_rgba": [
+      63,
+      159,
+      95,
+      255
+    ],
+    "commit_callbacks": 1,
+    "fallback_middle_rgba": [
+      127,
+      255,
+      127,
+      255
+    ],
+    "fallback_rgba": [
+      63,
+      159,
+      95,
+      255
+    ],
+    "final_middle_rgba": [
+      127,
+      255,
+      127,
+      255
+    ],
+    "final_rgba": [
+      63,
+      159,
+      95,
+      255
+    ],
+    "live_draw_counts": [
+      1,
+      3,
+      5
+    ],
+    "original_rgba": [
+      127,
+      63,
+      191,
+      255
+    ],
+    "publications": 1,
+    "stroke_count": 3,
+    "trace_id": "c1-uikit-window-ink-handoff-v1"
+  },
+  "uikit_non_bitmap_provider_events": [
+    "2026-11-27 23:13:10.259192+0800 NoteCorePreview[18451:250101] NOTECORE_RENDER frame-presented w=200 h=200 charged=480000 bitmap=0 source=provider",
+    "2026-11-27 23:13:10.484290+0800 NoteCorePreview[18451:250101] NOTECORE_RENDER frame-presented w=200 h=200 charged=480000 bitmap=0 source=provider"
+  ],
+  "source_and_framework_sha256": {
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "44ecb7165da9decbd1bdf98ec7858f178f98042ec3ddd4d46e3de351923677c9",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "f8c33990cdf907d19ad3c7cc521fd18fdf6908454056a3b9e59e828b5ee7eacb",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "caa6c6719add506aa39d43f2bc9ba2f3056bdcdbaff9fe5510006adfcda1b7fd",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "9eca9d0188d2fcd4b9c044ae67a88eaf7f8783205436e8a41902cb7f49b67b16",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "b5dbacb34834054bdf48ada5dd277b8f1063018bf8716bb7864a9f41422b2a58",
+    "shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework/NoteCanvasPrototype": "0920afaa55ebe3f338630ea17ad6bc980b1e76724bddc1b6ca796c1a6fab550d"
+  },
+  "executables_sha256": {
+    "build/ink-window-20261127-derived/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview": "001944900e779cc795957379e48dddf8455190e3ad8736562651c249c8208867",
+    "build/ink-window-20261127-derived/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests": "6ae20bfce1b7844d190449861fcf1d3d4b7db6e4775d807c106a0aff5691bc91"
+  },
+  "raw_evidence_sha256": {
+    "ios-runtime-summary.json": "ada1ba556b7685615899b5426159f8acfb92bb349e359a3a9427280a1b15dc64",
+    "ios-tests.json": "63f0f5b4dc7ef14f19c4e0ab5f65f7360efd5c208fc031883be0717f8a53844c",
+    "ios-handoff.json": "078e55b97552efc680d23f4823eaccbee4915d0301b0616ad8a88b45d96d901f",
+    "ios-tests.stdout.log": "b98b79eeda5f83e219bdbb9c5bbee38fd729b42a1b38387229b1ed2264c7ab30",
+    "ios-tests.stderr.log": "e1c3d65f2e943f28db316e7f75c8a28cac388b45f45e7414201e111c7420c110",
+    "ios-framework-build.log": "724c39c2e268c4f25e30e5149b5c9fa85118ff96883f59b715896b2a5caad81f"
+  },
+  "archive_sha256": "3b9d3f7cda83f74312ca3b651e428d88bd3ee1ea647973a0c56d4b3c354d74b9",
+  "adoption": "Keep the active ink overlay on a valid complete frame, use the full canonical fallback while the complete new frame is pending, and resume native provider presentation after ACK. Treat native scheduling and actual UIKit drawing as distinct observations.",
+  "scope": "Actual attached UIWindow redraws in a temporary iOS 27 simulator, original PreviewModel and InkUIView, explicit UIKit synthetic touch callbacks, semaphore-held render worker and independent bitmap samples. No hardware Pencil input, panel frame timing, new S2 host integration, updated Android execute or physical verification."
+}

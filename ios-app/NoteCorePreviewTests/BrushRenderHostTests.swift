@@ -270,6 +270,106 @@ final class BrushRenderHostTests: XCTestCase {
         XCTAssertEqual(model.current?.totalStrokeCount, 4) // Render close must not stop shared file worker.
         model.close()
     }
+    @MainActor func testWindowDrawsActiveInkThenCompleteFrameWithoutDoubleAlpha() async throws {
+        let lock = NSLock()
+        let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        var arm = false
+        let (model, view) = try preview(before: {
+            let pause = lock.withLock {
+                let pause = arm
+                arm = false
+                return pause
+            }
+            if pause {
+                entered.signal()
+                guard release.wait(timeout: .now() + 6) == .success else { throw AppleBrushImageFailureExperiment.copy }
+            }
+        })
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previousWindow = scene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: scene)
+        let controller = UIViewController()
+        window.frame = scene.coordinateSpace.bounds
+        window.rootViewController = controller
+        controller.view.addSubview(view)
+        window.makeKeyAndVisible()
+        view.contentScaleFactor = 1
+        view.setNeedsDisplay()
+        defer {
+            release.signal()
+            NativeInkCanvas.dismantleUIView(view, coordinator: ())
+            window.isHidden = true
+            previousWindow?.makeKey()
+            model.close()
+        }
+
+        // Wait for real UIKit display invalidation to draw before the test issues a bitmap draw.
+        XCTAssertTrue(view.window === window)
+        try await eventually { model.inkFrameDraws > 0 }
+        let liveInitialDraws = model.inkFrameDraws
+        let original = try pixel(viewImage(view), 50, 40)
+        XCTAssertEqual(view.note.strokeCount, 2)
+        var edits = 0
+        view.changed = { [weak model] in edits += 1; model?.changed() }
+        view.penColor = Int32(bitPattern: 0x8000ff00)
+        view.penWidth = 10
+        let touch = SyntheticInkTouch(50, 1)
+        touch.position.y = 40
+        view.touchesBegan([touch], with: nil)
+        touch.position.x = 74
+        touch.seconds = 2
+        view.touchesMoved([touch], with: nil)
+        XCTAssertTrue(view.note.hasActiveStroke)
+        XCTAssertEqual(view.note.strokeCount, 2)
+        XCTAssertEqual(edits, 0)
+        let previousDraws = model.inkFrameDraws
+        try await eventually { model.inkFrameDraws > previousDraws }
+        let liveActiveDraws = model.inkFrameDraws
+        let active = try pixel(viewImage(view), 50, 40)
+        XCTAssertGreaterThan(active[1], original[1] + 50)
+        XCTAssertEqual(active[3], 255)
+
+        let previousPublications = model.inkFramePublications
+        lock.withLock { arm = true }
+        touch.seconds = 3
+        view.touchesEnded([touch], with: nil)
+        XCTAssertFalse(view.note.hasActiveStroke)
+        XCTAssertEqual(view.note.strokeCount, 3)
+        XCTAssertEqual(edits, 1)
+        try await eventually { entered.wait(timeout: .now()) == .success }
+        XCTAssertEqual(model.inkFramePublications, previousPublications)
+        let beforeFallback = model.inkFrameDraws
+        let fallbackImage = viewImage(view)
+        let fallback = try pixel(fallbackImage, 50, 40)
+        let fallbackMiddle = try pixel(fallbackImage, 62, 40)
+        XCTAssertEqual(model.inkFrameDraws, beforeFallback)
+        XCTAssertEqual(try pixel(fallbackImage, 50, 160), [255, 255, 255, 255])
+        release.signal()
+        try await eventually { model.inkFramePublications == previousPublications + 1 && model.inkFrameDraws > beforeFallback }
+        let liveFinalDraws = model.inkFrameDraws
+        let finalImage = viewImage(view)
+        let final = try pixel(finalImage, 50, 40)
+        let finalMiddle = try pixel(finalImage, 62, 40)
+        XCTAssertEqual(try pixel(finalImage, 50, 160), [255, 255, 255, 255])
+        for (expected, actual) in [(active, fallback), (fallback, final), (fallbackMiddle, finalMiddle)] {
+            for channel in 0..<4 { XCTAssertLessThanOrEqual(abs(expected[channel] - actual[channel]), 2) }
+        }
+
+        let evidence: [String: Any] = [
+            "trace_id": "c1-uikit-window-ink-handoff-v1",
+            "live_draw_counts": [liveInitialDraws, liveActiveDraws, liveFinalDraws],
+            "original_rgba": original, "active_rgba": active, "fallback_rgba": fallback, "final_rgba": final,
+            "fallback_middle_rgba": fallbackMiddle, "final_middle_rgba": finalMiddle,
+            "stroke_count": Int(view.note.strokeCount), "commit_callbacks": edits,
+            "publications": model.inkFramePublications - previousPublications,
+        ]
+        let artifact = XCTAttachment(data: try JSONSerialization.data(withJSONObject: evidence, options: [.sortedKeys]),
+            uniformTypeIdentifier: "public.json")
+        artifact.name = "c1-uikit-window-ink-handoff.json"
+        artifact.lifetime = .keepAlways
+        add(artifact)
+    }
     @MainActor func testPreviewViewDisappearsWhileRenderRunsAndModelAcknowledgesAfterClose() async throws {
         let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         defer { release.signal() }
