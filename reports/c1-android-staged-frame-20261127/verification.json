@@ -1,0 +1,72 @@
+{
+  "status": "passed",
+  "base_commit": "60139404a51d6277b74f9d7e4329754c0b14cee0",
+  "runtime": {
+    "api": 36,
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "selinux": "Enforcing"
+  },
+  "observations": {
+    "viewport_px": [
+      200,
+      200
+    ],
+    "tiles_per_frame": 4,
+    "total_tiles": 8,
+    "total_publications": 2,
+    "publications_while_second_update_tile_paused": 1,
+    "compositor_argb": {
+      "original": "ff7f3fbf",
+      "active": "ff3f9f5f",
+      "committed_fallback": "ff3f9f5f",
+      "final_surface": "ff3f9f5f"
+    },
+    "staged_logical_bytes": 3556544,
+    "compositor_release_callbacks": 2,
+    "charged_bytes_after_detach": 0,
+    "hardware_window_commit_sampled_after_tile_gate_and_after_final_submission": true
+  },
+  "default_renderer_control": "passed",
+  "android_app_unit_test_counts": {
+    "tests": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "apks_sha256": {
+    "android-app/build/outputs/apk/debug/android-app-debug.apk": "06094ac5b02055503835ef203b9b51289181cbc77901a8c9fab5a8634641ad3c",
+    "android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk": "7f1b8eeba7b791136f37658ab1c4a2de8f61ab6e507b4a6fec448b71c79a2ec4"
+  },
+  "changed_source_sha256": {
+    "android-app/src/androidTest/java/dev/notecore/app/SurfaceFrameHostChecks.kt": "34cec1b2dae60c9d5db74d01d4880559c1396c92b51be698a7fac35bcbd4616f",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "c3287e6c5085b31aff8472b6f3da9eab4c6705df482938d89166b30e58ef7eb1",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "d7b70cf6fb0fb0936f3ae323c64ea5662058d5fd18cba952e9bd56abbc91bbfd",
+    "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "643eae71deda4e19e8875f6995e0cb0d50580f26d0a524f06d5ae94876c16e3c"
+  },
+  "raw_evidence_sha256": {
+    "instrument.log": "84409924d2ece399b65a5e2e333a3838b6ae9cadbea7499c20a05be3edd581e6",
+    "control.log": "604676a19ebf0b5c6d1a94f4225aa3eac6b149ff22d8364b50b6c4fb25278639",
+    "render.log": "79100531cb6941718be2452042d6e26272804e6a637077735fbcdb461602181b",
+    "fingerprint.txt": "e6d554f822e844090f7f421d5b4de578313d7f407839d2a5d7a48be0bae3dac1",
+    "selinux.txt": "4fefafd0dcddf54b31a0fef448083e7b77576d86a9ec97c14bfd92479c404290",
+    "install-app.log": "781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7",
+    "install-tests.log": "781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7",
+    "crash.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "control-crash.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apks.sha256": "d0fa5702df907ce08ead9b8624246aead866e35c86fa697e430ea95461ec5e8e",
+    "build.log": "7fde20fc667785708ce012c896216876a2b7a0d22869f9ddd98f8df2ebf7d793",
+    "unit/TEST-dev.notecore.app.AndroidPreviewTextCodecTest.xml": "ba2e90478dfdf628ff74191bede570f22bce72806a7746edf352c023cd9b3253",
+    "unit/TEST-dev.notecore.app.ImageOrientationNativeTest.xml": "fcf72bb141e85bd7cde36593f6a4ca8c32fe38395c4a651d033f16e9af161cf8",
+    "unit/TEST-dev.notecore.app.NativeBrushRendererTest.xml": "299ff778556b62b3c4831772fdb6109f544be0ac7c6524d416bf1bdd79345a97",
+    "unit/TEST-dev.notecore.app.ImageDecodeOwnershipNativeTest.xml": "7e105f7ebf03545932c65900cad44018aa2a40d879ffbd0e561737740c0fc964",
+    "unit/TEST-dev.notecore.app.PreviewImportOutcomeTest.xml": "cb5a22a90132e21f7dc596985a5e1cd63f549117ad327d76e30e41acca16a181",
+    "unit/TEST-dev.notecore.app.StoreOwnerAdmissionTest.xml": "7c04bf206f892b2d3c79162102056d999fd017577fefb06d6803f136dfb1a6e5",
+    "unit/TEST-dev.notecore.app.ImportPickerOwnershipTest.xml": "e5205164b7a15b08c5edc2901d7bb148027df76b78a8c37d4bc8bf9d2aca2fc4",
+    "unit/TEST-dev.notecore.app.BoundedPreviewReadTest.xml": "ba1145d488f679a5d458335e22726230bbc4b472cb8f37a5bff2a9a32a246b18",
+    "unit/TEST-dev.notecore.app.PenSlotPreferencesTest.xml": "aafb9807cba754f8a41dbe832e80e758db8384233c98ad5b69130ce28172e175",
+    "unit/TEST-dev.notecore.app.InkToolPathLimitTest.xml": "cb0a51f81cf7287a752772df2c7e0a0a7266287dcaf71e062dfac4dc8123b2ad",
+    "unit/TEST-dev.notecore.app.ImageDecodeBudgetNativeTest.xml": "b7c8ecbd2064716e522d824a54869facd9a684f6f697e2a21bac641db7433cc9"
+  },
+  "archive_sha256": "7e326547a49174f34d2afe63c33b11cea7cf6fd6599cdf75a082634ba879aec3",
+  "scope": "Actual Android API 36 emulator Window and SurfaceControl in the original Store and View, with synthetic touch and an explicit opt-in isolated test. The observation covers a small MONOLINE page and does not measure panel timing, physical heap or dense mixed S2."
+}

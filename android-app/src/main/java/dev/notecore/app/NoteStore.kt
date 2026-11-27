@@ -46,7 +46,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val exportPickerByteLimit: Long = 8L * 1024 * 1024, private val beforeOpenRead: () -> Unit = {},
     private val catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
     observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
-    private val documentBudget: DocumentBudget? = null) {
+    private val documentBudget: DocumentBudget? = null,
+    private val stagedInkRendering: Boolean = false) {
     init {
         // The fixed main wake route requires this owner before allocating a worker or ledger.
         check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
@@ -435,11 +436,16 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             inkGeneration++
             val scene = view.notebook.snapshot().scene
             val frame = FrameToken(scene.id,scene.revision,inkGeneration,inkGeneration,inkGeneration,inkGeneration)
-            inkRenderer = AndroidInkFrameExperiment(frame,view.notebook.currentPage.layerId,executor,::requestPump,
+            val layer = view.notebook.currentPage.layerId
+            val renderer = AndroidInkFrameExperiment(frame,layer,executor,::requestPump,
                 beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease)
+            inkRenderer = renderer
             inkKey = key
-            inkPending = inkRenderer!!.submit(scene,frame,view.notebook.currentPage.layerId,key.x,key.y,
-                key.width,key.height,1/key.scale)
+            inkPending = if (stagedInkRendering) {
+                renderer.submitStaged(scene,frame,layer,key.x,key.y,key.width,key.height,1/key.scale)
+            } else {
+                renderer.submit(scene,frame,layer,key.x,key.y,key.width,key.height,1/key.scale)
+            }
             inkAdmissionRejected = inkPending == null
         }
         val image = inkImage ?: return false
@@ -690,7 +696,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             afterInkNativeClose: () -> Unit = {}, afterInkBufferSubmitted: () -> Unit = {},
             maySettleInkRelease: () -> Boolean = { true }, exportPickerByteLimit: Long = 8L * 1024 * 1024, beforeOpenRead: () -> Unit = {},
             catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
-            observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null, documentBudget: DocumentBudget? = null): NoteStore =
-            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,catalogResultByteLimit,observeWriteBoundary,documentBudget)
+            observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null, documentBudget: DocumentBudget? = null,
+            stagedInkRendering: Boolean = false): NoteStore =
+            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,catalogResultByteLimit,observeWriteBoundary,documentBudget,stagedInkRendering)
     }
 }

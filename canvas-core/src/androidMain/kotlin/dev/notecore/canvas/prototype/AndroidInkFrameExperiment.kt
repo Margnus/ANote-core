@@ -31,12 +31,21 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
     val isDrained: Boolean get() = renderer.isDrained && requests.isEmpty()
     fun expect(frame: FrameToken, layer: LayerId) { renderer.expect(frame, layer) }
     fun submit(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, x: Double, y: Double,
-        width: Int, height: Int, pixelSize: Double): Request? {
+        width: Int, height: Int, pixelSize: Double): Request? =
+        submit(scene, frame, layer, x, y, width, height, pixelSize, staged = false)
+
+    fun submitStaged(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, x: Double, y: Double,
+        width: Int, height: Int, pixelSize: Double): Request? =
+        submit(scene, frame, layer, x, y, width, height, pixelSize, staged = true)
+
+    private fun submit(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, x: Double, y: Double,
+        width: Int, height: Int, pixelSize: Double, staged: Boolean): Request? {
         val bytes = width.toLong()*height*4
         val rowUpper = ((width*4L+4095)/4096)*4096
         val allowance = bytes*3 + rowUpper*height // CPU ink + composite + staging + one uploaded plane
+        val edgeBudget = if (staged) 20_000_000L else 100_000_000L
         return when (val admitted = renderer.submitPage(scene, frame, layer,
-            BrushFrameGridPoc(PointD(x,y),width,height,pixelSize), 2L*1024*1024, allowance, 100_000_000)) {
+            BrushFrameGridPoc(PointD(x,y),width,height,pixelSize), 2L*1024*1024, allowance, edgeBudget, staged)) {
             is BrushRenderAdmissionPoc.Accepted -> Request(admitted.job).also { requests[admitted.job.id] = it }
             is BrushRenderAdmissionPoc.Rejected -> null
         }

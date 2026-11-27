@@ -36,18 +36,24 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         check(done) { "$message; $state" }
     }
     private fun setup(before: () -> Unit = {}, afterRelease: () -> Unit = {},
-        afterSubmit: () -> Unit = {}, maySettleRelease: () -> Boolean = { true }) {
+        afterSubmit: () -> Unit = {}, maySettleRelease: () -> Boolean = { true }, staged: Boolean = false) {
         val firstFrame = CountDownLatch(1)
         main {
             directory = File(host.cacheDir,"surface-host-${java.util.UUID.randomUUID()}")
-            store = NoteStore.isolated(host,directory,before,afterRelease,afterSubmit,maySettleRelease)
+            store = NoteStore.isolated(host,directory,before,afterRelease,afterSubmit,maySettleRelease,
+                stagedInkRendering = staged)
             note = store.create(); check(note.setPaper(200.0,200.0,PaperKind.BLANK))
             for (color in listOf(0x80ff0000.toInt(),0x800000ff.toInt())) {
                 note.selectPen(color,10.0)
                 check(note.beginStroke(50.0,40.0,1f,0)); check(note.endStroke(50.0,40.0,1f,1))
             }
             view = InkCanvasView(host,note,{}, { error(it) })
-            host.setContentView(InkSurfaceHost(view,store))
+            val surface = InkSurfaceHost(view,store)
+            if (staged) {
+                val root = android.widget.FrameLayout(host)
+                root.addView(surface, android.widget.FrameLayout.LayoutParams(200,200,android.view.Gravity.CENTER))
+                host.setContentView(root)
+            } else host.setContentView(surface)
             view.viewTreeObserver.registerFrameCommitCallback { firstFrame.countDown() }
         }
         test.waitForIdleSync()
@@ -80,6 +86,81 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         main { store.detachInk(view); releaseAdmitted(); host.setContentView(View(host)) }
         eventually("Detached compositor reader did not return") { !store.inkOwnerRetained && store.inkChargedBytes == 0L }
         main { store.stopTestBackend() }
+    }
+    fun verifyStaged(): String {
+        check(android.os.Build.VERSION.SDK_INT >= 33)
+        val slices = java.util.concurrent.atomic.AtomicInteger()
+        val secondTile = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        setup(before = {
+            if (slices.incrementAndGet() == 6) {
+                secondTile.countDown()
+                check(resume.await(15,TimeUnit.SECONDS))
+            }
+        }, staged = true)
+        fun awaitPixel(expected: Int): Int {
+            val deadline = SystemClock.uptimeMillis() + 5000
+            var actual: Int
+            do {
+                actual = screenPixel()
+                if (listOf(Color.red(actual)-Color.red(expected), Color.green(actual)-Color.green(expected),
+                        Color.blue(actual)-Color.blue(expected)).all { kotlin.math.abs(it) <= 4 }) return actual
+                SystemClock.sleep(20)
+            } while (SystemClock.uptimeMillis() < deadline)
+            error("Expected compositor pixel ${Integer.toHexString(expected)}, got ${Integer.toHexString(actual)}")
+        }
+        fun touch(action: Int, down: Long) = main {
+            val p = view.viewport.toView(50.0,40.0)
+            val event = MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,p.x.toFloat(),p.y.toFloat(),0)
+            try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+
+        fun awaitFreshWindowFrame() {
+            val drawn = CountDownLatch(1)
+            main {
+                view.viewTreeObserver.registerFrameCommitCallback { drawn.countDown() }
+                view.invalidate()
+            }
+            check(drawn.await(5,TimeUnit.SECONDS)) { "Window did not commit the requested draw" }
+            main { check(view.observedCanvasHardware == true) }
+        }
+
+        val original: Int
+        val active: Int
+        val fallback: Int
+        var reserved = 0L
+        val final: Int
+        try {
+            eventually("Initial four tiles did not publish exactly one frame") { store.inkFramePublications == 1 }
+            main { check(view.width == 200 && view.height == 200 && slices.get() == 4) }
+            original = awaitPixel(Color.rgb(127,63,191))
+            main { view.penColor = 0x8000ff00.toInt(); view.penWidth = 10.0 }
+            val down = SystemClock.uptimeMillis()
+            touch(MotionEvent.ACTION_DOWN, down)
+            active = awaitPixel(Color.rgb(63,159,95))
+            touch(MotionEvent.ACTION_UP, down)
+            check(secondTile.await(12,TimeUnit.SECONDS)) { "Second tile did not start after the first ACK" }
+            awaitFreshWindowFrame()
+            fallback = awaitPixel(active)
+            main {
+                check(note.totalStrokeCount == 3 && store.inkFramePublications == 1 && slices.get() == 6)
+                reserved = store.inkChargedBytes
+                check(reserved > 0)
+            }
+            resume.countDown()
+            eventually("Complete staged frame did not replace canonical fallback") { store.inkFramePublications == 2 }
+            awaitFreshWindowFrame()
+            final = awaitPixel(active)
+            main { check(store.inkFramePublications == 2 && slices.get() == 8) }
+        } finally {
+            resume.countDown()
+            close()
+        }
+        var callbacks = 0
+        main { callbacks = store.inkReleaseCallbacks }
+        check(callbacks >= 2)
+        return "slices=8 publications=2 staged_bytes=$reserved release_callbacks=$callbacks released_bytes=0 pixels=" +
+            listOf(original,active,fallback,final).joinToString(",") { Integer.toHexString(it) }
     }
     fun verify(recoveryFiles: Pair<String, String>? = null): String {
         check(android.os.Build.VERSION.SDK_INT >= 33)
