@@ -314,7 +314,7 @@ final class PreviewModel: ObservableObject {
             inkPending = try! renderer.submitPage(scene: root.scene, frame: frame, layer: note.currentPage.layerId,
                 originX: key.originX, originY: key.originY, width: key.width, height: key.height, pixelSize: key.pixelSize,
                 nativeAllowance: Int64(key.width) * Int64(key.height) * 8, workingBytes: 2 * 1024 * 1024,
-                maxEdgeTests: 100000000, beforeCompute: beforeInkCompute)
+                maxEdgeTests: 100000000, staged: root.scene.objectCount > 256, beforeCompute: beforeInkCompute)
             inkRetryOnProgress = inkPending == nil
         }
         return false

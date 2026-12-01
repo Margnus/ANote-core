@@ -7,6 +7,13 @@ class AppleBrushJobExperiment internal constructor(internal val job: BrushRender
     val nativeAllowance: Long get() = job.nativeCopyAllowanceBytes
     val width: Int get() = job.grid.width
     val height: Int get() = job.grid.height
+    fun executeSlice(cancelled: () -> Boolean): AppleBrushResultExperiment? =
+        try {
+            val step = job.executeSlice(cancelled)
+            if (step.more) null else AppleBrushResultExperiment(WorkResult.Succeeded(step))
+        } catch (failure: Throwable) {
+            AppleBrushResultExperiment(WorkResult.OutcomeUnknown("kotlin-compute", failure.toString().take(256)))
+        }
     fun execute(cancelled: () -> Boolean): AppleBrushResultExperiment =
         // Kotlin exceptions must not cross an unannotated ObjC boundary and terminate the host.
         // Mint once here; Swift retries delivery of this exact wrapper, never this computation.
@@ -59,7 +66,7 @@ class AppleBrushOwnerExperiment(
     fun reject(job: AppleBrushJobExperiment): Boolean = owner.rejectDispatch(job.job)
     fun admitPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
         width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
-        maxEdgeTests: Long = 20_000_000,
+        maxEdgeTests: Long = 20_000_000, staged: Boolean = false,
     ): AppleBrushJobExperiment? {
         check()
         if (workingBytes <= 0 || nativeAllowance < 0 || maxEdgeTests <= 0 || width !in 1..4096 || height !in 1..4096 || width.toLong() * height > 8388608 ||
@@ -69,7 +76,7 @@ class AppleBrushOwnerExperiment(
             kotlin.math.abs(originY + ((height - 1) / 128) * 128 * pixelSize) > 1e9) return null
         return (owner.admitPage(scene, frame, layer,
             BrushFrameGridPoc(PointD(originX, originY), width, height, pixelSize, 4),
-            workingBytes, nativeAllowance, maxEdgeTests) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
+            workingBytes, nativeAllowance, maxEdgeTests, staged) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
     }
     fun receive(job: AppleBrushJobExperiment, result: AppleBrushResultExperiment): Boolean = owner.receive(job.job, result.result)
     fun acknowledge(job: AppleBrushJobExperiment): String = owner.acknowledge(job.job).name

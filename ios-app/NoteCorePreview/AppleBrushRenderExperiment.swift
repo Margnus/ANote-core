@@ -54,25 +54,31 @@ final class AppleBrushRenderExperiment {
         pixelSize: Double = 0.5, nativeAllowance: Int64 = 16384,
         workingBytes: Int64 = 65536,
         maxEdgeTests: Int64 = 20000000,
+        staged: Bool = false,
         beforeCompute: @escaping () throws -> Void = {},
         permitDelivery: @escaping () throws -> Bool = { true }
     ) throws -> AppleBrushDispatchExperiment? {
         try executor.checkOwner()
         guard let job = owner.admitPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
             width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
-            maxEdgeTests: maxEdgeTests) else { return nil }
-        return try dispatch(job, beforeCompute: beforeCompute, permitDelivery: permitDelivery)
+            maxEdgeTests: maxEdgeTests, staged: staged) else { return nil }
+        return try dispatch(job, staged: staged, beforeCompute: beforeCompute, permitDelivery: permitDelivery)
     }
-    private func dispatch(_ job: AppleBrushJobExperiment, beforeCompute: @escaping () throws -> Void,
+    private func dispatch(_ job: AppleBrushJobExperiment, staged: Bool = false, beforeCompute: @escaping () throws -> Void,
         permitDelivery: @escaping () throws -> Bool
     ) throws -> AppleBrushDispatchExperiment? {
         let item = AppleBrushDispatchExperiment(job)
-        let admission = try executor.submit(input: item, chargedBytes: job.peakBytes, compute: { input in
+        var started = false // Read and written only by the serial worker.
+        let admission = try executor.submitSliced(input: item, chargedBytes: job.peakBytes,
+            compute: { input -> AppleWorkSlice<AppleBrushResultExperiment> in
             precondition(!Thread.isMainThread && Thread.current.name == "NoteCore.bounded.worker")
             do {
-                try beforeCompute()
-                return input.job.execute { KotlinBoolean(bool: input.isCancelled()) }
-            } catch { return input.job.unknown(message: String(reflecting: error)) }
+                if !started { started = true; try beforeCompute() }
+                let cancelled = { KotlinBoolean(bool: input.isCancelled()) }
+                if !staged { return .complete(input.job.execute(cancelled: cancelled)) }
+                guard let result = input.job.executeSlice(cancelled: cancelled) else { return .more }
+                return .complete(result)
+            } catch { return .complete(input.job.unknown(message: String(reflecting: error))) }
         }, receive: { [self] input, result in
             // Compute mints the wrapper once, including UNKNOWN; retries retain its identity.
             switch result {

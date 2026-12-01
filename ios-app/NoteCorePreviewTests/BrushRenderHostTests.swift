@@ -238,6 +238,57 @@ final class BrushRenderHostTests: XCTestCase {
         }
         XCTAssertTrue(success)
     }
+
+    @MainActor func testOriginalDensePageYieldsForSaveAndPublishesOnlyCompleteProvider() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-staged-host-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let computeStarted = DispatchSemaphore(value: 0), resumeCompute = DispatchSemaphore(value: 0)
+        let writeStarted = DispatchSemaphore(value: 0), resumeWrite = DispatchSemaphore(value: 0)
+        defer { resumeCompute.signal(); resumeWrite.signal() }
+        let model = PreviewModel(directory: directory, beforeInkCompute: {
+            computeStarted.signal()
+            guard resumeCompute.wait(timeout: .now() + 8) == .success else { throw AppleBrushImageFailureExperiment.copy }
+        }, observeWriteBoundary: { boundary in
+            if boundary == .beforeAtomicWrite {
+                writeStarted.signal()
+                _ = resumeWrite.wait(timeout: .now() + 8)
+            }
+        })
+        var encoded = "NCPREVIEW\t2\nD\tdense-apple-staged\tDense\t1\t257\t1\nG\tfirst\tink\t160\t160\tBLANK\t1\n"
+        for index in 0..<257 {
+            let x = 8 + (index % 17) * 8, y = 12 + (index / 17) * 8
+            encoded += "S\tstaged-\(index)\tink\t1\tMONOLINE\t1\t-16777216\t4\t1\t1\t0\t0\t1\t0\t0\nP\t\(x)\t\(y)\t1\t0\n"
+        }
+        let root = try PagedPreviewCodec.shared.decode(text: encoded + "END\n")
+        try model.adopt(root, persisted: false)
+        let note = try XCTUnwrap(model.current)
+        let expected = note.captureRecovery(), documentId = note.documentId
+        let view = InkUIView(note: note); view.renderModel = model; view.contentScaleFactor = 1
+        view.frame = CGRect(x: 0, y: 0, width: 160, height: 160); view.layoutIfNeeded()
+        let fallback = viewImage(view)
+        try await eventually { computeStarted.wait(timeout: .now()) == .success }
+        XCTAssertTrue(model.save())
+        resumeCompute.signal()
+        try await eventually { writeStarted.wait(timeout: .now()) == .success }
+        XCTAssertEqual(model.inkFramePublications, 0)
+        XCTAssertGreaterThan(model.inkChargedBytes, 0)
+        resumeWrite.signal()
+        try await eventually { model.inkFramePublications == 1 && model.ownerRetirementStatus.pendingWrites == 0 }
+        let committed = viewImage(view)
+        XCTAssertGreaterThan(model.inkFrameDraws, 0)
+        for (x, y) in [(8, 12), (136, 124), (4, 7)] {
+            let expected = try pixel(fallback, x, y), actual = try pixel(committed, x, y)
+            for channel in 0..<4 { XCTAssertLessThanOrEqual(abs(expected[channel] - actual[channel]), 2) }
+        }
+        NativeInkCanvas.dismantleUIView(view, coordinator: ())
+        try await eventually { model.inkChargedBytes == 0 }
+        model.close(); XCTAssertNil(model.current)
+        model.open(documentId)
+        try await eventually { model.current?.totalStrokeCount == 257 }
+        XCTAssertTrue(try XCTUnwrap(model.current).captureRecovery().sameContent(other: expected))
+        model.close()
+    }
+
     @MainActor func testPreviewUIViewConsumesSharedFrameThenDetachKeepsStorageUsable() async throws {
         let (model, view) = try preview()
         let note = view.note, id = note.documentId
