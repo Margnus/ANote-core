@@ -200,6 +200,12 @@ final class AppleBrushImageExperiment {
             // This scope ends before close on failure: no live context while returning its permit.
             try autoreleasepool {
                 if trackedSource {
+                    let data = UnsafeMutableRawPointer.allocate(byteCount: bytes, alignment: 16)
+                    guard adapter.owner.doCopyNativePixels(reader: reader, destination: NSValue(pointer: data),
+                                                         byteCount: Int32(bytes)) else {
+                        data.deallocate()
+                        throw AppleBrushImageFailureExperiment.copy
+                    }
                     let receipt = AppleBrushSourceReceipt()
                     holder.source = receipt
                     receipt.onRelease = { [weak holder] in
@@ -208,8 +214,6 @@ final class AppleBrushImageExperiment {
                         _ = try! holder.finishConfirmedRelease()
                         holder.onSourceRelease()
                     }
-                    let data = UnsafeMutableRawPointer.allocate(byteCount: bytes, alignment: 16)
-                    for i in 0..<bytes { data.storeBytes(of: UInt8(reader.byteAt(offset: Int32(i))), toByteOffset: i, as: UInt8.self) }
                     let info = Unmanaged.passRetained(receipt).toOpaque()
                     guard let provider = CGDataProvider(dataInfo: info, data: data, size: bytes, releaseData: { info, data, _ in
                         Unmanaged<AppleBrushSourceReceipt>.fromOpaque(info!).takeRetainedValue().release(data)
@@ -231,7 +235,10 @@ final class AppleBrushImageExperiment {
                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
                     let data = context.data else { throw AppleBrushImageFailureExperiment.layout }
                 guard context.bytesPerRow == w * 4 else { throw AppleBrushImageFailureExperiment.layout }
-                for i in 0..<bytes { data.storeBytes(of: UInt8(reader.byteAt(offset: Int32(i))), toByteOffset: i, as: UInt8.self) }
+                guard adapter.owner.doCopyNativePixels(reader: reader, destination: NSValue(pointer: data),
+                                                     byteCount: Int32(bytes)) else {
+                    throw AppleBrushImageFailureExperiment.copy
+                }
                 holder.image = context.makeImage()
                 guard let image = holder.image, image.bytesPerRow * image.height <= Int(item.job.nativeAllowance) - bytes else {
                     throw AppleBrushImageFailureExperiment.layout

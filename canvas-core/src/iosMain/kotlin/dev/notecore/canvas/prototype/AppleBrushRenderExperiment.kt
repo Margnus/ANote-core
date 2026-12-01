@@ -1,5 +1,18 @@
 package dev.notecore.canvas.prototype
 
+import kotlinx.cinterop.COpaquePointerVar
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.sizeOf
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.value
+import platform.Foundation.NSValue
+import platform.posix.memcpy
+
 /** Unfrozen ObjC export shim; internal renderer/types remain internal. No scheduling here. */
 class AppleBrushJobExperiment internal constructor(internal val job: BrushRenderJobPoc) {
     val frame: FrameToken get() = job.frame
@@ -89,6 +102,24 @@ class AppleBrushOwnerExperiment(
     fun close() = owner.close()
     fun reconcileNoOutput(job: AppleBrushJobExperiment): Boolean = owner.reconcileNoOutput(job.job)
     fun borrowNative(job: AppleBrushJobExperiment): AppleBrushReaderExperiment? = owner.borrowNative(job.job)?.let(::AppleBrushReaderExperiment)
+    /** Synchronous copy to caller-owned storage of exactly byteCount writable bytes. */
+    @OptIn(ExperimentalForeignApi::class)
+    fun copyNativePixels(reader: AppleBrushReaderExperiment, destination: NSValue, byteCount: Int): Boolean {
+        val source = reader.reader
+        if (!owner.canCopyNative(source) || destination.objCType?.toKString() != "^v") return false
+        val pixels = source.token().value
+        if (pixels.logicalBytes != byteCount.toLong() || byteCount.toLong() * 2 > source.nativeCopyAllowanceBytes)
+            return false
+        return memScoped {
+            val address = alloc<COpaquePointerVar>()
+            destination.getValue(address.ptr, sizeOf<COpaquePointerVar>().toULong())
+            val target = address.value ?: return@memScoped false
+            pixels.readBytesForNativeCopy { bytes ->
+                bytes.usePinned { memcpy(target, it.addressOf(0), byteCount.toULong()) }
+            }
+            true
+        }
+    }
     fun canPublish(reader: AppleBrushReaderExperiment): Boolean = owner.canPublish(reader.reader)
     fun release(reader: AppleBrushReaderExperiment, unknown: Boolean): Boolean = owner.completeNativeRelease(reader.reader,
         if (unknown) ResourceReleaseOutcome.UNKNOWN else ResourceReleaseOutcome.RELEASED)

@@ -1,0 +1,82 @@
+{
+  "status": "passed-scoped-ios-simulator",
+  "base_commit": "9ffe26cd8788f34b85649310651b7efc651cb6b2",
+  "baseline_evidence": {
+    "path": "reports/c1-apple-dense-phases-20261201/verification.json",
+    "sha256": "bf6dbb49ba1932392e5499a276c20fc3a0e49833ede875e8f792fd73d3dc6304"
+  },
+  "fixture": {
+    "strokes": 1900,
+    "real_points": 190000,
+    "sample_payload_sha256": "fb28b957ec5bf9bf02748752b4d756c2d6c885a8796c45d6023cd078013ee6e1",
+    "viewport_px": [
+      1024,
+      768
+    ],
+    "slices": 2845,
+    "work_units": 59934374,
+    "jvm_atlas_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3"
+  },
+  "runtime": "iPad Pro 13-inch (M5) arm64 simulator, iOS 27.0 (24A434)",
+  "runs": {
+    "debug": {
+      "swift_host_configuration": "Debug",
+      "kotlin_native_framework_mode": "debug",
+      "framework_sha256": "034010b15b4eef7fdd6752cb11486d55c674b9a1a54a848c82344fbb01676702",
+      "xctests_passed": 7,
+      "previous_individual_image_build_ns": 772474167,
+      "candidate_individual_image_build_ns": 1638292,
+      "provider_payload_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3",
+      "whole_publications": 1,
+      "held_logical_bytes": 17846432,
+      "published_logical_bytes": 9437184,
+      "released_logical_bytes": 0,
+      "source_manifest_sha256": "21323091050408b12dacff6ad57fb0e4e2a89d467f9e2713d88468d5d7a5df51",
+      "built_products_manifest_sha256": "46fed71ef21b9303eb0818cdad4498db1b693c26e7ffe14fe7ae082353de98fb"
+    },
+    "optimized": {
+      "swift_host_configuration": "Debug",
+      "kotlin_native_framework_mode": "release",
+      "framework_sha256": "1778d5426db52a2856532ed9052535769d1314640105021212c90053a827b545",
+      "xctests_passed": 90,
+      "previous_individual_image_build_ns": 412217208,
+      "candidate_individual_image_build_ns": 453167,
+      "provider_payload_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3",
+      "whole_publications": 1,
+      "held_logical_bytes": 17846432,
+      "published_logical_bytes": 9437184,
+      "released_logical_bytes": 0,
+      "source_manifest_sha256": "2d2f5cac0ae62b5fec66f62c9ae56e179fd940548c69d82accf8fce0cfeb8821",
+      "built_products_manifest_sha256": "5bf85c3d7ff7327aeb06b84bfb11125b5096db6e9e151cf1f0cef956acb5fd0f"
+    }
+  },
+  "jvm_tests": 831,
+  "copy_and_release_checks": [
+    "One synchronous native copy for a complete active lease into preallocated storage.",
+    "An underfunded destination remains untouched. Source agreement checked by the entire provider payload digest.",
+    "Real provider retention holds the charge until callback settles on owner. Unknown cleanup retains responsibility.",
+    "The original window draws one full provider, fallback sample agrees, stored canonical content reopens unchanged."
+  ],
+  "timing_scope": "Individual original-host image construction wall times from one prior and one current captured simulator run per framework mode. The provider hash test occurs after timing. Counts are not physical frame or memory acceptance.",
+  "report_scope": "No SDK candidate surface expansion. Signed device, complete S2 with actual mixed data, M-1 stylus, and process heap remain unverified.",
+  "archive_sha256": "458f63a8a267326a0b5c3abe43f932ba96a630539b95c923a236ad1e5e20a62f",
+  "raw_evidence_sha256": {
+    "debug/test.log": "d0192016322ad7c06d333c777c415f13541a49d1ae09483418100332f8ebf1c5",
+    "debug/summary.json": "ebeb63e573b283c4b0febf46171e8b5e64cb6ebce918b7169fb97906c50291f6",
+    "debug/tests.json": "44cc941c3795274bae83d9cf988b67cf0a0152a1145d28d0f5d4c53e7ae6d39e",
+    "debug/source.sha256": "21323091050408b12dacff6ad57fb0e4e2a89d467f9e2713d88468d5d7a5df51",
+    "debug/products.sha256": "46fed71ef21b9303eb0818cdad4498db1b693c26e7ffe14fe7ae082353de98fb",
+    "debug/rechecked.log": "46d6520427d4fb3ec0e7a1e02a1aaca86d288f9eaa5b838186a307dc6a759a88",
+    "debug/xcode.txt": "67c5b47bcf0e788aecae2f9b3af345813bdf7fe736faefb9666a7f4b2bf27ba7",
+    "optimized/test.log": "00ef9a4587f4f65a240f5253cea5bccb95e0caf3894a7b3581cff7a020334271",
+    "optimized/summary.json": "0f9ead07aa4a5165d1202c486f5820b76301df228a5fcab41cdc73e9f7536791",
+    "optimized/tests.json": "cbf96c087ce8228d55e5dd1553605ec36be1a51869fe3b4ca3eb34b17c4deb50",
+    "optimized/source.sha256": "2d2f5cac0ae62b5fec66f62c9ae56e179fd940548c69d82accf8fce0cfeb8821",
+    "optimized/products.sha256": "5bf85c3d7ff7327aeb06b84bfb11125b5096db6e9e151cf1f0cef956acb5fd0f",
+    "optimized/rechecked.log": "73e4bcb8cc22f40edd6552029c530890600338042a96c24d9c6773c26e731233",
+    "optimized/xcode.txt": "67c5b47bcf0e788aecae2f9b3af345813bdf7fe736faefb9666a7f4b2bf27ba7",
+    "build/debug.log": "9b71dcc5f15cc6a3b98aba5afc5343961d5223ebe3fd5786f42e2e2ad713d154",
+    "build/release.log": "e0e62f70d808a2051a496ccacf5b636d66b942eddb70dce1980aedc1391cf0b1",
+    "jvm/junit.log": "830eb62998cec03a15d6483550a4a3224e41201d523768ed6d0c0e1e268fc3cc"
+  }
+}

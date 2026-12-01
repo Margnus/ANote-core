@@ -28,6 +28,9 @@ internal class BrushTilePixelsPoc private constructor(
     val logicalBytes: Long get() = rgba.size.toLong()
     fun byteAt(offset: Int): Int = rgba[offset].toInt() and 255
 
+    // The platform copy must neither modify these bytes nor retain the array or an address into it.
+    internal fun readBytesForNativeCopy(copy: (ByteArray) -> Unit) = copy(rgba)
+
     companion object {
         /** Worker-local complete-region composition. No partial buffer can escape on failure. */
         internal class Composition(private val frame: FrameToken, private val layer: LayerId,

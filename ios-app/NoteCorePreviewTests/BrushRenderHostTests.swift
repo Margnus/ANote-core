@@ -387,6 +387,16 @@ final class BrushRenderHostTests: XCTestCase {
         guard model.inkFramePublications == 1, model.inkFrameDraws > 0 else { return }
         let elapsed = DispatchTime.now().uptimeNanoseconds - resumed
         let published = model.inkChargedBytes
+        let providerDigest = try autoreleasepool {
+            var digest: String?
+            try model.retainInkSourceForTesting { provider in
+                if let bytes = provider.data {
+                    digest = SHA256.hash(data: bytes as Data).map { String(format: "%02x", $0) }.joined()
+                }
+            }
+            return try XCTUnwrap(digest)
+        }
+        XCTAssertEqual(providerDigest, "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3")
         let frame = viewImage(view)
         for (px, expected) in [(x, ink), (x + 80, blank)] {
             let actual = try pixel(frame, px, y)
@@ -400,7 +410,8 @@ final class BrushRenderHostTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(model.current).captureRecovery().sameContent(other: reference))
         print("NOTECORE_S2_PREFIX digest=\(digest) strokes=1900 points=190000 viewport=1024x768 " +
             "sample=\(x),\(y) fallback=\(ink) final=\(try pixel(frame,x,y)) blank=\(blank) " +
-            "afterWriteReleaseNs=\(elapsed) held=\(held) published=\(published) released=\(model.inkChargedBytes)")
+            "afterWriteReleaseNs=\(elapsed) held=\(held) published=\(published) released=\(model.inkChargedBytes) " +
+            "providerSha256=\(providerDigest)")
     }
 
     @MainActor func testPreviewUIViewConsumesSharedFrameThenDetachKeepsStorageUsable() async throws {
@@ -789,6 +800,12 @@ final class BrushRenderHostTests: XCTestCase {
         guard case .rejected(let reason) = try AppleBrushImageExperiment.create(a, small) else { return XCTFail("budget") }
         XCTAssertEqual(reason, "native-copy-budget")
         let reader = try XCTUnwrap(a.owner.borrowNative(job: small.job))
+        var destination = [UInt8](repeating: 0x5a, count: 8192)
+        destination.withUnsafeMutableBytes { bytes in
+            XCTAssertFalse(a.owner.doCopyNativePixels(reader: reader, destination: NSValue(pointer: bytes.baseAddress),
+                                                     byteCount: Int32(bytes.count)))
+        }
+        XCTAssertTrue(destination.allSatisfy { $0 == 0x5a })
         XCTAssertTrue(a.owner.release(reader: reader, unknown: false))
         try await stop(a); XCTAssertTrue(a.isDrained)
     }

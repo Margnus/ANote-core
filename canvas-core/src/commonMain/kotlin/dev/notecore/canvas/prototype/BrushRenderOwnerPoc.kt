@@ -319,6 +319,11 @@ internal class BrushRenderOwnerPoc(
         nativeReaders.remove(id)
         check(pool.returnLease(reader.token()) == LeaseReturn.RETURNED); releaseUnused(); return true
     }
+    fun canCopyNative(reader: BrushRenderReaderPoc): Boolean {
+        checkOwner()
+        return nativeReaders.values.any { it === reader } &&
+            reader !in unknownNativeReleases && canPublish(reader)
+    }
     fun canPublish(reader: BrushRenderReaderPoc): Boolean {
         checkOwner(); return !closed && gate.canPublish(reader.frame) && reader.layer == layer
     }
