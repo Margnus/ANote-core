@@ -47,55 +47,6 @@ class BrushRenderOwnerPocTest {
         assertFailsWith<IllegalArgumentException> { BrushFrameGridPoc(PointD(0.0,0.0),4096,4096) }
     }
 
-    @Test fun stagedPageKeepsOneReservationAndPublishesOnlyTheCompleteCanonicalPixels() {
-        val page = BrushFullFrameFixture
-        val owner = BrushRenderOwnerPoc(f.frame, f.layer, 1048576, 4194304)
-        val reference = assertIs<BrushRenderAdmissionPoc.Accepted>(owner.admitPage(page.scene(), f.frame, f.layer,
-            page.grid, workingBytes = 1048576)).job
-        assertEquals(BrushRenderAckPoc.PUBLISHED, complete(owner, reference))
-        val expected = assertNotNull(owner.borrow(reference))
-        val job = assertIs<BrushRenderAdmissionPoc.Accepted>(owner.admitPage(page.scene(), f.frame, f.layer,
-            page.grid, workingBytes = 1048576, staged = true)).job
-        val charged = owner.chargedBytes
-        val first = WorkResult.Succeeded(job.execute())
-        assertNull(first.value.pixels)
-        assertFailsWith<IllegalStateException> { job.execute() }
-        assertTrue(owner.receive(job, first))
-        assertEquals(BrushRenderAckPoc.CONTINUE, owner.acknowledge(job))
-        assertFalse(owner.receive(job, first))
-        repeat(2) {
-            assertNull(owner.borrow(job))
-            assertEquals(charged, owner.chargedBytes)
-            assertEquals(BrushRenderAckPoc.CONTINUE, complete(owner, job))
-        }
-        assertNull(owner.borrow(job))
-        assertEquals(BrushRenderAckPoc.PUBLISHED, complete(owner, job))
-        val actual = assertNotNull(owner.borrow(job))
-        repeat(page.grid.width * page.grid.height * 4) { assertEquals(expected.byteAt(it), actual.byteAt(it)) }
-        owner.returnReader(expected)
-        owner.returnReader(actual)
-        owner.close()
-        assertTrue(owner.isDrained)
-    }
-
-    @Test fun supersededIntermediateTileCannotJoinANewRequest() {
-        val page = BrushFullFrameFixture
-        val owner = BrushRenderOwnerPoc(f.frame, f.layer, 1048576, 2097152)
-        val job = assertIs<BrushRenderAdmissionPoc.Accepted>(owner.admitPage(page.scene(), f.frame, f.layer,
-            page.grid, workingBytes = 1048576, staged = true)).job
-        assertEquals(BrushRenderAckPoc.CONTINUE, complete(owner, job))
-        val late = WorkResult.Succeeded(job.execute())
-        assertTrue(late.value.hasMoreTiles)
-        assertTrue(owner.expect(f.frame.copy(requestSequence = f.frame.requestSequence + 1), f.layer))
-        assertEquals(job.peakBytes, owner.chargedBytes)
-        assertTrue(owner.receive(job, late))
-        assertEquals(BrushRenderAckPoc.DISCARDED, owner.acknowledge(job))
-        assertEquals(0L, owner.chargedBytes)
-        assertNull(owner.borrow(job))
-        owner.close()
-        assertTrue(owner.isDrained)
-    }
-
     @Test fun completePageComposesCanonicalOrderAndKeepsNativeReaderAfterClose() {
         val page = BrushPageImageFixture
         for (reverse in listOf(false, true)) {

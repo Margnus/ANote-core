@@ -16,6 +16,7 @@ enum AppleWorkResult<Value> {
     // A thrown computation may already have committed a side effect. Never automatically rerun it.
     case outcomeUnknown(String)
 }
+enum AppleWorkSlice<Value> { case more, complete(Value) }
 enum AppleResultDisposition { case acknowledged, retryRequired }
 enum AppleWorkStage: String { case queued, running, ready, delivering, deliveryBlocked }
 enum AppleExecutorError: Error { case wrongOwner, recursiveDrain, invalidLimit }
@@ -36,15 +37,16 @@ struct AppleExecutorStatus {
 struct AppleResultDrain { let acknowledged: Int; let blocked: AppleWorkTicket? }
 
 final class AppleBoundedOwnerExecutor {
+    private enum ComputeStep { case more, complete(() throws -> AppleResultDisposition) }
     private final class Work {
         let ticket: AppleWorkTicket
         let charge: Int64
         var stage: AppleWorkStage = .queued
         var failure: String?
         // Compute is cleared on completion. Delivery retains the exact input and result until ACK.
-        var compute: (() -> (() throws -> AppleResultDisposition))?
+        var compute: (() -> ComputeStep)?
         var deliver: (() throws -> AppleResultDisposition)?
-        init(ticket: AppleWorkTicket, charge: Int64, compute: @escaping () -> (() throws -> AppleResultDisposition)) {
+        init(ticket: AppleWorkTicket, charge: Int64, compute: @escaping () -> ComputeStep) {
             self.ticket = ticket; self.charge = charge; self.compute = compute
         }
     }
@@ -98,6 +100,12 @@ final class AppleBoundedOwnerExecutor {
     func submit<Input, Output>(input: Input, chargedBytes: Int64,
                               compute: @escaping (Input) throws -> Output,
                               receive: @escaping (Input, AppleWorkResult<Output>) throws -> AppleResultDisposition) throws -> AppleWorkAdmission {
+        try submitSliced(input: input, chargedBytes: chargedBytes, compute: { .complete(try compute($0)) }, receive: receive)
+    }
+    // Successful continuations yield the worker while holding their original ticket and full charge.
+    func submitSliced<Input, Output>(input: Input, chargedBytes: Int64,
+                                    compute: @escaping (Input) throws -> AppleWorkSlice<Output>,
+                                    receive: @escaping (Input, AppleWorkResult<Output>) throws -> AppleResultDisposition) throws -> AppleWorkAdmission {
         try checkOwner()
         let retained = retainedOwnerBytes()
         precondition(retained >= 0)
@@ -111,9 +119,14 @@ final class AppleBoundedOwnerExecutor {
         let ticket = AppleWorkTicket(identity: identity, number: sequence)
         let item = Work(ticket: ticket, charge: chargedBytes) {
             let result: AppleWorkResult<Output>
-            do { result = .succeeded(try compute(input)) }
+            do {
+                switch try compute(input) {
+                case .more: return .more
+                case .complete(let output): result = .succeeded(output)
+                }
+            }
             catch { result = .outcomeUnknown(String(String(reflecting: error).prefix(256))) }
-            return { try receive(input, result) }
+            return .complete { try receive(input, result) }
         }
         work.append(item); charged += chargedBytes
         condition.signal()
@@ -195,9 +208,16 @@ final class AppleBoundedOwnerExecutor {
             item.stage = .running
             let compute = item.compute!
             condition.unlock()
-            let delivery = autoreleasepool { compute() }
+            let step = autoreleasepool { compute() }
             condition.lock()
-            item.compute = nil; item.deliver = delivery; item.stage = .ready
+            switch step {
+            case .more:
+                work.remove(at: work.firstIndex { $0 === item }!)
+                item.stage = .queued
+                work.append(item)
+            case .complete(let delivery):
+                item.compute = nil; item.deliver = delivery; item.stage = .ready
+            }
             scheduleWakeLocked(); condition.unlock()
         }
     }

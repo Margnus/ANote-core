@@ -1,0 +1,108 @@
+{
+  "schema": "apple-staged-host-1",
+  "date": "2026-12-01",
+  "milestone": "DEV-036 / C1 original App staged frame",
+  "status": "partial",
+  "initial_apple_host": {
+    "source_commit": "c6456009ce186a91423110f98144cc0cdef92f4f",
+    "run_id": 46590625514,
+    "artifact_id": 15460000565,
+    "artifact_zip_sha256": "618c0f35e48afcb2b95a8df42306e19f0a155fd169e2f7895fb541fe03258cf2",
+    "verified_source_inputs": 233,
+    "verified_artifact_entries": 8,
+    "framework_sha256": "7f38758e4f9b220be0347561590f0b57f865317e642550d07742751ac5027b23",
+    "xctest_summary_sha256": "caf3a57732b6dae136e825c79a1cbb7411d77f3559462ffa208a147522e089b1",
+    "xctest_tree_sha256": "6beb6091d9275ae06eb5af016b16ed8dd18eb21c1e19a24963075cf0d9507d95",
+    "environment": "Xcode 16.4 (16F6), iOS 18.5 (22F77), arm64 iPad Pro 11-inch (M4) simulator",
+    "native_passed": { "canvas-core": 249, "shared-core": 535 },
+    "host_result": { "passed": 88, "failed": 1, "skipped": 0 },
+    "targeted_test": {
+      "name": "BrushRenderHostTests/testOriginalDensePageYieldsForSaveAndPublishesOnlyCompleteProvider()",
+      "result": "passed",
+      "fixture": "257 single-point monoline strokes, 160 x 160 view pixels",
+      "checks": [
+        "Save reaches the atomic write boundary before any complete native publication, while render work remains charged",
+        "Exactly one complete provider publishes and the drawn image matches the selected fallback pixels",
+        "Dismantling the view returns all ink charge to zero",
+        "Closing and reopening through the original model restores the full canonical content"
+      ]
+    },
+    "failed_test": {
+      "name": "BrushRenderHostTests/testNativeMixedTileDependenciesAndProviderRetirement()",
+      "failure": "Provider bytes are still retained; subsequent reservation is nil",
+      "also_observed_at_run_id": 46578277512
+    },
+    "ordinary_ui_ran": false
+  },
+  "follow_up": {
+    "source_commit": "5ebb2fc5c1f805e679e80609f252bab02e2d2510",
+    "apple_host_run_id": 46591498727,
+    "apple_sdk_run_id": 46591498813,
+    "ios17_run_id": 46591498730,
+    "android_sdk_run_id": 46591498664,
+    "apple_host": {
+      "result": "passed",
+      "runtime": "iOS 18.5 (22F77) simulator",
+      "artifact_id": 15460411924,
+      "artifact_zip_sha256": "f597de41c416cf0276b24ff073ce0ed12ce1dbe88196bf4e84cda0d420b5011f",
+      "verified_source_inputs": 233,
+      "verified_artifact_entries": 18,
+      "framework_sha256": "bb1eb627b092a6f41805c42e0ec2f829f5ba6483a420fef4aebc320f09d7aef1",
+      "xctest_summary_sha256": "f4e43698b24d545525438424ba413834ab61cd848efe603381f9107447d31e8a",
+      "ui_summary_sha256": "a4060deff3f6bae50def5c900823deaa56b616c7c87499681049354cc9b90be0",
+      "native_passed": { "canvas-core": 249, "shared-core": 535 },
+      "host_passed": 89,
+      "ordinary_ui_passed": 1,
+      "scoped_checks": [
+        "257-stroke original staged rendering, interleaved atomic save, one complete frame, resource release, and canonical content on reopen",
+        "Mixed image/text tile dependencies, held provider blocks retirement, asynchronous provider confirmation",
+        "Ordinary two-page ink, history, background, save, and process reopen"
+      ]
+    },
+    "jvm_and_android_unit": {
+      "run_id": 46591498724,
+      "artifact_id": 15460066237,
+      "artifact_zip_sha256": "54b7a7ee7cbe8d85408643a8411ff8dab5a894b295f4048c9e034210d57a96cf",
+      "passed": { "canvas-core": 275, "shared-core": 556, "android-app": 48 }
+    },
+    "apple_sdk": {
+      "result": "passed",
+      "runtime": "iOS 18.5 (22F77) simulator",
+      "artifact_id": 15460046250,
+      "artifact_zip_sha256": "895f2235f0cf0c973459422c3ba273f34ed277edd495d5130e2968b908965b50",
+      "verified_source_inputs": 98,
+      "verified_artifact_entries": 34,
+      "checks": ["Public type closure on both targets", "Independent Swift executable recovery and failure channels", "Device target linked with deployment minimum 17.0"]
+    },
+    "android_sdk_ci": {
+      "result": "failed at device transfer integrity check",
+      "artifact_id": 15459561923,
+      "artifact_zip_sha256": "530c744795fa720877db05e0f92c0b5c3fac5df6b590aafb49d749b8bdb600f0",
+      "detail": "AAR build passed and adb push succeeded; the first guest sha256sum command exited 255 before the independent consumers ran."
+    },
+    "local_android_sdk": {
+      "source_commit": "7b602d75429a63334492a6f34b1137f304194a2d",
+      "scope": "JVM/AAR packaging, source and bytecode boundary audits, external recovery, Java API 26 ART failure channels and independent APK install/launch",
+      "result": "passed",
+      "canvas_aar_sha256": "f2658772bfd972d086820dd8087cf5444a7f64f69d37976e31a7492a632fb4fb",
+      "shared_aar_sha256": "c926cef88f929697eb9e82e3eb1c2be54645cbb243d1e421effde5e678fc0f44",
+      "report_sha256": "f6e28d6bec2207233c872a1529ba1d4083f14b1efdbf99c1e3a05d189f58a3bc",
+      "art_ran": true,
+      "art_fingerprint": "Android/sdk_phone_x86_64/generic_x86_64:8.0.0/OSR1.180418.004/4931640:userdebug/test-keys"
+    }
+  },
+  "next_comparable_fixture": {
+    "manifest": "fixtures/scale/manifest.json",
+    "profile": "S2-ink-dense-page",
+    "prefix_strokes": 1900,
+    "prefix_points": 190000,
+    "prefix_sample_payload_sha256": "fb28b957ec5bf9bf02748752b4d756c2d6c885a8796c45d6023cd078013ee6e1"
+  },
+  "pending": [
+    "Current-source full Apple host and ordinary UI on iOS 17.5",
+    "Equivalent 1,900-stroke / 190,000-point Apple original host workload",
+    "Full S2 admission and overlapping native resource budgets",
+    "Physical first-frame, CPU raster, peak memory and active stylus verification"
+  ],
+  "c1_complete": false
+}

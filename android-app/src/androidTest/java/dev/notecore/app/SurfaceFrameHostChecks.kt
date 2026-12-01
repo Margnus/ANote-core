@@ -21,6 +21,23 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
     private lateinit var note: PagedPreviewNotebook
     private lateinit var view: InkCanvasView
     private lateinit var directory: File
+    private var oversizedFallbackVerified = false
+    private var oversizedWidth = 0
+    private var oversizedHeight = 0
+    private var fixtureWidth = 0
+    private var fixtureHeight = 0
+    private var initialNativeStride = 0
+    private var initialChargedBytes = 0L
+    private fun installSurface(bounded: Boolean = true) {
+        val surface = InkSurfaceHost(view,store)
+        if (bounded) {
+            // Physical tablets can exceed the preview's 4,194,304 pixel cap.
+            // Keep every replacement host in the same supported fixture scope.
+            val display = host.resources.displayMetrics
+            host.setContentView(surface, android.widget.FrameLayout.LayoutParams(
+                minOf(1024, display.widthPixels), minOf(768, display.heightPixels)))
+        } else host.setContentView(surface)
+    }
     private fun main(action: () -> Unit) = test.runOnMainSync(action)
     private fun eventually(message: String, condition: () -> Boolean) {
         val until = SystemClock.uptimeMillis()+12000
@@ -36,30 +53,28 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         check(done) { "$message; $state" }
     }
     private fun setup(before: () -> Unit = {}, afterRelease: () -> Unit = {},
-        afterSubmit: () -> Unit = {}, maySettleRelease: () -> Boolean = { true }, staged: Boolean = false) {
+        afterSubmit: () -> Unit = {}, maySettleRelease: () -> Boolean = { true }, boundedSurface: Boolean = true) {
         val firstFrame = CountDownLatch(1)
         main {
             directory = File(host.cacheDir,"surface-host-${java.util.UUID.randomUUID()}")
-            store = NoteStore.isolated(host,directory,before,afterRelease,afterSubmit,maySettleRelease,
-                stagedInkRendering = staged)
+            store = NoteStore.isolated(host,directory,before,afterRelease,afterSubmit,maySettleRelease)
             note = store.create(); check(note.setPaper(200.0,200.0,PaperKind.BLANK))
             for (color in listOf(0x80ff0000.toInt(),0x800000ff.toInt())) {
                 note.selectPen(color,10.0)
                 check(note.beginStroke(50.0,40.0,1f,0)); check(note.endStroke(50.0,40.0,1f,1))
             }
             view = InkCanvasView(host,note,{}, { error(it) })
-            val surface = InkSurfaceHost(view,store)
-            if (staged) {
-                val root = android.widget.FrameLayout(host)
-                root.addView(surface, android.widget.FrameLayout.LayoutParams(200,200,android.view.Gravity.CENTER))
-                host.setContentView(root)
-            } else host.setContentView(surface)
+            installSurface(boundedSurface)
             view.viewTreeObserver.registerFrameCommitCallback { firstFrame.countDown() }
         }
         test.waitForIdleSync()
         // Idle main queue does not prove a newly installed hierarchy submitted its fallback.
         // Frame commit is only a fixture prerequisite, never the source-release proof.
         check(firstFrame.await(5,TimeUnit.SECONDS)) { "New fixture did not submit its initial ViewRoot frame" }
+        if (boundedSurface) main {
+            fixtureWidth = view.width; fixtureHeight = view.height
+            check(fixtureWidth in 1..1024 && fixtureHeight in 1..768)
+        }
     }
     private fun point(): Pair<Int,Int> {
         var result = 0 to 0
@@ -87,85 +102,38 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         eventually("Detached compositor reader did not return") { !store.inkOwnerRetained && store.inkChargedBytes == 0L }
         main { store.stopTestBackend() }
     }
-    fun verifyStaged(): String {
-        check(android.os.Build.VERSION.SDK_INT >= 33)
-        val slices = java.util.concurrent.atomic.AtomicInteger()
-        val secondTile = CountDownLatch(1)
-        val resume = CountDownLatch(1)
-        setup(before = {
-            if (slices.incrementAndGet() == 6) {
-                secondTile.countDown()
-                check(resume.await(15,TimeUnit.SECONDS))
-            }
-        }, staged = true)
-        fun awaitPixel(expected: Int): Int {
-            val deadline = SystemClock.uptimeMillis() + 5000
-            var actual: Int
-            do {
-                actual = screenPixel()
-                if (listOf(Color.red(actual)-Color.red(expected), Color.green(actual)-Color.green(expected),
-                        Color.blue(actual)-Color.blue(expected)).all { kotlin.math.abs(it) <= 4 }) return actual
-                SystemClock.sleep(20)
-            } while (SystemClock.uptimeMillis() < deadline)
-            error("Expected compositor pixel ${Integer.toHexString(expected)}, got ${Integer.toHexString(actual)}")
-        }
-        fun touch(action: Int, down: Long) = main {
-            val p = view.viewport.toView(50.0,40.0)
-            val event = MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,p.x.toFloat(),p.y.toFloat(),0)
-            try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
-        }
-
-        fun awaitFreshWindowFrame() {
-            val drawn = CountDownLatch(1)
-            main {
-                view.viewTreeObserver.registerFrameCommitCallback { drawn.countDown() }
-                view.invalidate()
-            }
-            check(drawn.await(5,TimeUnit.SECONDS)) { "Window did not commit the requested draw" }
-            main { check(view.observedCanvasHardware == true) }
-        }
-
-        val original: Int
-        val active: Int
-        val fallback: Int
-        var reserved = 0L
-        val final: Int
-        try {
-            eventually("Initial four tiles did not publish exactly one frame") { store.inkFramePublications == 1 }
-            main { check(view.width == 200 && view.height == 200 && slices.get() == 4) }
-            original = awaitPixel(Color.rgb(127,63,191))
-            main { view.penColor = 0x8000ff00.toInt(); view.penWidth = 10.0 }
-            val down = SystemClock.uptimeMillis()
-            touch(MotionEvent.ACTION_DOWN, down)
-            active = awaitPixel(Color.rgb(63,159,95))
-            touch(MotionEvent.ACTION_UP, down)
-            check(secondTile.await(12,TimeUnit.SECONDS)) { "Second tile did not start after the first ACK" }
-            awaitFreshWindowFrame()
-            fallback = awaitPixel(active)
-            main {
-                check(note.totalStrokeCount == 3 && store.inkFramePublications == 1 && slices.get() == 6)
-                reserved = store.inkChargedBytes
-                check(reserved > 0)
-            }
-            resume.countDown()
-            eventually("Complete staged frame did not replace canonical fallback") { store.inkFramePublications == 2 }
-            awaitFreshWindowFrame()
-            final = awaitPixel(active)
-            main { check(store.inkFramePublications == 2 && slices.get() == 8) }
-        } finally {
-            resume.countDown()
-            close()
-        }
-        var callbacks = 0
-        main { callbacks = store.inkReleaseCallbacks }
-        check(callbacks >= 2)
-        return "slices=8 publications=2 staged_bytes=$reserved release_callbacks=$callbacks released_bytes=0 pixels=" +
-            listOf(original,active,fallback,final).joinToString(",") { Integer.toHexString(it) }
-    }
     fun verify(recoveryFiles: Pair<String, String>? = null): String {
         check(android.os.Build.VERSION.SDK_INT >= 33)
+        val display = host.resources.displayMetrics
+        if (display.widthPixels.toLong()*display.heightPixels > 4194304) {
+            setup(boundedSurface = false)
+            main { oversizedWidth = view.width; oversizedHeight = view.height }
+            // Window insets/multi-window may make the actual view smaller than the display.
+            if (oversizedWidth.toLong()*oversizedHeight > 4194304) {
+                val until = SystemClock.uptimeMillis()+2000
+                var pixel = screenPixel()
+                fun expected() = kotlin.math.abs(Color.red(pixel)-127)<=4 &&
+                    kotlin.math.abs(Color.green(pixel)-63)<=4 && kotlin.math.abs(Color.blue(pixel)-191)<=4
+                while (!expected() && SystemClock.uptimeMillis()<until) {
+                    SystemClock.sleep(20); pixel = screenPixel()
+                }
+                check(expected()) { "Over-budget full-screen Path fallback is not visible" }
+                main {
+                    check(store.inkFramePublications == 0 && !store.inkOwnerRetained && store.inkChargedBytes == 0L)
+                    check(note.totalStrokeCount == 2 && !note.hasActiveStroke)
+                }
+                oversizedFallbackVerified = true
+            }
+            close()
+        }
         setup()
         eventually("Original app hierarchy never scheduled a complete SurfaceControl frame") { store.inkFramePublications > 0 }
+        main {
+            val image = checkNotNull(NoteStore::class.java.getDeclaredField("inkImage").apply { isAccessible = true }.get(store))
+            initialNativeStride = image.javaClass.getMethod("getRowStride").invoke(image) as Int
+            initialChargedBytes = store.inkChargedBytes
+            check(initialNativeStride >= view.width*4 && initialChargedBytes > 0)
+        }
         SystemClock.sleep(150) // screenshot observation, not a resource release rule
         val original = screenPixel()
         check(kotlin.math.abs(Color.red(original)-127)<=4 && kotlin.math.abs(Color.green(original)-63)<=4 &&
@@ -189,6 +157,13 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         SystemClock.sleep(100)
         val active = screenPixel()
         check(Color.green(active)>Color.green(original)+50) { "Active ink was not above the static surface" }
+        eventually("Translucent input did not retire the old native source") {
+            !store.inkOwnerRetained && store.inkChargedBytes == 0L
+        }
+        main {
+            check(view.needsUnifiedInkComposition && note.hasActiveStroke)
+            check(store.inkFramePublications == publication)
+        }
         main {
             val p = view.viewport.toView(50.0,40.0); val now = SystemClock.uptimeMillis()
             val up = MotionEvent.obtain(now-100,now,MotionEvent.ACTION_UP,p.x.toFloat(),p.y.toFloat(),0)
@@ -197,8 +172,12 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         eventually("Commit did not replace fallback with a complete new frame") { store.inkFramePublications>publication }
         SystemClock.sleep(100)
         val committed = screenPixel()
-        check(kotlin.math.abs(Color.green(active)-Color.green(committed))<=4 &&
-            kotlin.math.abs(Color.blue(active)-Color.blue(committed))<=4) { "Active/static replacement changed alpha" }
+        if (kotlin.math.abs(Color.green(active)-Color.green(committed))>4 ||
+            kotlin.math.abs(Color.blue(active)-Color.blue(committed))>4) {
+            SystemClock.sleep(500)
+            error("Active/static replacement changed alpha: active=${Integer.toHexString(active)} " +
+                "firstCommitted=${Integer.toHexString(committed)} delayed=${Integer.toHexString(screenPixel())}")
+        }
         main { check(note.insertPage()); view.refreshPage() }
         eventually("Empty next page did not schedule") { store.inkFramePublications>publication+1 }
         SystemClock.sleep(100)
@@ -471,7 +450,7 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
             releaseAdmitted()
             note = if (recovered == null) store.create() else store.adopt(OpenedDocument(recovered.root, false, recovered))
             view = InkCanvasView(host,note,{}, { error(it) })
-            host.setContentView(InkSurfaceHost(view,store))
+            installSurface()
             if (recovered != null) {
                 check(note.hasPendingStroke && note.inputReservedByteCharge == 2248L)
                 check(note.changeVersion == 1L && note.totalStrokeCount == 0 && note.pendingInk()?.samples?.size == 4)
@@ -634,6 +613,6 @@ internal class SurfaceFrameHostChecks(private val test: Instrumentation, private
         eventually("Read-only reconciliation did not finish owner retirement") {
             reconciledRetirement && store.ownerRetirementStatus().workerStopped && store.inkChargedBytes == 0L
         }
-        return "{\"app_hierarchy_pixels\":true,\"active_static_alpha\":true,\"page_zoom\":true,\"resize\":true,\"pending_complete_fallback\":true,\"pending_fallback_first_argb\":$pendingFallbackFirstPixel,\"pending_fallback_observations\":$pendingFallbackObservations,\"startup_no_transient_blank_verified\":false,\"actual_release_callback\":true,\"valid_release_fence_observed\":$validFence,\"late_view_ack\":true,\"shared_storage_after_close\":true,\"saved_new_owner_reopen\":true,\"weak_saved_identity_rewrites_after_clear\":true,\"export_picker_single_capture_budget_identity_and_io\":true,\"export_activity_state_and_stale_cancel\":true,\"typed_reader_rejects_original_open_import_without_overwrite\":true,\"lost_view_retires_on_owner_progress_without_bypassing_receipts\":true,\"queued_draw_removal_lost_endpoint_without_draw\":true,\"lost_view_late_worker_ack_without_publication\":true,\"unknown_retained_bytes\":$held,\"unknown_readonly_reconciled\":true,\"ambiguous_handoff_recovered\":true,\"deferred_completion_keeps_charge\":true,\"storage_during_deferred_release\":true,\"pending_and_canonical_saved_during_deferred_release\":${recoveryFiles != null},\"new_frame_after_handoff_recovery\":true,\"handoff_unknown_retained_bytes\":$handoffHeld,\"stopped_backend_keeps_accepted_write\":true,\"stopped_backend_rejects_only_pending\":true,\"terminal_save_notification_drops_receiver_retains_content\":true,\"retiring_owner_waits_native_receipts\":true,\"retiring_owner_acks_late_work_and_save\":true,\"retiring_owner_unknown_readonly_reconciled\":true,\"long_unsignaled_gpu_fence_tested\":false}"
+        return "{\"active_argb\":\"${Integer.toHexString(active)}\",\"committed_argb\":\"${Integer.toHexString(committed)}\",\"unified_translucent_input_retained\":true,\"initial_native_stride_bytes\":$initialNativeStride,\"initial_charged_bytes\":$initialChargedBytes,\"fixture_width_px\":$fixtureWidth,\"fixture_height_px\":$fixtureHeight,\"oversized_width_px\":$oversizedWidth,\"oversized_height_px\":$oversizedHeight,\"oversized_path_fallback_verified\":$oversizedFallbackVerified,\"app_hierarchy_pixels\":true,\"active_static_alpha\":true,\"page_zoom\":true,\"resize\":true,\"pending_complete_fallback\":true,\"pending_fallback_first_argb\":$pendingFallbackFirstPixel,\"pending_fallback_observations\":$pendingFallbackObservations,\"startup_no_transient_blank_verified\":false,\"actual_release_callback\":true,\"valid_release_fence_observed\":$validFence,\"late_view_ack\":true,\"shared_storage_after_close\":true,\"saved_new_owner_reopen\":true,\"weak_saved_identity_rewrites_after_clear\":true,\"export_picker_single_capture_budget_identity_and_io\":true,\"export_activity_state_and_stale_cancel\":true,\"typed_reader_rejects_original_open_import_without_overwrite\":true,\"lost_view_retires_on_owner_progress_without_bypassing_receipts\":true,\"queued_draw_removal_lost_endpoint_without_draw\":true,\"lost_view_late_worker_ack_without_publication\":true,\"unknown_retained_bytes\":$held,\"unknown_readonly_reconciled\":true,\"ambiguous_handoff_recovered\":true,\"deferred_completion_keeps_charge\":true,\"storage_during_deferred_release\":true,\"pending_and_canonical_saved_during_deferred_release\":${recoveryFiles != null},\"new_frame_after_handoff_recovery\":true,\"handoff_unknown_retained_bytes\":$handoffHeld,\"stopped_backend_keeps_accepted_write\":true,\"stopped_backend_rejects_only_pending\":true,\"terminal_save_notification_drops_receiver_retains_content\":true,\"retiring_owner_waits_native_receipts\":true,\"retiring_owner_acks_late_work_and_save\":true,\"retiring_owner_unknown_readonly_reconciled\":true,\"long_unsignaled_gpu_fence_tested\":false}"
     }
 }

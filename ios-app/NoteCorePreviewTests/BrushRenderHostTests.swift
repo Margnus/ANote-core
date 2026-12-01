@@ -200,12 +200,11 @@ final class BrushRenderHostTests: XCTestCase {
         try await eventually { finished && observer == nil }
     }
     @MainActor private func preview(before: @escaping () throws -> Void = {},
-        release: @escaping (Bool) throws -> Void = { _ in }, staged: Bool = false
+        release: @escaping (Bool) throws -> Void = { _ in }
     ) throws -> (PreviewModel, InkUIView) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-ink-host-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let model = PreviewModel(directory: directory, beforeInkCompute: before, inkReleaseBoundary: release,
-            stagedInkRendering: staged)
+        let model = PreviewModel(directory: directory, beforeInkCompute: before, inkReleaseBoundary: release)
         model.create()
         let note = try XCTUnwrap(model.current)
         XCTAssertTrue(note.setPaper(width: 200, height: 200, paper: .blank))
@@ -239,6 +238,57 @@ final class BrushRenderHostTests: XCTestCase {
         }
         XCTAssertTrue(success)
     }
+
+    @MainActor func testOriginalDensePageYieldsForSaveAndPublishesOnlyCompleteProvider() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-staged-host-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let computeStarted = DispatchSemaphore(value: 0), resumeCompute = DispatchSemaphore(value: 0)
+        let writeStarted = DispatchSemaphore(value: 0), resumeWrite = DispatchSemaphore(value: 0)
+        defer { resumeCompute.signal(); resumeWrite.signal() }
+        let model = PreviewModel(directory: directory, beforeInkCompute: {
+            computeStarted.signal()
+            guard resumeCompute.wait(timeout: .now() + 8) == .success else { throw AppleBrushImageFailureExperiment.copy }
+        }, observeWriteBoundary: { boundary in
+            if boundary == .beforeAtomicWrite {
+                writeStarted.signal()
+                _ = resumeWrite.wait(timeout: .now() + 8)
+            }
+        })
+        var encoded = "NCPREVIEW\t2\nD\tdense-apple-staged\tDense\t1\t257\t1\nG\tfirst\tink\t160\t160\tBLANK\t1\n"
+        for index in 0..<257 {
+            let x = 8 + (index % 17) * 8, y = 12 + (index / 17) * 8
+            encoded += "S\tstaged-\(index)\tink\t1\tMONOLINE\t1\t-16777216\t4\t1\t1\t0\t0\t1\t0\t0\nP\t\(x)\t\(y)\t1\t0\n"
+        }
+        let root = try PagedPreviewCodec.shared.decode(text: encoded + "END\n")
+        try model.adopt(root, persisted: false)
+        let note = try XCTUnwrap(model.current)
+        let expected = note.captureRecovery(), documentId = note.documentId
+        let view = InkUIView(note: note); view.renderModel = model; view.contentScaleFactor = 1
+        view.frame = CGRect(x: 0, y: 0, width: 160, height: 160); view.layoutIfNeeded()
+        let fallback = viewImage(view)
+        try await eventually { computeStarted.wait(timeout: .now()) == .success }
+        XCTAssertTrue(model.save())
+        resumeCompute.signal()
+        try await eventually { writeStarted.wait(timeout: .now()) == .success }
+        XCTAssertEqual(model.inkFramePublications, 0)
+        XCTAssertGreaterThan(model.inkChargedBytes, 0)
+        resumeWrite.signal()
+        try await eventually { model.inkFramePublications == 1 && model.ownerRetirementStatus.pendingWrites == 0 }
+        let committed = viewImage(view)
+        XCTAssertGreaterThan(model.inkFrameDraws, 0)
+        for (x, y) in [(8, 12), (136, 124), (4, 7)] {
+            let expected = try pixel(fallback, x, y), actual = try pixel(committed, x, y)
+            for channel in 0..<4 { XCTAssertLessThanOrEqual(abs(expected[channel] - actual[channel]), 2) }
+        }
+        NativeInkCanvas.dismantleUIView(view, coordinator: ())
+        try await eventually { model.inkChargedBytes == 0 }
+        model.close(); XCTAssertNil(model.current)
+        model.open(documentId)
+        try await eventually { model.current?.totalStrokeCount == 257 }
+        XCTAssertTrue(try XCTUnwrap(model.current).captureRecovery().sameContent(other: expected))
+        model.close()
+    }
+
     @MainActor func testPreviewUIViewConsumesSharedFrameThenDetachKeepsStorageUsable() async throws {
         let (model, view) = try preview()
         let note = view.note, id = note.documentId
@@ -270,113 +320,6 @@ final class BrushRenderHostTests: XCTestCase {
         model.open(id); try await eventually { model.current != nil }
         XCTAssertEqual(model.current?.totalStrokeCount, 4) // Render close must not stop shared file worker.
         model.close()
-    }
-    @MainActor func testWindowDrawsActiveInkThenCompleteFrameWithoutDoubleAlpha() async throws {
-        let lock = NSLock()
-        let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
-        var slices = 0
-        var pauseAt: Int?
-        let (model, view) = try preview(before: {
-            let pause = lock.withLock {
-                slices += 1
-                return pauseAt == slices
-            }
-            if pause {
-                entered.signal()
-                guard release.wait(timeout: .now() + 6) == .success else { throw AppleBrushImageFailureExperiment.copy }
-            }
-        }, staged: true)
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive })
-        let previousWindow = scene.windows.first { $0.isKeyWindow }
-        let window = UIWindow(windowScene: scene)
-        let controller = UIViewController()
-        window.frame = scene.coordinateSpace.bounds
-        window.rootViewController = controller
-        controller.view.addSubview(view)
-        window.makeKeyAndVisible()
-        view.contentScaleFactor = 1
-        view.setNeedsDisplay()
-        defer {
-            release.signal()
-            NativeInkCanvas.dismantleUIView(view, coordinator: ())
-            window.isHidden = true
-            previousWindow?.makeKey()
-            model.close()
-        }
-
-        // Wait for real UIKit display invalidation to draw before the test issues a bitmap draw.
-        XCTAssertTrue(view.window === window)
-        try await eventually { model.inkFrameDraws > 0 }
-        let liveInitialDraws = model.inkFrameDraws
-        XCTAssertEqual(lock.withLock { slices }, 4)
-        let original = try pixel(viewImage(view), 50, 40)
-        XCTAssertEqual(view.note.strokeCount, 2)
-        var edits = 0
-        view.changed = { [weak model] in edits += 1; model?.changed() }
-        view.penColor = Int32(bitPattern: 0x8000ff00)
-        view.penWidth = 10
-        let touch = SyntheticInkTouch(50, 1)
-        touch.position.y = 40
-        view.touchesBegan([touch], with: nil)
-        touch.position.x = 74
-        touch.seconds = 2
-        view.touchesMoved([touch], with: nil)
-        XCTAssertTrue(view.note.hasActiveStroke)
-        XCTAssertEqual(view.note.strokeCount, 2)
-        XCTAssertEqual(edits, 0)
-        let previousDraws = model.inkFrameDraws
-        try await eventually { model.inkFrameDraws > previousDraws }
-        let liveActiveDraws = model.inkFrameDraws
-        let active = try pixel(viewImage(view), 50, 40)
-        XCTAssertGreaterThan(active[1], original[1] + 50)
-        XCTAssertEqual(active[3], 255)
-
-        let previousPublications = model.inkFramePublications
-        // Leave the second tile waiting after the first tile has been ACKed.
-        lock.withLock { pauseAt = slices + 2 }
-        touch.seconds = 3
-        view.touchesEnded([touch], with: nil)
-        XCTAssertFalse(view.note.hasActiveStroke)
-        XCTAssertEqual(view.note.strokeCount, 3)
-        XCTAssertEqual(edits, 1)
-        try await eventually { entered.wait(timeout: .now()) == .success }
-        XCTAssertEqual(model.inkFramePublications, previousPublications)
-        XCTAssertEqual(lock.withLock { slices }, 6)
-        XCTAssertGreaterThan(model.inkChargedBytes, 480_000)
-        let chargeAtSecondTile = model.inkChargedBytes
-        let beforeFallback = model.inkFrameDraws
-        let fallbackImage = viewImage(view)
-        let fallback = try pixel(fallbackImage, 50, 40)
-        let fallbackMiddle = try pixel(fallbackImage, 62, 40)
-        XCTAssertEqual(model.inkFrameDraws, beforeFallback)
-        XCTAssertEqual(try pixel(fallbackImage, 50, 160), [255, 255, 255, 255])
-        release.signal()
-        try await eventually { model.inkFramePublications == previousPublications + 1 && model.inkFrameDraws > beforeFallback }
-        let liveFinalDraws = model.inkFrameDraws
-        XCTAssertEqual(lock.withLock { slices }, 8)
-        let finalImage = viewImage(view)
-        let final = try pixel(finalImage, 50, 40)
-        let finalMiddle = try pixel(finalImage, 62, 40)
-        XCTAssertEqual(try pixel(finalImage, 50, 160), [255, 255, 255, 255])
-        for (expected, actual) in [(active, fallback), (fallback, final), (fallbackMiddle, finalMiddle)] {
-            for channel in 0..<4 { XCTAssertLessThanOrEqual(abs(expected[channel] - actual[channel]), 2) }
-        }
-
-        let evidence: [String: Any] = [
-            "trace_id": "c1-uikit-window-staged-ink-v1",
-            "slices": [4, 6, lock.withLock { slices }], "charge_at_second_tile": chargeAtSecondTile,
-            "live_draw_counts": [liveInitialDraws, liveActiveDraws, liveFinalDraws],
-            "original_rgba": original, "active_rgba": active, "fallback_rgba": fallback, "final_rgba": final,
-            "fallback_middle_rgba": fallbackMiddle, "final_middle_rgba": finalMiddle,
-            "stroke_count": Int(view.note.strokeCount), "commit_callbacks": edits,
-            "publications": model.inkFramePublications - previousPublications,
-        ]
-        let artifact = XCTAttachment(data: try JSONSerialization.data(withJSONObject: evidence, options: [.sortedKeys]),
-            uniformTypeIdentifier: "public.json")
-        artifact.name = "c1-uikit-window-ink-handoff.json"
-        artifact.lifetime = .keepAlways
-        add(artifact)
     }
     @MainActor func testPreviewViewDisappearsWhileRenderRunsAndModelAcknowledgesAfterClose() async throws {
         let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
@@ -901,9 +844,12 @@ private final class MixedNativeTile: NSObject {
     }
 
     func pixels() throws -> Data {
-        let data = try XCTUnwrap(image?.dataProvider?.data) as Data
-        XCTAssertEqual(Int64(data.count), Self.bytes)
-        return data
+        try autoreleasepool {
+            let data = try XCTUnwrap(image?.dataProvider?.data) as Data
+            XCTAssertEqual(Int64(data.count), Self.bytes)
+            // The comparison bytes must not keep a Core Graphics provider alive.
+            return data.withUnsafeBytes { Data($0) }
+        }
     }
 }
 
@@ -1012,26 +958,27 @@ extension BrushRenderHostTests {
             XCTAssertEqual(pool.completeRelease(ticket: ticket, outcome: .released), .updated)
             released += 1
         }
-        func releaseReady() {
+        func releaseReady() async throws {
             while let item = pool.nextRelease(destination: .owner) as? ResourceReleaseDispatchReady<MixedNativeTile> {
-                item.ticket.value.image = nil
+                autoreleasepool { item.ticket.value.image = nil }
+                try await eventually { item.ticket.value.receipt.confirmed }
                 settle(item.ticket)
             }
         }
-        func step(_ sequence: Int64, _ image: MixedTilePlan, _ text: MixedTilePlan, hits expected: [String]) throws {
+        func step(_ sequence: Int64, _ image: MixedTilePlan, _ text: MixedTilePlan, hits expected: [String]) async throws {
             let request = frame(sequence)
             XCTAssertTrue(gate.expect(token: request))
             var hits = [String]()
             for plan in [image, text] {
                 let reader = (pool.borrow(key: plan.slot) as? ResourceBorrowBorrowed<MixedNativeTile>)?.lease
-                let cold = try MixedNativeTile(plan: plan).pixels()
+                let cold = try autoreleasepool { try MixedNativeTile(plan: plan).pixels() }
                 if let reader, reader.value.dependency == plan.dependency {
                     hits.append(plan.slot as String)
                     XCTAssertEqual(try reader.value.pixels(), cold)
                 } else {
                     if let reader { XCTAssertNotEqual(try reader.value.pixels(), cold, "request \(sequence) \(plan.slot)") }
                     let charge = try reserve()
-                    let fresh = try MixedNativeTile(plan: plan)
+                    let fresh = try autoreleasepool { try MixedNativeTile(plan: plan) }
                     XCTAssertEqual(try fresh.pixels(), cold)
                     XCTAssertTrue(gate.canPublish(token: request))
                     XCTAssertTrue(pool.publish(reservation: charge, key: plan.slot, value: fresh) is ResourcePublicationResident)
@@ -1042,14 +989,14 @@ extension BrushRenderHostTests {
                     }
                 }
                 if let reader { XCTAssertEqual(pool.returnLease(lease: reader), .returned) }
-                releaseReady()
+                try await releaseReady()
             }
             XCTAssertEqual(hits, expected)
             hitsByRequest.append(hits)
         }
-        try step(1, missing, firstText, hits: [])
-        try step(2, missing, firstText, hits: ["image", "text"])
-        try step(3, high, firstText, hits: ["text"])
+        try await step(1, missing, firstText, hits: [])
+        try await step(2, missing, firstText, hits: ["image", "text"])
+        try await step(3, high, firstText, hits: ["text"])
 
         let worker = try AppleBoundedOwnerExecutor(maxEntries: 1, maxBytes: size, automaticPump: false)
         defer { try? worker.stopAccepting() }
@@ -1071,15 +1018,15 @@ extension BrushRenderHostTests {
         try await eventually { (try? worker.status().workerStopped) == true }
         XCTAssertEqual(try worker.status().entries.map { $0.stage }, [.ready])
         XCTAssertEqual(try worker.status().chargedBytes, size)
-        try step(4, low, firstText, hits: ["text"])
+        try await step(4, low, firstText, hits: ["text"])
         XCTAssertEqual(try worker.drainResults().acknowledged, 1)
         XCTAssertTrue(resultRetired)
         XCTAssertTrue(try worker.status().isDrained)
         XCTAssertEqual(pool.retiredBytes, size)
-        releaseReady()
+        try await releaseReady()
 
-        try step(5, low, secondText, hits: ["image"])
-        try step(6, low, secondText, hits: ["image", "text"])
+        try await step(5, low, secondText, hits: ["image"])
+        try await step(6, low, secondText, hits: ["image", "text"])
 
         let lease = try XCTUnwrap((pool.borrow(key: slotImage) as? ResourceBorrowBorrowed<MixedNativeTile>)?.lease)
         nonisolated(unsafe) var heldProvider = lease.value.image?.dataProvider
@@ -1090,7 +1037,7 @@ extension BrushRenderHostTests {
         pending.value.image = nil
         gate.close()
         pool.close()
-        releaseReady()
+        try await releaseReady()
         XCTAssertFalse(pending.value.receipt.confirmed)
         XCTAssertFalse(pool.isDrained)
         XCTAssertEqual(pool.chargedBytes, size)

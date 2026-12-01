@@ -54,8 +54,10 @@ internal class BrushRenderExecutorPoc(
     private fun dispatch(admission: BrushRenderAdmissionPoc): BrushRenderAdmissionPoc {
         if (admission !is BrushRenderAdmissionPoc.Accepted) return admission
         val job = admission.job; val dispatch = Dispatch(job)
-        val submitted = executor.submit(job, job.peakBytes, { input ->
-            executor.checkWorkerThread(); beforeCompute(input); input.execute(dispatch.cancelled::get)
+        val submitted = executor.submitSlices(job, job.peakBytes, { input ->
+            executor.checkWorkerThread(); beforeCompute(input)
+            val result = input.executeSlice(dispatch.cancelled::get)
+            if (result.more) OwnerWorkSlice.More else OwnerWorkSlice.Complete(result)
         }) { input, result ->
             check(owner.receive(input, result))
             if (!permitDelivery(input)) ResultDisposition.RETRY_REQUIRED else {
@@ -89,15 +91,9 @@ internal class BrushRenderExecutorPoc(
     fun settleAfterDrain(): List<Pair<BrushRenderIdPoc, BrushRenderAckPoc>> {
         executor.checkOutsideDrain()
         val outstanding = executor.status().entries
-        val settled = acknowledged.mapNotNull { job ->
+        val settled = acknowledged.map { job ->
             check(outstanding.none { it.ticket === dispatched[job.id]?.ticket })
-            var result = owner.acknowledge(job)
-            if (result == BrushRenderAckPoc.CONTINUE) {
-                // Yield to work already queued on the original executor between tile ACKs.
-                if (dispatch(BrushRenderAdmissionPoc.Accepted(job)) is BrushRenderAdmissionPoc.Accepted)
-                    return@mapNotNull null
-                result = BrushRenderAckPoc.FAILED
-            }
+            val result = owner.acknowledge(job)
             if (result != BrushRenderAckPoc.QUARANTINED) dispatched.remove(job.id)
             job.id to result
         }
