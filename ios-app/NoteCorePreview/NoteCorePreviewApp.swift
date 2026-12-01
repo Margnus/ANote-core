@@ -200,8 +200,18 @@ final class PreviewModel: ObservableObject {
             guard !inkRetiring, ack == "PUBLISHED", let key = inkKey, key == inkAttempt,
                   current?.documentId == key.document, current?.changeVersion == key.revision,
                   current?.currentPageId.value == key.page, inkView?.surfaceIdentity == key.surface else { return }
-            switch try! AppleBrushImageExperiment.create(renderer, item, trackedSource: true,
-                onSourceRelease: { [weak self] in self?.inkSourceReleased() }, releaseBoundary: inkReleaseBoundary) {
+            #if DEBUG
+            let imageStartedAt = DispatchTime.now().uptimeNanoseconds
+            #endif
+            let imageBuild = try! AppleBrushImageExperiment.create(renderer, item, trackedSource: true,
+                onSourceRelease: { [weak self] in self?.inkSourceReleased() }, releaseBoundary: inkReleaseBoundary)
+            #if DEBUG
+            if item.job.completedPageSlices > 0 {
+                NSLog("NOTECORE_RENDER staged-image-build imageBuildNs=%llu",
+                    DispatchTime.now().uptimeNanoseconds - imageStartedAt)
+            }
+            #endif
+            switch imageBuild {
             case .ready(let image): inkImage = image; inkFramePublications += 1
             case .cleanupRequired(let image): inkImage = image // Retain UNKNOWN and its charge.
             case .rejected: break // The canonical Path remains the complete visible result.

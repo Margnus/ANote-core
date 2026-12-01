@@ -41,7 +41,14 @@ class SweptDiscTileUnionTest {
         )) {
             val anchor = linear.map(center)
             val catalog = retrace(linear.copy(tx = center.x - anchor.x, ty = center.y - anchor.y))
-            val full = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, wide))
+            val original = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, wide))
+            val full = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, wide, projectSegment = true))
+            val constrained = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, wide,
+                projectSegment = true, maxWorkingBytes = original.peakWorkingLogicalBytes))
+            assertEquals(original.edgeTests, full.edgeTests)
+            assertEquals(original.edgeTests, constrained.edgeTests)
+            assertTrue(full.peakWorkingLogicalBytes > original.peakWorkingLogicalBytes)
+            assertEquals(original.peakWorkingLogicalBytes, constrained.peakWorkingLogicalBytes)
             assertEquals(2, full.builtChunks)
             assertEquals(127, full.tile.alphaByte(16, 16))
             var partialPixels = 0
@@ -52,6 +59,7 @@ class SweptDiscTileUnionTest {
                 val tile = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, subgrid)).tile
                 for (y in 0 until 16) for (x in 0 until 16) {
                     val expected = full.tile.coverageBits(x + left, y + top)
+                    assertEquals(expected, constrained.tile.coverageBits(x + left, y + top))
                     assertEquals(expected, tile.coverageBits(x, y), "$linear x=${x + left} y=${y + top}")
                     if (expected in 1..14) partialPixels++
                 }

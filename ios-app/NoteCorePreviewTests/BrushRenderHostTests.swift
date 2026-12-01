@@ -379,6 +379,7 @@ final class BrushRenderHostTests: XCTestCase {
         let held = model.inkChargedBytes
         XCTAssertGreaterThan(held, 0)
         let resumed = DispatchTime.now().uptimeNanoseconds
+        print("NOTECORE_S2_PREFIX_START pid=\(ProcessInfo.processInfo.processIdentifier)")
         resumeWrite.signal()
         // Debug simulators can run this workload much slower than the target devices.
         try await eventually(timeout: 75) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 &&

@@ -6,6 +6,9 @@ import NoteCanvasPrototype
 final class AppleBrushDispatchExperiment {
     let job: AppleBrushJobExperiment
     fileprivate var ticket: AppleWorkTicket?
+    #if DEBUG
+    fileprivate var sliceComputeNs: UInt64 = 0 // Worker writes, owner reads after terminal delivery.
+    #endif
     private let lock = NSLock()
     private var cancelled = false
     fileprivate init(_ job: AppleBrushJobExperiment) { self.job = job }
@@ -76,8 +79,14 @@ final class AppleBrushRenderExperiment {
                 if !started { started = true; try beforeCompute() }
                 let cancelled = { KotlinBoolean(bool: input.isCancelled()) }
                 if !staged { return .complete(input.job.execute(cancelled: cancelled)) }
-                guard let result = input.job.executeSlice(cancelled: cancelled) else { return .more }
-                return .complete(result)
+                #if DEBUG
+                let startedAt = DispatchTime.now().uptimeNanoseconds
+                #endif
+                let result = input.job.executeSlice(cancelled: cancelled)
+                #if DEBUG
+                input.sliceComputeNs += DispatchTime.now().uptimeNanoseconds - startedAt
+                #endif
+                return result.map { .complete($0) } ?? .more
             } catch { return .complete(input.job.unknown(message: String(reflecting: error))) }
         }, receive: { [self] input, result in
             // Compute mints the wrapper once, including UNKNOWN; retries retain its identity.
@@ -105,8 +114,8 @@ final class AppleBrushRenderExperiment {
             let ack = owner.acknowledge(job: item.job)
             #if DEBUG
             if item.job.completedPageSlices > 0 {
-                NSLog("NOTECORE_RENDER staged-frame-result ack=%@ slices=%d work=%lld reason=%@",
-                    ack, item.job.completedPageSlices, item.job.pageWork, item.job.pageFailure ?? "none")
+                NSLog("NOTECORE_RENDER staged-frame-result ack=%@ slices=%d work=%lld reason=%@ sliceComputeNs=%llu",
+                    ack, item.job.completedPageSlices, item.job.pageWork, item.job.pageFailure ?? "none", item.sliceComputeNs)
             }
             #endif
             if ack != "QUARANTINED" { dispatched.removeValue(forKey: ObjectIdentifier(item)) }

@@ -64,7 +64,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
             val available = minOf(MAX_SLICE_WORK, maxWork - work) - channels
             if (available <= 0) return fail("page-work-budget")
             when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
-                maxEdgeTests = available, cancelled = cancelled)) {
+                maxEdgeTests = available, projectSegment = true, cancelled = cancelled)) {
                 is BrushTileBuild.Ready -> {
                     work += rendered.edgeTests + channels
                     if (!checkNotNull(output).over(rendered.tile, stroke.brush.argb and 0xffffff, cancelled, x, y))

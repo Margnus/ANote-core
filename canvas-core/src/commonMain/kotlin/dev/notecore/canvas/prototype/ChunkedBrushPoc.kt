@@ -13,6 +13,16 @@ private interface RasterContourPath {
     fun y(vertex: Int): Double
 }
 
+private class ProjectedRasterContourPath(
+    private val plan: BrushPathPlan, private val positions: DoubleArray,
+) : RasterContourPath {
+    override val contourCount get() = plan.contourCount
+    override fun start(contour: Int) = plan.contourStart(contour)
+    override fun end(contour: Int) = plan.contourEnd(contour)
+    override fun x(vertex: Int) = positions[vertex * 2]
+    override fun y(vertex: Int) = positions[vertex * 2 + 1]
+}
+
 internal sealed interface BrushPixelGridPoc {
     val origin: PointD
     val width: Int
@@ -122,16 +132,16 @@ internal class ChunkedBrushPoc private constructor(
     fun renderSwept(frame: FrameToken, grid: BrushTileGridPoc, maxTargetDeviation: Double = 0.125,
         maxWorkingBytes: Long = 1024 * 1024, maxCandidateChunks: Int = 128,
         maxEdgeTests: Long = 20_000_000, maxGeneratedVertices: Long = 400_000,
-        cancelled: () -> Boolean = { false },
+        projectSegment: Boolean = false, cancelled: () -> Boolean = { false },
     ): BrushTileBuild {
         if (segmentsPerChunk != SweptDiscGeometryPoc.SEGMENT_EDGES) return BrushTileBuild.Rejected("segment-layout")
         return renderUnion(frame, grid, maxTargetDeviation, maxWorkingBytes, maxCandidateChunks,
-            maxEdgeTests, maxGeneratedVertices, swept = true, cancelled = cancelled)
+            maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, cancelled = cancelled)
     }
 
     private fun renderUnion(frame: FrameToken, grid: BrushTileGridPoc, sceneTolerance: Double,
         maxWorkingBytes: Long, maxCandidateChunks: Int, maxEdgeTests: Long, maxGeneratedVertices: Long,
-        swept: Boolean, cancelled: () -> Boolean,
+        swept: Boolean, projectSegment: Boolean = false, cancelled: () -> Boolean,
     ): BrushTileBuild {
         require(maxWorkingBytes > 0 && maxCandidateChunks > 0 && maxEdgeTests > 0 && maxGeneratedVertices > 0)
         require(sceneTolerance.isFinite() && sceneTolerance in 0.0001..4.0)
@@ -177,7 +187,19 @@ internal class ChunkedBrushPoc private constructor(
                 }
                 peakWorking = maxOf(peakWorking, stableBytes + geometry.logicalByteCharge)
                 vertices += path.vertexCount
-                rasterPath = object : RasterContourPath {
+                // Retain transformed coordinates only for this segment. Tight callers can
+                // still read the validated plan directly within their original budget.
+                val projectionBytes = path.vertexCount * 16L
+                rasterPath = if (projectSegment && projectionBytes <= available - geometry.logicalByteCharge) {
+                    peakWorking = maxOf(peakWorking, stableBytes + geometry.logicalByteCharge + projectionBytes)
+                    val positions = DoubleArray(path.vertexCount * 2)
+                    for (vertex in 0 until path.vertexCount) {
+                        if (vertex % 256 == 0 && cancelled()) return BrushTileBuild.Cancelled
+                        positions[vertex * 2] = path.x(vertex)
+                        positions[vertex * 2 + 1] = path.y(vertex)
+                    }
+                    ProjectedRasterContourPath(path, positions)
+                } else object : RasterContourPath {
                     override val contourCount get() = path.contourCount
                     override fun start(contour: Int) = path.contourStart(contour)
                     override fun end(contour: Int) = path.contourEnd(contour)

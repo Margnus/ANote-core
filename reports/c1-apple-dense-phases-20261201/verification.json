@@ -1,0 +1,148 @@
+{
+  "status": "verified-with-scoped-simulator-results",
+  "base_commit": "1081c401615aa2830d0caca172065ded2f584d48",
+  "fixture": {
+    "strokes": 1900,
+    "real_points": 190000,
+    "sample_payload_sha256": "fb28b957ec5bf9bf02748752b4d756c2d6c885a8796c45d6023cd078013ee6e1",
+    "viewport_px": [
+      1024,
+      768
+    ],
+    "slices": 2845,
+    "work_units": 59934374,
+    "jvm_atlas_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3"
+  },
+  "apple": {
+    "before_debug": {
+      "framework_mode": "debug",
+      "platform": "iOS Simulator",
+      "os_build": "24A434",
+      "ios_version": "27.0",
+      "framework_sha256": "77155f8085b937731aa0d33c2cb94f4595e6d0273b24ceb3155976284f98523f",
+      "xctests_passed": 3,
+      "slice_compute_ns": 63788440803,
+      "image_build_ns": 882429375,
+      "image_build_return_to_first_live_draw_ms": 24.446,
+      "controlled_write_release_to_observation_ns": 65100858500,
+      "built_products_manifest_sha256": "c0f3344ff9a443b26a81b4e3c73c835be3d8bafb0165d838f7f855f389dc1082",
+      "source_inputs_verified": 87,
+      "source_manifest_sha256": "139efb6bb3ca3edf301073eff040b22edbf25bfc1985b359bac39183dc276543"
+    },
+    "before_optimized": {
+      "framework_mode": "release",
+      "platform": "iOS Simulator",
+      "os_build": "24A434",
+      "ios_version": "27.0",
+      "framework_sha256": "86eef27cb752c9064ff8929370ec6703814158a7a95de5936c25a96ecee6de4b",
+      "xctests_passed": 3,
+      "slice_compute_ns": 1837233629,
+      "image_build_ns": 441289500,
+      "image_build_return_to_first_live_draw_ms": 2.599,
+      "controlled_write_release_to_observation_ns": 2329390292,
+      "built_products_manifest_sha256": "0932c3bc401ff7e101da97fe0706bbf41626c369eff942736e6d3a08f8a7b2f4",
+      "source_inputs_verified": 87,
+      "source_manifest_sha256": "baa41b8ca43e44ae78b237426a8829c166efa340e1635eb518808e6cbc2b02be"
+    },
+    "after_optimized": {
+      "framework_mode": "release",
+      "platform": "iOS Simulator",
+      "os_build": "24A434",
+      "ios_version": "27.0",
+      "framework_sha256": "8c7faedc69f7bb722aac64764fd8455f228d9717b45d0fe47ba7e604b53eb9a0",
+      "xctests_passed": 3,
+      "slice_compute_ns": 1721250971,
+      "image_build_ns": 412217208,
+      "image_build_return_to_first_live_draw_ms": 2.421,
+      "controlled_write_release_to_observation_ns": 2153910291,
+      "built_products_manifest_sha256": "767d5f7382e491376dc65df9c1375fbbf74713c97d1bb89b7e6f0b703deddbb2",
+      "source_inputs_verified": 87,
+      "source_manifest_sha256": "261684bf1ee689c252374362dbfa085769fcf65f2a13bb8e81f9f992d23bc241"
+    },
+    "after_debug": {
+      "framework_mode": "debug",
+      "platform": "iOS Simulator",
+      "os_build": "24A434",
+      "ios_version": "27.0",
+      "framework_sha256": "383a14cc8ab931e7c1806dd1874e5629137170afd394f2689ca5fe268b57b772",
+      "xctests_passed": 3,
+      "slice_compute_ns": 38971029801,
+      "image_build_ns": 772474167,
+      "image_build_return_to_first_live_draw_ms": 2.763,
+      "controlled_write_release_to_observation_ns": 39986315375,
+      "built_products_manifest_sha256": "68cc26cdc46ec6311cd04ca193e37ac6375b06b307963abb859f329f1f83ec14",
+      "source_inputs_verified": 87,
+      "source_manifest_sha256": "515c48e9743e16f71c9e06572ee779111a701c9f480532f52ab232953f7201f5"
+    }
+  },
+  "baseline_worker_sample": {
+    "samples": 2838,
+    "swept_raster_inclusive_samples": 2715,
+    "one_repeated_raster_y_lookup_branch_inclusive_samples": 832,
+    "scope": "Eight-second macOS sample of the original simulator app process while rendering. Inclusive samples are not disjoint."
+  },
+  "android": {
+    "build_fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "initial": {
+      "dense_admission_passed": false,
+      "worker_slices_observed_at_timeout": 178,
+      "work_and_slice_counts_match": false
+    },
+    "retest": {
+      "dense_admission_passed": true,
+      "worker_slices_observed_at_timeout": null,
+      "work_and_slice_counts_match": true,
+      "surface_control_passed": true
+    }
+  },
+  "android_unit_tests": {
+    "tests": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "jvm_tests": 831,
+  "timing_scope": "One iPad simulator run per code/configuration using the original Swift Debug host. Kotlin slice-call wall times exclude executor gaps; image build is main-owner wall time; first live draw log is not panel scanout. Diagnostic sampling and concurrent background variance preclude a stable speedup or physical performance claim.",
+  "scope": "The swept staged path reuses projected coordinates for one segment only when its preexisting logical working cap fits the extra bytes. Tight requests keep the validated plan walk. Constrained-path regression matches coverage and counts. Full S2, formal AA thresholds, M-1 physical performance, and whole-process heap remain pending.",
+  "raw_evidence_sha256": {
+    "before_debug/test.log": "f4a2dd839b65c908c3aa4b4b29525cb0119c0e81f29b31a869770fddb594c521",
+    "before_debug/summary.json": "9db169468b73105bd91b362826b1f8fa632d505e7e08a6638ce8e5ff3de3c3b2",
+    "before_debug/source.sha256": "139efb6bb3ca3edf301073eff040b22edbf25bfc1985b359bac39183dc276543",
+    "before_debug/rechecked.log": "46d6520427d4fb3ec0e7a1e02a1aaca86d288f9eaa5b838186a307dc6a759a88",
+    "before_debug/products.sha256": "c0f3344ff9a443b26a81b4e3c73c835be3d8bafb0165d838f7f855f389dc1082",
+    "before_optimized/test.log": "dd94a2b603b53e91ddef52d1c4eb7082f0c7a9df7a3df7f7a6d6264f66f22487",
+    "before_optimized/summary.json": "939e999eeb3c7247e5b02bc9f7410c30751f21c7ddcac6c75a6f77ce5488e62b",
+    "before_optimized/source.sha256": "baa41b8ca43e44ae78b237426a8829c166efa340e1635eb518808e6cbc2b02be",
+    "before_optimized/rechecked.log": "73e4bcb8cc22f40edd6552029c530890600338042a96c24d9c6773c26e731233",
+    "before_optimized/products.sha256": "0932c3bc401ff7e101da97fe0706bbf41626c369eff942736e6d3a08f8a7b2f4",
+    "after_optimized/test.log": "a4ed827ebf13eb8d9d53d4853912521f0f27486da8b6afbc9e2e0b7d55460dc3",
+    "after_optimized/summary.json": "a1dd211eb6149fd1f5313c0c3815315421d431c3e8c12bd74cda685aff41711c",
+    "after_optimized/source.sha256": "261684bf1ee689c252374362dbfa085769fcf65f2a13bb8e81f9f992d23bc241",
+    "after_optimized/rechecked.log": "73e4bcb8cc22f40edd6552029c530890600338042a96c24d9c6773c26e731233",
+    "after_optimized/products.sha256": "767d5f7382e491376dc65df9c1375fbbf74713c97d1bb89b7e6f0b703deddbb2",
+    "after_debug/test.log": "207f6bcac0ba1c95e395956cf5098227f31d0dfeeee33dfec4777efad6f190e2",
+    "after_debug/summary.json": "acbb0d60a364e2447f9c986a17881e2deaaaaeeed14cdf87fed73dcbcfd61cc2",
+    "after_debug/source.sha256": "515c48e9743e16f71c9e06572ee779111a701c9f480532f52ab232953f7201f5",
+    "after_debug/rechecked.log": "46d6520427d4fb3ec0e7a1e02a1aaca86d288f9eaa5b838186a307dc6a759a88",
+    "after_debug/products.sha256": "68cc26cdc46ec6311cd04ca193e37ac6375b06b307963abb859f329f1f83ec14",
+    "before_debug/cpu-sample.txt": "a9f1a2f18c92ce74f671f8616b312a096a6b30385e39d9ca232d0e468750a86b",
+    "before_debug/sampler.log": "663a6a2fda406e7a05e092d0366d974c1dc0e0fea15dc9882745c157af337260",
+    "jvm/sampling.log": "bb1b69b7e8b90ae4c0105794381d191019b5eaa2b63f4f8143ede095012491f8",
+    "jvm/junit.log": "0c6a6e12cd67c469af1aaa072fcd84967ae9c8c7cb167c15f3342a1bbad41d0d",
+    "build/kotlin-before-optimized.log": "b2040b081018992fe7d174329dbd19e4355a0c56eb7aaa396cca6798b1fc6ebd",
+    "build/kotlin-after-frameworks.log": "20abd9f1202bee205414179c12b99a1febf166c635e6dc95a50c35d789d9c2f8",
+    "build/android.log": "0e53dff1b34c1c3ed9e136ec41f9e53ef94bd1ea58549a6079a8ec15d0213089",
+    "android/initial/fingerprint.txt": "e6d554f822e844090f7f421d5b4de578313d7f407839d2a5d7a48be0bae3dac1",
+    "android/initial/instrument.log": "802427256ec2ace814da29acd7d9b7c513585d7449f6899127ffd6f24629b79d",
+    "android/initial/dense-admission.jsonl": "9c86bb22a3c39461752f061131d475a3eb51c5c42370d07e6c22fc66ae4cecc4",
+    "android/initial/render.log": "bf61b64c5cd13eab8906169eb18af2a4071b6c5c3a34eb84303cb630b0010ec5",
+    "android/initial/packages-and-sources.sha256": "e9041d17f841efe9baf5d8277b103b98bc49c982b3c91988f3f0b27e260087ba",
+    "android/retest/fingerprint.txt": "e6d554f822e844090f7f421d5b4de578313d7f407839d2a5d7a48be0bae3dac1",
+    "android/retest/instrument.log": "6c6d5effc50691be685d2b81f82c042bb074f75acfc63a2c0bafb4e7d41faf50",
+    "android/retest/dense-admission.jsonl": "194c98891b723d5031db3159d28b139ecece373b1e815ab7a8bae9198c26dd04",
+    "android/retest/render.log": "7ab065f732427e96d6094eb037454ae44c75b4a47ed609b751cdb65e681d5e1d",
+    "android/retest/packages-and-sources.sha256": "e9041d17f841efe9baf5d8277b103b98bc49c982b3c91988f3f0b27e260087ba",
+    "android/retest/surface.log": "f5b2f4fe7e151b656685c12a8f9b7a4ee5ea1df5763d125d830a056c7e65fe5b"
+  },
+  "archive_sha256": "48e48217c4d9e11adbbd535f58751fce0f3af61f8af6e51110f3ca398d81b5e1"
+}
