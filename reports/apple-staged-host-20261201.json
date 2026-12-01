@@ -1,0 +1,58 @@
+{
+  "schema": "apple-staged-host-1",
+  "date": "2026-12-01",
+  "milestone": "DEV-036 / C1 original App staged frame",
+  "status": "partial",
+  "apple_host": {
+    "source_commit": "c6456009ce186a91423110f98144cc0cdef92f4f",
+    "run_id": 46590625514,
+    "artifact_id": 15460000565,
+    "artifact_zip_sha256": "618c0f35e48afcb2b95a8df42306e19f0a155fd169e2f7895fb541fe03258cf2",
+    "verified_source_inputs": 233,
+    "verified_artifact_entries": 8,
+    "framework_sha256": "7f38758e4f9b220be0347561590f0b57f865317e642550d07742751ac5027b23",
+    "xctest_summary_sha256": "caf3a57732b6dae136e825c79a1cbb7411d77f3559462ffa208a147522e089b1",
+    "xctest_tree_sha256": "6beb6091d9275ae06eb5af016b16ed8dd18eb21c1e19a24963075cf0d9507d95",
+    "environment": "Xcode 16.4 (16F6), iOS 18.5 (22F77), arm64 iPad Pro 11-inch (M4) simulator",
+    "native_passed": { "canvas-core": 249, "shared-core": 535 },
+    "host_result": { "passed": 88, "failed": 1, "skipped": 0 },
+    "targeted_test": {
+      "name": "BrushRenderHostTests/testOriginalDensePageYieldsForSaveAndPublishesOnlyCompleteProvider()",
+      "result": "passed",
+      "fixture": "257 single-point monoline strokes, 160 x 160 view pixels",
+      "checks": [
+        "Save reaches the atomic write boundary before any complete native publication, while render work remains charged",
+        "Exactly one complete provider publishes and the drawn image matches the selected fallback pixels",
+        "Dismantling the view returns all ink charge to zero",
+        "Closing and reopening through the original model restores the full canonical content"
+      ]
+    },
+    "failed_test": {
+      "name": "BrushRenderHostTests/testNativeMixedTileDependenciesAndProviderRetirement()",
+      "failure": "Provider bytes are still retained; subsequent reservation is nil",
+      "also_observed_at_run_id": 46578277512
+    },
+    "ordinary_ui_ran": false
+  },
+  "follow_up": {
+    "source_commit": "5ebb2fc5c1f805e679e80609f252bab02e2d2510",
+    "apple_host_run_id": 46591498727,
+    "apple_sdk_run_id": 46591498813,
+    "ios17_run_id": 46591498730,
+    "android_sdk_run_id": 46591498664,
+    "local_android_sdk": {
+      "scope": "JVM/AAR packaging, source and bytecode boundary audits, external recovery, Java API 26 DEX assembly",
+      "result": "passed",
+      "canvas_aar_sha256": "f2658772bfd972d086820dd8087cf5444a7f64f69d37976e31a7492a632fb4fb",
+      "shared_aar_sha256": "c926cef88f929697eb9e82e3eb1c2be54645cbb243d1e421effde5e678fc0f44",
+      "art_ran": false
+    }
+  },
+  "pending": [
+    "Current-source full Apple host, ordinary UI and isolated SDK workflows",
+    "Equivalent 1,900-stroke / 190,000-point Apple original host workload",
+    "Full S2 admission and overlapping native resource budgets",
+    "Physical first-frame, CPU raster, peak memory and active stylus verification"
+  ],
+  "c1_complete": false
+}
