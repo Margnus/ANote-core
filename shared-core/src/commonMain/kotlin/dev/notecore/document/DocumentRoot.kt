@@ -36,6 +36,21 @@ class DocumentRoot private constructor(val title: String, val scene: SceneSnapsh
         scene.forEachObject { if (it.layerId == page.layerId) objects.add(it) }
         return objects
     }
+    /** Stroke-only tool projection from the canonical page order. */
+    internal fun pageStrokes(layer: LayerId): List<StrokeObject> {
+        var count = 0
+        scene.forEachSceneObject { if (it.layerId == layer && it is StrokeObject) count++ }
+        if (count == 0) return emptyList()
+        val strokes = ArrayList<StrokeObject>(count)
+        scene.forEachSceneObject { if (it.layerId == layer && it is StrokeObject) strokes.add(it) }
+        return strokes
+    }
+
+    internal fun hasNonStrokeObjects(layer: LayerId): Boolean {
+        var found = false
+        scene.forEachSceneObject { if (it.layerId == layer && it !is StrokeObject) found = true }
+        return found
+    }
     companion object {
         fun empty(id: SceneId, title: String, firstPage: PageDescriptor): DocumentRoot = DocumentRoot(title, SceneSnapshot.empty(id), listOf(firstPage))
         /** Restore/compose immutable canonical values; caller must create only one mutable authority. */

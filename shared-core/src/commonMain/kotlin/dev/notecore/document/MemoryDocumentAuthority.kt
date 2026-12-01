@@ -10,19 +10,27 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
     internal companion object {
         const val COMMAND_HEADER_BYTES = 4096L
         const val POINT_BYTES = 28L
-        private fun objectCharge(value: StrokeObject): Long = 256L + value.id.value.length * 2 + value.layerId.value.length * 2 + value.samples.size.toLong() * 28
+        private fun objectCharge(value: SceneObject): Long {
+            val payload = when (value) {
+                is StrokeObject -> value.samples.size.toLong() * POINT_BYTES
+                is ImageSceneObject -> value.payloadCharge
+                is TextSceneObject -> value.payload.logicalByteCharge
+                else -> throw IllegalArgumentException("Unsupported canonical object")
+            }
+            return 256L + value.id.value.length * 2L + value.layerId.value.length * 2L + payload
+        }
         /** Prepaid capacity for the owner's sole selected-page reference list; no duplicate sample charge.
          * Exact-size page lists fit this all-object upper bound. Logical containers, not measured heap.
          */
         fun projectionCapacityCharge(objects: Int): Long = if (objects <= 0) 0L else 128L + objects * 8L
         private fun liveCharge(root: DocumentRoot): Long {
             var charge = 512L + (root.id.value.length + root.title.length) * 2 + root.pages().sumOf { 192L + it.id.value.length * 2 + it.layerId.value.length * 2 }
-            root.scene.forEachObject { charge += objectCharge(it) }
+            root.scene.forEachSceneObject { charge += objectCharge(it) }
             return charge + projectionCapacityCharge(root.scene.objectCount)
         }
         private fun initialIdentityCharge(root: DocumentRoot): Long {
             var charge = root.pages().sumOf { 48L + it.id.value.length * 2 + 48L + it.layerId.value.length * 2 }
-            root.scene.forEachObject { charge += 80L + it.id.value.length * 2L }
+            root.scene.forEachSceneObject { charge += 80L + it.id.value.length * 2L }
             return charge
         }
         /** Same initial-state formulas as the authority, without constructing a mutable owner. */
@@ -47,13 +55,13 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
         require(initial.title.hasValidUnicode()) { "Invalid Unicode title" }
         require(initial.id.value.hasValidUnicode()) { "Invalid Unicode document identity" }
         require(initial.pages().all { it.id.value.hasValidUnicode() && it.layerId.value.hasValidUnicode() }) { "Invalid Unicode page identity" }
-        initial.scene.forEachObject { require(validObjectIdentity(it)) { "Invalid Unicode object identity" } }
+        initial.scene.forEachSceneObject { require(validObjectIdentity(it)) { "Invalid Unicode object identity" } }
         require(initialCapacityFailure(initial, budget) == null)
         // Do not build dense editing identity collections until owner and capacity admission pass.
         // Keep only the original tombstones/epochs, populated without temporary all-scene lists.
         val pages = initial.pages()
         val objects = mutableSetOf<ObjectId>(); val epochs = mutableMapOf<ObjectId, Long>()
-        initial.scene.forEachObject { objects.add(it.id); epochs[it.id] = it.objectRevision }
+        initial.scene.forEachSceneObject { objects.add(it.id); epochs[it.id] = it.objectRevision }
         state = State(initial, emptyMap(), pages.map { it.id }.toSet(), pages.map { it.layerId }.toSet(), objects, epochs)
     }
     /** Allocation probe over the original budgeted tombstones/journal; no secondary identity index.
@@ -137,7 +145,7 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
     }
     private fun reject(reason: DocumentRejection, scene: Rejection? = null) = DocumentCommit.Rejected(reason, scene)
 
-    private fun validObjectIdentity(obj: StrokeObject): Boolean =
+    private fun validObjectIdentity(obj: SceneObject): Boolean =
         obj.id.value.hasValidUnicode() && obj.layerId.value.hasValidUnicode()
 
     /** Match codec scalar validity without normalizing IDs or publishing an unencodable root.
@@ -231,7 +239,7 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
                     val expectedObject = if (undoing) change.after else change.before
                     val targetObject = if (undoing) change.before else change.after
                     val id = (change.before ?: change.after!!).id
-                    val current = root.scene.find(id)
+                    val current = root.scene.findObject(id) as? StrokeObject
                     if (!sameObjectContent(current, expectedObject)) return reject(DocumentRejection.HISTORY_CONFLICT)
                     val epoch = old.epochs[id] ?: return reject(DocumentRejection.HISTORY_CONFLICT)
                     if (epoch == Long.MAX_VALUE) return reject(DocumentRejection.REVISION_EXHAUSTED)
@@ -257,7 +265,9 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
                     else -> DocumentRejection.INVALID_IDENTITY
                 })
                 plannedOrder = plan
-                val before = root.pageObjects(page.id).map { it.id }
+                val before = buildList {
+                    root.scene.forEachSceneObject { if (it.layerId == page.layerId) add(it.id) }
+                }
                 val after = plan.objectIds().filter { root.scene.findObject(it)!!.layerId == page.layerId }
                 objectOrder = PageObjectOrder(page.id, before, after)
                 pages[pages.indexOf(page)] = page.copy(contentRevision = nextRevision)
@@ -281,7 +291,8 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             }
             is DocumentCommand.DeletePage -> {
                 val page = root.findPage(command.pageId) ?: return reject(DocumentRejection.MISSING_PAGE)
-                root.pageObjects(page.id).forEach { changes.add(ObjectChange(it, null)) }
+                if (root.hasNonStrokeObjects(page.layerId)) return reject(DocumentRejection.INVALID_PAGE)
+                root.pageStrokes(page.layerId).forEach { changes.add(ObjectChange(it, null)) }
                 if (pages.size == 1) {
                     if (changes.isEmpty() && page.paper == PaperKind.BLANK) return reject(DocumentRejection.NO_CHANGE)
                     pages[0] = page.copy(paper = PaperKind.BLANK, contentRevision = nextRevision)
@@ -298,7 +309,8 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             is DocumentCommand.CopyPage -> {
                 val source = root.findPage(command.source) ?: return reject(DocumentRejection.MISSING_PAGE)
                 if (source.contentRevision != command.expectedPageRevision) return reject(DocumentRejection.STALE_PAGE)
-                val objects = root.pageObjects(source.id); val mapping = command.bindings()
+                if (root.hasNonStrokeObjects(source.layerId)) return reject(DocumentRejection.INVALID_PAGE)
+                val objects = root.pageStrokes(source.layerId); val mapping = command.bindings()
                 if (mapping.keys != objects.map { it.id }.toSet() || mapping.values.toSet().size != mapping.size) return reject(DocumentRejection.COPY_MAPPING)
                 if (mapping.values.any { it in old.objects }) return reject(DocumentRejection.REUSED_IDENTITY)
                 if (objects.size > budget.maxObjects - root.scene.objectCount) return reject(DocumentRejection.OBJECT_CAPACITY)
@@ -341,8 +353,8 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
                         if (extra > budget.liveBytes - liveCharge(root)) return reject(DocumentRejection.LIVE_BYTE_CAPACITY)
                         newObjects.add(action.objectId)
                     }
-                    is CanvasCommand.DeleteStroke -> if (root.scene.find(action.objectId)?.let { it.layerId != page.layerId } == true) return reject(DocumentRejection.WRONG_LAYER)
-                    is CanvasCommand.TransformStroke -> if (root.scene.find(action.objectId)?.let { it.layerId != page.layerId } == true) return reject(DocumentRejection.WRONG_LAYER)
+                    is CanvasCommand.DeleteStroke -> if (root.scene.findObject(action.objectId)?.let { it.layerId != page.layerId } == true) return reject(DocumentRejection.WRONG_LAYER)
+                    is CanvasCommand.TransformStroke -> if (root.scene.findObject(action.objectId)?.let { it.layerId != page.layerId } == true) return reject(DocumentRejection.WRONG_LAYER)
                 }
                 val prepared = SceneReducer.prepare(root.scene, command.command)
                 if (prepared is PrepareResult.Rejected) return reject(DocumentRejection.SCENE_REJECTED, prepared.reason)
@@ -391,7 +403,7 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             // Only newly restored members need placement; transforms keep their existing draw order.
             val restored = changes.filter { it.before == null }.map { it.after!!.id }.toSet()
             if (restored.isNotEmpty()) {
-                val order = scene.objects().map { it.id }.filter { it !in restored }.toMutableList()
+                val order = scene.sceneObjects().map { it.id }.filter { it !in restored }.toMutableList()
                 for ((id, position) in positions.filterKeys { it in restored }.entries.sortedBy { it.value }) order.add(position, id)
                 scene = SceneSnapshot.reordered(scene, order)
             }

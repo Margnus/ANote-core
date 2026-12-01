@@ -1,0 +1,83 @@
+{
+  "status": "passed-scoped-mixed-authority-fixture",
+  "base_commit": "04dba76b951e85aa848337e797479f4cbceb472a",
+  "fixture": {
+    "ink_sha256": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+    "ink_binary_fixture_bytes": 28000016,
+    "encoded_image_source_sha256": {
+      "fixtures/image-orientation/jpeg-1.jpeg": "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120",
+      "fixtures/image-orientation/jpeg-2.jpeg": "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83",
+      "fixtures/image-orientation/jpeg-3.jpeg": "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e",
+      "fixtures/image-orientation/jpeg-4.jpeg": "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c",
+      "fixtures/image-orientation/jpeg-5.jpeg": "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693",
+      "fixtures/image-orientation/jpeg-6.jpeg": "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a",
+      "fixtures/image-orientation/jpeg-7.jpeg": "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb",
+      "fixtures/image-orientation/jpeg-8.jpeg": "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650",
+      "fixtures/image-orientation/png-1.png": "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71",
+      "fixtures/image-orientation/png-2.png": "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df",
+      "fixtures/image-orientation/png-3.png": "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98",
+      "fixtures/image-orientation/png-4.png": "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e",
+      "fixtures/image-orientation/png-5.png": "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47",
+      "fixtures/image-orientation/png-6.png": "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384",
+      "fixtures/image-orientation/png-7.png": "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044",
+      "fixtures/image-orientation/png-8.png": "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369"
+    }
+  },
+  "observations": {
+    "ink_objects": 10000,
+    "real_points": 1000000,
+    "text_objects": 50,
+    "image_objects": 50,
+    "unique_encoded_sources": 16,
+    "unique_encoded_bytes": 12312,
+    "unique_rgba_pixel_payload_bytes": 614400,
+    "live_logical_bytes": 30894478,
+    "identity_logical_bytes": 947476,
+    "transformed_ink_objects": 1040,
+    "history_logical_bytes": 6594598,
+    "journal_logical_bytes": 6893056,
+    "one_byte_below_live_refused": true,
+    "one_byte_below_history_kept_original": true,
+    "one_byte_below_journal_kept_original": true,
+    "transform_undo_redo_kept_mixed_objects": true,
+    "legacy_preview_refused": true
+  },
+  "scope": "Actual JVM document authority, verified JPEG/PNG resources and validated Unicode text, with 100 interleaved mixed scene objects. Native Apple host and Android unit suite are regressions of the existing preview; they did not run the full mixed fixture. Decoded RGBA figure is a one-copy byte model from actual decoded dimensions.",
+  "constraints": {
+    "candidate_fixture_live_cap_bytes": 33554432,
+    "legacy_preview_max_objects": 5000,
+    "legacy_preview_max_points": 200000,
+    "legacy_preview_max_live_bytes": 8388608,
+    "decision": "Use the existing scene and one authority with charged mixed references. Keep the bounded preview format. Test incremental binary checkpoint and resource transfer in isolation before considering storage adoption."
+  },
+  "jvm_tests": 831,
+  "android_unit": {
+    "tests": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "ios_simulator_host_tests": 90,
+  "run_source_sha256": {
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Scene.kt": "013b1f95d35c70189520c4f4b24bc1120f38f81d481910613ef2fd53607b8203",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/DocumentRoot.kt": "44122c88c252f54003e75eb26aad33e81c3c702816db683abd1aff21c461bac7",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/DocumentSceneObjects.kt": "0ea98c22a1d7e1cba706af1478b9bda852c71484e69ef3cda4c5594e237d7fe6",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/LassoRules.kt": "b42ea9e1d0b5c2af378991dfd3999d98a52d0ef3684862a629cb63de95bf9225",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/MemoryDocumentAuthority.kt": "c1f0d33a2a00b00c9a1f6c5b970abd7ccf8208fd2a917551921502bb13bc334b",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2MixedAuthorityProbe.kt": "3f112b41a03c19ddf2bf0b54fb4322607e096d81c996f34bbc11538f6a5a934d",
+    "tools/verify_offline_jvm.py": "fdaf624dd48cff7b69fa5bec06f108173a38c928a5dd8479bd32c3e94e64e5d5"
+  },
+  "archive_sha256": "f8c0289f955840ed06ebd5fed426c2dc7138205bbccc606da11ad5c8305cd06c",
+  "raw_evidence_sha256": {
+    "jvm/full-fixture.json": "7b5024097d4422f533b23eb97565d63700919373af1d49423bbb8d2945f9257f",
+    "jvm/junit.log": "721994a1e71ba1d1c9b28ec7300d3095ae48e84409d8bfed18bd968f454fea19",
+    "jvm/architecture.log": "27c4ac13170590a6646e07f3ccb53e2204e4e2c45e6c94d3dccc499807e93944",
+    "native/gradle.log": "e8731e33f3e4cbc48386b03de6a284a541f33fd507dd7edcb4e47678044c01f8",
+    "ios/test.log": "543ffe05580b2e92b4129aaf8ff09bb5a55b6cb7ccba8de21efadb1dc1b9fee4",
+    "ios/summary.json": "7e85274c553acd887d54e1df1d61cdb3ce0960b2a8fb30330a79a54c660d98d7",
+    "ios/tests.json": "883cc1e9f338526f7eb64c82714c2333f64d1b7738b29f83c686efedbf8bcfc4",
+    "ios/source.sha256": "bee0ef06bf7eacaa5da46fd332ef59f7e126c42c25248cb7e1950f8ac35ba0a6",
+    "ios/rechecked.log": "4da044a38a1f208da00a6461bac9b2e449003046b6aefe2752838a243ed8bcf0",
+    "ios/products.sha256": "f72bb9f3ee885c9a8a2cff0cd06b4a1dfc565ccdb5a06a267096350456fd750c"
+  }
+}

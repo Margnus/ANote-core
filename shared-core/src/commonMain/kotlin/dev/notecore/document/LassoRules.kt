@@ -55,7 +55,7 @@ internal object LassoRules {
 
         var tests = 0
         val hits = mutableListOf<ObjectId>()
-        for (stroke in root.pageObjects(pageId)) {
+        for (stroke in root.pageStrokes(page.layerId)) {
             val visualRadius = stroke.brush.width / 2.0 * PolylineGeometry.maxScale(stroke.transform)
             val widened = BoundsD(polygonBounds.left - visualRadius, polygonBounds.top - visualRadius,
                 polygonBounds.right + visualRadius, polygonBounds.bottom + visualRadius)
@@ -98,7 +98,7 @@ internal object LassoRules {
 
         val chosen = selection.toSet()
         val changes = mutableListOf<Pair<ObjectId, Affine2D>>()
-        for (stroke in root.pageObjects(pageId)) {
+        for (stroke in root.pageStrokes(page.layerId)) {
             if (stroke.id !in chosen) continue
             val next = stroke.transform.then(pageEdit)
             if (next.inverseOrNull() == null) return SelectionTransformResult(failure = LassoFailure.INVALID_TRANSFORM)
@@ -106,7 +106,7 @@ internal object LassoRules {
         }
         if (changes.size != chosen.size) {
             val found = changes.map { it.first }.toSet()
-            if (chosen.any { root.scene.find(it) == null }) return SelectionTransformResult(failure = LassoFailure.MISSING_OBJECT)
+            if (chosen.any { root.scene.findObject(it) == null }) return SelectionTransformResult(failure = LassoFailure.MISSING_OBJECT)
             if (found != chosen) return SelectionTransformResult(failure = LassoFailure.WRONG_PAGE)
         }
         return SelectionTransformResult(SelectionTransformPlan(root.id, root.revision, page.id, changes))

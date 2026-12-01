@@ -120,7 +120,7 @@ object SceneReducer {
                 val id = change.after?.id ?: change.before?.id ?: return PrepareResult.Rejected(Rejection.INVALID_GEOMETRY)
                 if (!seen.add(id) || (change.before != null && change.after != null && change.before.id != change.after.id))
                     return PrepareResult.Rejected(Rejection.INVALID_GEOMETRY)
-                if (scene.find(id) != change.before) return PrepareResult.Rejected(Rejection.STALE_OBJECT)
+                if (scene.findObject(id) != change.before) return PrepareResult.Rejected(Rejection.STALE_OBJECT)
                 if (change.before != null && change.after != null && change.after.objectRevision <= change.before.objectRevision)
                     return PrepareResult.Rejected(Rejection.STALE_OBJECT)
                 change.before?.bounds()?.let { dirty = dirty?.union(it) ?: it }
@@ -138,7 +138,7 @@ object SceneReducer {
             val id = change.after?.id ?: change.before?.id ?: return SceneApplication.Rejected(Rejection.INVALID_GEOMETRY)
             if (!seen.add(id) || (change.before != null && change.after != null && change.before.id != change.after.id))
                 return SceneApplication.Rejected(Rejection.INVALID_GEOMETRY)
-            if (scene.find(id) != change.before) return SceneApplication.Rejected(Rejection.STALE_OBJECT)
+            if (scene.findObject(id) != change.before) return SceneApplication.Rejected(Rejection.STALE_OBJECT)
             if (change.before != null && change.after != null && change.after.objectRevision <= change.before.objectRevision)
                 return SceneApplication.Rejected(Rejection.STALE_OBJECT)
         }
@@ -154,18 +154,18 @@ object SceneReducer {
         try {
             val change = when (command) {
                 is CanvasCommand.AddStroke -> {
-                    if (scene.find(command.objectId) != null) return PrepareResult.Rejected(Rejection.DUPLICATE_OBJECT)
+                    if (scene.findObject(command.objectId) != null) return PrepareResult.Rejected(Rejection.DUPLICATE_OBJECT)
                     ObjectChange(null, StrokeObject(command.objectId, 1, command.target.layerId, command.target.brush, command.samples))
                 }
                 is CanvasCommand.TransformStroke -> {
-                    val old = scene.find(command.objectId) ?: return PrepareResult.Rejected(Rejection.MISSING_OBJECT)
+                    val old = scene.findObject(command.objectId) as? StrokeObject ?: return PrepareResult.Rejected(Rejection.MISSING_OBJECT)
                     if (old.objectRevision != command.expectedObjectRevision) return PrepareResult.Rejected(Rejection.STALE_OBJECT)
                     if (old.objectRevision == Long.MAX_VALUE) return PrepareResult.Rejected(Rejection.REVISION_EXHAUSTED)
                     if (command.transform.inverseOrNull() == null) return PrepareResult.Rejected(Rejection.INVALID_GEOMETRY)
                     ObjectChange(old, old.copy(objectRevision = old.objectRevision + 1, transform = command.transform))
                 }
                 is CanvasCommand.DeleteStroke -> {
-                    val old = scene.find(command.objectId) ?: return PrepareResult.Rejected(Rejection.MISSING_OBJECT)
+                    val old = scene.findObject(command.objectId) as? StrokeObject ?: return PrepareResult.Rejected(Rejection.MISSING_OBJECT)
                     if (old.objectRevision != command.expectedObjectRevision) return PrepareResult.Rejected(Rejection.STALE_OBJECT)
                     ObjectChange(old, null)
                 }
