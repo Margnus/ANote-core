@@ -1,0 +1,195 @@
+{
+  "status": "passed",
+  "scope": "Fresh isolated API35 x86_64 AVD; original App with synthetic API input and 1024x768 staged raster",
+  "runtime": {
+    "api": "35",
+    "abi": "x86_64",
+    "fingerprint": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+    "emulator": "1"
+  },
+  "fixture_sha256": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+  "run_order": [
+    "candidate-1",
+    "baseline-1",
+    "candidate-2",
+    "baseline-2"
+  ],
+  "dense_runs": {
+    "candidate-1": {
+      "commit": "9b96a449e5794b73e5b12f30d54efeecbbea5b6d",
+      "apk_sha256": {
+        "app": "d290ffbc37a5900f43c6ee2ad0e4bc400ea5fe31fcdeaf487b252b7190d3c30e",
+        "test": "2fa944f5a82c0d8b65dc34727e2de8cf7c91e55b055c6f58efcf309485c4ca3d"
+      },
+      "first_frame_observed_ns": 6560286100,
+      "compositor_pixel": "ff395284",
+      "path_fallback_pixel": "ff365083",
+      "publications_slices_and_work": [
+        [
+          2845,
+          59934374
+        ],
+        [
+          2845,
+          59939390
+        ]
+      ],
+      "saved_strokes": 1901,
+      "saved_points": 190002,
+      "release_receipts": 2,
+      "charge_after_drain": 0,
+      "valid_fence_observed": true,
+      "original_notes_unchanged": true
+    },
+    "baseline-1": {
+      "commit": "f3c2c5e57f3cbaef44c5f67defb561762426f84e",
+      "apk_sha256": {
+        "app": "ab570e92f9ea6f273b54beec623bb8d2b7c26156db64da063dc0654045f2c57f",
+        "test": "2fa944f5a82c0d8b65dc34727e2de8cf7c91e55b055c6f58efcf309485c4ca3d"
+      },
+      "first_frame_observed_ns": 10402783300,
+      "compositor_pixel": "ff395284",
+      "path_fallback_pixel": "ff365083",
+      "publications_slices_and_work": [
+        [
+          2845,
+          59934374
+        ],
+        [
+          2845,
+          59939390
+        ]
+      ],
+      "saved_strokes": 1901,
+      "saved_points": 190002,
+      "release_receipts": 2,
+      "charge_after_drain": 0,
+      "valid_fence_observed": true,
+      "original_notes_unchanged": true
+    },
+    "candidate-2": {
+      "commit": "9b96a449e5794b73e5b12f30d54efeecbbea5b6d",
+      "apk_sha256": {
+        "app": "d290ffbc37a5900f43c6ee2ad0e4bc400ea5fe31fcdeaf487b252b7190d3c30e",
+        "test": "2fa944f5a82c0d8b65dc34727e2de8cf7c91e55b055c6f58efcf309485c4ca3d"
+      },
+      "first_frame_observed_ns": 6363306300,
+      "compositor_pixel": "ff395284",
+      "path_fallback_pixel": "ff365083",
+      "publications_slices_and_work": [
+        [
+          2845,
+          59934374
+        ],
+        [
+          2845,
+          59939390
+        ]
+      ],
+      "saved_strokes": 1901,
+      "saved_points": 190002,
+      "release_receipts": 2,
+      "charge_after_drain": 0,
+      "valid_fence_observed": true,
+      "original_notes_unchanged": true
+    },
+    "baseline-2": {
+      "commit": "f3c2c5e57f3cbaef44c5f67defb561762426f84e",
+      "apk_sha256": {
+        "app": "ab570e92f9ea6f273b54beec623bb8d2b7c26156db64da063dc0654045f2c57f",
+        "test": "2fa944f5a82c0d8b65dc34727e2de8cf7c91e55b055c6f58efcf309485c4ca3d"
+      },
+      "first_frame_observed_ns": 10277074800,
+      "compositor_pixel": "ff395284",
+      "path_fallback_pixel": "ff365083",
+      "publications_slices_and_work": [
+        [
+          2845,
+          59934374
+        ],
+        [
+          2845,
+          59939390
+        ]
+      ],
+      "saved_strokes": 1901,
+      "saved_points": 190002,
+      "release_receipts": 2,
+      "charge_after_drain": 0,
+      "valid_fence_observed": true,
+      "original_notes_unchanged": true
+    }
+  },
+  "candidate_surface_frames": {
+    "active_argb": "ff3f9f5f",
+    "committed_argb": "ff3f9f5f",
+    "unified_translucent_input_retained": true,
+    "initial_native_stride_bytes": 4096,
+    "initial_charged_bytes": 18874368,
+    "fixture_width_px": 1024,
+    "fixture_height_px": 768,
+    "oversized_width_px": 0,
+    "oversized_height_px": 0,
+    "oversized_path_fallback_verified": false,
+    "app_hierarchy_pixels": true,
+    "active_static_alpha": true,
+    "page_zoom": true,
+    "resize": true,
+    "pending_complete_fallback": true,
+    "pending_fallback_first_argb": -8437825,
+    "pending_fallback_observations": 1,
+    "startup_no_transient_blank_verified": false,
+    "actual_release_callback": true,
+    "valid_release_fence_observed": true,
+    "late_view_ack": true,
+    "shared_storage_after_close": true,
+    "saved_new_owner_reopen": true,
+    "weak_saved_identity_rewrites_after_clear": true,
+    "export_picker_single_capture_budget_identity_and_io": true,
+    "export_activity_state_and_stale_cancel": true,
+    "typed_reader_rejects_original_open_import_without_overwrite": true,
+    "lost_view_retires_on_owner_progress_without_bypassing_receipts": true,
+    "queued_draw_removal_lost_endpoint_without_draw": true,
+    "lost_view_late_worker_ack_without_publication": true,
+    "unknown_retained_bytes": 18874368,
+    "unknown_readonly_reconciled": true,
+    "ambiguous_handoff_recovered": true,
+    "deferred_completion_keeps_charge": true,
+    "storage_during_deferred_release": true,
+    "pending_and_canonical_saved_during_deferred_release": false,
+    "new_frame_after_handoff_recovery": true,
+    "handoff_unknown_retained_bytes": 18874368,
+    "stopped_backend_keeps_accepted_write": true,
+    "stopped_backend_rejects_only_pending": true,
+    "terminal_save_notification_drops_receiver_retains_content": true,
+    "retiring_owner_waits_native_receipts": true,
+    "retiring_owner_acks_late_work_and_save": true,
+    "retiring_owner_unknown_readonly_reconciled": true,
+    "long_unsignaled_gpu_fence_tested": false
+  },
+  "timing_scope": "Host view installation to observed native publication; two runs per version with no physical or isolated CPU claim",
+  "full_s2_accepted": false,
+  "art_cpu_isolated": false,
+  "physical_performance_verified": false,
+  "archive_sha256": "5e2ca0d570fd3cb09f429d6400b5c42d62ffbeeabe32a8ad5320f2c2036a7062",
+  "archive_entries_sha256": {
+    "candidate-1/result.json": "e9ae2c8689045620af5502c567dfe657e2667ce884f5974f5c50963cce277182",
+    "candidate-1/dense_admission.stdout": "362f65775d8dba278b9d1339934e226e3265d36d0f9108f44e8636899de9926a",
+    "candidate-1/dense-measurements.stdout": "563297919032101e68036f95701a49a6ef3bad6e392ecbb3fac96ef64861b6c7",
+    "candidate-1/dense_admission-logcat.stdout": "f7820ca05d84cbef45add0bced2233c06015e6fbecc3d2c16b12d65d69c704de",
+    "candidate-1/surface_frames.stdout": "91c954550e8f7c01b4948ddea0578a4c1a65d0cdd63dffde5268a6827182a188",
+    "candidate-1/surface_frames-logcat.stdout": "7fbe1335ba402a3f7156c7762a56ed42c4aebc7f75c1861cd15a4e8aafc378d6",
+    "baseline-1/result.json": "13a30aaa89a5faa8fa21ea40163aa1137d5aecc6d93c9a5141c6584be792832d",
+    "baseline-1/instrument.stdout": "362f65775d8dba278b9d1339934e226e3265d36d0f9108f44e8636899de9926a",
+    "baseline-1/measurements.stdout": "a986e268a7b178806391a05c3975c5e18ac61e16bd2e08de01a4b6d7c846efc9",
+    "baseline-1/logs.stdout": "b46b01bce181abc8aab2b69116aaece2d79bd6510b3e4ba08dcec5b7818b5924",
+    "candidate-2/result.json": "9d4e8cb8a29ea32868eb56b285aa62341162bc50b1e7fe67254a87bfd67add17",
+    "candidate-2/instrument.stdout": "362f65775d8dba278b9d1339934e226e3265d36d0f9108f44e8636899de9926a",
+    "candidate-2/measurements.stdout": "2ccc4219fdec7754e1fc482366d8099f2cb4500ebdf467a65d194e82098fab7b",
+    "candidate-2/logs.stdout": "556c183086735e4a44dbb397bea2857697e3de335840ccb69150b89ed1739307",
+    "baseline-2/result.json": "6d59a572f2ab61218020d45f15a8c156eaaef7252ea4be0cb0cfa9b29e03aa26",
+    "baseline-2/instrument.stdout": "362f65775d8dba278b9d1339934e226e3265d36d0f9108f44e8636899de9926a",
+    "baseline-2/measurements.stdout": "6cf8e81d749282c120cf246a81764aabc4e4499f70786f7917af6ef0937dda63",
+    "baseline-2/logs.stdout": "1a25edad2bcf4de6f9169b37db08bc06fd3121d7fd024e84c155a4a7b6827447"
+  }
+}
