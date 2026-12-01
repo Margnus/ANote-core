@@ -91,6 +91,26 @@
       "art_fingerprint": "Android/sdk_phone_x86_64/generic_x86_64:8.0.0/OSR1.180418.004/4931640:userdebug/test-keys"
     }
   },
+  "ios17_follow_up": {
+    "result": "passed",
+    "source_commit": "5ebb2fc5c1f805e679e80609f252bab02e2d2510",
+    "runtime": "iOS 17.5 (21F79) arm64 simulator",
+    "run_id": 46591498730,
+    "artifact_id": 15460238941,
+    "artifact_zip_sha256": "87da115e24a69d656296cb11f4b11b3d37e1a572eb68c2c738661afde57d4f2a",
+    "app_source_inputs_verified": 233,
+    "sdk_source_inputs_verified": 98,
+    "app_evidence_entries_verified": 18,
+    "sdk_evidence_entries_verified": 34,
+    "app_host_passed": 89,
+    "ordinary_ui_passed": 1,
+    "native_passed": {
+      "canvas-core": 249,
+      "shared-core": 535
+    },
+    "independent_swift_consumer_passed": true,
+    "framework_sha256": "97060d13fe59dc1d35113ee4c3a9c43414eefee0c9bacf1585f1e9f65ab890ff"
+  },
   "next_comparable_fixture": {
     "manifest": "fixtures/scale/manifest.json",
     "profile": "S2-ink-dense-page",
@@ -98,9 +118,8 @@
     "prefix_points": 190000,
     "prefix_sample_payload_sha256": "fb28b957ec5bf9bf02748752b4d756c2d6c885a8796c45d6023cd078013ee6e1"
   },
+  "local_prefix_follow_up": "c1-apple-dense-prefix-20261201/verification.json",
   "pending": [
-    "Current-source full Apple host and ordinary UI on iOS 17.5",
-    "Equivalent 1,900-stroke / 190,000-point Apple original host workload",
     "Full S2 admission and overlapping native resource budgets",
     "Physical first-frame, CPU raster, peak memory and active stylus verification"
   ],

@@ -103,6 +103,12 @@ final class AppleBrushRenderExperiment {
         let results = acknowledged.map { item -> String in
             precondition(!outstanding.contains { $0.ticket === item.ticket })
             let ack = owner.acknowledge(job: item.job)
+            #if DEBUG
+            if item.job.completedPageSlices > 0 {
+                NSLog("NOTECORE_RENDER staged-frame-result ack=%@ slices=%d work=%lld reason=%@",
+                    ack, item.job.completedPageSlices, item.job.pageWork, item.job.pageFailure ?? "none")
+            }
+            #endif
             if ack != "QUARANTINED" { dispatched.removeValue(forKey: ObjectIdentifier(item)) }
             receive(item, ack)
             return ack

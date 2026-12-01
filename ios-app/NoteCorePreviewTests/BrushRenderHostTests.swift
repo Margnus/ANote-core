@@ -230,8 +230,8 @@ final class BrushRenderHostTests: XCTestCase {
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         return (0..<4).map { Int(bytes[(y * image.width + x) * 4 + $0]) }
     }
-    @MainActor private func eventually(_ condition: () -> Bool) async throws {
-        let until = Date().addingTimeInterval(10)
+    @MainActor private func eventually(timeout: TimeInterval = 10, _ condition: () -> Bool) async throws {
+        let until = Date().addingTimeInterval(timeout)
         var success = condition()
         while !success && Date() < until {
             try await Task.sleep(nanoseconds: 10_000_000); success = condition()
@@ -287,6 +287,119 @@ final class BrushRenderHostTests: XCTestCase {
         try await eventually { model.current?.totalStrokeCount == 257 }
         XCTAssertTrue(try XCTUnwrap(model.current).captureRecovery().sameContent(other: expected))
         model.close()
+    }
+
+    private func densePrefix() -> (DocumentRoot, String) {
+        // The integer zigzag from generate_scale_fixtures.py is binary exact. Pin the
+        // little-endian payload digest used by the Android host trace to detect drift.
+        let count = 1900
+        var payload = Data(capacity: count * 100 * 28)
+        func append<T: FixedWidthInteger>(_ value: T) {
+            var bits = value.littleEndian
+            withUnsafeBytes(of: &bits) { payload.append(contentsOf: $0) }
+        }
+        let layer = LayerId(value: "ink")
+        let brush = BrushSpec(kind: .monoline, algorithmVersion: 1, width: 4, argb: Int32(bitPattern: 0xff395284))
+        let identity = Affine2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
+        let strokes = (0..<count).map { id in
+            let xs = KotlinDoubleArray(size: 100), ys = KotlinDoubleArray(size: 100)
+            let pressures = KotlinFloatArray(size: 100), times = KotlinLongArray(size: 100)
+            for sample in 0..<100 {
+                let zigzag = sample % 64 < 32 ? sample % 32 : 63 - sample % 64
+                let x = Double((id % 10) * 2) + Double(sample) / 4
+                let y = Double((id / 10) * 2) + Double(zigzag) / 4
+                let pressure = Float(8 + sample % 16) / 32
+                let time = Int64(sample) * 4167
+                let index = Int32(sample)
+                xs.set(index: index, value: x); ys.set(index: index, value: y)
+                pressures.set(index: index, value: pressure); times.set(index: index, value: time)
+                append(x.bitPattern); append(y.bitPattern); append(pressure.bitPattern); append(time)
+            }
+            let samples = StrokeSamples.companion.doCopyOf(xs: xs, ys: ys, pressures: pressures, timesMicros: times)
+            return StrokeObject(id: ObjectId(value: "s2-\(id)"), objectRevision: 1, layerId: layer,
+                brush: brush, samples: samples, transform: identity)
+        }
+        let scene = SceneSnapshot.companion.restored(id: SceneId(value: "dense-apple-prefix"), revision: 1, objects: strokes)
+        let page = PageDescriptor(id: PageId(value: "page"), layerId: layer, width: 595, height: 2400,
+            paper: .blank, contentRevision: 1)
+        let digest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+        return (DocumentRoot.companion.compose(title: "Dense admission probe", scene: scene, pages: [page]), digest)
+    }
+
+    @MainActor func testOriginalWindowRendersAndReopensTheSameDensePrefixAsAndroid() async throws {
+        let (root, digest) = densePrefix()
+        XCTAssertEqual(digest, "fb28b957ec5bf9bf02748752b4d756c2d6c885a8796c45d6023cd078013ee6e1")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-s2-prefix-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let computeStarted = DispatchSemaphore(value: 0), resumeCompute = DispatchSemaphore(value: 0)
+        let writeStarted = DispatchSemaphore(value: 0), resumeWrite = DispatchSemaphore(value: 0)
+        let model = PreviewModel(directory: directory, beforeInkCompute: {
+            computeStarted.signal()
+            guard resumeCompute.wait(timeout: .now() + 20) == .success else { throw AppleBrushImageFailureExperiment.copy }
+        }, observeWriteBoundary: { boundary in
+            if boundary == .beforeAtomicWrite {
+                writeStarted.signal()
+                _ = resumeWrite.wait(timeout: .now() + 20)
+            }
+        })
+        try model.adopt(root, persisted: false)
+        let note = try XCTUnwrap(model.current)
+        XCTAssertEqual(note.totalStrokeCount, 1900)
+        let reference = note.captureRecovery()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previousWindow = scene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: scene)
+        let controller = UIViewController()
+        window.rootViewController = controller
+        let view = InkUIView(note: note); view.renderModel = model
+        view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        controller.view.addSubview(view)
+        window.makeKeyAndVisible()
+        view.contentScaleFactor = 1
+        view.layoutIfNeeded(); view.setNeedsDisplay()
+        defer {
+            resumeCompute.signal(); resumeWrite.signal()
+            NativeInkCanvas.dismantleUIView(view, coordinator: ())
+            window.isHidden = true; previousWindow?.makeKey()
+            model.close()
+        }
+
+        try await eventually { computeStarted.wait(timeout: .now()) == .success }
+        let x = Int(view.viewport.offsetX + 12.5 * view.viewport.scale)
+        let y = Int(view.viewport.offsetY + 103.25 * view.viewport.scale)
+        let oracle = viewImage(view)
+        let ink = try pixel(oracle, x, y)
+        let blank = try pixel(oracle, x + 80, y)
+        XCTAssertNotEqual(ink, blank)
+        XCTAssertTrue(model.save())
+        resumeCompute.signal()
+        try await eventually { writeStarted.wait(timeout: .now()) == .success }
+        XCTAssertEqual(model.inkFramePublications, 0)
+        let held = model.inkChargedBytes
+        XCTAssertGreaterThan(held, 0)
+        let resumed = DispatchTime.now().uptimeNanoseconds
+        resumeWrite.signal()
+        // Debug simulators can run this workload much slower than the target devices.
+        try await eventually(timeout: 75) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 &&
+            model.ownerRetirementStatus.pendingWrites == 0 }
+        guard model.inkFramePublications == 1, model.inkFrameDraws > 0 else { return }
+        let elapsed = DispatchTime.now().uptimeNanoseconds - resumed
+        let published = model.inkChargedBytes
+        let frame = viewImage(view)
+        for (px, expected) in [(x, ink), (x + 80, blank)] {
+            let actual = try pixel(frame, px, y)
+            for channel in 0..<4 { XCTAssertLessThanOrEqual(abs(expected[channel] - actual[channel]), 8) }
+        }
+        NativeInkCanvas.dismantleUIView(view, coordinator: ())
+        try await eventually { model.inkChargedBytes == 0 }
+        model.close()
+        model.open(note.documentId)
+        try await eventually { model.current?.totalStrokeCount == 1900 }
+        XCTAssertTrue(try XCTUnwrap(model.current).captureRecovery().sameContent(other: reference))
+        print("NOTECORE_S2_PREFIX digest=\(digest) strokes=1900 points=190000 viewport=1024x768 " +
+            "sample=\(x),\(y) fallback=\(ink) final=\(try pixel(frame,x,y)) blank=\(blank) " +
+            "afterWriteReleaseNs=\(elapsed) held=\(held) published=\(published) released=\(model.inkChargedBytes)")
     }
 
     @MainActor func testPreviewUIViewConsumesSharedFrameThenDetachKeepsStorageUsable() async throws {

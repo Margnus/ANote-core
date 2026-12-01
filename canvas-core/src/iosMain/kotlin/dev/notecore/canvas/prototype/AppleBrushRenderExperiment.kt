@@ -7,6 +7,9 @@ class AppleBrushJobExperiment internal constructor(internal val job: BrushRender
     val nativeAllowance: Long get() = job.nativeCopyAllowanceBytes
     val width: Int get() = job.grid.width
     val height: Int get() = job.grid.height
+    val completedPageSlices: Int get() = job.completedPageSlices
+    val pageWork: Long get() = job.pageWork
+    val pageFailure: String? get() = job.pageFailure
     fun executeSlice(cancelled: () -> Boolean): AppleBrushResultExperiment? =
         try {
             val step = job.executeSlice(cancelled)
@@ -75,7 +78,8 @@ class AppleBrushOwnerExperiment(
             kotlin.math.abs(originX + ((width - 1) / 128) * 128 * pixelSize) > 1e9 ||
             kotlin.math.abs(originY + ((height - 1) / 128) * 128 * pixelSize) > 1e9) return null
         return (owner.admitPage(scene, frame, layer,
-            BrushFrameGridPoc(PointD(originX, originY), width, height, pixelSize, 4),
+            // The staged preview uses Android's same 2x2 profile and unchanged work cap.
+            BrushFrameGridPoc(PointD(originX, originY), width, height, pixelSize, if (staged) 2 else 4),
             workingBytes, nativeAllowance, maxEdgeTests, staged) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
     }
     fun receive(job: AppleBrushJobExperiment, result: AppleBrushResultExperiment): Boolean = owner.receive(job.job, result.result)
