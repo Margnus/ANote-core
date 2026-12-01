@@ -80,6 +80,7 @@ kotlin {
                 "**/SubmissionQueue.kt",
                 "**/Presentation.kt",
                 "**/ChunkedBrushPoc.kt",
+                "**/StagedBrushPagePoc.kt",
                 "**/WeightedLruCache.kt",
             )
             jvmAndAndroidMain.kotlin.exclude("**/BoundedOwnerExecutor.kt", "**/BrushRenderExecutorPoc.kt")

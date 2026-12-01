@@ -844,9 +844,12 @@ private final class MixedNativeTile: NSObject {
     }
 
     func pixels() throws -> Data {
-        let data = try XCTUnwrap(image?.dataProvider?.data) as Data
-        XCTAssertEqual(Int64(data.count), Self.bytes)
-        return data
+        try autoreleasepool {
+            let data = try XCTUnwrap(image?.dataProvider?.data) as Data
+            XCTAssertEqual(Int64(data.count), Self.bytes)
+            // The comparison bytes must not keep a Core Graphics provider alive.
+            return data.withUnsafeBytes { Data($0) }
+        }
     }
 }
 
@@ -955,26 +958,27 @@ extension BrushRenderHostTests {
             XCTAssertEqual(pool.completeRelease(ticket: ticket, outcome: .released), .updated)
             released += 1
         }
-        func releaseReady() {
+        func releaseReady() async throws {
             while let item = pool.nextRelease(destination: .owner) as? ResourceReleaseDispatchReady<MixedNativeTile> {
-                item.ticket.value.image = nil
+                autoreleasepool { item.ticket.value.image = nil }
+                try await eventually { item.ticket.value.receipt.confirmed }
                 settle(item.ticket)
             }
         }
-        func step(_ sequence: Int64, _ image: MixedTilePlan, _ text: MixedTilePlan, hits expected: [String]) throws {
+        func step(_ sequence: Int64, _ image: MixedTilePlan, _ text: MixedTilePlan, hits expected: [String]) async throws {
             let request = frame(sequence)
             XCTAssertTrue(gate.expect(token: request))
             var hits = [String]()
             for plan in [image, text] {
                 let reader = (pool.borrow(key: plan.slot) as? ResourceBorrowBorrowed<MixedNativeTile>)?.lease
-                let cold = try MixedNativeTile(plan: plan).pixels()
+                let cold = try autoreleasepool { try MixedNativeTile(plan: plan).pixels() }
                 if let reader, reader.value.dependency == plan.dependency {
                     hits.append(plan.slot as String)
                     XCTAssertEqual(try reader.value.pixels(), cold)
                 } else {
                     if let reader { XCTAssertNotEqual(try reader.value.pixels(), cold, "request \(sequence) \(plan.slot)") }
                     let charge = try reserve()
-                    let fresh = try MixedNativeTile(plan: plan)
+                    let fresh = try autoreleasepool { try MixedNativeTile(plan: plan) }
                     XCTAssertEqual(try fresh.pixels(), cold)
                     XCTAssertTrue(gate.canPublish(token: request))
                     XCTAssertTrue(pool.publish(reservation: charge, key: plan.slot, value: fresh) is ResourcePublicationResident)
@@ -985,14 +989,14 @@ extension BrushRenderHostTests {
                     }
                 }
                 if let reader { XCTAssertEqual(pool.returnLease(lease: reader), .returned) }
-                releaseReady()
+                try await releaseReady()
             }
             XCTAssertEqual(hits, expected)
             hitsByRequest.append(hits)
         }
-        try step(1, missing, firstText, hits: [])
-        try step(2, missing, firstText, hits: ["image", "text"])
-        try step(3, high, firstText, hits: ["text"])
+        try await step(1, missing, firstText, hits: [])
+        try await step(2, missing, firstText, hits: ["image", "text"])
+        try await step(3, high, firstText, hits: ["text"])
 
         let worker = try AppleBoundedOwnerExecutor(maxEntries: 1, maxBytes: size, automaticPump: false)
         defer { try? worker.stopAccepting() }
@@ -1014,15 +1018,15 @@ extension BrushRenderHostTests {
         try await eventually { (try? worker.status().workerStopped) == true }
         XCTAssertEqual(try worker.status().entries.map { $0.stage }, [.ready])
         XCTAssertEqual(try worker.status().chargedBytes, size)
-        try step(4, low, firstText, hits: ["text"])
+        try await step(4, low, firstText, hits: ["text"])
         XCTAssertEqual(try worker.drainResults().acknowledged, 1)
         XCTAssertTrue(resultRetired)
         XCTAssertTrue(try worker.status().isDrained)
         XCTAssertEqual(pool.retiredBytes, size)
-        releaseReady()
+        try await releaseReady()
 
-        try step(5, low, secondText, hits: ["image"])
-        try step(6, low, secondText, hits: ["image", "text"])
+        try await step(5, low, secondText, hits: ["image"])
+        try await step(6, low, secondText, hits: ["image", "text"])
 
         let lease = try XCTUnwrap((pool.borrow(key: slotImage) as? ResourceBorrowBorrowed<MixedNativeTile>)?.lease)
         nonisolated(unsafe) var heldProvider = lease.value.image?.dataProvider
@@ -1033,7 +1037,7 @@ extension BrushRenderHostTests {
         pending.value.image = nil
         gate.close()
         pool.close()
-        releaseReady()
+        try await releaseReady()
         XCTAssertFalse(pending.value.receipt.confirmed)
         XCTAssertFalse(pool.isDrained)
         XCTAssertEqual(pool.chargedBytes, size)

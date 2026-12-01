@@ -80,7 +80,7 @@ def main():
         'PreviewAppRecoveryPreflight', 'PreviewEditorAdmission', 'AndroidPreviewTextCodec',
         'AndroidInkFrameExperiment', 'AndroidBrushImagePoc', 'DocumentCloseCoordinator',
         'OwnedWork', 'ResourceLeasePool', 'BrushRenderOwnerPoc', 'BrushTileCachePoc',
-        'BrushTilePixelsPoc', 'SubmissionQueue', 'Presentation', 'ChunkedBrushPoc',
+        'BrushTilePixelsPoc', 'SubmissionQueue', 'Presentation', 'ChunkedBrushPoc', 'StagedBrushPagePoc',
         'WeightedLruCache', 'BoundedOwnerExecutor', 'BrushRenderExecutorPoc', 'PrototypeDemo',
         'dev/notecore/library/',
     )
