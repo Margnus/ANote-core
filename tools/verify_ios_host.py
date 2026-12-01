@@ -21,6 +21,7 @@ EXPECTED = {
     'testRefusedRecoveryOpenPreservesUnsavedOriginalPending()',
     'testReopenRetainedSnapshotUsesPrecedingWriteAcknowledgement()',
     'testInvalidLocalFileIdentityRefusesBeforeIOAndPreservesCurrentInput()',
+    'testOriginalDensePageYieldsForSaveAndPublishesOnlyCompleteProvider()',
     'testOriginalProviderInputHistoryAndSaveFlightRetainIndependentResponsibilities()',
     'testAtomicWriteProcessBoundary()',
     'testCapturedStrokeTraversalRemainsImmutableAfterPageUndoAndRetirement()',
