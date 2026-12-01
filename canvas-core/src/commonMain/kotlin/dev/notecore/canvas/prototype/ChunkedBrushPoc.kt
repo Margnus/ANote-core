@@ -240,15 +240,20 @@ internal class ChunkedBrushPoc private constructor(
                         val px = grid.origin.x + (x + (sx + 0.5) / ss) * grid.pixelSize
                         val py = grid.origin.y + (y + (sy + 0.5) / ss) * grid.pixelSize
                         var winding = 0
+                        var ay = rasterPath.y(first)
                         for (i in first until last) {
                             if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
                             if (work++ % 256 == 0L && cancelled()) return BrushTileBuild.Cancelled
                             val j = if (i + 1 == last) first else i + 1
-                            val ax = rasterPath.x(i); val ay = rasterPath.y(i)
-                            val bx = rasterPath.x(j); val by = rasterPath.y(j)
-                            val cross = (bx - ax) * (py - ay) - (px - ax) * (by - ay)
-                            if (ay <= py && by > py && cross > 0) winding++
-                            if (ay > py && by <= py && cross < 0) winding--
+                            val by = rasterPath.y(j)
+                            val fromBelow = ay <= py
+                            if (fromBelow != (by <= py)) {
+                                val ax = rasterPath.x(i)
+                                val cross = (rasterPath.x(j) - ax) * (py - ay) - (px - ax) * (by - ay)
+                                if (fromBelow && cross > 0) winding++
+                                if (!fromBelow && cross < 0) winding--
+                            }
+                            ay = by
                         }
                         if (winding != 0) {
                             val before = mask[pixel]

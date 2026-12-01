@@ -173,3 +173,14 @@ tasks.register<JavaExec>("runCanonicalIndexBenchmark") {
     args(rootProject.projectDir.absolutePath, rootProject.file("output/canonical-index-benchmark/result.json").absolutePath)
     doFirst { rootProject.file("output/canonical-index-benchmark").mkdirs() }
 }
+
+tasks.register<JavaExec>("profileStagedDensePrefix") {
+    group = "verification"
+    description = "Profile the original staged raster on a fixed dense preview prefix on JVM."
+    dependsOn("jvmTestClasses", generateScaleFixtures)
+    val tests = kotlin.targets.getByName<KotlinJvmTarget>("jvm").compilations.getByName("test")
+    classpath(tests.output.allOutputs, configurations.named("jvmTestRuntimeClasspath"))
+    mainClass.set("dev.notecore.canvas.prototype.StagedDensePrefixProfile")
+    args(rootProject.file(".generated-fixtures/scale/S2-ink-dense-page.bin").absolutePath,
+        rootProject.file("build/staged-dense-prefix.jfr").absolutePath)
+}

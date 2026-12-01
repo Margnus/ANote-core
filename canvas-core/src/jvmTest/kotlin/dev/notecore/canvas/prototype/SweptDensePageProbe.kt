@@ -58,14 +58,17 @@ object SweptDensePageProbe {
         verifyCompositionDependencies()
     }
 
-    private fun read(file: File): List<StrokeObject> = DataInputStream(file.inputStream().buffered()).use { input ->
+    internal fun read(
+        file: File, count: Int = 10_000, monolineOnly: Boolean = false,
+    ): List<StrokeObject> = DataInputStream(file.inputStream().buffered()).use { input ->
+        require(count in 1..10_000)
         val header = ByteArray(16).also(input::readFully)
         check(header.copyOfRange(0, 8).decodeToString() == "NCSCALE1")
         val counts = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
         check(counts.getInt(8) == 10_000 && counts.getInt(12) == 100)
         val record = ByteArray(28)
         val data = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
-        val strokes = List(10_000) { id ->
+        val strokes = List(count) { id ->
             val xs = DoubleArray(100)
             val ys = DoubleArray(100)
             val pressure = FloatArray(100)
@@ -77,11 +80,11 @@ object SweptDensePageProbe {
                 pressure[i] = data.getFloat(16)
                 time[i] = data.getLong(20)
             }
-            val kind = BrushKind.entries[id % BrushKind.entries.size]
+            val kind = if (monolineOnly) BrushKind.MONOLINE else BrushKind.entries[id % BrushKind.entries.size]
             StrokeObject(ObjectId("s2-$id"), 1, layer, BrushSpec(kind, 1, 4.0, 0xff395284.toInt()),
                 StrokeSamples.copyOf(xs, ys, pressure, time), Affine2D())
         }
-        check(input.read() == -1)
+        if (count == 10_000) check(input.read() == -1)
         strokes
     }
 

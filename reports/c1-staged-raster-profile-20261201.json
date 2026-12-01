@@ -1,0 +1,64 @@
+{
+  "status": "passed",
+  "baseline_commit": "f3c2c5e57f3cbaef44c5f67defb561762426f84e",
+  "scope": "Windows JDK 17 staged CPU raster only, 1900 MONOLINE strokes, 190000 points, 1024x768",
+  "baseline": {
+    "fixture_sha256": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+    "atlas_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3",
+    "slices": 2845,
+    "work": 59934374,
+    "sample_ns": [
+      369713800,
+      374683400,
+      375534300,
+      375467700,
+      376274600
+    ],
+    "jfr_counts": {
+      "catalog_build": 1,
+      "composition": 16,
+      "geometry_or_path": 37,
+      "other_staged": 2,
+      "raster_union": 135
+    },
+    "median_ns": 375467700,
+    "jfr_sha256": "b447c096995b2799b443d1a605a80f50e37913f4e65933cd3664432035cc8fa4"
+  },
+  "filtered": {
+    "fixture_sha256": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+    "atlas_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3",
+    "slices": 2845,
+    "work": 59934374,
+    "sample_ns": [
+      366094100,
+      350540300,
+      348723400,
+      353173300,
+      365808900
+    ],
+    "jfr_counts": {
+      "composition": 24,
+      "geometry_or_path": 45,
+      "other_staged": 2,
+      "raster_union": 114,
+      "spatial_index": 1
+    },
+    "median_ns": 353173300,
+    "jfr_sha256": "93caf425fca387f1e6b239c57fae66f91bbff4afb3e49d155872a77c3f5fc980"
+  },
+  "median_reduction_percent": 5.94,
+  "jvm_tests": {
+    "canvas-core": 275,
+    "shared-core": 556
+  },
+  "source_sha256": {
+    "canvas-core/build.gradle.kts": "d121e88839e4487771c4084e070df983b8a87ed14a67525a9451e1566ac4170e",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "f62fe4d14fc444fc077966b408a265e365903088a998f888d2e41a5663ddfebe",
+    "canvas-core/src/jvmTest/kotlin/dev/notecore/canvas/prototype/SweptDensePageProbe.kt": "027e4749db500ca2f5b887a866fffb108ad18020787af0faa1eb6b1ea28d3e5a",
+    "canvas-core/src/jvmTest/kotlin/dev/notecore/canvas/prototype/StagedDensePrefixProfile.kt": "c079698736e85307cbc75f65a430e4bbf19da14a90983f0dc12bb3c8be4ed076"
+  },
+  "art_measured": false,
+  "physical_performance_verified": false,
+  "full_s2_verified": false,
+  "android_host_unit_tests": 48
+}
