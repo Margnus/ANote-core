@@ -1,0 +1,249 @@
+package dev.notecore.probes;
+
+import android.database.Cursor;
+import android.database.DatabaseUtils;
+import android.database.sqlite.SQLiteDatabase;
+import android.os.Process;
+
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.nio.ByteBuffer;
+import java.security.MessageDigest;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.Locale;
+
+public final class SqliteS2Android {
+    private static final String DOCUMENT = "s2-mixed-budget";
+    private static final int SEGMENT = 256 * 1024;
+    private static final long MAX_BODY = 40L * 1024 * 1024;
+    private static final long MAGIC = 0x53324348554e3100L;
+
+    private static final class InvalidSegment extends IllegalStateException {
+        final int ordinal;
+
+        InvalidSegment(int ordinal) {
+            super("Invalid segment " + ordinal);
+            this.ordinal = ordinal;
+        }
+    }
+
+    private static void require(boolean condition, String problem) {
+        if (!condition) throw new IllegalStateException(problem);
+    }
+
+    private static MessageDigest sha() throws Exception {
+        return MessageDigest.getInstance("SHA-256");
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder();
+        for (byte value : bytes) result.append(String.format(Locale.ROOT, "%02x", value & 255));
+        return result.toString();
+    }
+
+    private static long count(SQLiteDatabase db, String sql, String... args) {
+        return DatabaseUtils.longForQuery(db, sql, args);
+    }
+
+    private static Map<String, Long> resources(File folder) throws Exception {
+        Map<String, Long> result = new TreeMap<>();
+        for (File file : new File(folder, "resources").listFiles()) {
+            long size = file.length();
+            require(size > 0 && size <= 1024 * 1024, "Invalid resource size");
+            byte[] bytes = new byte[(int) size];
+            try (DataInputStream source = new DataInputStream(new FileInputStream(file))) {
+                source.readFully(bytes);
+                require(source.read() == -1, "Resource size changed");
+            }
+            require(file.getName().equals(hex(sha().digest(bytes))), "Resource digest mismatch");
+            result.put(file.getName(), size);
+        }
+        require(result.size() == 16, "Incomplete resource fixture");
+        return result;
+    }
+
+    private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources)
+            throws Exception {
+        String operation = "s2-" + revision;
+        byte[] descriptor;
+        try (Cursor head = db.rawQuery(
+                "SELECT revision, CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 "
+                + "THEN checkpoint END FROM document WHERE id=?", new String[]{DOCUMENT})) {
+            require(head.moveToFirst() && head.getInt(0) == revision && !head.isNull(1), "Wrong head");
+            descriptor = head.getBlob(1);
+        }
+        try (Cursor receipt = db.rawQuery(
+                "SELECT document_id,base_revision,revision,hex(checkpoint_sha256),source_sha256 "
+                + "FROM operation WHERE id=?", new String[]{operation})) {
+            require(receipt.moveToFirst() && DOCUMENT.equals(receipt.getString(0))
+                    && (revision == 1 ? receipt.isNull(1) : receipt.getInt(1) == revision - 1)
+                    && receipt.getInt(2) == revision && receipt.isNull(4)
+                    && hex(sha().digest(descriptor)).equalsIgnoreCase(receipt.getString(3)),
+                    "Wrong operation receipt");
+        }
+        ByteBuffer metadata = ByteBuffer.wrap(descriptor);
+        require(metadata.getLong() == MAGIC, "Wrong descriptor magic");
+        long size = metadata.getLong();
+        require(size > 0 && size <= MAX_BODY, "Wrong body size");
+        byte[] expected = new byte[32];
+        metadata.get(expected);
+        require(count(db, "SELECT count(*) FROM checkpoint_segment WHERE document_id=?", DOCUMENT)
+                == (size + SEGMENT - 1) / SEGMENT, "Wrong segment count");
+        MessageDigest body = sha();
+        for (int index = 0; (long) index * SEGMENT < size; index++) {
+            try (Cursor part = db.rawQuery(
+                    "SELECT CASE WHEN typeof(payload)='blob' AND length(payload)<=262144 THEN payload END "
+                    + "FROM checkpoint_segment WHERE document_id=? AND ordinal=?",
+                    new String[]{DOCUMENT, Integer.toString(index)})) {
+                if (!part.moveToFirst() || part.isNull(0)) throw new InvalidSegment(index);
+                byte[] payload = part.getBlob(0);
+                require(payload.length == Math.min(SEGMENT, size - (long) index * SEGMENT),
+                        "Wrong segment length " + index);
+                body.update(payload);
+            }
+        }
+        require(MessageDigest.isEqual(expected, body.digest()), "Body digest mismatch");
+        Map<String, Long> actual = new TreeMap<>();
+        try (Cursor refs = db.rawQuery(
+                "SELECT resource.sha256,resource.size FROM operation_resource "
+                + "JOIN resource ON resource.sha256=operation_resource.sha256 WHERE operation_id=?",
+                new String[]{operation})) {
+            while (refs.moveToNext()) actual.put(refs.getString(0), refs.getLong(1));
+        }
+        require(actual.equals(resources), "Wrong receipt resource references");
+        return expected;
+    }
+
+    private static void cut(String requested, String phase) {
+        if (requested.equals(phase)) {
+            System.out.println("CUT " + phase);
+            System.out.flush();
+            Process.killProcess(Process.myPid());
+            throw new AssertionError("Process termination returned");
+        }
+    }
+
+    private static boolean write(SQLiteDatabase db, File folder, String[] args) throws Exception {
+        int revision = Integer.parseInt(args[2]);
+        String operation = "s2-" + revision;
+        String expected = args[3];
+        String phase = args[4];
+        File payload = new File(folder, revision == 1 ? "s2-before.bin" : "s2-after.bin");
+        long size = payload.length();
+        require(size > 0 && size <= MAX_BODY, "Invalid input size");
+        Map<String, Long> resources = resources(folder);
+        db.beginTransaction();
+        try {
+            require(count(db, "PRAGMA synchronous") == 2, "Write connection requires synchronous=FULL");
+            require("wal".equals(DatabaseUtils.stringForQuery(db, "PRAGMA journal_mode", null)),
+                    "Write connection requires WAL");
+            if (count(db, "SELECT count(*) FROM operation WHERE id=?", operation) == 1) {
+                require(expected.equals(hex(verifyHead(db, revision, resources))), "Replay digest conflict");
+                return false;
+            }
+            if (revision == 1) {
+                require(count(db, "SELECT count(*) FROM document") == 0, "Unexpected base");
+            } else {
+                require(args[5].equals(hex(verifyHead(db, revision - 1, resources))), "Base digest conflict");
+            }
+            MessageDigest sha = sha();
+            byte[] expectedBytes = new byte[32];
+            for (int i = 0; i < expectedBytes.length; i++) {
+                expectedBytes[i] = (byte) Integer.parseInt(expected.substring(2 * i, 2 * i + 2), 16);
+            }
+            byte[] descriptor = ByteBuffer.allocate(48).putLong(MAGIC).putLong(size).put(expectedBytes).array();
+            if (revision == 1) {
+                db.execSQL("INSERT INTO document VALUES(?,?,?)", new Object[]{DOCUMENT, revision, descriptor});
+            } else {
+                db.execSQL("UPDATE document SET revision=?,checkpoint=? WHERE id=?",
+                        new Object[]{revision, descriptor, DOCUMENT});
+            }
+            db.execSQL("DELETE FROM checkpoint_segment WHERE document_id=?", new Object[]{DOCUMENT});
+            try (DataInputStream source = new DataInputStream(new FileInputStream(payload))) {
+                for (int index = 0; (long) index * SEGMENT < size; index++) {
+                    byte[] part = new byte[(int) Math.min(SEGMENT, size - (long) index * SEGMENT)];
+                    source.readFully(part);
+                    sha.update(part);
+                    db.execSQL("INSERT INTO checkpoint_segment VALUES(?,?,?)",
+                            new Object[]{DOCUMENT, index, part});
+                    if (index == 0) cut(phase, "first-segment");
+                }
+                require(source.read() == -1 && MessageDigest.isEqual(expectedBytes, sha.digest()),
+                        "Input body digest mismatch");
+            }
+            db.execSQL("INSERT INTO operation VALUES(?,?,?,?,?,NULL)",
+                    new Object[]{operation, DOCUMENT, revision == 1 ? null : revision - 1,
+                            revision, sha().digest(descriptor)});
+            for (Map.Entry<String, Long> entry : resources.entrySet()) {
+                db.execSQL("INSERT OR IGNORE INTO resource VALUES(?,?)",
+                        new Object[]{entry.getKey(), entry.getValue()});
+                require(count(db, "SELECT size FROM resource WHERE sha256=?", entry.getKey()) == entry.getValue(),
+                        "Resource size mismatch");
+                db.execSQL("INSERT INTO operation_resource VALUES(?,?)", new Object[]{operation, entry.getKey()});
+            }
+            cut(phase, "before-commit");
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        cut(phase, "after-commit");
+        return true;
+    }
+
+    public static void main(String[] args) throws Exception {
+        File folder = new File(args[0]);
+        require(folder.getCanonicalPath().matches("/data/local/tmp/notecore-s2-[a-f0-9]+"), "Invalid fixture path");
+        try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(new File(folder, "s2.sqlite"), null)) {
+            db.setForeignKeyConstraintsEnabled(true);
+            require(db.enableWriteAheadLogging(), "WAL unavailable");
+            db.execSQL("PRAGMA synchronous=FULL");
+            switch (args[1]) {
+                case "init":
+                    for (String sql : args[2].split(";")) db.execSQL(sql);
+                    System.out.println("SQLITE " + DatabaseUtils.stringForQuery(db, "SELECT sqlite_version()", null));
+                    return;
+                case "write":
+                    System.out.println(write(db, folder, args) ? "COMMITTED" : "REPLAYED");
+                    return;
+                case "verify":
+                    int revision = Integer.parseInt(args[2]);
+                    db.beginTransactionNonExclusive();
+                    try {
+                        require(count(db, "SELECT count(*) FROM operation") == revision, "Wrong operation count");
+                        require(count(db, "SELECT count(*) FROM operation_resource") == revision * 16L,
+                                "Wrong resource reference count");
+                        if (revision == 0) {
+                            require(count(db, "SELECT count(*) FROM document") == 0, "Unexpected head");
+                            require(count(db, "SELECT count(*) FROM checkpoint_segment") == 0, "Unexpected segments");
+                        } else {
+                            require(args[3].equals(hex(verifyHead(db, revision, resources(folder)))), "Wrong fixture digest");
+                        }
+                    } finally {
+                        db.endTransaction();
+                    }
+                    System.out.println("VERIFIED " + revision);
+                    return;
+                case "verify-oversize":
+                    db.beginTransactionNonExclusive();
+                    try {
+                        verifyHead(db, 2, resources(folder));
+                    } catch (InvalidSegment failure) {
+                        require(failure.ordinal == 1, "Unexpected invalid segment");
+                        System.out.println("REJECTED oversized segment 1");
+                        return;
+                    } finally {
+                        db.endTransaction();
+                    }
+                    throw new AssertionError("Oversized row reached the checkpoint");
+                case "oversize":
+                    db.execSQL("UPDATE checkpoint_segment SET payload=zeroblob(?) WHERE ordinal=1",
+                            new Object[]{3 * 1024 * 1024});
+                    return;
+                default:
+                    throw new IllegalArgumentException("Unknown action");
+            }
+        }
+    }
+}

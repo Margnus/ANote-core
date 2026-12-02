@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "sqlite": "3.18.2",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "environment": {
+    "api": 26,
+    "build": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys"
+  },
+  "scope": "Framework SQLiteDatabase and one-row CursorWindow queries in fresh app_processes. Original resources are prestaged. No App integration, physical device, or heap evidence."
+}
