@@ -20,6 +20,8 @@ def main():
     parser.add_argument('--measure-chunks', action='store_true')
     parser.add_argument('--measure-swept-dense-page', action='store_true')
     parser.add_argument('--measure-s2-mixed-authority', action='store_true')
+    parser.add_argument('--measure-s2-mixed-render', type=Path, metavar='FIXTURE_FONT',
+                        help='Render the full S2 fixture with an explicit local font file')
     parser.add_argument('--s2-checkpoint-output', type=Path)
     parser.add_argument('--native-library', action='store_true', help='Also compile two iOS-target KLIBs; no framework or simulator execution')
     args = parser.parse_args()
@@ -47,8 +49,9 @@ def main():
         'canvas-tests': sorted([*ROOT.glob('canvas-core/src/commonTest/**/*.kt'), *ROOT.glob('canvas-core/src/jvmAndAndroidTest/**/*.kt'), *ROOT.glob('canvas-core/src/jvmTest/**/*.kt')]),
         'shared-tests': sorted([*ROOT.glob('shared-core/src/commonTest/**/*.kt'), *ROOT.glob('shared-core/src/jvmTest/**/*.kt')]),
     }
+    mixed_render_probe = ROOT / 'tools/probes/S2MixedStagedRender.kt'
     inputs = sorted({p for files in groups.values() for p in files} | set(ROOT.glob('fixtures/**/*.json')) |
-        set(ROOT.glob('.generated-fixtures/scale/*.bin')) | {Path(__file__).resolve(), ROOT/'tools/verification_hash.py', ROOT/'build.gradle.kts'})
+        set(ROOT.glob('.generated-fixtures/scale/*.bin')) | {Path(__file__).resolve(), ROOT/'tools/verification_hash.py', ROOT/'build.gradle.kts', mixed_render_probe})
     assert 'version "2.2.21"' in (ROOT/'build.gradle.kts').read_text(encoding='utf-8'), 'Offline compiler version must be reviewed against project Kotlin version'
     before = {p.relative_to(ROOT).as_posix(): verification_digest(p) for p in inputs}
     outputs = {name: build/(name+'.jar') for name in groups}
@@ -101,6 +104,14 @@ def main():
             Path(checkpoint_output[0]).mkdir(parents=True, exist_ok=False)
         run([str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath(cp), 'dev.notecore.document.S2MixedAuthorityProbe',
              str(ROOT), *checkpoint_output], 's2-mixed-authority', timeout=120)
+    if args.measure_s2_mixed_render:
+        probe_jar = build / 's2-mixed-render.jar'
+        friends = [outputs[name] for name in ('canvas-main', 'shared-main', 'shared-tests')]
+        run([str(java), '-Xmx1g', '-cp', classpath(compiler), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
+             '-no-stdlib', '-no-reflect', '-jvm-target', '17', '-classpath', classpath(cp),
+             '-Xfriend-paths=' + ','.join(map(str, friends)), '-d', str(probe_jar), str(mixed_render_probe)], 's2-render-compile')
+        run([str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath([probe_jar, *cp]),
+             'dev.notecore.canvas.prototype.S2MixedStagedRender', str(ROOT), str(args.measure_s2_mixed_render.resolve())], 's2-mixed-render', timeout=180)
     native_outputs = []
     native_version = None
     if args.native_library:
@@ -113,7 +124,8 @@ def main():
         ):
             output_file = build/(name+'.klib')
             output_file.unlink(missing_ok=True)
-            command = [str(native), '-produce', 'library', '-target', 'ios_simulator_arm64', '-o', str(output_file)]
+            command = [str(native), '-produce', 'library', '-target', 'ios_simulator_arm64', '-o', str(output_file),
+                       '-Xmulti-platform', '-Xcommon-sources=' + ','.join(map(str, sources))]
             if dependency: command.extend(['-library', str(build/(dependency+'.klib'))])
             run([*command, *map(str, sources)], name)
             assert output_file.exists(), name

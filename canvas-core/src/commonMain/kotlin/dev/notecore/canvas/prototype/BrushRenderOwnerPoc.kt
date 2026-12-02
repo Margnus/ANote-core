@@ -23,19 +23,21 @@ internal class BrushRenderJobPoc internal constructor(
     val layer: LayerId, val grid: BrushPixelGridPoc, val rgb: Int, val workingBytes: Long,
     val nativeCopyAllowanceBytes: Long, val peakBytes: Long, val maxEdgeTests: Long,
     scene: SceneSnapshot? = null, private val swept: Boolean = false, private val staged: Boolean = false,
+    mixedRaster: MixedPageRasterPoc? = null,
 ) {
     private var input: ChunkedBrushPoc? = catalog
     private var pageInput: SceneSnapshot? = scene
+    private var pageRaster = mixedRaster
     private var pageStage: StagedBrushPagePoc? = null
     var completedPageSlices = 0; private set
     var pageWork = 0L; private set
     var pageFailure: String? = null; private set
-    internal fun clearUnsubmittedInput() { input = null; pageInput = null; pageStage = null }
+    internal fun clearUnsubmittedInput() { input = null; pageInput = null; pageStage = null; pageRaster = null }
     /** Continuations stay worker-owned. Only a terminal result may enter receive/acknowledge. */
     fun executeSlice(cancelled: () -> Boolean = { false }): BrushRenderComputationPoc {
         if (!staged) return execute(cancelled)
         try {
-            val stage = pageStage ?: StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, grid, workingBytes, maxEdgeTests)
+            val stage = pageStage ?: StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, grid, workingBytes, maxEdgeTests, pageRaster)
                 .also { pageStage = it }
             val step = stage.advance(cancelled)
             completedPageSlices = stage.slices; pageWork = stage.work
@@ -157,30 +159,48 @@ internal class BrushRenderOwnerPoc(
      */
     fun admitPage(scene: SceneSnapshot, frame: FrameToken, expectedLayer: LayerId, grid: BrushPixelGridPoc,
         workingBytes: Long = 1024 * 1024, nativeCopyAllowanceBytes: Long = 0,
-        maxEdgeTests: Long = 20_000_000, staged: Boolean = false,
+        maxEdgeTests: Long = 20_000_000, staged: Boolean = false, mixedRaster: MixedPageRasterPoc? = null,
     ): BrushRenderAdmissionPoc {
         checkOwner(); require(workingBytes > 0 && nativeCopyAllowanceBytes >= 0 && maxEdgeTests > 0)
+        require(mixedRaster == null || staged)
         if (closed) return BrushRenderAdmissionPoc.Rejected("closed")
         if (!gate.canPublish(frame) || expectedLayer != layer || scene.id != frame.sceneId || scene.revision != frame.sceneRevision)
             return BrushRenderAdmissionPoc.Rejected("content-owner-mismatch")
         if (pending.size >= maxJobs) return BrushRenderAdmissionPoc.Rejected("job-capacity")
-        if (scene.objectCount > 4096) return BrushRenderAdmissionPoc.Rejected("page-object-budget")
-        var points = 0L; var selected = 0; var invalid = false
-        scene.forEachObject { stroke ->
-            points += stroke.samples.size
-            if (stroke.layerId == layer) {
-                selected++
-                if (stroke.brush.kind != BrushKind.MONOLINE || stroke.brush.algorithmVersion != 1) invalid = true
+        val objectLimit = if (mixedRaster == null) 4096 else 10_100
+        val pointLimit = if (mixedRaster == null) 200_000 else 1_000_000
+        if (scene.objectCount > objectLimit) return BrushRenderAdmissionPoc.Rejected("page-object-budget")
+        var points = 0L
+        var selected = 0
+        var invalidBrush = false
+        var invalidObject = false
+        var chargeOverflow = false
+        var mixedBytes = mixedRaster?.retainedResourceBytes ?: 0L
+        require(mixedBytes >= 0)
+        scene.forEachSceneObject { obj ->
+            if (obj is StrokeObject) {
+                points += obj.samples.size
+                if (obj.layerId == layer) {
+                    selected++
+                    if (obj.brush.kind != BrushKind.MONOLINE || obj.brush.algorithmVersion != 1) invalidBrush = true
+                }
+            } else {
+                val charge = mixedRaster?.retainedObjectBytes(obj)
+                if (charge == null || charge <= 0) invalidObject = true
+                else if (charge > Long.MAX_VALUE - mixedBytes) chargeOverflow = true
+                else mixedBytes += charge
             }
         }
-        if (points > 200000 || (!staged && selected > 256)) return BrushRenderAdmissionPoc.Rejected("page-input-budget")
-        if (invalid) return BrushRenderAdmissionPoc.Rejected("unsupported-page-brush")
+        if (points > pointLimit || (!staged && selected > 256)) return BrushRenderAdmissionPoc.Rejected("page-input-budget")
+        if (invalidBrush) return BrushRenderAdmissionPoc.Rejected("unsupported-page-brush")
+        if (invalidObject) return BrushRenderAdmissionPoc.Rejected("unsupported-page-object")
+        if (chargeOverflow) return BrushRenderAdmissionPoc.Rejected("charge-overflow")
         if (staged && (kotlin.math.abs(grid.origin.x + ((grid.width - 1) / StagedBrushPagePoc.TILE) * StagedBrushPagePoc.TILE * grid.pixelSize) > 1e9 ||
                 kotlin.math.abs(grid.origin.y + ((grid.height - 1) / StagedBrushPagePoc.TILE) * StagedBrushPagePoc.TILE * grid.pixelSize) > 1e9))
             return BrushRenderAdmissionPoc.Rejected("tile-coordinate-range")
         var peak = points * 28 + scene.objectCount * 8L
         if (staged) peak += StagedBrushPagePoc.planningBytes(scene.objectCount)
-        for (bytes in listOf(workingBytes, grid.width * grid.height * 4L, nativeCopyAllowanceBytes)) {
+        for (bytes in listOf(workingBytes, grid.width * grid.height * 4L, nativeCopyAllowanceBytes, mixedBytes)) {
             if (bytes > Long.MAX_VALUE - peak) return BrushRenderAdmissionPoc.Rejected("charge-overflow")
             peak += bytes
         }
@@ -190,7 +210,7 @@ internal class BrushRenderOwnerPoc(
             is ReservationResult.Rejected -> return BrushRenderAdmissionPoc.Rejected("pool-${reserved.reason.name.lowercase()}")
         }
         val job = BrushRenderJobPoc(BrushRenderIdPoc(), null, frame, layer, grid, 0, workingBytes,
-            nativeCopyAllowanceBytes, peak, maxEdgeTests, scene, staged = staged)
+            nativeCopyAllowanceBytes, peak, maxEdgeTests, scene, staged = staged, mixedRaster = mixedRaster)
         pending[job.id] = Pending(job, reservation)
         return BrushRenderAdmissionPoc.Accepted(job)
     }

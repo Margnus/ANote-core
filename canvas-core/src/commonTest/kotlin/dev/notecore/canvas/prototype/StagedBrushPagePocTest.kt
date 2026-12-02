@@ -83,4 +83,90 @@ class StagedBrushPagePocTest {
         val reader = assertNotNull(o.borrow(j)); repeat(grid.width * grid.height * 4) { assertEquals(0, reader.byteAt(it)) }
         o.returnReader(reader); o.close(); assertTrue(o.isDrained)
     }
+    @Test fun mixedStagingKeepsCanonicalInkAndRgbaOrderAndAccountsForRetainedResources() {
+        val grid = BrushFrameGridPoc(PointD(0.0, 0.0), 33, 1, samplesPerAxis = 2)
+        val under = ColorPatch(ObjectId("image"), layer, 128, 0, 0)
+        val over = ColorPatch(ObjectId("text"), layer, 0, 0, 128)
+        val ink = StrokeObject(ObjectId("ink"), 1, layer, BrushSpec(BrushKind.MONOLINE, 1, 10.0, 0xff00ff00.toInt()),
+            StrokeSamples.copyOf(doubleArrayOf(0.5), doubleArrayOf(0.5), floatArrayOf(1f), longArrayOf(1)))
+        val scene = SceneSnapshot.restoredObjects(frame.sceneId, frame.sceneRevision, listOf(under, ink, over))
+        val calls = mutableListOf<Pair<ObjectId, PointD>>()
+        var broken = false
+        val raster = object : MixedPageRasterPoc {
+            override val retainedResourceBytes = 65_536L
+            override fun retainedObjectBytes(obj: SceneObject): Long? = if (obj is ColorPatch) 128L else null
+            override fun rasterize(obj: SceneObject, grid: BrushTileGridPoc, target: ByteArray,
+                scratchBytes: Long, maxWork: Long, cancelled: () -> Boolean,
+            ): Long? {
+                val patch = assertIs<ColorPatch>(obj)
+                assertEquals(4096L - target.size, scratchBytes)
+                assertTrue(maxWork > 0)
+                assertTrue(target.all { it == 0.toByte() })
+                calls.add(patch.id to grid.origin)
+                if (broken && patch === over) return null
+                if (grid.origin.x == 0.0) {
+                    target[0] = patch.red.toByte()
+                    target[1] = patch.green.toByte()
+                    target[2] = patch.blue.toByte()
+                    target[3] = 128.toByte()
+                }
+                return 4L
+            }
+        }
+        val bytes = 28 + 3 * 8 + StagedBrushPagePoc.planningBytes(3) + 4096 + 33 * 4 +
+            raster.retainedResourceBytes + 2 * 128
+        val tight = BrushRenderOwnerPoc(frame, layer, bytes - 1, bytes - 1)
+        assertIs<BrushRenderAdmissionPoc.Rejected>(
+            tight.admitPage(scene, frame, layer, grid, 4096, staged = true, mixedRaster = raster))
+        assertEquals(0, tight.chargedBytes)
+        assertTrue(calls.isEmpty())
+        tight.close()
+
+        val owner = BrushRenderOwnerPoc(frame, layer, bytes, bytes)
+        assertEquals("unsupported-page-object", assertIs<BrushRenderAdmissionPoc.Rejected>(
+            owner.admitPage(scene, frame, layer, grid, 4096, staged = true)).reason)
+        fun run(): Pair<BrushRenderJobPoc, BrushRenderComputationPoc> {
+            val job = assertIs<BrushRenderAdmissionPoc.Accepted>(
+                owner.admitPage(scene, frame, layer, grid, 4096, staged = true, mixedRaster = raster)).job
+            assertEquals(bytes, job.peakBytes)
+            var result: BrushRenderComputationPoc
+            do {
+                result = job.executeSlice()
+                assertNull(owner.borrow(job))
+                assertEquals(bytes, owner.chargedBytes)
+            } while (result.more)
+            assertTrue(owner.receive(job, WorkResult.Succeeded(result)))
+            return job to result
+        }
+
+        broken = true
+        val (failed, failure) = run()
+        assertEquals("page-object-raster", failure.failure)
+        assertNull(failure.pixels)
+        assertEquals(BrushRenderAckPoc.FAILED, owner.acknowledge(failed))
+        assertEquals(0, owner.chargedBytes)
+        broken = false
+        calls.clear()
+        val (job, result) = run()
+        assertNull(result.failure)
+        assertEquals(BrushRenderAckPoc.PUBLISHED, owner.acknowledge(job))
+        val reader = assertNotNull(owner.borrow(job))
+        val firstTile = PointD(0.0, 0.0)
+        val secondTile = PointD(32.0, 0.0)
+        assertEquals(listOf(under.id to firstTile, over.id to firstTile, under.id to secondTile, over.id to secondTile), calls)
+        assertEquals(listOf(0, 127, 128, 255), List(4, reader::byteAt))
+        assertEquals(listOf(0, 0, 0, 0), List(4) { reader.byteAt(32 * 4 + it) })
+        owner.close()
+        assertFalse(owner.isDrained)
+        owner.returnReader(reader)
+        assertTrue(owner.isDrained)
+    }
+
+    private class ColorPatch(override val id: ObjectId, override val layerId: LayerId, val red: Int,
+        val green: Int, val blue: Int,
+    ) : SceneObject {
+        override val objectRevision = 1L
+        override val transform = Affine2D()
+        override fun bounds() = BoundsD(0.0, 0.0, 33.0, 1.0)
+    }
 }

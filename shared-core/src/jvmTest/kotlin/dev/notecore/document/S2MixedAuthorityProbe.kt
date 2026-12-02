@@ -70,9 +70,11 @@ object S2MixedAuthorityProbe {
         }
     }
 
-    @JvmStatic fun main(args: Array<String>) {
-        require(args.size in 1..2)
-        val directory = File(args[0])
+    internal data class Fixture(val root: DocumentRoot, val order: List<SceneObject>, val strokes: List<StrokeObject>,
+        val mixed: List<SceneObject>, val images: List<OriginalImageRef>,
+    )
+
+    internal fun fixture(directory: File): Fixture {
         val strokes = readStrokes(directory.resolve(".generated-fixtures/scale/S2-ink-dense-page.bin"))
         val images = originals(directory.resolve("fixtures/image-orientation"))
         check(images.size == 16 && images.map { it.sha256 }.toSet().size == images.size)
@@ -100,6 +102,12 @@ object S2MixedAuthorityProbe {
             }
         }
         val root = DocumentRoot.compose(basis.title, SceneSnapshot.restoredObjects(id, 1, order), listOf(page))
+        return Fixture(root, order, strokes, mixed, images)
+    }
+
+    @JvmStatic fun main(args: Array<String>) {
+        require(args.size in 1..2)
+        val (root, order, strokes, mixed, images) = fixture(File(args[0]))
         val default = DocumentBudget()
         check(MemoryDocumentAuthority.initialCapacityFailure(root, default) == DocumentRejection.OBJECT_CAPACITY)
         val spacious = default.copy(maxObjects = order.size, liveBytes = 32L * 1024 * 1024)

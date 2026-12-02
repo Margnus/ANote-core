@@ -62,7 +62,7 @@ def verify(args, work):
                                  'device_type': args.device_type, 'binary_target': 'arm64 iOS 17 simulator'},
                     scope='System SQLite3 in fresh simctl spawn processes on the simulator. '
                           'Original resources are prestaged. No App integration, physical device, or heap evidence.')
-    (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n')
+    (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

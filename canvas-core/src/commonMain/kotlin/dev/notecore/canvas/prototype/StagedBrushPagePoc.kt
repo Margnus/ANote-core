@@ -1,15 +1,28 @@
 package dev.notecore.canvas.prototype
 
+/** The host supplies an immutable resource set, charged once while retained by a page job.
+ * Implementations must own no mutable UI objects. Each raster call writes into the exact tile
+ * buffer without retaining it, respects the given scratch/work limits and reports consumed work.
+ * The immutable object charge includes payload retained by the scene, even on other layers.
+ */
+internal interface MixedPageRasterPoc {
+    val retainedResourceBytes: Long
+    fun retainedObjectBytes(obj: SceneObject): Long?
+    fun rasterize(obj: SceneObject, grid: BrushTileGridPoc, target: ByteArray, scratchBytes: Long,
+        maxWork: Long, cancelled: () -> Boolean,
+    ): Long?
+}
+
 /** One worker-owned atlas; only finish transfers pixels. The scene is canonical and immutable.
  * A slice is bounded preparation, one candidate stroke/tile, or one empty tile. It is NOT vsync.
  * The original executor holds the whole job's reservation across every successful continuation.
  */
 internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val frame: FrameToken,
     private val layer: LayerId, private val grid: BrushPixelGridPoc, private val workingBytes: Long,
-    private val maxWork: Long,
+    private val maxWork: Long, private val mixedRaster: MixedPageRasterPoc? = null,
 ) {
     private var output: BrushTilePixelsPoc.Companion.Composition? = null
-    private var strokes: List<StrokeObject> = emptyList()
+    private var objects: List<SceneObject> = emptyList()
     private var index: PackedRTreePoc? = null
     private var tile: BrushTileGridPoc? = null
     private var candidates: List<Int> = emptyList()
@@ -26,18 +39,20 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         fun fail(reason: String): Step { terminal = true; clear(); return Step(false, failure = reason) }
         if (cancelled()) return fail("cancelled")
         if (output == null) {
-            val selected = mutableListOf<StrokeObject>()
+            val selected = mutableListOf<SceneObject>()
             val entries = mutableListOf<SpatialEntry>()
-            scene.forEachObject { stroke ->
-                if (stroke.layerId == layer && !cancelled()) {
-                    entries.add(SpatialEntry(selected.size, stroke.bounds())); selected.add(stroke)
+            work = grid.width * grid.height * 4L + scene.objectCount
+            scene.forEachSceneObject { obj ->
+                if (cancelled()) return@forEachSceneObject
+                if (obj.layerId == layer) {
+                    entries.add(SpatialEntry(selected.size, obj.bounds()))
+                    selected.add(obj)
                 }
+                if (obj is StrokeObject) work += obj.samples.size
             }
             if (cancelled()) return fail("cancelled")
-            work = grid.width * grid.height * 4L + scene.objectCount
-            scene.forEachObject { work += it.samples.size }
             if (work > maxWork) return fail("page-work-budget")
-            strokes = selected; index = PackedRTreePoc(entries)
+            objects = selected; index = PackedRTreePoc(entries)
             output = BrushTilePixelsPoc.Companion.Composition(frame, layer, grid)
             return Step(true)
         }
@@ -51,27 +66,42 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         }
         val current = checkNotNull(tile)
         if (candidate < candidates.size) {
-            val stroke = strokes[candidates[candidate]]
-            val catalogBytes = SweptDiscGeometryPoc.segmentCount(stroke.samples) * 72L
-            val renderBytes = workingBytes - catalogBytes
-            if (renderBytes <= 0) return fail("page-working-budget")
-            val catalog = when (val built = ChunkedBrushPoc.build(frame, stroke, cancelled = cancelled)) {
-                is ChunkedBrushBuild.Ready -> built.catalog
-                is ChunkedBrushBuild.Rejected -> return fail(built.reason)
-                ChunkedBrushBuild.Cancelled -> return fail("cancelled")
-            }
+            val obj = objects[candidates[candidate]]
             val channels = current.width * current.height * 4L
             val available = minOf(MAX_SLICE_WORK, maxWork - work) - channels
             if (available <= 0) return fail("page-work-budget")
-            when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
-                maxEdgeTests = available, projectSegment = true, cancelled = cancelled)) {
-                is BrushTileBuild.Ready -> {
-                    work += rendered.edgeTests + channels
-                    if (!checkNotNull(output).over(rendered.tile, stroke.brush.argb and 0xffffff, cancelled, x, y))
-                        return fail("cancelled")
+            val atlas = checkNotNull(output)
+            if (obj is StrokeObject) {
+                val catalogBytes = SweptDiscGeometryPoc.segmentCount(obj.samples) * 72L
+                val renderBytes = workingBytes - catalogBytes
+                if (renderBytes <= 0) return fail("page-working-budget")
+                val catalog = when (val built = ChunkedBrushPoc.build(frame, obj, cancelled = cancelled)) {
+                    is ChunkedBrushBuild.Ready -> built.catalog
+                    is ChunkedBrushBuild.Rejected -> return fail(built.reason)
+                    ChunkedBrushBuild.Cancelled -> return fail("cancelled")
                 }
-                is BrushTileBuild.Rejected -> return fail(rendered.reason)
-                BrushTileBuild.Cancelled -> return fail("cancelled")
+                when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
+                    maxEdgeTests = available, projectSegment = true, cancelled = cancelled)) {
+                    is BrushTileBuild.Ready -> {
+                        work += rendered.edgeTests + channels
+                        if (!atlas.over(rendered.tile, obj.brush.argb and 0xffffff, cancelled, x, y))
+                            return fail("cancelled")
+                    }
+                    is BrushTileBuild.Rejected -> return fail(rendered.reason)
+                    BrushTileBuild.Cancelled -> return fail("cancelled")
+                }
+            } else {
+                val raster = mixedRaster ?: return fail("unsupported-page-object")
+                // Charge zeroing the source tile separately from blending it into the atlas.
+                if (available <= channels) return fail("page-work-budget")
+                if (workingBytes < channels) return fail("page-working-budget")
+                val source = ByteArray(channels.toInt())
+                val consumed = raster.rasterize(obj, current, source, workingBytes - channels,
+                    available - channels, cancelled)
+                if (cancelled()) return fail("cancelled")
+                if (consumed == null || consumed !in 0..(available - channels)) return fail("page-object-raster")
+                work += consumed + 2 * channels
+                if (!atlas.overRgba(source, current.width, current.height, x, y, cancelled)) return fail("cancelled")
             }
             candidate++
         }
@@ -86,7 +116,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         terminal = true; clear()
         return Step(false, pixels)
     }
-    private fun clear() { output = null; strokes = emptyList(); index = null; tile = null; candidates = emptyList() }
+    private fun clear() { output = null; objects = emptyList(); index = null; tile = null; candidates = emptyList() }
     companion object {
         const val TILE = 32
         const val MAX_SLICE_WORK = 20_000_000L

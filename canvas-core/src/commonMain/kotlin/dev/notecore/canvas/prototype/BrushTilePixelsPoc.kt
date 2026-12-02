@@ -64,6 +64,31 @@ internal class BrushTilePixelsPoc private constructor(
                 }
                 return !cancelled()
             }
+            /** Composite a worker-owned, tightly packed premultiplied RGBA tile. */
+            fun overRgba(source: ByteArray, width: Int, height: Int, destX: Int, destY: Int,
+                cancelled: () -> Boolean,
+            ): Boolean {
+                check(!finished)
+                check(width > 0 && height > 0 && source.size == width * height * 4)
+                check(destX >= 0 && destY >= 0 && destX + width <= grid.width && destY + height <= grid.height)
+                var offset = 0
+                for (y in 0 until height) {
+                    if (cancelled()) return false
+                    for (x in 0 until width) {
+                        val dest = ((y + destY) * grid.width + x + destX) * 4
+                        val alpha = source[offset + 3].toInt() and 255
+                        val inverse = 255 - alpha
+                        for (channel in 0..3) {
+                            val value = source[offset + channel].toInt() and 255
+                            check(value <= alpha) { "Unpremultiplied object pixels" }
+                            rgba[dest + channel] = (value + ((rgba[dest + channel].toInt() and 255) * inverse + 127) / 255).toByte()
+                        }
+                        offset += 4
+                    }
+                }
+                return !cancelled()
+            }
+
             fun finish(): BrushTilePixelsPoc {
                 check(!finished); finished = true
                 return BrushTilePixelsPoc(frame, layer, grid, 0, rgba)

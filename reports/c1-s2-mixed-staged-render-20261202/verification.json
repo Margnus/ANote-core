@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "stroke_objects": 10000,
+  "points": 1000000,
+  "mixed_objects_rasterized": 100,
+  "originals": 16,
+  "viewport": [
+    128,
+    512
+  ],
+  "page_units_per_pixel": 5,
+  "work": 238843247,
+  "diagnostic_work_limit": 400000000,
+  "host_work_limit": 100000000,
+  "host_limit_failure": "raster-work-budget",
+  "host_limit_completed_work": 99979027,
+  "host_limit_slices": 4524,
+  "host_limit_retired_without_publication": true,
+  "slices": 10896,
+  "peak_logical_reservation": 36256982,
+  "rgba_sha256": "0c7e08be1a8dc79efb7e5d94e4eb2c6b2dcce6d25183477a778480d852df0f58",
+  "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+  "single_publication_after_last_slice": true,
+  "reader_retirement_drained": true,
+  "scope": "JVM full canonical S2 overview, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured.",
+  "ink_fixture_sha256": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+  "base_commit": "15178b8e67e3c9dbb6ad509ca46dbd21bbae93ff",
+  "decisions": {
+    "adopt": "Ordered, budgeted mixed contributor staging inside the existing worker and publication gate.",
+    "retain": "The 100000000-work App limit and ink-only preview admission.",
+    "defer": "Mobile image/text raster adapters, host viewport and platform resource work/heap. The diagnostic ceiling is fixture-only."
+  },
+  "fixture_font": "Hiragino Sans GB.ttc, explicit physical font; no host fallback or emoji parity asserted",
+  "repeat_matching_processes": 3,
+  "legacy_prefix_regression": {
+    "atlas_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3",
+    "slices": 2845,
+    "work": 59934374
+  },
+  "jfr_staged_samples": {
+    "events_during_staged_advance": 67,
+    "by_phase": {
+      "composition": 12,
+      "geometry_or_path": 8,
+      "image_and_text": 1,
+      "raster_union": 46
+    },
+    "scope": "JFR execution samples across the rejecting and diagnostic runs in one fixture process; timings are unmeasured"
+  }
+}

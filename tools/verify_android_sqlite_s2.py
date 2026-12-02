@@ -54,12 +54,12 @@ def verify(args, work):
     avds = work / 'avds'
     avd = avds / (name + '.avd')
     avd.mkdir(parents=True)
-    (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-26\n')
+    (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-26\n', encoding='utf-8')
     config = {'AvdId': name, 'abi.type': 'arm64-v8a', 'hw.cpu.arch': 'arm64', 'hw.cpu.ncore': '4',
               'hw.ramSize': '2048', 'image.sysdir.1': str(args.image.resolve()) + '/', 'tag.id': 'default',
               'tag.display': 'Default Android System Image', 'disk.dataPartition.size': '2147483648',
               'hw.lcd.width': '1080', 'hw.lcd.height': '1920', 'hw.lcd.density': '420'}
-    (avd / 'config.ini').write_text(''.join(f'{key}={value}\n' for key, value in config.items()))
+    (avd / 'config.ini').write_text(''.join(f'{key}={value}\n' for key, value in config.items()), encoding='utf-8')
     environment = {**os.environ, 'ANDROID_AVD_HOME': str(avds), 'ANDROID_EMULATOR_HOME': str(work),
                    'ANDROID_USER_HOME': str(work)}
     with (args.output / 'emulator.log').open('wb') as stream:
@@ -98,7 +98,7 @@ def verify(args, work):
     evidence.update(environment={'api': 26, 'build': build},
                     scope='Framework SQLiteDatabase and one-row CursorWindow queries in fresh app_processes. '
                           'Original resources are prestaged. No App integration, physical device, or heap evidence.')
-    (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n')
+    (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':
