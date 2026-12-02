@@ -1,0 +1,247 @@
+"""Run a full mixed S2 authority checkpoint through the isolated DEV-041 transaction."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import signal
+import sqlite3
+import struct
+import subprocess
+import sys
+import tempfile
+
+from sqlite_checkpoint_fixture import Rejected, commit, digest, matches_resource, open_store, read_head
+from sqlite_s2_segments import CHUNK_BYTES, MAX_BODY_BYTES, InvalidSegments, SegmentedCheckpoint, fingerprint, verify_segments
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / 'build'
+INK = ROOT / '.generated-fixtures/scale/S2-ink-dense-page.bin'
+ASSETS = ROOT / 'fixtures/image-orientation'
+DOC = 's2-mixed-budget'
+LABELS = {'before': 1, 'after': 2}
+CUT_SIGNAL = signal.SIGTERM if os.name == 'nt' else signal.SIGKILL
+
+
+def assets():
+    entries = json.loads((ASSETS / 'manifest.json').read_text(encoding='utf-8'))['cases']
+    result = {}
+    for entry in entries:
+        body = (ASSETS / entry['file']).read_bytes()
+        key = sha256(body).hexdigest()
+        assert key == entry['sha256']
+        result[key] = (body, entry)
+    return result
+
+
+def inspect_body(path, revision, sources):
+    """Independent streaming reader compares every point word with the pinned ink fixture."""
+    with path.open('rb') as body, INK.open('rb') as ink:
+        def fields(fmt):
+            return struct.unpack('>' + fmt, body.read(struct.calcsize('>' + fmt)))
+
+        def text():
+            length, = fields('I')
+            assert length <= 4096
+            value = body.read(length)
+            assert len(value) == length
+            return value.decode('utf-8')
+
+        style = struct.pack('>diBB', 16.0, -16777216, 0, 0)
+        assert body.read(8) == b'NCS2BIN1' and text() == DOC and fields('q') == (revision,)
+        assert text() == 'S2 with images and text' and fields('I') == (1,)
+        assert text() == 's2-page' and text() == 'ink'
+        assert fields('dd') == (595.0, 2400.0) and text() == 'BLANK' and fields('q') == (revision,)
+        assert ink.read(16) == b'NCSCALE1' + struct.pack('<II', 10000, 100)
+        assert fields('I') == (10100,)
+        points = 'ddfq' * 100
+        refs = set()
+        moved = 0
+        for index in range(10000):
+            assert fields('B') == (1,) and text() == f's2-{index}' and text() == 'ink'
+            epoch, = fields('q')
+            transform = fields('6d')
+            assert epoch in (1, 2) and (revision == 2 or epoch == 1)
+            assert transform == (1.0, 0.0, 0.0, 1.0, *((32.0, 8.0) if epoch == 2 else (0.0, 0.0)))
+            moved += epoch == 2
+            assert text() == 'MONOLINE'
+            assert fields('IdI') == (1, 4.0, 0xff395284)
+            assert fields('I') == (100,)
+            assert body.read(2800) == struct.pack('>' + points, *struct.unpack('<' + points, ink.read(2800)))
+            if (index + 1) % 100:
+                continue
+            mixed = index // 100
+            assert fields('B') == ((3 if mixed % 2 else 2),)
+            assert text() == f'mixed-{mixed}' and text() == 'ink' and fields('q') == (1,)
+            transform = fields('6d')
+            if mixed % 2:
+                assert transform == (1.0, 0.0, 0.0, 1.0, 15.0 + mixed % 4 * 11, mixed * 20.0)
+                label = text()
+                assert label == f'课堂记录 {mixed} · 骨直令 📓' and fields('dd') == (105.0, 26.0)
+                assert body.read(len(style)) == style
+                assert fields('III') == (1, 0, len(label.encode('utf-16-le')) // 2)
+                assert body.read(len(style)) == style
+            else:
+                key = text()
+                image, entry = sources[key]
+                refs.add(key)
+                assert fields('q') == (len(image),) and text() == entry['format'].upper()
+                assert fields('III') == (*entry['raw_size'], entry['orientation'])
+        assert not body.read(1) and not ink.read(1)
+        assert moved == (1040 if revision == 2 else 0) and refs == set(sources)
+
+
+def worker(folder, name, operation, cut):
+    if folder.parent != BUILD.resolve() or not folder.name.startswith('dev041-s2-'):
+        raise ValueError('Invalid isolated directory')
+    if (folder / '.fixture-scope').read_text(encoding='utf-8') != DOC:
+        raise ValueError('Invalid isolated fixture')
+    revision = LABELS[name]
+    checkpoint = SegmentedCheckpoint.from_file(DOC, revision, folder / f's2-{name}.bin')
+
+    def phase(point):
+        if cut == point:
+            print(json.dumps({'cut': point}), flush=True)
+            os.kill(os.getpid(), CUT_SIGNAL)
+
+    try:
+        with open_store(folder, segmented=True) as db:
+            receipt = commit(db, operation, revision - 1 if revision > 1 else None, checkpoint,
+                             resources=tuple(body for body, _ in assets().values()), folder=folder, phase=phase)
+        result = {'status': receipt.status, 'revision': receipt.revision}
+    except Rejected as error:
+        result = {'status': str(error)}
+    print(json.dumps(result), flush=True)
+
+
+def verify(inputs):
+    sources = assets()
+    bodies = {}
+    with tempfile.TemporaryDirectory(prefix='dev041-s2-', dir=BUILD) as work:
+        folder = Path(work).resolve()
+        (folder / '.fixture-scope').write_text(DOC, encoding='utf-8')
+        for name, revision in LABELS.items():
+            path = folder / f's2-{name}.bin'
+            source = inputs / path.name
+            # The fixture inputs were exported by actual JVM authority commits.
+            with source.open('rb') as src, path.open('wb') as target:
+                while block := src.read(CHUNK_BYTES):
+                    target.write(block)
+            inspect_body(path, revision, sources)
+            size, fingerprint_sha = fingerprint(path)
+            bodies[name] = {'bytes': size, 'sha256': fingerprint_sha.hex(),
+                            'segments': (size + CHUNK_BYTES - 1) // CHUNK_BYTES}
+        with open_store(folder, initialize=True, segmented=True):
+            pass
+
+        def invoke(name, expected, *, cut='none', operation=None):
+            result = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(folder),
+                                     '--worker', name, operation or name, cut],
+                                    capture_output=True, text=True, timeout=30)
+            code = (int(CUT_SIGNAL) if os.name == 'nt' else -int(CUT_SIGNAL)) if cut != 'none' else 0
+            assert result.returncode == code, (result.returncode, result.stderr, result.stdout)
+            row = json.loads(result.stdout)
+            assert row.get('cut') == cut if cut != 'none' else row['status'] == expected, row
+            return row
+
+        def read(name):
+            with open_store(folder, segmented=True) as db:
+                db.execute('BEGIN')
+                head = read_head(db, DOC, segmented=True)
+                if name is None:
+                    assert head is None
+                    assert db.execute('SELECT count(*) FROM checkpoint_segment').fetchone() == (0,)
+                    return
+                assert head[0] == LABELS[name] and digest(head[1]) == head[2]
+                resources = db.execute('''SELECT r.sha256,r.size FROM operation o
+                    JOIN operation_resource x ON x.operation_id=o.id JOIN resource r ON r.sha256=x.sha256
+                    WHERE o.document_id=? AND o.revision=?''', (DOC, head[0])).fetchall()
+                assert dict(resources) == {key: len(body) for key, (body, _) in sources.items()}
+                assert all(matches_resource(folder / 'resources' / key, key, size) for key, size in resources)
+                with tempfile.TemporaryDirectory(dir=folder) as stage:
+                    path = Path(stage) / 'read.bin'
+                    with path.open('wb') as output:
+                        size = verify_segments(db, DOC, head[1], output=output)
+                    assert size == bodies[name]['bytes'] and fingerprint(path)[1].hex() == bodies[name]['sha256']
+                    inspect_body(path, head[0], sources)
+
+        observations = {}
+        observations['initial_first_segment_cut'] = invoke('before', None, cut='first-segment')
+        read(None)
+        observations['initial_commit_receipt_lost'] = invoke('before', None, cut='after-commit')
+        read('before')
+        observations['initial_replay'] = invoke('before', 'REPLAYED')
+        with open_store(folder, segmented=True) as db:
+            original_segment, = db.execute('SELECT payload FROM checkpoint_segment WHERE ordinal=1').fetchone()
+            db.execute('UPDATE checkpoint_segment SET payload=zeroblob(length(payload)) WHERE ordinal=1')
+        observations['corrupt_base_overwrite_refused'] = invoke('after', 'REPAIR_REQUIRED')
+        with open_store(folder, segmented=True) as db:
+            assert read_head(db, DOC, segmented=True)[0] == 1
+            assert db.execute('SELECT count(*) FROM operation').fetchone() == (1,)
+            assert not any(db.execute('SELECT payload FROM checkpoint_segment WHERE ordinal=1').fetchone()[0])
+            db.execute('UPDATE checkpoint_segment SET payload=? WHERE ordinal=1', (original_segment,))
+        read('before')
+        observations['mid_replacement_cut'] = invoke('after', None, cut='first-segment')
+        read('before')
+        observations['before_commit_cut'] = invoke('after', None, cut='before-commit')
+        read('before')
+        observations['replacement_receipt_lost'] = invoke('after', None, cut='after-commit')
+        read('after')
+        observations['replacement_replay'] = invoke('after', 'REPLAYED')
+        observations['conflicting_operation'] = invoke('after', 'OPERATION_CONFLICT', operation='before')
+
+        for mode, sql in (
+            ('corrupt', 'UPDATE checkpoint_segment SET payload=zeroblob(length(payload)) WHERE ordinal=1'),
+            ('missing', 'DELETE FROM checkpoint_segment WHERE ordinal=1'),
+        ):
+            with open_store(folder, segmented=True) as db:
+                row = db.execute('SELECT * FROM checkpoint_segment WHERE ordinal=1').fetchone()
+                db.execute(sql)
+            try:
+                read('after')
+            except InvalidSegments as error:
+                assert str(error) == 'REPAIR_REQUIRED'
+            else:
+                raise AssertionError('Damaged body was accepted')
+            observations[f'{mode}_replay_refused'] = invoke('after', 'REPAIR_REQUIRED')
+            with open_store(folder, segmented=True) as db:
+                damaged = db.execute('SELECT payload FROM checkpoint_segment WHERE ordinal=1').fetchone()
+                assert damaged is None if mode == 'missing' else not any(damaged[0])
+                db.execute('INSERT OR REPLACE INTO checkpoint_segment VALUES(?,?,?)', row)
+        key = next(iter(sources))
+        resource = folder / 'resources' / key
+        original = resource.read_bytes()
+        damaged = bytes(len(original))
+        resource.write_bytes(damaged)
+        observations['damaged_original_replay_refused'] = invoke('after', 'REPAIR_REQUIRED')
+        assert resource.read_bytes() == damaged
+        resource.write_bytes(original)
+        read('after')
+        too_large = folder / 'oversized.bin'
+        with too_large.open('wb') as stage:
+            stage.truncate(MAX_BODY_BYTES + 1)
+        try:
+            SegmentedCheckpoint.from_file(DOC, 3, too_large)
+        except InvalidSegments as error:
+            assert str(error) == 'SEGMENT_CAPACITY'
+            observations['one_byte_past_body_cap'] = {'status': str(error)}
+        else:
+            raise AssertionError('Oversized checkpoint was accepted')
+        return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
+                'bodies': bodies, 'operation_observations': observations,
+                'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('input', type=Path)
+    parser.add_argument('--worker', nargs=3)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args.input.resolve(), *args.worker)
+    else:
+        print(json.dumps(verify(args.input.resolve()), indent=2))
+
+
+if __name__ == '__main__':
+    main()

@@ -71,7 +71,8 @@ object S2MixedAuthorityProbe {
     }
 
     @JvmStatic fun main(args: Array<String>) {
-        val directory = File(args.single())
+        require(args.size in 1..2)
+        val directory = File(args[0])
         val strokes = readStrokes(directory.resolve(".generated-fixtures/scale/S2-ink-dense-page.bin"))
         val images = originals(directory.resolve("fixtures/image-orientation"))
         check(images.size == 16 && images.map { it.sha256 }.toSet().size == images.size)
@@ -137,6 +138,12 @@ object S2MixedAuthorityProbe {
         val committed = owner.commit(apply) as DocumentCommit.Accepted
         check((owner.commit(apply) as DocumentCommit.Accepted).receipt === committed.receipt)
         checkRoot(owner.snapshot(), true)
+        args.getOrNull(1)?.let { path ->
+            val output = File(path)
+            check(output.isDirectory)
+            S2CheckpointRecords.write(root, output.resolve("s2-before.bin"))
+            S2CheckpointRecords.write(owner.snapshot(), output.resolve("s2-after.bin"))
+        }
         val changed = owner.status()
         check(changed.undoCount == 1 && changed.liveByteCharge == initial.liveByteCharge)
         val revision = owner.snapshot().revision

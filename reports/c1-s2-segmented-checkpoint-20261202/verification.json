@@ -1,0 +1,78 @@
+{
+  "status": "passed",
+  "sqlite_version": "3.54.0",
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "operation_observations": {
+    "initial_first_segment_cut": {
+      "cut": "first-segment"
+    },
+    "initial_commit_receipt_lost": {
+      "cut": "after-commit"
+    },
+    "initial_replay": {
+      "status": "REPLAYED",
+      "revision": 1
+    },
+    "corrupt_base_overwrite_refused": {
+      "status": "REPAIR_REQUIRED"
+    },
+    "mid_replacement_cut": {
+      "cut": "first-segment"
+    },
+    "before_commit_cut": {
+      "cut": "before-commit"
+    },
+    "replacement_receipt_lost": {
+      "cut": "after-commit"
+    },
+    "replacement_replay": {
+      "status": "REPLAYED",
+      "revision": 2
+    },
+    "conflicting_operation": {
+      "status": "OPERATION_CONFLICT"
+    },
+    "corrupt_replay_refused": {
+      "status": "REPAIR_REQUIRED"
+    },
+    "missing_replay_refused": {
+      "status": "REPAIR_REQUIRED"
+    },
+    "damaged_original_replay_refused": {
+      "status": "REPAIR_REQUIRED"
+    },
+    "one_byte_past_body_cap": {
+      "status": "SEGMENT_CAPACITY"
+    }
+  },
+  "scope": "Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.",
+  "base_commit": "bc46c7e6859b23f75d31ab11264d652e16e77cc0",
+  "jvm_tests": 831,
+  "legacy_fixture_regression": {
+    "status": "passed",
+    "scenario_groups": 17,
+    "archived_original_bytes_preserved": true
+  },
+  "input_ink_sha256": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+  "implementation_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "6c0896ce9258e2cf8fa31edad3537d38eb326773c20f42ff644401966f88278a",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7",
+    "tools/verify_sqlite_s2_checkpoint.py": "542759558c712d22adbb689e62f495bd711ef143b7aa85dbf2577b6635353215",
+    "tools/verify_offline_jvm.py": "b1becd9e1939858957cbc44a44ae9059a5c36d6ae28785c92cd75c76d0405dc2",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2CheckpointRecords.kt": "f16e40450fa3b4172c0a467cb724c609f697fa129d68becc41238d5072a567d2",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2MixedAuthorityProbe.kt": "7c435dbec45cb2e39dbc38b59172767b2e94c76be546a4f255b6371eb4e9d633"
+  },
+  "jvm_source_report_sha256": "58e56eccd438b91c25cff52edf0a7008914e4711a7f79aa32b13c8f815b484a9"
+}

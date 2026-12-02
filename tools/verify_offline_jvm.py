@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--measure-chunks', action='store_true')
     parser.add_argument('--measure-swept-dense-page', action='store_true')
     parser.add_argument('--measure-s2-mixed-authority', action='store_true')
+    parser.add_argument('--s2-checkpoint-output', type=Path)
     parser.add_argument('--native-library', action='store_true', help='Also compile two iOS-target KLIBs; no framework or simulator execution')
     args = parser.parse_args()
     java = Path(os.environ['JAVA_HOME'])/'bin'/('java.exe' if os.name == 'nt' else 'java')
@@ -93,9 +94,13 @@ def main():
         fixture = ROOT/'.generated-fixtures/scale/S2-ink-dense-page.bin'
         run([str(java), '-Xmx1g', '-cp', classpath(cp), 'dev.notecore.canvas.prototype.SweptDensePageProbe',
              str(fixture)], 'swept-dense-page', timeout=300)
-    if args.measure_s2_mixed_authority:
+    if args.measure_s2_mixed_authority or args.s2_checkpoint_output:
+        checkpoint_output = []
+        if args.s2_checkpoint_output:
+            checkpoint_output = [str(args.s2_checkpoint_output.resolve())]
+            Path(checkpoint_output[0]).mkdir(parents=True, exist_ok=False)
         run([str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath(cp), 'dev.notecore.document.S2MixedAuthorityProbe',
-             str(ROOT)], 's2-mixed-authority', timeout=120)
+             str(ROOT), *checkpoint_output], 's2-mixed-authority', timeout=120)
     native_outputs = []
     native_version = None
     if args.native_library:

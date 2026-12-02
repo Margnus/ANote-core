@@ -349,32 +349,33 @@
     "shared-core/src/jvmTest/kotlin/dev/notecore/document/PreviewProjectionRetentionTest.kt": "25f466320238224dcd4d1ed254cf58a3cc48b45d67906e50cd5dbf69600004da",
     "shared-core/src/jvmTest/kotlin/dev/notecore/document/PreviewReadAllocationTest.kt": "63a5abc5213df54e0a9683c603eee9c371e7bb36cbd35f7eecf16c33fc22bcf3",
     "shared-core/src/jvmTest/kotlin/dev/notecore/document/PreviewSaveDispatchExecutorTest.kt": "d4150ef52f5a24e45d7ff86b409e1f8264bce46957e006cb038e2a58ee4074e7",
-    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2MixedAuthorityProbe.kt": "3f112b41a03c19ddf2bf0b54fb4322607e096d81c996f34bbc11538f6a5a934d",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2CheckpointRecords.kt": "f16e40450fa3b4172c0a467cb724c609f697fa129d68becc41238d5072a567d2",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2MixedAuthorityProbe.kt": "7c435dbec45cb2e39dbc38b59172767b2e94c76be546a4f255b6371eb4e9d633",
     "tools/verification_hash.py": "b171b83f09852624b62338cfef12f9f4b92e624fb264390825cec0327e147a37",
-    "tools/verify_offline_jvm.py": "fdaf624dd48cff7b69fa5bec06f108173a38c928a5dd8479bd32c3e94e64e5d5"
+    "tools/verify_offline_jvm.py": "b1becd9e1939858957cbc44a44ae9059a5c36d6ae28785c92cd75c76d0405dc2"
   },
   "output_jar_sha256": {
     "canvas-core/build/offline-jvm/canvas-main.jar": "49da2dda2f80f850e995d4bc5ff3c63572e3a9e5aa14ef8f70127e3fd8820e68",
     "canvas-core/build/offline-jvm/shared-main.jar": "33d471e7268961f733c693f6bf3a0be3f6dea252bdbf27615c4f4fe669b4f3aa",
     "canvas-core/build/offline-jvm/canvas-tests.jar": "b529f52acc40c352d98dd1c9e139032526e9021e5a4a82d4dba53f9edb84abd0",
-    "canvas-core/build/offline-jvm/shared-tests.jar": "c62e7ce523c26b76473a06d45ba945cdfbabccf754c255a2215e514812f18d38"
+    "canvas-core/build/offline-jvm/shared-tests.jar": "86e6b39af80211e94b1e6285d2f50a688749d5e72109e4cd19e6f0c65729772f"
   },
   "compiler_and_runtime_sha256": {
-    "org.hamcrest/hamcrest-core/1.3/42a25dc3219429f0e5d060061f71acb49bf010a0/hamcrest-core-1.3.jar": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",
-    "org.jetbrains.kotlin/kotlin-test/2.2.21/44f2e0643410431fd067bff8bee01df344a8d204/kotlin-test-2.2.21.jar": "612966ddee4d3d0486156f10c77a57c5c47dae65eb98a2bddf34cf2aeeb894c4",
     "org.jetbrains.kotlin/kotlin-test-junit/2.2.21/e0a567c97f619e713ca27b1f79db818b1d3ddda0/kotlin-test-junit-2.2.21.jar": "5d88fcf9a56ee501fbf874ee65e82375ea1221423867c598ff29b11e0ad49317",
-    "org.jetbrains.kotlinx/kotlinx-serialization-json-jvm/1.9.0/aea6f7d49fe5c458f8963ee6d4bdaf4a459ab3e7/kotlinx-serialization-json-jvm-1.9.0.jar": "d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8",
-    "junit/junit/4.13.2/8ac9e16d933b6fb43bc7f576336b8f4d7eb5ba12/junit-4.13.2.jar": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
     "org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar": "91c0673c22e44b054ae0314d323860ebe1f3aff3f0ebc74fff82c4733dde09be",
-    "org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478",
     "org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar": "9588fa696ac5507af764fd5660df6894185e12704ec1bc3f5cb772af4987f295",
-    "org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar": "3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203",
-    "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar": "9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5",
+    "org.jetbrains.kotlinx/kotlinx-serialization-json-jvm/1.9.0/aea6f7d49fe5c458f8963ee6d4bdaf4a459ab3e7/kotlinx-serialization-json-jvm-1.9.0.jar": "d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8",
+    "org.hamcrest/hamcrest-core/1.3/42a25dc3219429f0e5d060061f71acb49bf010a0/hamcrest-core-1.3.jar": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",
     "org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd",
-    "org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar": "2b1519b427b514d1536c1b425674b03fe914af637924028e9959c6625442df51",
-    "org.jetbrains.kotlinx/kotlinx-serialization-core-jvm/1.9.0/91448df39c558f7c6147b8bd8db01debe16e0cc1/kotlinx-serialization-core-jvm-1.9.0.jar": "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c"
+    "junit/junit/4.13.2/8ac9e16d933b6fb43bc7f576336b8f4d7eb5ba12/junit-4.13.2.jar": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+    "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar": "9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5",
+    "org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar": "3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203",
+    "org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478",
+    "org.jetbrains.kotlin/kotlin-test/2.2.21/44f2e0643410431fd067bff8bee01df344a8d204/kotlin-test-2.2.21.jar": "612966ddee4d3d0486156f10c77a57c5c47dae65eb98a2bddf34cf2aeeb894c4",
+    "org.jetbrains.kotlinx/kotlinx-serialization-core-jvm/1.9.0/91448df39c558f7c6147b8bd8db01debe16e0cc1/kotlinx-serialization-core-jvm-1.9.0.jar": "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c",
+    "org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar": "2b1519b427b514d1536c1b425674b03fe914af637924028e9959c6625442df51"
   },
-  "test_log_sha256": "721994a1e71ba1d1c9b28ec7300d3095ae48e84409d8bfed18bd968f454fea19",
+  "test_log_sha256": "251daf37068e346256675f9bf2db9744a1d00551bcd5aa896c00e390e2a77992",
   "reduction_measurement_run": false,
   "chunk_measurement_run": false,
   "swept_dense_page_measurement_run": false,

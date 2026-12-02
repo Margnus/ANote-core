@@ -7,6 +7,8 @@ import os
 import sqlite3
 import tempfile
 
+import sqlite_s2_segments as segments
+
 SCHEMA = (
     """CREATE TABLE document (
            id TEXT PRIMARY KEY NOT NULL,
@@ -84,19 +86,22 @@ def immediate(db):
 
 
 @contextmanager
-def open_store(folder, *, initialize=False):
+def open_store(folder, *, initialize=False, segmented=False):
     path = folder / 'checkpoint.sqlite'
     mode = 'rwc' if initialize else 'rw'
     db = sqlite3.connect(f'{path.as_uri()}?mode={mode}', timeout=5, isolation_level=None, uri=True)
     try:
         db.execute('PRAGMA foreign_keys=ON')
         version, = db.execute('PRAGMA user_version').fetchone()
+        required = 3 if segmented else 2
         if version == 0 and initialize:
             with immediate(db):
                 for statement in SCHEMA:
                     db.execute(statement)
-                db.execute('PRAGMA user_version=2')
-        elif version != 2:
+                if segmented:
+                    db.execute(segments.SCHEMA)
+                db.execute(f'PRAGMA user_version={required}')
+        elif version != required:
             raise Rejected('UNSUPPORTED_SCHEMA')
         if db.execute('PRAGMA journal_mode=WAL').fetchone() != ('wal',):
             raise Rejected('WAL_REQUIRED')
@@ -144,17 +149,29 @@ def publish_resource(folder, sha, payload):
     stage.unlink()
 
 
-def read_head(db, document_id):
+def read_head(db, document_id, *, segmented=False):
+    checkpoint = ("CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)<=? THEN checkpoint ELSE NULL END"
+                  if segmented else 'checkpoint')
+    params = (segments.DESCRIPTOR.size, document_id) if segmented else (document_id,)
     return db.execute(
-        """SELECT document.revision,checkpoint,checkpoint_sha256
+        f"""SELECT document.revision,{checkpoint},checkpoint_sha256
            FROM document LEFT JOIN operation
            ON operation.document_id=document.id AND operation.revision=document.revision
-           WHERE document.id=?""",
-        (document_id,),
+           WHERE document.id=?""", params,
     ).fetchone()
 
 
-def check_operation(db, operation_id, identity, manifest, folder, *, reserve=False):
+def verify_head(db, document_id, head, *, segmented):
+    if head[1] is None or digest(head[1]) != head[2]:
+        raise Rejected('REPAIR_REQUIRED')
+    if segmented:
+        try:
+            segments.verify_segments(db, document_id, head[1])
+        except segments.InvalidSegments as error:
+            raise Rejected(str(error)) from error
+
+
+def check_operation(db, operation_id, identity, manifest, folder, *, reserve=False, segmented=False):
     document_id, base_revision, revision, _, source_sha = identity
     prior = db.execute(
         'SELECT document_id,base_revision,revision,checkpoint_sha256,source_sha256 FROM operation WHERE id=?',
@@ -168,9 +185,10 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
         ).fetchall()
         if prior != identity or saved_manifest != manifest:
             raise Rejected('OPERATION_CONFLICT')
-        head = read_head(db, document_id)
-        if head is None or head[0] < revision or digest(head[1]) != head[2]:
+        head = read_head(db, document_id, segmented=segmented)
+        if head is None or head[0] < revision:
             raise Rejected('REPAIR_REQUIRED')
+        verify_head(db, document_id, head, segmented=segmented)
         if source_sha is not None:
             archived = db.execute('SELECT original FROM legacy_source WHERE document_id=?',
                                   (document_id,)).fetchone()
@@ -192,11 +210,11 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
             raise Rejected('OPERATION_CONFLICT')
     elif db.execute('SELECT 1 FROM import_task WHERE document_id=?', (document_id,)).fetchone():
         raise Rejected('DOCUMENT_RESERVED')
-    head = read_head(db, document_id)
+    head = read_head(db, document_id, segmented=segmented)
     if (head is None and base_revision is not None) or (head is not None and head[0] != base_revision):
         raise Rejected('STALE_BASE')
-    if head is not None and digest(head[1]) != head[2]:
-        raise Rejected('REPAIR_REQUIRED')
+    if head is not None:
+        verify_head(db, document_id, head, segmented=segmented)
     if task is None and manifest:
         if not reserve:
             raise Rejected('REPAIR_REQUIRED')
@@ -209,13 +227,17 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
 def commit(db, operation_id, base_revision, checkpoint, *, original=None, resources=(), folder=None,
            phase=lambda _phase: None):
     """Publish checkpoint, exact operation identity and optional archived source and attachments."""
+    segmented = isinstance(checkpoint, segments.SegmentedCheckpoint)
     if not operation_id or not checkpoint.document_id or checkpoint.revision < 0:
         raise Rejected('INVALID_IDENTITY')
     if original is not None and base_revision is not None:
         raise Rejected('IMPORT_REQUIRES_NEW_DOCUMENT')
-    if original is None and checkpoint.revision != (0 if base_revision is None else base_revision + 1):
-        raise Rejected('INVALID_REVISION')
-    if resources and (original is None or folder is None):
+    if segmented and original is not None:
+        raise Rejected('INVALID_SOURCE')
+    if original is None and (base_revision is not None or not segmented):
+        if checkpoint.revision != (0 if base_revision is None else base_revision + 1):
+            raise Rejected('INVALID_REVISION')
+    if resources and (folder is None or (not segmented and original is None)):
         raise Rejected('RESOURCES_REQUIRE_IMPORT')
     if any(not 0 < len(payload) <= 1024 * 1024 for payload in resources):
         raise Rejected('INVALID_RESOURCE_SIZE')
@@ -227,7 +249,7 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
     manifest = sorted((sha, len(payload)) for sha, payload in payloads.items())
     if manifest:
         with immediate(db):
-            replay = check_operation(db, operation_id, identity, manifest, folder, reserve=True)
+            replay = check_operation(db, operation_id, identity, manifest, folder, reserve=True, segmented=segmented)
         if replay is not None:
             return replay
         for sha, _ in manifest:
@@ -235,7 +257,7 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
             phase('resource-published')
 
     with immediate(db):
-        replay = check_operation(db, operation_id, identity, manifest, folder)
+        replay = check_operation(db, operation_id, identity, manifest, folder, segmented=segmented)
         if replay is not None:
             return replay
         if base_revision is None:
@@ -244,6 +266,11 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
         else:
             db.execute('UPDATE document SET revision=?,checkpoint=? WHERE id=?',
                        (checkpoint.revision, checkpoint.canonical, checkpoint.document_id))
+        if segmented:
+            try:
+                segments.write_segments(db, checkpoint, phase)
+            except segments.InvalidSegments as error:
+                raise Rejected(str(error)) from error
         if original is not None:
             db.execute('INSERT INTO legacy_source VALUES(?,?)', (checkpoint.document_id, original))
         db.execute('INSERT INTO operation VALUES(?,?,?,?,?,?)', (operation_id, *identity))
