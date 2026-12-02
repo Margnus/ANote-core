@@ -50,16 +50,20 @@ internal class BrushTilePixelsPoc private constructor(
                 check(destX >= 0 && destY >= 0 && destX + mask.grid.width <= grid.width && destY + mask.grid.height <= grid.height)
                 check(mask.grid.origin == PointD(grid.origin.x + destX * grid.pixelSize, grid.origin.y + destY * grid.pixelSize) &&
                     mask.grid.pixelSize == grid.pixelSize && mask.grid.samplesPerAxis == grid.samplesPerAxis)
-                for (y in 0 until mask.grid.height) for (x in 0 until mask.grid.width) {
-                    val offset = ((y + destY) * grid.width + x + destX) * 4
-                    if (offset % 1024 == 0 && cancelled()) return false
-                    val alpha = mask.alphaByte(x, y)
-                    val inverse = 255 - alpha
-                    for (channel in 0..3) {
-                        val source = if (channel == 3) alpha else
-                            (((rgb ushr (16 - channel * 8)) and 255) * alpha + 127) / 255
-                        val dest = rgba[offset + channel].toInt() and 255
-                        rgba[offset + channel] = (source + (dest * inverse + 127) / 255).coerceAtMost(255).toByte()
+                val covered = mask.coverageRectangle
+                for (y in covered.top until covered.bottom) {
+                    if (cancelled()) return false
+                    for (x in covered.left until covered.right) {
+                        val offset = ((y + destY) * grid.width + x + destX) * 4
+                        if (offset % 1024 == 0 && cancelled()) return false
+                        val alpha = mask.alphaByte(x, y)
+                        val inverse = 255 - alpha
+                        for (channel in 0..3) {
+                            val source = if (channel == 3) alpha else
+                                (((rgb ushr (16 - channel * 8)) and 255) * alpha + 127) / 255
+                            val dest = rgba[offset + channel].toInt() and 255
+                            rgba[offset + channel] = (source + (dest * inverse + 127) / 255).coerceAtMost(255).toByte()
+                        }
                     }
                 }
                 return !cancelled()

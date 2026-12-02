@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "baseline_commit": "9434c6020f7e8c52b9b3e275e0964bee6f51f8b5",
+  "overview": {
+    "baseline_work": 238843247,
+    "candidate": {
+      "status": "passed",
+      "stroke_objects": 10000,
+      "points": 1000000,
+      "mixed_objects_rasterized": 100,
+      "originals": 16,
+      "viewport": [
+        128,
+        512
+      ],
+      "page_units_per_pixel": 5.0,
+      "work": 79655285,
+      "host_work_limit": 100000000,
+      "fits_host_limit": true,
+      "completed_run_work_limit": 100000000,
+      "one_below_measured_work_refused": true,
+      "failed_retry_retained_previous_frame": true,
+      "slices": 10896,
+      "peak_logical_reservation": 36256982,
+      "rgba_sha256": "0c7e08be1a8dc79efb7e5d94e4eb2c6b2dcce6d25183477a778480d852df0f58",
+      "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+      "single_publication_after_last_slice": true,
+      "reader_retirement_drained": true,
+      "scope": "JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."
+    }
+  },
+  "app_viewport_geometry": {
+    "baseline_work": 307872278,
+    "baseline_diagnostic_limit": 500000000,
+    "baseline_method": "Three renderer sources retrieved from the baseline commit and compiled as a JVM overlay; same fixture, owner, fonts and output geometry.",
+    "candidate": {
+      "status": "passed",
+      "stroke_objects": 10000,
+      "points": 1000000,
+      "mixed_objects_rasterized": 100,
+      "originals": 16,
+      "viewport": [
+        1024,
+        768
+      ],
+      "page_units_per_pixel": 3.125,
+      "work": 123574722,
+      "host_work_limit": 100000000,
+      "fits_host_limit": false,
+      "completed_run_work_limit": 200000000,
+      "one_below_measured_work_refused": true,
+      "failed_retry_retained_previous_frame": true,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "rgba_sha256": "ce44c649af8c3f50a3d03be5a06c3aa1bc5b69527db04a56606e2ba771e260ad",
+      "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+      "single_publication_after_last_slice": true,
+      "reader_retirement_drained": true,
+      "scope": "JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."
+    },
+    "candidate_verified_refusal_at_app_limit": true
+  },
+  "ink_only_prefix": {
+    "baseline_work": 59934374,
+    "candidate_work": 25118108,
+    "slices": 2845,
+    "atlas_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3"
+  },
+  "row_scratch_peak_bytes_per_segment": 256,
+  "jvm_tests": 833,
+  "ios_target_klibs": 2,
+  "scope": "JVM coverage, source-over bytes and logical work. No original App execution, platform text-image parity or physical device evidence.",
+  "decision": "Adopt row reuse and bounded composition in the common staged worker. Keep the 100 million App work limit."
+}

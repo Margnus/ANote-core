@@ -68,6 +68,34 @@ class SweptDiscTileUnionTest {
         }
     }
 
+    @Test fun rowCrossingsPreserveTransformedCoverageAndUseReservedScratch() {
+        val reflected = Affine2D(a = -0.9, b = 0.5, c = 0.35, d = 1.2)
+        val catalog = retrace(reflected.copy(tx = 18.0, ty = -9.0))
+        for (samples in listOf(1, 2, 4)) {
+            val tileGrid = grid.copy(origin = PointD(-2.5, 8.75), pixelSize = 0.6, samplesPerAxis = samples)
+            val reference = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid))
+            val row = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid, reuseCrossingRows = true))
+            val tight = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid, reuseCrossingRows = true,
+                maxWorkingBytes = reference.peakWorkingLogicalBytes))
+            assertEquals(reference.edgeTests, tight.edgeTests)
+            assertTrue(row.peakWorkingLogicalBytes > reference.peakWorkingLogicalBytes)
+            assertTrue(row.edgeTests < reference.edgeTests)
+            assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid, reuseCrossingRows = true,
+                maxEdgeTests = row.edgeTests, maxWorkingBytes = row.peakWorkingLogicalBytes))
+            assertEquals(BrushTileBuild.Rejected("raster-work-budget"),
+                catalog.renderSwept(frame, tileGrid, reuseCrossingRows = true, maxEdgeTests = row.edgeTests - 1))
+            for (y in 0 until tileGrid.height) for (x in 0 until tileGrid.width) {
+                val bits = reference.tile.coverageBits(x, y)
+                assertEquals(bits, row.tile.coverageBits(x, y))
+                assertEquals(bits, tight.tile.coverageBits(x, y))
+                if (bits != 0) {
+                    val bounds = row.tile.coverageRectangle
+                    assertTrue(x in bounds.left until bounds.right && y in bounds.top until bounds.bottom)
+                }
+            }
+        }
+    }
+
     @Test fun cumulativeLimitsRejectWholeResultEvenWhenEachSegmentFits() {
         val catalog = retrace()
         val full = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, grid))

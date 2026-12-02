@@ -1,5 +1,6 @@
 package dev.notecore.canvas.prototype
 
+import dev.notecore.canvas.preview.PreviewViewport
 import dev.notecore.document.ImageSceneObject
 import dev.notecore.document.S2MixedAuthorityProbe
 import dev.notecore.document.TextSceneObject
@@ -77,7 +78,8 @@ object S2MixedStagedRender {
     }
 
     @JvmStatic fun main(args: Array<String>) {
-        require(args.size == 2)
+        require(args.size == 2 || (args.size == 3 && args.last() == "--app-viewport"))
+        val appViewport = args.size == 3
         val directory = File(args[0])
         val fontFile = File(args[1])
         val font = Font.createFonts(fontFile).first()
@@ -96,7 +98,10 @@ object S2MixedStagedRender {
         }.toMap()
         check(expected.keys == originals.keys)
         val raster = FixtureRaster(originals, font)
-        val grid = BrushFrameGridPoc(PointD(0.0, 0.0), 128, 512, pixelSize = 5.0, samplesPerAxis = 2)
+        val grid = if (appViewport) {
+            val viewport = PreviewViewport().apply { configurePage(fixture.root.page(0).width, fixture.root.page(0).height); resize(1024.0, 768.0) }
+            BrushFrameGridPoc(viewport.toScene(0.0, 0.0), 1024, 768, pixelSize = 1 / viewport.scale, samplesPerAxis = 2)
+        } else BrushFrameGridPoc(PointD(0.0, 0.0), 128, 512, pixelSize = 5.0, samplesPerAxis = 2)
         val layer = fixture.root.page(0).layerId
         val frame = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
         val total = 64L * 1024 * 1024
@@ -105,37 +110,46 @@ object S2MixedStagedRender {
         check((owner.admitPage(scene, frame, layer, grid, working, staged = true) as BrushRenderAdmissionPoc.Rejected)
             .reason == "page-object-budget")
         fun execute(maxWork: Long): Pair<BrushRenderJobPoc, BrushRenderComputationPoc> {
+            val previouslyCharged = owner.chargedBytes
             val admission = owner.admitPage(scene, frame, layer, grid, working, maxEdgeTests = maxWork, staged = true,
                 mixedRaster = raster)
             val job = (admission as BrushRenderAdmissionPoc.Accepted).job
             var result: BrushRenderComputationPoc
             do {
                 result = job.executeSlice()
-                check(owner.borrow(job) == null && owner.chargedBytes == job.peakBytes)
+                check(owner.borrow(job) == null && owner.chargedBytes == previouslyCharged + job.peakBytes)
             } while (result.more)
             return job to result
         }
 
         val hostWorkLimit = 100_000_000L
-        val (denied, failure) = execute(hostWorkLimit)
-        check(failure.failure == "raster-work-budget" && failure.pixels == null)
-        check(owner.receive(denied, WorkResult.Succeeded(failure)))
-        check(owner.acknowledge(denied) == BrushRenderAckPoc.FAILED)
-        check(owner.chargedBytes == 0L)
-        raster.painted.clear()
-
-        val diagnosticWorkLimit = 400_000_000L
-        val (job, result) = execute(diagnosticWorkLimit)
+        val workLimit = if (appViewport) {
+            val (job, failure) = execute(hostWorkLimit)
+            check(failure.failure in setOf("raster-work-budget", "page-work-budget") && failure.pixels == null)
+            check(owner.receive(job, WorkResult.Succeeded(failure)))
+            check(owner.acknowledge(job) == BrushRenderAckPoc.FAILED)
+            check(owner.chargedBytes == 0L)
+            raster.painted.clear()
+            200_000_000L // Finish only to measure the missing margin at the actual viewport geometry.
+        } else hostWorkLimit
+        val (job, result) = execute(workLimit)
         check(result.failure == null) { "${result.failure}: work=${job.pageWork}, slices=${job.completedPageSlices}" }
         check(raster.painted == fixture.mixed.map { it.id }.toSet()) { "Painted ${raster.painted.size} mixed objects" }
         check(owner.receive(job, WorkResult.Succeeded(result)))
         check(owner.acknowledge(job) == BrushRenderAckPoc.PUBLISHED)
         val reader = checkNotNull(owner.borrow(job))
         val digest = ByteArray(grid.width * grid.height * 4) { reader.byteAt(it).toByte() }.sha()
+        if (!appViewport) check(digest == "0c7e08be1a8dc79efb7e5d94e4eb2c6b2dcce6d25183477a778480d852df0f58")
+        owner.returnReader(reader)
+        val (denied, failure) = execute(job.pageWork - 1)
+        check(failure.failure in setOf("page-work-budget", "raster-work-budget") && failure.pixels == null)
+        check(owner.receive(denied, WorkResult.Succeeded(failure)))
+        check(owner.acknowledge(denied) == BrushRenderAckPoc.FAILED)
+        val previous = checkNotNull(owner.borrow(job))
         owner.close()
         check(!owner.isDrained)
-        owner.returnReader(reader)
+        owner.returnReader(previous)
         check(owner.isDrained && owner.chargedBytes == 0L)
-        println("""{"status":"passed","stroke_objects":${fixture.strokes.size},"points":${fixture.strokes.sumOf { it.samples.size }},"mixed_objects_rasterized":${raster.painted.size},"originals":${originals.size},"viewport":[128,512],"page_units_per_pixel":5,"work":${job.pageWork},"diagnostic_work_limit":$diagnosticWorkLimit,"host_work_limit":$hostWorkLimit,"host_limit_failure":"raster-work-budget","host_limit_completed_work":${denied.pageWork},"host_limit_slices":${denied.completedPageSlices},"host_limit_retired_without_publication":true,"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"rgba_sha256":"$digest","fixture_font_sha256":"$fontHash","single_publication_after_last_slice":true,"reader_retirement_drained":true,"scope":"JVM full canonical S2 overview, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."}""")
+        println("""{"status":"passed","stroke_objects":${fixture.strokes.size},"points":${fixture.strokes.sumOf { it.samples.size }},"mixed_objects_rasterized":${raster.painted.size},"originals":${originals.size},"viewport":[${grid.width},${grid.height}],"page_units_per_pixel":${grid.pixelSize},"work":${job.pageWork},"host_work_limit":$hostWorkLimit,"fits_host_limit":${!appViewport},"completed_run_work_limit":$workLimit,"one_below_measured_work_refused":true,"failed_retry_retained_previous_frame":true,"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"rgba_sha256":"$digest","fixture_font_sha256":"$fontHash","single_publication_after_last_slice":true,"reader_retirement_drained":true,"scope":"JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."}""")
     }
 }

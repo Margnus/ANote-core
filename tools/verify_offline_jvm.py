@@ -110,8 +110,10 @@ def main():
         run([str(java), '-Xmx1g', '-cp', classpath(compiler), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
              '-no-stdlib', '-no-reflect', '-jvm-target', '17', '-classpath', classpath(cp),
              '-Xfriend-paths=' + ','.join(map(str, friends)), '-d', str(probe_jar), str(mixed_render_probe)], 's2-render-compile')
-        run([str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath([probe_jar, *cp]),
-             'dev.notecore.canvas.prototype.S2MixedStagedRender', str(ROOT), str(args.measure_s2_mixed_render.resolve())], 's2-mixed-render', timeout=180)
+        render = [str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath([probe_jar, *cp]),
+                  'dev.notecore.canvas.prototype.S2MixedStagedRender', str(ROOT), str(args.measure_s2_mixed_render.resolve())]
+        run(render, 's2-mixed-render', timeout=180)
+        run([*render, '--app-viewport'], 's2-mixed-render-app-viewport', timeout=180)
     native_outputs = []
     native_version = None
     if args.native_library:

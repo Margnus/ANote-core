@@ -68,7 +68,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         if (candidate < candidates.size) {
             val obj = objects[candidates[candidate]]
             val channels = current.width * current.height * 4L
-            val available = minOf(MAX_SLICE_WORK, maxWork - work) - channels
+            val available = minOf(MAX_SLICE_WORK, maxWork - work)
             if (available <= 0) return fail("page-work-budget")
             val atlas = checkNotNull(output)
             if (obj is StrokeObject) {
@@ -81,9 +81,11 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                     ChunkedBrushBuild.Cancelled -> return fail("cancelled")
                 }
                 when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
-                    maxEdgeTests = available, projectSegment = true, cancelled = cancelled)) {
+                    maxEdgeTests = available, projectSegment = true, reuseCrossingRows = true, cancelled = cancelled)) {
                     is BrushTileBuild.Ready -> {
-                        work += rendered.edgeTests + channels
+                        val blendWork = rendered.tile.coverageRectangle.channels
+                        if (blendWork > available - rendered.edgeTests) return fail("page-work-budget")
+                        work += rendered.edgeTests + blendWork
                         if (!atlas.over(rendered.tile, obj.brush.argb and 0xffffff, cancelled, x, y))
                             return fail("cancelled")
                     }
@@ -93,13 +95,13 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
             } else {
                 val raster = mixedRaster ?: return fail("unsupported-page-object")
                 // Charge zeroing the source tile separately from blending it into the atlas.
-                if (available <= channels) return fail("page-work-budget")
+                if (available <= 2 * channels) return fail("page-work-budget")
                 if (workingBytes < channels) return fail("page-working-budget")
                 val source = ByteArray(channels.toInt())
                 val consumed = raster.rasterize(obj, current, source, workingBytes - channels,
-                    available - channels, cancelled)
+                    available - 2 * channels, cancelled)
                 if (cancelled()) return fail("cancelled")
-                if (consumed == null || consumed !in 0..(available - channels)) return fail("page-object-raster")
+                if (consumed == null || consumed !in 0..(available - 2 * channels)) return fail("page-object-raster")
                 work += consumed + 2 * channels
                 if (!atlas.overRgba(source, current.width, current.height, x, y, cancelled)) return fail("cancelled")
             }

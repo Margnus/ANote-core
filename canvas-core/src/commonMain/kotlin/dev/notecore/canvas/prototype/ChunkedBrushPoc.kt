@@ -68,6 +68,10 @@ internal sealed interface BrushTileBuild {
     data object Cancelled : BrushTileBuild
 }
 
+internal data class CoverageRectangle(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val channels: Long get() = (right - left) * (bottom - top) * 4L
+}
+
 /** Per-stroke subpixel union: immutable bits are resolved to opacity only AFTER every chunk.
  * A different stroke needs a different mask and normal canonical z-order compositing.
  */
@@ -76,6 +80,7 @@ internal class BrushTileMaskPoc internal constructor(
     val grid: BrushTileGridPoc, private val coverage: IntArray, val sourceAlpha: Double,
     val sceneTolerance: Double, val segmentsPerChunk: Int,
     val ruleId: String = "chunked-subpixel-union-draft-1",
+    val coverageRectangle: CoverageRectangle = CoverageRectangle(0, 0, grid.width, grid.height),
 ) {
     val logicalBytes: Long get() = coverage.size * 4L
     fun coverageBits(x: Int, y: Int): Int { require(x in 0 until grid.width && y in 0 until grid.height); return coverage[y * grid.width + x] }
@@ -132,16 +137,16 @@ internal class ChunkedBrushPoc private constructor(
     fun renderSwept(frame: FrameToken, grid: BrushTileGridPoc, maxTargetDeviation: Double = 0.125,
         maxWorkingBytes: Long = 1024 * 1024, maxCandidateChunks: Int = 128,
         maxEdgeTests: Long = 20_000_000, maxGeneratedVertices: Long = 400_000,
-        projectSegment: Boolean = false, cancelled: () -> Boolean = { false },
+        projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, cancelled: () -> Boolean = { false },
     ): BrushTileBuild {
         if (segmentsPerChunk != SweptDiscGeometryPoc.SEGMENT_EDGES) return BrushTileBuild.Rejected("segment-layout")
         return renderUnion(frame, grid, maxTargetDeviation, maxWorkingBytes, maxCandidateChunks,
-            maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, cancelled = cancelled)
+            maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, reuseCrossingRows = reuseCrossingRows, cancelled = cancelled)
     }
 
     private fun renderUnion(frame: FrameToken, grid: BrushTileGridPoc, sceneTolerance: Double,
         maxWorkingBytes: Long, maxCandidateChunks: Int, maxEdgeTests: Long, maxGeneratedVertices: Long,
-        swept: Boolean, projectSegment: Boolean = false, cancelled: () -> Boolean,
+        swept: Boolean, projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, cancelled: () -> Boolean,
     ): BrushTileBuild {
         require(maxWorkingBytes > 0 && maxCandidateChunks > 0 && maxEdgeTests > 0 && maxGeneratedVertices > 0)
         require(sceneTolerance.isFinite() && sceneTolerance in 0.0001..4.0)
@@ -158,11 +163,16 @@ internal class ChunkedBrushPoc private constructor(
         val alpha = if (swept) (BrushDisplayRules.displayArgb(stroke.brush) ushr 24) / 255.0
             else (stroke.brush.argb ushr 24) / 255.0 * if (stroke.brush.kind == BrushKind.HIGHLIGHTER) 0.25 else 1.0
         val t = stroke.transform
+        var coveredLeft = grid.width
+        var coveredTop = grid.height
+        var coveredRight = 0
+        var coveredBottom = 0
 
         for (id in candidates) {
             if (fullPixels == mask.size) break // Union is complete at every subpixel; later chunks cannot change it.
             if (cancelled()) return BrushTileBuild.Cancelled
             val rasterPath: RasterContourPath
+            var crossingEdges: IntArray? = null
             if (swept) {
                 val available = maxWorkingBytes - stableBytes
                 if (available <= 0) return BrushTileBuild.Rejected("working-budget")
@@ -205,6 +215,16 @@ internal class ChunkedBrushPoc private constructor(
                     override fun end(contour: Int) = path.contourEnd(contour)
                     override fun x(vertex: Int) = path.x(vertex)
                     override fun y(vertex: Int) = path.y(vertex)
+                }
+                val rowCapacity = minOf(64, path.vertexCount)
+                val rowBytes = rowCapacity * 4L
+                val projectedBytes = if (rasterPath is ProjectedRasterContourPath) projectionBytes else 0L
+                val segmentBytes = stableBytes + geometry.logicalByteCharge + projectedBytes
+                if (reuseCrossingRows && rowBytes <= maxWorkingBytes - segmentBytes) {
+                    if (rowCapacity > maxEdgeTests - work) return BrushTileBuild.Rejected("raster-work-budget")
+                    work += rowCapacity
+                    crossingEdges = IntArray(rowCapacity)
+                    peakWorking = maxOf(peakWorking, segmentBytes + rowBytes)
                 }
             } else {
                 val start = chunkStart(id); val end = chunkEnd(id); val count = end - start + 1
@@ -253,6 +273,72 @@ internal class ChunkedBrushPoc private constructor(
                 val x1 = floor((right - grid.origin.x) / grid.pixelSize).coerceIn(-1.0, grid.width - 1.0).toInt()
                 val y0 = floor((top - grid.origin.y) / grid.pixelSize).coerceIn(0.0, grid.height.toDouble()).toInt()
                 val y1 = floor((bottom - grid.origin.y) / grid.pixelSize).coerceIn(-1.0, grid.height - 1.0).toInt()
+                if (x0 > x1 || y0 > y1) continue
+                if (reuseCrossingRows) {
+                    coveredLeft = minOf(coveredLeft, x0); coveredTop = minOf(coveredTop, y0)
+                    coveredRight = maxOf(coveredRight, x1 + 1); coveredBottom = maxOf(coveredBottom, y1 + 1)
+                }
+                // Keep the exact original cross product. The shared row only filters edges
+                // whose endpoints lie on the same side of py; it does not divide or round x.
+                if (crossingEdges != null && last - first <= crossingEdges.size) {
+                    for (y in y0..y1) for (sy in 0 until ss) {
+                        if (cancelled()) return BrushTileBuild.Cancelled
+                        val py = grid.origin.y + (y + (sy + 0.5) / ss) * grid.pixelSize
+                        if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                        work++
+                        if (py < top || py >= bottom) continue
+                        val rowMask = ((1 shl ss) - 1) shl (sy * ss)
+                        var firstUncovered = x0
+                        while (firstUncovered <= x1) {
+                            if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                            work++
+                            if (mask[y * grid.width + firstUncovered] and rowMask != rowMask) break
+                            firstUncovered++
+                        }
+                        if (firstUncovered > x1) continue
+                        var count = 0
+                        var ay = rasterPath.y(first)
+                        for (i in first until last) {
+                            if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                            if (work++ % 256 == 0L && cancelled()) return BrushTileBuild.Cancelled
+                            val j = if (i + 1 == last) first else i + 1
+                            val by = rasterPath.y(j)
+                            if ((ay <= py) != (by <= py)) crossingEdges[count++] = i
+                            ay = by
+                        }
+                        if (count == 0) continue
+                        for (x in firstUncovered..x1) {
+                            val pixel = y * grid.width + x
+                            for (sx in 0 until ss) {
+                                if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                                work++
+                                val bit = 1 shl (sy * ss + sx)
+                                val before = mask[pixel]
+                                if (before and bit != 0) continue
+                                val px = grid.origin.x + (x + (sx + 0.5) / ss) * grid.pixelSize
+                                var winding = 0
+                                for (edge in 0 until count) {
+                                    if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                                    if (work++ % 256 == 0L && cancelled()) return BrushTileBuild.Cancelled
+                                    val i = crossingEdges[edge]
+                                    val j = if (i + 1 == last) first else i + 1
+                                    val ax = rasterPath.x(i)
+                                    val ay = rasterPath.y(i)
+                                    val by = rasterPath.y(j)
+                                    val cross = (rasterPath.x(j) - ax) * (py - ay) - (px - ax) * (by - ay)
+                                    val fromBelow = ay <= py
+                                    if (fromBelow && cross > 0) winding++
+                                    if (!fromBelow && cross < 0) winding--
+                                }
+                                if (winding != 0) {
+                                    mask[pixel] = before or bit
+                                    if (mask[pixel] == full) fullPixels++
+                                }
+                            }
+                        }
+                    }
+                    continue
+                }
                 for (y in y0..y1) for (x in x0..x1) {
                     val pixel = y * grid.width + x
                     if (mask[pixel] == full) continue
@@ -287,8 +373,14 @@ internal class ChunkedBrushPoc private constructor(
             }
         }
         if (cancelled()) return BrushTileBuild.Cancelled
+        val coverageRectangle = when {
+            !reuseCrossingRows -> CoverageRectangle(0, 0, grid.width, grid.height)
+            coveredRight == 0 -> CoverageRectangle(0, 0, 0, 0)
+            else -> CoverageRectangle(coveredLeft, coveredTop, coveredRight, coveredBottom)
+        }
         return BrushTileBuild.Ready(BrushTileMaskPoc(frame, geometryKey, stroke.layerId, grid, mask, alpha, sceneTolerance, segmentsPerChunk,
-            if (swept) "swept-disc-subpixel-union-draft-1" else "chunked-subpixel-union-draft-1"), candidates.size, built, vertices, work, peakWorking)
+            if (swept) "swept-disc-subpixel-union-draft-1" else "chunked-subpixel-union-draft-1",
+            coverageRectangle), candidates.size, built, vertices, work, peakWorking)
     }
 
     companion object {
