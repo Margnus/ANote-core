@@ -1,0 +1,79 @@
+{
+  "status": "passed",
+  "sqlite": "3.54.0",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "overlapping_read": {
+    "checkpointed_pages": 0,
+    "log_pages": 7124,
+    "max_segment_bytes": 262144,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "resources": 16,
+    "wal_bytes_after_reader_closed": 0
+  },
+  "staged_read": {
+    "corrupt_stage_reclaimed": true,
+    "directory_mode": "0700",
+    "failed_stages_remaining": 0,
+    "file_mode": "0600",
+    "intercepted_write_reclaimed": true,
+    "new_bytes": 29086022,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_bytes": 29086022,
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "operation_resource_rows": 32,
+    "wal_truncated_before_consume": true
+  },
+  "staging_recovery": {
+    "signal": "SIGKILL",
+    "first_segment_orphan_bytes": 262144,
+    "delivered_orphan_bytes": 29086022,
+    "reclaimed_each": 1,
+    "live_owner_refused_sweep": true,
+    "repeat_sweep_reclaimed": 0,
+    "unrelated_entries_preserved": true,
+    "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+  },
+  "environment": {
+    "runtime": "27.0",
+    "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "binary_target": "arm64 iOS 17 simulator",
+    "binary_sha256": "c33e5bfd99de67f733df555a7513e367eda4838380813bb642600f4ca82555ff"
+  },
+  "raw_commands_sha256": "2f222ebef4c36db7355b2d88b5fcc774cccd6e8817c2a0f18c80fbcff767df37",
+  "scope": "iOS 27 system SQLite in disposable simulator processes. Actual SIGKILL and live-process flock refusal. Apple production App integration, iOS 17 actual runtime and physical power loss remain open."
+}

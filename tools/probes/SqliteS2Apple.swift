@@ -292,6 +292,84 @@ private func verifyStaging(_ root: URL, schema: String, baseDigest: String, next
               "corrupt_stage_reclaimed": true, "operation_resource_rows": 32])
 }
 
+private func prepareStagingRecovery(_ root: URL, schema: String, expected: String) throws {
+    let files = FileManager.default
+    let directory = root.appendingPathComponent("crash-staging", isDirectory: true)
+    try files.createDirectory(at: directory, withIntermediateDirectories: false,
+                              attributes: [.posixPermissions: 0o700])
+    try Data([42]).write(to: directory.appendingPathComponent("keep.bin"))
+    try files.createSymbolicLink(at: directory.appendingPathComponent("snapshot-abcdef"),
+                                 withDestinationURL: root.appendingPathComponent("s2-before.bin"))
+    let writer = try DB(root.appendingPathComponent("s2-stage-recovery.sqlite").path)
+    try writer.exec("PRAGMA foreign_keys=ON")
+    for sql in schema.split(separator: ";") { try writer.exec(String(sql)) }
+    try write(writer, root, 1, expected, "none", expected)
+    print("STAGING_READY")
+}
+
+private func reclaimStaging(_ directory: URL) throws -> Int {
+    let files = FileManager.default
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+    var removed = 0
+    for entry in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys)) {
+        guard entry.lastPathComponent.range(of: "^snapshot-[A-Za-z0-9]{6}$", options: .regularExpression) != nil else {
+            continue
+        }
+        let info = try entry.resourceValues(forKeys: keys)
+        guard info.isRegularFile == true && info.isSymbolicLink == false else { continue }
+        try files.removeItem(at: entry)
+        removed += 1
+    }
+    return removed
+}
+
+private func verifyStagingRecovery(_ root: URL, action: String, expected: String) throws {
+    let files = FileManager.default
+    let directory = root.appendingPathComponent("crash-staging", isDirectory: true)
+    // The lock inode is stable, including when reclaim finds no temporary files.
+    let fd = open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_NOFOLLOW, 0o600)
+    guard fd >= 0 else { throw POSIXError(.EIO) }
+    defer { close(fd) }
+    if flock(fd, LOCK_EX | LOCK_NB) != 0 {
+        try require(errno == EWOULDBLOCK && action == "staging-recover")
+        print("OWNER_BUSY")
+        return
+    }
+
+    let reader = try DB(root.appendingPathComponent("s2-stage-recovery.sqlite").path, readOnly: true)
+    let refs = try originals(root)
+    if action == "staging-recover" {
+        let removed = try reclaimStaging(directory)
+        let link = directory.appendingPathComponent("snapshot-abcdef")
+        try require(try link.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true)
+        try require(try Data(contentsOf: directory.appendingPathComponent("keep.bin")) == Data([42]))
+        try require(try reader.number("SELECT count(*) FROM operation") == 1)
+        try require(try reader.number("SELECT count(*) FROM operation_resource") == 16)
+        let new = try stageSnapshot(reader, directory: directory, revision: 1, refs: refs)
+        let length = try stagedFingerprint(new, expected: expected)
+        try files.removeItem(at: new)
+        try require(try reclaimStaging(directory) == 0)
+        print("STAGING_RECOVERED \(removed) \(length) \(expected)")
+        return
+    }
+
+    try require(action == "staging-cut-first" || action == "staging-cut-delivered")
+    let stage = try stageSnapshot(reader, directory: directory, revision: 1, refs: refs) { ordinal, _ in
+        if ordinal == 0 { cut(action, "staging-cut-first") }
+    }
+    try require(sqlite3_get_autocommit(reader.handle) != 0 && files.fileExists(atPath: stage.path))
+    let ready = root.appendingPathComponent("staging-owner-ready")
+    let proceed = root.appendingPathComponent("staging-owner-proceed")
+    try Data(stage.lastPathComponent.utf8).write(to: ready, options: .atomic)
+    let deadline = ProcessInfo.processInfo.systemUptime + 30
+    while !files.fileExists(atPath: proceed.path) && ProcessInfo.processInfo.systemUptime < deadline {
+        usleep(25_000)
+    }
+    try require(files.fileExists(atPath: proceed.path) && files.fileExists(atPath: stage.path))
+    cut(action, "staging-cut-delivered")
+    throw ProbeFailure.invariant
+}
+
 @main
 enum SqliteS2Apple {
     static func main() throws {
@@ -304,6 +382,10 @@ enum SqliteS2Apple {
         try require(try db.query("PRAGMA journal_mode") == "wal")
         try require(try db.number("PRAGMA synchronous") == 2)
         switch args[2] {
+        case "staging-prepare":
+            try prepareStagingRecovery(root, schema: args[3], expected: args[4])
+        case "staging-recover", "staging-cut-first", "staging-cut-delivered":
+            try verifyStagingRecovery(root, action: args[2], expected: args[3])
         case "verify-staging":
             try verifyStaging(root, schema: args[3], baseDigest: args[4], nextDigest: args[5])
         case "verify-overlap":

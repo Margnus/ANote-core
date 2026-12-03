@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 
 from mobile_sqlite_s2_fixture import SEGMENTS, SCHEMA, exercise, pinned_bodies
@@ -74,6 +75,53 @@ def verify(args, work):
         assert staged['intercepted_write_reclaimed'] and staged['corrupt_stage_reclaimed']
         assert staged['failed_stages_remaining'] == 0 and staged['operation_resource_rows'] == 32
         evidence['staged_read'] = staged
+        schema = ';'.join((*SCHEMA, SEGMENTS))
+        assert probe('staging-prepare', schema, before).endswith('STAGING_READY')
+        directory = work / 'crash-staging'
+        full_bytes = expected['before']['bytes']
+
+        def check_orphan(length):
+            orphan, = [entry for entry in directory.glob('snapshot-*') if entry.is_file() and not entry.is_symlink()]
+            assert orphan.stat().st_size == length and orphan.stat().st_mode & 0o777 == 0o600
+            return orphan
+
+        assert probe('staging-cut-first', before, codes=(137,)).splitlines()[0] == 'CUT staging-cut-first'
+        check_orphan(evidence['segment_bytes'])
+        assert probe('staging-recover', before) == f'STAGING_RECOVERED 1 {full_bytes} {before}'
+
+        ready = work / 'staging-owner-ready'
+        proceed = work / 'staging-owner-proceed'
+        hold_command = list(map(str, (*SIMCTL, 'spawn', device, binary, work, 'staging-cut-delivered', before)))
+        with tempfile.TemporaryFile() as hold_log:
+            with subprocess.Popen(hold_command, stdout=hold_log, stderr=subprocess.STDOUT) as holder:
+                try:
+                    deadline = time.monotonic() + 45
+                    while not ready.is_file() and holder.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                    assert ready.is_file() and holder.poll() is None
+                    orphan = check_orphan(full_bytes)
+                    assert ready.read_text(encoding='utf-8') == orphan.name
+                    assert probe('staging-recover', before) == 'OWNER_BUSY'
+                    assert check_orphan(full_bytes) == orphan
+                    proceed.touch(exist_ok=False)
+                    assert holder.wait(timeout=20) == 137
+                finally:
+                    if holder.poll() is None:
+                        holder.kill()
+                        holder.wait(timeout=10)
+                    hold_log.seek(0)
+                    trace = hold_log.read().decode()
+                    with log.open('a', encoding='utf-8') as stream:
+                        stream.write(f'{holder.returncode} {shlex.join(hold_command)}\n{trace}')
+            assert trace.splitlines()[0] == 'CUT staging-cut-delivered'
+        check_orphan(full_bytes)
+        assert probe('staging-recover', before) == f'STAGING_RECOVERED 1 {full_bytes} {before}'
+        assert probe('staging-recover', before) == f'STAGING_RECOVERED 0 {full_bytes} {before}'
+        evidence['staging_recovery'] = {'signal': 'SIGKILL', 'first_segment_orphan_bytes': evidence['segment_bytes'],
+                                        'delivered_orphan_bytes': full_bytes, 'reclaimed_each': 1,
+                                        'live_owner_refused_sweep': True, 'repeat_sweep_reclaimed': 0,
+                                        'unrelated_entries_preserved': True, 'reopened_sha256': before}
+
     finally:
         try:
             run(*SIMCTL, 'shutdown', device, codes=(0, 1, 149))
