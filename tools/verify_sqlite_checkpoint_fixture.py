@@ -392,13 +392,15 @@ def verify():
     }
 
 
-def verify_segmented_migration():
-    command, codec_hashes = codec_environment()
-    original, v2 = V1.read_bytes(), V2.read_bytes()
+def dense_legacy_source(original):
     old_stroke = b'S\tink-1\t-1\t2.5\t2\nP\t1\t2\t0.3\t123\nP\t3\t4\t0.8\t456\n'
     assert original.count(old_stroke) == 1
     points = b''.join(f'P\t1\t2\t0.3\t{i}\n'.encode() for i in range(18000))
-    v1 = original.replace(old_stroke, b'S\tink-1\t-1\t2.5\t18000\n' + points, 1)
+    return original.replace(old_stroke, b'S\tink-1\t-1\t2.5\t18000\n' + points, 1)
+def verify_segmented_migration():
+    command, codec_hashes = codec_environment()
+    original, v2 = V1.read_bytes(), V2.read_bytes()
+    v1 = dense_legacy_source(original)
     imported, transferred = decode(command, v1), decode(command, v2)
     assert imported.revision == 2 and imported.canonical.startswith(b'NCPREVIEW\t2\n')
     alias = v1.replace(b'P\t1\t2\t', b'P\t1.0\t2.0\t', 1)

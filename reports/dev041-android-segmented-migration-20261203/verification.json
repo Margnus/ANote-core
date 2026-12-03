@@ -1,0 +1,183 @@
+{
+  "status": "passed",
+  "environment": {
+    "api": "26",
+    "fingerprint": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys",
+    "abi": "arm64-v8a",
+    "selinux": "Enforcing",
+    "kernel": "3.18.94+"
+  },
+  "avd": "NoteCoreJoint26-7281cd2ddc25456d85a0046f9543946c",
+  "segmented": true,
+  "archive_bytes": 276964,
+  "canonical_bytes": 349040,
+  "host_integrity_and_foreign_keys": "passed after all 15 stages",
+  "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+  "inputs_sha256": {
+    "legacy.ncp": "5a278498ec6556e38357838c5dcf32f13e9eebb22c6b70d4edd7ea0694c8efad",
+    "existing.ncp": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "schema.json": "a87c1eea39fe48b4db4e75c3b31954a353d485c1be1ecc1cdcb3d0c81ad249f9",
+    "resource-a.bin": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+    "resource-b.bin": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079",
+    "legacy-alias.ncp": "14dbb360615ec6a069be42361fc878f81a96b288ef26771879940d809d4551f6"
+  },
+  "candidate_source_commit": "b2997428d4d3953bfc2a94f11a05205360bc01bf",
+  "aars_sha256": {
+    "canvas-core-android-0.0.0-c1.aar": "4d80b415f483fdd707bc37248abd0cf93b39905d3e5167bb2452a1bfe567a2d4",
+    "shared-core-android-0.0.0-c1.aar": "55bc9a3d861f7df1ef5bcc6967bbbbd26238c66dfd5ef583c77a98d8f332b112"
+  },
+  "apk_sha256": "adc561e901e9b31cc0845f0e202b110669b26af1630d690064aa8d23fef7bb6f",
+  "atomic_apk_sha256": "6c214d2de85b5dee2c4c7263fc7abb5ec994c8d459345ab5b29c45f742e675c0",
+  "jni_sha256": "539834aaa8b90f15ba5872f72e24422f431b9c331681e4c8e5ba0e0857f7bfa1",
+  "source_sha256": {
+    "tools/verify_android_sqlite_joint_checkpoint.py": "a74d2ca3028f73d45317fd9e32c8a158de572c9b62e9f34ecfde7a20151d02aa",
+    "tools/probes/AtomicPromoteProbe.java": "d362b84363f1b040e3e683f611006d2ce3f9fc977c78294ee19e35304574ced3",
+    "tools/probes/SqliteJointCheckpointAndroid.java": "6fde42f75c729dfd0da159bfcf2ddada1e4cb34547dc1c2286ade4f384b768d4",
+    "tools/probes/atomic-promote-AndroidManifest.xml": "d4bb3980917d8c225d4084e3c8bd3a231fe0f7082c226d66db5ac05c35896385",
+    "tools/probes/SqliteLegacyFixture.java": "356baa2167a07ae2100ed4e8035109744ef0f2bbd8b7f421e13738376264d8a0",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "reports/c1-pinned-sdk-20261117.json": "e76590af3c726bc59f24742b657b3f30f8f31a4c72f64ae96b510abc8e6face7",
+    "reports/android-atomic-promote-api26.json": "af627daf02026b1893734e7423ebb414f63068aaf320953af442398f7cd2a667"
+  },
+  "observations": {
+    "seeded": {
+      "status": "SEEDED",
+      "pid": 2662,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "d50736274abc50fa818d7525bf03817c63e913f451e5b84dc57e5cfdcf767a60"
+      },
+      "resources": {}
+    },
+    "partial_publish": {
+      "cut": "resource-published",
+      "pid": 2699,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "d50736274abc50fa818d7525bf03817c63e913f451e5b84dc57e5cfdcf767a60",
+        "checkpoint.sqlite-wal": "5c245e92b2aae3ce19c7a9a90d365c589dad4691afb41c67a324917c5852f42a"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      }
+    },
+    "first_segment_uncommitted": {
+      "cut": "first-segment",
+      "pid": 2797,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "96f9f66432dce98c51edde626ae5e0134514f592e81e0f808f9c49127ec5dcf3",
+        "checkpoint.sqlite-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      }
+    },
+    "uncommitted": {
+      "cut": "before-commit",
+      "pid": 2852,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "96f9f66432dce98c51edde626ae5e0134514f592e81e0f808f9c49127ec5dcf3",
+        "checkpoint.sqlite-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      }
+    },
+    "committed_without_receipt": {
+      "cut": "after-commit",
+      "pid": 2974,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "396f7ba9673d86dd791e576466398c7d7bdfee30504f282d20e07f1e07ef50a2",
+        "checkpoint.sqlite-wal": "232bd59eb57662fb2558a90f7e9831fd795210d3a4c7f7fc73be1634074e7b9b"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      }
+    },
+    "replayed": {
+      "status": "REPLAYED",
+      "pid": 3131,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "396f7ba9673d86dd791e576466398c7d7bdfee30504f282d20e07f1e07ef50a2"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      }
+    },
+    "different_source_same_canonical": {
+      "status": "OPERATION_CONFLICT",
+      "pid": 3232,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "396f7ba9673d86dd791e576466398c7d7bdfee30504f282d20e07f1e07ef50a2"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      }
+    },
+    "archive_damage_refuses_replay": {
+      "status": "REPAIR_REQUIRED",
+      "pid": 3414,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "55fb9a09e1784970892ed0efbbf58fec60a96a8baf0ddea3ae7fb8d74d0a1815"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115114,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      }
+    }
+  },
+  "canonical_segments": 2,
+  "legacy_mode_regression_stages": 36,
+  "raw_commands_sha256": "690d5102db20eab5e85943e6237e1f8c102ef0671c0d0e80d87353c3e80da78e",
+  "scope": "Disposable Android API 26 instrumentation process in an untrusted_app domain using the pinned Kotlin decoder and framework SQLiteDatabase. No original App, user data, physical metrics, or Apple migration evidence."
+}

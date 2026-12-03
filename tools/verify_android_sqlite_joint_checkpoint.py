@@ -17,7 +17,8 @@ import uuid
 import zipfile
 
 from sqlite_checkpoint_fixture import SCHEMA
-from verify_sqlite_checkpoint_fixture import ROOT, V1, V2, decode
+from sqlite_s2_segments import CHUNK_BYTES, DESCRIPTOR, MAGIC, SCHEMA as SEGMENT_TABLE
+from verify_sqlite_checkpoint_fixture import ROOT, V1, V2, decode, dense_legacy_source
 
 PIN = ROOT / 'reports/c1-pinned-sdk-20261117.json'
 ATOMIC = ROOT / 'reports/android-atomic-promote-api26.json'
@@ -78,8 +79,15 @@ def verify(args, work):
     classpath = os.pathsep.join(map(str, jars))
     oracle = [str(java), '-cp', classpath, str(PROBES / 'SqliteLegacyFixture.java')]
     v1, v2 = V1.read_bytes(), V2.read_bytes()
+    if args.segmented:
+        v1 = dense_legacy_source(v1)
     imported, existing = decode(oracle, v1), decode(oracle, v2)
     assert imported.document_id != existing.document_id and existing.canonical == v2
+    tables = (*TABLES, 'checkpoint_segment') if args.segmented else TABLES
+    if args.segmented:
+        assert len(v1) > CHUNK_BYTES and len(imported.canonical) > CHUNK_BYTES
+        alias = v1.replace(b'P\t1\t2\t', b'P\t1.0\t2.0\t', 1)
+        assert alias != v1 and decode(oracle, alias) == imported
 
     token = uuid.uuid4()
     package = 'dev.notecore.probes.sqlitejoint.p' + token.hex
@@ -139,7 +147,10 @@ def verify(args, work):
     resources = {sha(data): data for data in attachments.values()}
     resource_ids = sorted(resources)
     inputs = {'legacy.ncp': v1, 'existing.ncp': v2,
-              'schema.json': json.dumps(SCHEMA).encode(), **attachments}
+              'schema.json': json.dumps((*SCHEMA, SEGMENT_TABLE) if args.segmented else SCHEMA).encode(),
+              **attachments}
+    if args.segmented:
+        inputs['legacy-alias.ncp'] = alias
     observations = {}
 
     def seed(label):
@@ -152,6 +163,7 @@ def verify(args, work):
     def step(label, stage, *, expected=None):
         result = device('shell', 'am', 'instrument', '-w', '-r',
                         '-e', 'scope', scope.split('/')[1], '-e', 'stage', stage,
+                        '-e', 'segmented', str(args.segmented).lower(),
                         package + '/dev.notecore.probes.SqliteJointCheckpointAndroid', codes=(0, 1))
         if expected is None:
             assert 'Process crashed' in result and 'INSTRUMENTATION_RESULT: joint=' not in result, result
@@ -184,8 +196,8 @@ def verify(args, work):
             db.execute('PRAGMA query_only=ON')
             assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
             assert not db.execute('PRAGMA foreign_key_check').fetchall()
-            assert db.execute('PRAGMA user_version').fetchone() == (2,)
-            rows = {table: db.execute(f'SELECT * FROM {table} ORDER BY 1,2').fetchall() for table in TABLES}
+            assert db.execute('PRAGMA user_version').fetchone() == ((3 if args.segmented else 2),)
+            rows = {table: db.execute(f'SELECT * FROM {table} ORDER BY 1,2').fetchall() for table in tables}
             observations[label]['retirement'] = db.execute('SELECT * FROM retirement ORDER BY 1').fetchall()
             observations[label]['retirement_readers'] = db.execute('SELECT * FROM retirement_reader ORDER BY 1').fetchall()
         published = {}
@@ -209,21 +221,31 @@ def verify(args, work):
         return rows, published
 
     def rows(operation, value, original):
-        return {'document': [(value.document_id, value.revision, value.canonical)],
+        body = value.canonical
+        result = {}
+        if args.segmented:
+            result['checkpoint_segment'] = [
+                (value.document_id, ordinal, body[offset:offset + CHUNK_BYTES])
+                for ordinal, offset in enumerate(range(0, len(body), CHUNK_BYTES))
+            ]
+            body = DESCRIPTOR.pack(MAGIC, len(body), hashlib.sha256(body).digest())
+        return {**result, 'document': [(value.document_id, value.revision, body)],
                 'legacy_source': [(value.document_id, original)],
                 'operation': [(operation, value.document_id, None, value.revision,
-                               hashlib.sha256(value.canonical).digest(), hashlib.sha256(original).digest())]}
+                               hashlib.sha256(body).digest(), hashlib.sha256(original).digest())]}
 
-    previous = {**dict.fromkeys(TABLES, []), **rows('existing', existing, v2)}
+    previous = {**dict.fromkeys(tables, []), **rows('existing', existing, v2)}
+    new_rows = rows('attach-legacy', imported, v1)
+    body_hash = new_rows['operation'][0][4].hex()
     pending = {**previous, 'import_task': [('attach-legacy', imported.document_id, json.dumps([
-        imported.document_id, None, imported.revision, sha(imported.canonical), sha(v1)], separators=(',', ':')), 'first', 'active')],
+        imported.document_id, None, imported.revision, body_hash, sha(v1)], separators=(',', ':')), 'first', 'active')],
         'import_task_resource': [('attach-legacy', key, len(resources[key])) for key in resource_ids]}
     def cancellation_state(status):
         task, = pending['import_task']
         return {**pending, 'import_task': [(*task[:-1], status)]}
 
     committed = {table: sorted(previous[table] + values)
-                 for table, values in rows('attach-legacy', imported, v1).items()}
+                 for table, values in new_rows.items()}
     committed.update(resource=[(key, len(resources[key])) for key in resource_ids],
                      operation_resource=[('attach-legacy', key) for key in resource_ids],
                      import_task=[], import_task_resource=[])
@@ -260,6 +282,9 @@ def verify(args, work):
             assert first[resource_ids[0]]['sha256'] == resource_ids[0]
             step('pending_conflict', 'conflict', expected='OPERATION_CONFLICT')
             assert state('pending_conflict') == (pending, first)
+            if args.segmented:
+                step('first_segment_uncommitted', 'first-segment')
+                assert state('first_segment_uncommitted')[0] == pending
             step('uncommitted', 'before-commit')
             database, published = state('uncommitted')
             assert database == pending and list(published) == resource_ids
@@ -267,13 +292,13 @@ def verify(args, work):
             assert published[resource_ids[0]] == first[resource_ids[0]]
             damaged_key = resource_ids[1]
             target = f'{scope}/resources/{damaged_key}'
-            data = resources[damaged_key]
-            corrupt = bytes([data[0] ^ 1]) + data[1:]
+            original_resource = resources[damaged_key]
+            corrupt = bytes([original_resource[0] ^ 1]) + original_resource[1:]
             put(target, corrupt)
             damaged = {**published, damaged_key: {**published[damaged_key], 'sha256': sha(corrupt)}}
             step('occupied_corrupt', 'replay', expected='REPAIR_REQUIRED')
             assert state('occupied_corrupt') == (pending, damaged)
-            put(target, data)
+            put(target, original_resource)
             step('committed_without_receipt', 'after-commit')
             assert state('committed_without_receipt') == (committed, published)
             step('retire_committed_resource', 'retire', expected='PROTECTED')
@@ -285,94 +310,109 @@ def verify(args, work):
             assert state('replayed') == (committed, published)
             step('committed_conflict', 'conflict', expected='OPERATION_CONFLICT')
             assert state('committed_conflict') == (committed, published)
+            if args.segmented:
+                step('different_source_same_canonical', 'archive-alias', expected='OPERATION_CONFLICT')
+                assert state('different_source_same_canonical') == (committed, published)
             put(target, corrupt)
             step('committed_corruption', 'replay', expected='REPAIR_REQUIRED')
             assert state('committed_corruption') == (committed, damaged)
             for filename, data in inputs.items():
                 assert app('cat', f'{scope}/{filename}', binary=True) == data
 
-            scope = 'cache/dev041-joint-' + str(uuid.uuid4())
-            seed('seed_cancel_after_stop')
-            step('cancel_after_stop_publish', 'resource-published')
-            database, retained_files = state('cancel_after_stop_publish')
-            assert database == pending and list(retained_files) == resource_ids[:1]
-            assert retained_files[resource_ids[0]]['sha256'] == resource_ids[0]
-            first_resource = resource_ids[0]
-            retained_identity = app('stat', '-c', '%d:%i', f'{scope}/resources/{first_resource}')
-            step('retire_active_task', 'retire', expected='PROTECTED')
-            assert state('retire_active_task') == (pending, retained_files)
-            step('reader_pin_before_cancel', 'retire-pin', expected='PINNED')
-            assert state('reader_pin_before_cancel') == (pending, retained_files)
-            assert observations['reader_pin_before_cancel']['retirement_readers'] == [(first_resource, 'reader-new')]
-            step('stale_cancel_after_stop', 'cancel-stale', expected='STALE_ATTEMPT')
-            assert state('stale_cancel_after_stop') == (pending, retained_files)
-            step('request_cancel_after_stop', 'cancel-request', expected='CANCEL_REQUESTED')
-            assert state('request_cancel_after_stop') == (cancellation_state('requested'), retained_files)
-            step('ack_cancel_after_stop', 'replay', expected='CANCELLED')
-            assert state('ack_cancel_after_stop') == (cancellation_state('cancelled'), retained_files)
-            step('retry_cancelled_after_stop', 'replay', expected='CANCELLED')
-            assert state('retry_cancelled_after_stop') == (cancellation_state('cancelled'), retained_files)
+            if args.segmented:
+                put(target, original_resource)
+                step('archive_damage', 'archive-corrupt', expected='ARCHIVE_DAMAGED')
+                archive_damaged = {**committed, 'legacy_source': [
+                    (identity, bytes(len(content)) if identity == imported.document_id else content)
+                    for identity, content in committed['legacy_source']
+                ]}
+                assert state('archive_damage') == (archive_damaged, published)
+                step('archive_damage_refuses_replay', 'replay', expected='REPAIR_REQUIRED')
+                assert state('archive_damage_refuses_replay') == (archive_damaged, published)
+                assert app('cat', f'{scope}/legacy.ncp', binary=True) == v1
+            else:
+                scope = 'cache/dev041-joint-' + str(uuid.uuid4())
+                seed('seed_cancel_after_stop')
+                step('cancel_after_stop_publish', 'resource-published')
+                database, retained_files = state('cancel_after_stop_publish')
+                assert database == pending and list(retained_files) == resource_ids[:1]
+                assert retained_files[resource_ids[0]]['sha256'] == resource_ids[0]
+                first_resource = resource_ids[0]
+                retained_identity = app('stat', '-c', '%d:%i', f'{scope}/resources/{first_resource}')
+                step('retire_active_task', 'retire', expected='PROTECTED')
+                assert state('retire_active_task') == (pending, retained_files)
+                step('reader_pin_before_cancel', 'retire-pin', expected='PINNED')
+                assert state('reader_pin_before_cancel') == (pending, retained_files)
+                assert observations['reader_pin_before_cancel']['retirement_readers'] == [(first_resource, 'reader-new')]
+                step('stale_cancel_after_stop', 'cancel-stale', expected='STALE_ATTEMPT')
+                assert state('stale_cancel_after_stop') == (pending, retained_files)
+                step('request_cancel_after_stop', 'cancel-request', expected='CANCEL_REQUESTED')
+                assert state('request_cancel_after_stop') == (cancellation_state('requested'), retained_files)
+                step('ack_cancel_after_stop', 'replay', expected='CANCELLED')
+                assert state('ack_cancel_after_stop') == (cancellation_state('cancelled'), retained_files)
+                step('retry_cancelled_after_stop', 'replay', expected='CANCELLED')
+                assert state('retry_cancelled_after_stop') == (cancellation_state('cancelled'), retained_files)
 
-            cancelled = cancellation_state('cancelled')
-            step('late_reader_release', 'retire-stale-release', expected='STALE_READER')
-            assert state('late_reader_release') == (cancelled, retained_files)
-            assert observations['late_reader_release']['retirement_readers'] == [(first_resource, 'reader-new')]
-            step('retire_reader_protected', 'retire', expected='PROTECTED')
-            assert state('retire_reader_protected') == (cancelled, retained_files)
-            assert observations['retire_reader_protected']['retirement'] == []
-            step('release_reader', 'retire-release', expected='RELEASED')
-            assert state('release_reader') == (cancelled, retained_files)
-            assert observations['release_reader']['retirement_readers'] == []
+                cancelled = cancellation_state('cancelled')
+                step('late_reader_release', 'retire-stale-release', expected='STALE_READER')
+                assert state('late_reader_release') == (cancelled, retained_files)
+                assert observations['late_reader_release']['retirement_readers'] == [(first_resource, 'reader-new')]
+                step('retire_reader_protected', 'retire', expected='PROTECTED')
+                assert state('retire_reader_protected') == (cancelled, retained_files)
+                assert observations['retire_reader_protected']['retirement'] == []
+                step('release_reader', 'retire-release', expected='RELEASED')
+                assert state('release_reader') == (cancelled, retained_files)
+                assert observations['release_reader']['retirement_readers'] == []
 
-            def check_retirement(label, metadata, expected_files, tomb=None):
-                assert state(label) == (cancelled, expected_files)
-                assert observations[label]['retirement'] == [(first_resource, metadata, retained_identity)]
-                assert observations[label]['retirement_file'] == tomb
-                assert observations[label]['retirement_readers'] == []
+                def check_retirement(label, metadata, expected_files, tomb=None):
+                    assert state(label) == (cancelled, expected_files)
+                    assert observations[label]['retirement'] == [(first_resource, metadata, retained_identity)]
+                    assert observations[label]['retirement_file'] == tomb
+                    assert observations[label]['retirement_readers'] == []
 
-            step('retirement_reserved', 'retire-reserved')
-            check_retirement('retirement_reserved', 'retiring', retained_files)
-            step('retiring_refuses_new_pin', 'retire-pin', expected='RESOURCE_NOT_AVAILABLE')
-            check_retirement('retiring_refuses_new_pin', 'retiring', retained_files)
-            tombstone = f'{scope}/retire-tombstone'
-            put(tombstone, resources[first_resource])
-            occupied = {'identity': app('stat', '-c', '%d:%i', tombstone), 'sha256': first_resource}
-            assert occupied['identity'] != retained_identity
-            step('same_bytes_different_inode', 'retire', expected='REPAIR_REQUIRED')
-            check_retirement('same_bytes_different_inode', 'retiring', retained_files, occupied)
-            app('rm', tombstone)  # Remove only the fixture-created collision.
-            tomb = {'identity': retained_identity, 'sha256': first_resource}
-            step('retirement_moved', 'retire-moved')
-            check_retirement('retirement_moved', 'retiring', {}, tomb)
-            step('move_directory_sync_failure', 'retire-move-sync-failure', expected='DIRECTORY_SYNC_FAILED')
-            check_retirement('move_directory_sync_failure', 'retiring', {}, tomb)
-            assert observations['move_directory_sync_failure']['directory_sync_errno'] == errno.ENOTDIR
-            step('retirement_delete_pending', 'retire-delete-pending')
-            check_retirement('retirement_delete_pending', 'delete-pending', {}, tomb)
-            step('retirement_unlinked', 'retire-unlinked')
-            check_retirement('retirement_unlinked', 'delete-pending', {})
-            step('unlink_directory_sync_failure', 'retire-unlink-sync-failure', expected='DIRECTORY_SYNC_FAILED')
-            check_retirement('unlink_directory_sync_failure', 'delete-pending', {})
-            assert observations['unlink_directory_sync_failure']['directory_sync_errno'] == errno.ENOTDIR
-            step('retirement_recovered', 'retire', expected='RETIRED')
-            check_retirement('retirement_recovered', 'retired', {})
-            step('retirement_replayed', 'retire', expected='RETIRED')
-            check_retirement('retirement_replayed', 'retired', {})
-            step('retired_refuses_new_pin', 'retire-pin', expected='RESOURCE_NOT_AVAILABLE')
-            check_retirement('retired_refuses_new_pin', 'retired', {})
-            for filename, data in inputs.items():
-                assert app('cat', f'{scope}/{filename}', binary=True) == data
+                step('retirement_reserved', 'retire-reserved')
+                check_retirement('retirement_reserved', 'retiring', retained_files)
+                step('retiring_refuses_new_pin', 'retire-pin', expected='RESOURCE_NOT_AVAILABLE')
+                check_retirement('retiring_refuses_new_pin', 'retiring', retained_files)
+                tombstone = f'{scope}/retire-tombstone'
+                put(tombstone, resources[first_resource])
+                occupied = {'identity': app('stat', '-c', '%d:%i', tombstone), 'sha256': first_resource}
+                assert occupied['identity'] != retained_identity
+                step('same_bytes_different_inode', 'retire', expected='REPAIR_REQUIRED')
+                check_retirement('same_bytes_different_inode', 'retiring', retained_files, occupied)
+                app('rm', tombstone)  # Remove only the fixture-created collision.
+                tomb = {'identity': retained_identity, 'sha256': first_resource}
+                step('retirement_moved', 'retire-moved')
+                check_retirement('retirement_moved', 'retiring', {}, tomb)
+                step('move_directory_sync_failure', 'retire-move-sync-failure', expected='DIRECTORY_SYNC_FAILED')
+                check_retirement('move_directory_sync_failure', 'retiring', {}, tomb)
+                assert observations['move_directory_sync_failure']['directory_sync_errno'] == errno.ENOTDIR
+                step('retirement_delete_pending', 'retire-delete-pending')
+                check_retirement('retirement_delete_pending', 'delete-pending', {}, tomb)
+                step('retirement_unlinked', 'retire-unlinked')
+                check_retirement('retirement_unlinked', 'delete-pending', {})
+                step('unlink_directory_sync_failure', 'retire-unlink-sync-failure', expected='DIRECTORY_SYNC_FAILED')
+                check_retirement('unlink_directory_sync_failure', 'delete-pending', {})
+                assert observations['unlink_directory_sync_failure']['directory_sync_errno'] == errno.ENOTDIR
+                step('retirement_recovered', 'retire', expected='RETIRED')
+                check_retirement('retirement_recovered', 'retired', {})
+                step('retirement_replayed', 'retire', expected='RETIRED')
+                check_retirement('retirement_replayed', 'retired', {})
+                step('retired_refuses_new_pin', 'retire-pin', expected='RESOURCE_NOT_AVAILABLE')
+                check_retirement('retired_refuses_new_pin', 'retired', {})
+                for filename, data in inputs.items():
+                    assert app('cat', f'{scope}/{filename}', binary=True) == data
 
-            scope = 'cache/dev041-joint-' + str(uuid.uuid4())
-            seed('seed_live_cancel')
-            step('request_while_producer_live', 'cancel-live', expected='CANCELLED')
-            database, live_files = state('request_while_producer_live')
-            assert database == cancellation_state('cancelled') and list(live_files) == resource_ids[:1]
-            assert live_files[resource_ids[0]]['sha256'] == resource_ids[0]
-            step('retry_live_cancelled', 'replay', expected='CANCELLED')
-            assert state('retry_live_cancelled') == (cancellation_state('cancelled'), live_files)
-            for filename, data in inputs.items():
-                assert app('cat', f'{scope}/{filename}', binary=True) == data
+                scope = 'cache/dev041-joint-' + str(uuid.uuid4())
+                seed('seed_live_cancel')
+                step('request_while_producer_live', 'cancel-live', expected='CANCELLED')
+                database, live_files = state('request_while_producer_live')
+                assert database == cancellation_state('cancelled') and list(live_files) == resource_ids[:1]
+                assert live_files[resource_ids[0]]['sha256'] == resource_ids[0]
+                step('retry_live_cancelled', 'replay', expected='CANCELLED')
+                assert state('retry_live_cancelled') == (cancellation_state('cancelled'), live_files)
+                for filename, data in inputs.items():
+                    assert app('cat', f'{scope}/{filename}', binary=True) == data
             assert device('uninstall', package) == 'Success'
             assert not device('shell', 'pm', 'list', 'packages', package)
         finally:
@@ -385,6 +425,7 @@ def verify(args, work):
 
     report = {
         'status': 'passed', 'environment': environment, 'avd': name,
+        'segmented': args.segmented, 'archive_bytes': len(v1), 'canonical_bytes': len(imported.canonical),
         'observations': observations, 'host_integrity_and_foreign_keys': f'passed after all {len(observations)} stages',
         'canonical_sha256': sha(imported.canonical), 'inputs_sha256': {key: sha(data) for key, data in inputs.items()},
         'candidate_source_commit': pin['candidate_source_commit'], 'aars_sha256': artifacts,
@@ -405,6 +446,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=lambda path: Path(path).resolve(), required=True)
     parser.add_argument('--port', type=int, default=5584)
     parser.add_argument('--build-only', action='store_true')
+    parser.add_argument('--segmented', action='store_true')
     args = parser.parse_args()
     assert (args.image / 'system.img').is_file()
     args.output.mkdir(parents=True)

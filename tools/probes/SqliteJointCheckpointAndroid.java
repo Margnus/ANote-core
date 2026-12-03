@@ -31,6 +31,9 @@ import org.json.JSONObject;
 /** Self-targeted, disposable API 26 instrumentation with checkpoint storage in its own cache. */
 public final class SqliteJointCheckpointAndroid extends Instrumentation {
     private static final String OP = "attach-legacy";
+    private static final int SEGMENT = 256 * 1024;
+    private static final long SEGMENT_MAGIC = 0x53324348554e3100L;
+    private boolean segmented;
     private String stage, scope;
     private Integer directorySyncErrno;
 
@@ -78,9 +81,10 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
     private static final class Checkpoint {
         final String id, identity;
         final long revision;
-        final byte[] original, canonical, originalSha, canonicalSha;
+        final byte[] original, canonical, originalSha, canonicalSha, storedBody, storedSha;
 
-        Checkpoint(Path file) throws Exception {
+        Checkpoint(Path file, boolean segmented) throws Exception {
+            if (segmented) require(Files.size(file) > 0 && Files.size(file) <= 4 * 1024 * 1024, "fixture source limit");
             original = Files.readAllBytes(file);
             String content = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(original)).toString();
             PagedPreviewCodec codec = PagedPreviewCodec.INSTANCE;
@@ -90,8 +94,11 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
             canonical = codec.encode(root).getBytes(StandardCharsets.UTF_8);
             originalSha = digest(original);
             canonicalSha = digest(canonical);
+            storedBody = segmented ? ByteBuffer.allocate(48).putLong(SEGMENT_MAGIC).putLong(canonical.length)
+                    .put(canonicalSha).array() : canonical;
+            storedSha = segmented ? digest(storedBody) : canonicalSha;
             identity = new JSONArray().put(id).put(JSONObject.NULL).put(revision)
-                    .put(hex(canonicalSha)).put(hex(originalSha)).toString();
+                    .put(hex(storedSha)).put(hex(originalSha)).toString();
         }
     }
 
@@ -127,25 +134,65 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
         }
     }
 
-    private static void record(SQLiteDatabase db, String operation, Checkpoint value) {
-        db.execSQL("INSERT INTO document VALUES(?,?,?)", new Object[]{value.id, value.revision, value.canonical});
+    private void record(SQLiteDatabase db, Path folder, String operation, Checkpoint value) throws Exception {
+        db.execSQL("INSERT INTO document VALUES(?,?,?)", new Object[]{value.id, value.revision, value.storedBody});
+        if (segmented) {
+            for (int start = 0, ordinal = 0; start < value.canonical.length; start += SEGMENT, ordinal++) {
+                byte[] slice = Arrays.copyOfRange(value.canonical, start, Math.min(start + SEGMENT, value.canonical.length));
+                db.execSQL("INSERT INTO checkpoint_segment VALUES(?,?,?)", new Object[]{value.id, ordinal, slice});
+                if (ordinal == 0 && stage.equals("first-segment")) cut(folder, stage);
+            }
+        }
         db.execSQL("INSERT INTO legacy_source VALUES(?,?)", new Object[]{value.id, value.original});
         db.execSQL("INSERT INTO operation VALUES(?,?,NULL,?,?,?)",
-                new Object[]{operation, value.id, value.revision, value.canonicalSha, value.originalSha});
+                new Object[]{operation, value.id, value.revision, value.storedSha, value.originalSha});
     }
 
-    private static boolean replay(SQLiteDatabase db, Checkpoint value, List<Resource> resources) throws Exception {
+    private static boolean segmentedArchiveMatches(SQLiteDatabase db, Checkpoint value) throws Exception {
+        String length = text(db, "SELECT length(original) FROM legacy_source WHERE document_id=? "
+                + "AND typeof(original)='blob'", value.id);
+        if (!Integer.toString(value.original.length).equals(length)) return false;
+        MessageDigest hash = MessageDigest.getInstance("SHA-256");
+        for (int offset = 0; offset < value.original.length; offset += SEGMENT) {
+            int count = Math.min(SEGMENT, value.original.length - offset);
+            byte[] part = blob(db, "SELECT substr(original," + (offset + 1) + "," + count
+                    + ") FROM legacy_source WHERE document_id=?", value.id);
+            if (part == null || part.length != count) return false;
+            hash.update(part);
+        }
+        return MessageDigest.isEqual(value.originalSha, hash.digest());
+    }
+
+    private static boolean segmentsMatch(SQLiteDatabase db, Checkpoint value) throws Exception {
+        MessageDigest hash = MessageDigest.getInstance("SHA-256");
+        int parts = (value.canonical.length + SEGMENT - 1) / SEGMENT;
+        for (int ordinal = 0; ordinal < parts; ordinal++) {
+            int count = Math.min(SEGMENT, value.canonical.length - ordinal * SEGMENT);
+            byte[] part = blob(db, "SELECT CASE WHEN typeof(payload)='blob' AND length(payload)=" + count
+                    + " THEN payload END FROM checkpoint_segment WHERE document_id=? AND ordinal=" + ordinal, value.id);
+            if (part == null || part.length != count) return false;
+            hash.update(part);
+        }
+        return MessageDigest.isEqual(value.canonicalSha, hash.digest()) && Integer.toString(parts).equals(
+                text(db, "SELECT count(*) FROM checkpoint_segment WHERE document_id=?", value.id));
+    }
+
+    private boolean replay(SQLiteDatabase db, Checkpoint value, List<Resource> resources) throws Exception {
         String id = text(db, "SELECT document_id FROM operation WHERE id=?", OP);
         if (id == null) return false;
         if (!value.id.equals(id)
                 || !Long.toString(value.revision).equals(text(db, "SELECT revision FROM operation WHERE id=?", OP))
-                || !Arrays.equals(blob(db, "SELECT checkpoint_sha256 FROM operation WHERE id=?", OP), value.canonicalSha)
+                || !Arrays.equals(blob(db, "SELECT checkpoint_sha256 FROM operation WHERE id=?", OP), value.storedSha)
                 || !Arrays.equals(blob(db, "SELECT source_sha256 FROM operation WHERE id=?", OP), value.originalSha)
                 || !manifestMatches(db, "operation_resource", resources))
             throw new Refused("OPERATION_CONFLICT");
-        if (!Arrays.equals(blob(db, "SELECT checkpoint FROM document WHERE id=?", id), value.canonical)
-                || !Arrays.equals(blob(db, "SELECT original FROM legacy_source WHERE document_id=?", id), value.original))
+        String bodyColumn = segmented ? "CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 THEN checkpoint END"
+                : "checkpoint";
+        if (!Arrays.equals(blob(db, "SELECT " + bodyColumn + " FROM document WHERE id=?", id), value.storedBody))
             throw new Refused("REPAIR_REQUIRED");
+        boolean matches = segmented ? (segmentsMatch(db, value) && segmentedArchiveMatches(db, value))
+                : Arrays.equals(blob(db, "SELECT original FROM legacy_source WHERE document_id=?", id), value.original);
+        if (!matches) throw new Refused("REPAIR_REQUIRED");
         for (Resource resource : resources) {
             if (!Integer.toString(resource.contents.length).equals(text(db, "SELECT size FROM resource WHERE sha256=?", resource.sha)))
                 throw new Refused("REPAIR_REQUIRED");
@@ -187,7 +234,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
         return "cancelled".equals(state);
     }
 
-    private static String requestCancellation(SQLiteDatabase db, Checkpoint value, List<Resource> resources,
+    private String requestCancellation(SQLiteDatabase db, Checkpoint value, List<Resource> resources,
                                               String attempt) throws Exception {
         db.beginTransactionNonExclusive();
         try {
@@ -284,7 +331,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                 db.setTransactionSuccessful();
                 return "CANCELLED";
             }
-            record(db, OP, value);
+            record(db, folder, OP, value);
             for (Resource resource : resources) {
                 resource.validate();
                 db.execSQL("INSERT OR IGNORE INTO resource VALUES(?,?)",
@@ -436,6 +483,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
         super.onCreate(args);
         scope = args.getString("scope");
         stage = args.getString("stage");
+        segmented = "true".equals(args.getString("segmented"));
         start();
     }
 
@@ -444,7 +492,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
         try {
             Path folder = getTargetContext().getCacheDir().toPath().resolve(scope);
             require(scope.matches("dev041-joint-[0-9a-f-]{36}") && Files.isDirectory(folder), "isolated fixture");
-            require(stage.matches("init|resource-published|before-commit|after-commit|replay|conflict|cancel-request|cancel-stale|cancel-live"
+            require(stage.matches("init|resource-published|first-segment|archive-alias|archive-corrupt|before-commit|after-commit|replay|conflict|cancel-request|cancel-stale|cancel-live"
                     + "|retire|retire-(pin|release|stale-release|reserved|moved|delete-pending|unlinked|move-sync-failure|unlink-sync-failure)"), "stage");
             Path path = folder.resolve("checkpoint.sqlite");
             boolean initial = stage.equals("init");
@@ -455,7 +503,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                 if (initial) {
                     JSONArray statements = new JSONArray(new String(Files.readAllBytes(folder.resolve("schema.json")),
                             StandardCharsets.UTF_8));
-                    Checkpoint existing = new Checkpoint(folder.resolve("existing.ncp"));
+                    Checkpoint existing = new Checkpoint(folder.resolve("existing.ncp"), segmented);
                     db.beginTransactionNonExclusive();
                     try {
                         checkWriter(db);
@@ -464,21 +512,27 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                         db.execSQL("ALTER TABLE import_task ADD COLUMN cancel_state TEXT NOT NULL DEFAULT 'active'");
                         db.execSQL("CREATE TABLE retirement(sha256 TEXT PRIMARY KEY, state TEXT NOT NULL, identity TEXT NOT NULL)");
                         db.execSQL("CREATE TABLE retirement_reader(sha256 TEXT, owner TEXT, PRIMARY KEY(sha256,owner))");
-                        db.setVersion(2);
-                        record(db, "existing", existing);
+                        db.setVersion(segmented ? 3 : 2);
+                        record(db, folder, "existing", existing);
                         db.setTransactionSuccessful();
                     } finally { db.endTransaction(); }
                     status = "SEEDED";
                 } else {
-                    require(db.getVersion() == 2, "schema version");
-                    Checkpoint value = new Checkpoint(folder.resolve("legacy.ncp"));
+                    require(db.getVersion() == (segmented ? 3 : 2), "schema version");
+                    Checkpoint value = new Checkpoint(folder.resolve(
+                            stage.equals("archive-alias") ? "legacy-alias.ncp" : "legacy.ncp"), segmented);
                     Path targets = Files.createDirectories(folder.resolve("resources"));
                     List<Resource> resources = new ArrayList<>();
                     resources.add(new Resource(folder.resolve("resource-a.bin"), targets));
                     if (!stage.equals("conflict")) resources.add(new Resource(folder.resolve("resource-b.bin"), targets));
                     resources.sort(Comparator.comparing(resource -> resource.sha));
                     try {
-                        if (stage.startsWith("retire")) {
+                        if (stage.equals("archive-corrupt")) {
+                            require(segmented, "segmented fixture only");
+                            db.execSQL("UPDATE legacy_source SET original=zeroblob(length(original)) WHERE document_id=?",
+                                    new Object[]{value.id});
+                            status = "ARCHIVE_DAMAGED";
+                        } else if (stage.startsWith("retire")) {
                             status = retirementStep(db, folder, resources.get(0));
                         } else if (stage.equals("cancel-request") || stage.equals("cancel-stale")) {
                             status = requestCancellation(db, value, resources, stage.equals("cancel-stale") ? "stale" : "first");
