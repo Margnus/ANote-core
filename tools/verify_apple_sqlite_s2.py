@@ -54,14 +54,26 @@ def verify(args, work):
 
         evidence = exercise(probe, expected)
         before, after = (expected[label]['sha256'] for label in ('before', 'after'))
-        prefix = 'NOTECORE_SQLITE '
-        lines = probe('verify-overlap', ';'.join((*SCHEMA, SEGMENTS)), before, after).splitlines()
-        receipt, = [json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix)]
-        assert receipt['old_sha256'] == before and receipt['new_sha256'] == after
+        def probe_receipt(case):
+            prefix = 'NOTECORE_SQLITE '
+            lines = probe(case, ';'.join((*SCHEMA, SEGMENTS)), before, after).splitlines()
+            result, = [json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix)]
+            assert result['old_sha256'] == before and result['new_sha256'] == after
+            return result
+
+        receipt = probe_receipt('verify-overlap')
         assert 0 <= receipt['checkpointed_pages'] < receipt['log_pages']
         assert receipt['max_segment_bytes'] == evidence['segment_bytes']
         assert receipt['wal_bytes_after_reader_closed'] == 0 and receipt['resources'] == evidence['resources']
         evidence['overlapping_read'] = receipt
+        staged = probe_receipt('verify-staging')
+        for label, key in (('before', 'old_bytes'), ('after', 'new_bytes')):
+            assert staged[key] == expected[label]['bytes']
+        assert (staged['directory_mode'], staged['file_mode']) == ('0700', '0600')
+        assert staged['wal_truncated_before_consume']
+        assert staged['intercepted_write_reclaimed'] and staged['corrupt_stage_reclaimed']
+        assert staged['failed_stages_remaining'] == 0 and staged['operation_resource_rows'] == 32
+        evidence['staged_read'] = staged
     finally:
         try:
             run(*SIMCTL, 'shutdown', device, codes=(0, 1, 149))

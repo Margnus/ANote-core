@@ -8,7 +8,7 @@ private let segment = 256 * 1024
 private let maximum = 40 * 1024 * 1024
 private let magic = Data([0x53, 0x32, 0x43, 0x48, 0x55, 0x4e, 0x31, 0x00])
 
-private enum SegmentError: Error { case invalid(Int) }
+private enum SegmentError: Error { case invalid(Int), checksumMismatch, interceptedWrite }
 
 private func hex<D: Sequence>(_ bytes: D) -> String where D.Element == UInt8 {
     bytes.map { String(format: "%02x", $0) }.joined()
@@ -45,7 +45,7 @@ private func originals(_ root: URL) throws -> [(String, Int)] {
 }
 
 private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
-                        afterFirstSegment: () throws -> Void = {}) throws -> String {
+                        readSegment: (Int, Data) throws -> Void = { _, _ in }) throws -> String {
     try require(try db.number("SELECT revision FROM document WHERE id='\(doc)'") == revision)
     guard let descriptor = try boundedBlob(db, """
         SELECT CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 THEN checkpoint END
@@ -70,10 +70,10 @@ private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
             FROM checkpoint_segment WHERE document_id='\(doc)' AND ordinal=\(ordinal)
             """), data.count == min(segment, total - ordinal * segment) else { throw SegmentError.invalid(ordinal) }
         hash.update(data: data)
-        if ordinal == 0 { try afterFirstSegment() }
+        try readSegment(ordinal, data)
     }
     let checksum = hex(hash.finalize())
-    try require(checksum == hex(descriptor.suffix(32)))
+    guard checksum == hex(descriptor.suffix(32)) else { throw SegmentError.checksumMismatch }
     let refs = try db.query("""
         SELECT group_concat(entry, ',') FROM (
             SELECT resource.sha256 || ':' || size AS entry FROM operation_resource
@@ -171,7 +171,8 @@ private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, next
     var freshDigest: String?
     var logPages: Int32 = -1, checkpointedPages: Int32 = -1
     try reader.exec("BEGIN")
-    let heldDigest = try verifyHead(reader, 1, refs) {
+    let heldDigest = try verifyHead(reader, 1, refs) { ordinal, _ in
+        guard ordinal == 0 else { return }
         try write(writer, root, 2, nextDigest, "none", baseDigest)
         let fresh = try DB(path, readOnly: true)
         try fresh.exec("BEGIN")
@@ -192,6 +193,105 @@ private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, next
               "max_segment_bytes": segment, "resources": refs.count])
 }
 
+private func stageSnapshot(_ reader: DB, directory: URL, revision: Int, refs: [(String, Int)],
+                           afterWrite: (Int, Int) throws -> Void = { _, _ in }) throws -> URL {
+    try require(sqlite3_get_autocommit(reader.handle) != 0)
+    var name = directory.appendingPathComponent("snapshot-XXXXXX").path.utf8CString
+    let fd = name.withUnsafeMutableBufferPointer { mkstemp($0.baseAddress!) }
+    guard fd >= 0 else { throw POSIXError(.EIO) }
+    let path = name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+    let file = URL(fileURLWithPath: path)
+    let output = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    do {
+        try reader.exec("BEGIN")
+        _ = try verifyHead(reader, revision, refs) { ordinal, bytes in
+            try output.write(contentsOf: bytes)
+            try afterWrite(ordinal, bytes.count)
+        }
+        try output.close()
+        try reader.exec("COMMIT")
+        return file
+    } catch {
+        if sqlite3_get_autocommit(reader.handle) == 0 { try? reader.exec("ROLLBACK") }
+        try? output.close()
+        try FileManager.default.removeItem(at: file)
+        throw error
+    }
+}
+
+private func stagedFingerprint(_ file: URL, expected: String) throws -> Int {
+    let handle = try FileHandle(forReadingFrom: file)
+    defer { try? handle.close() }
+    var hash = SHA256()
+    var count = 0
+    while let block = try handle.read(upToCount: segment), !block.isEmpty {
+        hash.update(data: block)
+        count += block.count
+    }
+    try require(hex(hash.finalize()) == expected)
+    return count
+}
+
+private func verifyStaging(_ root: URL, schema: String, baseDigest: String, nextDigest: String) throws {
+    let path = root.appendingPathComponent("s2-stage.sqlite").path
+    let writer = try DB(path)
+    try writer.exec("PRAGMA foreign_keys=ON")
+    for sql in schema.split(separator: ";") { try writer.exec(String(sql)) }
+    try write(writer, root, 1, baseDigest, "none", baseDigest)
+    let files = FileManager.default
+    let directory = root.appendingPathComponent("verified-staging", isDirectory: true)
+    try files.createDirectory(at: directory, withIntermediateDirectories: false,
+                              attributes: [.posixPermissions: 0o700])
+    let reader = try DB(path, readOnly: true)
+    let refs = try originals(root)
+
+    do {
+        _ = try stageSnapshot(reader, directory: directory, revision: 1, refs: refs) { ordinal, count in
+            try require(ordinal == 0 && count == segment)
+            throw SegmentError.interceptedWrite
+        }
+        throw ProbeFailure.invariant
+    } catch SegmentError.interceptedWrite {
+        try require(try files.contentsOfDirectory(atPath: directory.path).isEmpty)
+        try require(sqlite3_get_autocommit(reader.handle) != 0)
+    }
+
+    let old = try stageSnapshot(reader, directory: directory, revision: 1, refs: refs)
+    try require(sqlite3_get_autocommit(reader.handle) != 0)
+    let fileMode = try files.attributesOfItem(atPath: old.path)[.posixPermissions] as? Int
+    let directoryMode = try files.attributesOfItem(atPath: directory.path)[.posixPermissions] as? Int
+    try require(fileMode == 0o600 && directoryMode == 0o700)
+    try write(writer, root, 2, nextDigest, "none", baseDigest)
+    try require(sqlite3_wal_checkpoint_v2(writer.handle, "main", SQLITE_CHECKPOINT_TRUNCATE, nil, nil) == SQLITE_OK)
+    let firstBytes = try stagedFingerprint(old, expected: baseDigest)
+    let current = try stageSnapshot(reader, directory: directory, revision: 2, refs: refs)
+    let nextBytes = try stagedFingerprint(current, expected: nextDigest)
+    try files.removeItem(at: old)
+    try files.removeItem(at: current)
+
+    try writer.exec("""
+        UPDATE checkpoint_segment SET payload=zeroblob(length(payload))
+        WHERE ordinal=(SELECT max(ordinal) FROM checkpoint_segment)
+        """)
+    do {
+        _ = try stageSnapshot(reader, directory: directory, revision: 2, refs: refs)
+        throw ProbeFailure.invariant
+    } catch SegmentError.checksumMismatch {
+        try require(try files.contentsOfDirectory(atPath: directory.path).isEmpty)
+        try require(sqlite3_get_autocommit(reader.handle) != 0)
+        try require(try writer.number("SELECT count(*) FROM operation") == 2)
+        try require(try writer.number("SELECT count(*) FROM operation_resource") == 32)
+        try require(try writer.number("""
+            SELECT count(*) FROM checkpoint_segment
+            WHERE ordinal=(SELECT max(ordinal) FROM checkpoint_segment) AND payload=zeroblob(length(payload))
+            """) == 1)
+    }
+    try emit(["old_bytes": firstBytes, "new_bytes": nextBytes, "old_sha256": baseDigest, "new_sha256": nextDigest,
+              "directory_mode": "0700", "file_mode": "0600", "failed_stages_remaining": 0,
+              "wal_truncated_before_consume": true, "intercepted_write_reclaimed": true,
+              "corrupt_stage_reclaimed": true, "operation_resource_rows": 32])
+}
+
 @main
 enum SqliteS2Apple {
     static func main() throws {
@@ -204,6 +304,8 @@ enum SqliteS2Apple {
         try require(try db.query("PRAGMA journal_mode") == "wal")
         try require(try db.number("PRAGMA synchronous") == 2)
         switch args[2] {
+        case "verify-staging":
+            try verifyStaging(root, schema: args[3], baseDigest: args[4], nextDigest: args[5])
         case "verify-overlap":
             try verifyOverlap(root, schema: args[3], baseDigest: args[4], nextDigest: args[5])
         case "init":

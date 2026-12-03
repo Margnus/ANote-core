@@ -1,0 +1,69 @@
+{
+  "status": "passed",
+  "sqlite": "3.54.0",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "overlapping_read": {
+    "checkpointed_pages": 0,
+    "log_pages": 7124,
+    "max_segment_bytes": 262144,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "resources": 16,
+    "wal_bytes_after_reader_closed": 0
+  },
+  "staged_read": {
+    "corrupt_stage_reclaimed": true,
+    "directory_mode": "0700",
+    "failed_stages_remaining": 0,
+    "file_mode": "0600",
+    "intercepted_write_reclaimed": true,
+    "new_bytes": 29086022,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_bytes": 29086022,
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "operation_resource_rows": 32,
+    "wal_truncated_before_consume": true
+  },
+  "environment": {
+    "runtime": "27.0",
+    "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "binary_target": "arm64 iOS 17 simulator",
+    "binary_sha256": "5dd7cd34420bfa7cd524b3c9585120b55c02a57acfe7e644e448c183f2093d52"
+  },
+  "raw_commands_sha256": "73da6d222ced6562af7222eb1ac2bc54a8984df360b027f98e8124be4045c7d7",
+  "scope": "Synthetic full S2 in iOS 27 system SQLite. Private files are delivered after verification and COMMIT. The original App, staging recovery after process death on Apple, iOS 17 runtime, and physical measurement remain open."
+}
