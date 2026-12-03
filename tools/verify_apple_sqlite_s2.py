@@ -1,5 +1,6 @@
 """Exercise pinned S2 bodies using system SQLite in a disposable iOS simulator."""
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import shlex
@@ -67,8 +68,11 @@ def verify(args, work):
         finally:
             run(*SIMCTL, 'delete', device)
 
-    evidence.update(environment={'runtime': runtime['version'], 'build': runtime['buildversion'],
-                                 'device_type': args.device_type, 'binary_target': 'arm64 iOS 17 simulator'},
+    evidence.update(environment={'runtime': runtime['version'], 'runtime_identifier': runtime['identifier'],
+                                 'build': runtime['buildversion'],
+                                 'device_type': args.device_type, 'binary_target': 'arm64 iOS 17 simulator',
+                                 'binary_sha256': sha256(binary.read_bytes()).hexdigest()},
+                    raw_commands_sha256=sha256(log.read_bytes()).hexdigest(),
                     scope='System SQLite3 in fresh simctl spawn processes on the simulator. '
                           'Three separate SQLite connections verify read/write overlap in a second synthetic database. '
                           'Original resources are prestaged. No App integration, physical device, or heap evidence.')

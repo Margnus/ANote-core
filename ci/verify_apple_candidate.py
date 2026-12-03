@@ -59,7 +59,7 @@ def capture_ui_result(capture, result, output):
     for kind, name in (('summary', 'ui-summary.json'), ('tests', 'ui-tests.json')):
         payload = json.loads(capture('xcrun', 'xcresulttool', 'get', 'test-results', kind,
                                      '--path', str(result), '--format', 'json'))
-        (output / name).write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8', newline='\n')
+        (output / name).write_bytes((json.dumps(payload, indent=2) + '\n').encode('utf-8'))
         payloads.append(payload)
     capture('xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(result),
             '--output-path', str(output / 'ui-attachments'))
@@ -71,7 +71,7 @@ def capture_host_result(capture, result, output):
     for kind, name in (('summary', 'xctest-summary.json'), ('tests', 'xctest-tests.json')):
         payload = json.loads(capture('xcrun', 'xcresulttool', 'get', 'test-results', kind,
                                      '--path', str(result), '--format', 'json'))
-        (output / name).write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8', newline='\n')
+        (output / name).write_bytes((json.dumps(payload, indent=2) + '\n').encode('utf-8'))
         payloads.append(payload)
     return payloads
 
@@ -116,7 +116,7 @@ def main():
     before = inputs()
     try:
         sys.path.insert(0, str(ROOT / 'tools'))
-        from verify_ios_host import expected_host_tests
+        from verify_ios_host import expected_host_tests, host_test_selection
         expected_host = expected_host_tests()
         report.update(commit=capture('git', 'rev-parse', 'HEAD').strip(), run_id=os.environ['GITHUB_RUN_ID'],
                       xcode=capture('xcodebuild', '-version').strip(), os=capture('sw_vers').strip(),
@@ -157,7 +157,7 @@ def main():
             '-scheme', 'NoteCorePreview', '-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id=' + device,
             '-derivedDataPath', str(OUTPUT / 'xcode'), 'CODE_SIGNING_ALLOWED=NO',
             '-resultBundlePath', str(result), '-collect-test-diagnostics', 'never',
-            '-only-testing:NoteCorePreviewTests', '-parallel-testing-enabled', 'NO', 'test'], result, OUTPUT, report)
+            *host_test_selection(), '-parallel-testing-enabled', 'NO', 'test'], result, OUTPUT, report)
         def cases(nodes):
             for node in nodes:
                 if node.get('nodeType') == 'Test Case':
@@ -228,7 +228,7 @@ def main():
         report['evidence_sha256'] = {p.relative_to(ROOT).as_posix(): sha(p)
                                      for p in OUTPUT.rglob('*') if p.is_file() and p.name != 'report.json'
                                      and not any(part in ('xcode', 'host.xcresult', 'ui.xcresult') for part in p.relative_to(OUTPUT).parts)}
-        (OUTPUT / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+        (OUTPUT / 'report.json').write_bytes((json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 
 
 if __name__ == '__main__':

@@ -13,6 +13,17 @@ on:
       - 'tools/verify_c1_apple_failure_channels.py'
       - 'tools/verify_ios_host.py'
       - 'tools/probes/C1AppleFailureConsumer.swift'
+      - 'tools/generate_scale_fixtures.py'
+      - 'tools/mobile_sqlite_s2_fixture.py'
+      - 'tools/sqlite_checkpoint_fixture.py'
+      - 'tools/sqlite_s2_segments.py'
+      - 'tools/verify_apple_sqlite_s2.py'
+      - 'tools/verify_sqlite_s2_checkpoint.py'
+      - 'tools/probes/SqliteS2Apple.swift'
+      - 'tools/probes/SqliteProbeSupport.swift'
+      - 'fixtures/scale/**'
+      - 'fixtures/image-orientation/**'
+      - 'reports/c1-s2-segmented-checkpoint-20261202/verification.json'
       - 'canvas-core/**'
       - 'shared-core/**'
       - 'ios-app/**'
@@ -43,6 +54,22 @@ jobs:
           echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
       - name: Verify exact runtime selection and evidence checks
         run: python3 -m unittest discover -s ci -p 'test_*.py'
+      - name: Verify complete S2 on iOS 17.5 system SQLite
+        id: sqlite_s2
+        continue-on-error: true
+        run: |
+          PYTHONPATH=ci python3 - <<'PY'
+          from pathlib import Path
+          from gradle_download_retry import run_gradle
+
+          output = Path('build/ios17-preflight')
+          run_gradle(['./gradlew', '--no-daemon', '--console=plain', ':shared-core:generateS2CheckpointFixtures'],
+                     Path.cwd(), output / 's2-fixtures.log', 900, retry_delay=30)
+          PY
+          python3 tools/verify_apple_sqlite_s2.py --input build/s2-checkpoint-input \
+            --runtime "$NOTECORE_REQUIRED_IOS_RUNTIME" \
+            --device-type com.apple.CoreSimulator.SimDeviceType.iPhone-15 \
+            --output build/ios17-sqlite-s2
       - name: Verify independent current SDK on requested iOS17
         run: python3 ci/verify_apple_sdk.py
       - name: Verify original App host and ordinary UI on requested iOS17
@@ -54,6 +81,7 @@ jobs:
           name: ios17-verification-${{ github.sha }}
           path: |
             build/ios17-preflight/**
+            build/ios17-sqlite-s2/**
             build/apple-sdk-current/**
             build/apple-candidate/*.json
             build/apple-candidate/*.log
@@ -61,3 +89,6 @@ jobs:
             build/apple-candidate/ui-attachments/**
           if-no-files-found: error
           retention-days: 14
+      - name: Check SQLite S2 run outcome
+        if: always() && steps.sqlite_s2.outcome == 'failure'
+        run: exit 1

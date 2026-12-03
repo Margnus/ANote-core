@@ -104,15 +104,31 @@ EXPECTED = {
 }
 
 
+# These cases need a pinned binary fixture, an optimized native framework and a large iPad window.
+# Run them through verify_apple_s2_window.py, which checks those prerequisites.
+S2_WINDOW_CASES = {
+    'testMixedS2ThroughOriginalPreviewModel()',
+    'testMixedS2ThroughOriginalProviderAndUIKitWindow()',
+}
+
+
+def host_test_selection():
+    return ['-only-testing:NoteCorePreviewTests', *[
+        '-skip-testing:NoteCorePreviewTests/BrushRenderHostTests/' + case[:-2]
+        for case in sorted(S2_WINDOW_CASES)
+    ]]
+
+
 def expected_host_tests():
     names = []
     for path in sorted((ROOT / 'ios-app/NoteCorePreviewTests').glob('*.swift')):
         names.extend(name + '()' for name in re.findall(
             r'^\s*(?:@MainActor\s+)?func\s+(test\w+)\s*\(', path.read_text(encoding='utf-8'), re.MULTILINE))
     actual = set(names)
-    if not names or len(names) != len(actual) or actual != EXPECTED:
-        raise ValueError('Host test catalog differs from Swift source: missing=' + str(sorted(actual - EXPECTED)) +
-                         ', obsolete=' + str(sorted(EXPECTED - actual)) + ', duplicate_names=' + str(len(names) != len(actual)))
+    registered = EXPECTED | S2_WINDOW_CASES
+    if not names or len(names) != len(actual) or actual != registered:
+        raise ValueError('Host test catalog differs from Swift source: missing=' + str(sorted(actual - registered)) +
+                         ', obsolete=' + str(sorted(registered - actual)) + ', duplicate_names=' + str(len(names) != len(actual)))
     return set(EXPECTED)
 
 
@@ -168,7 +184,7 @@ def main():
             '-scheme', 'NoteCorePreview', '-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id='+args.device,
             # The scheme also contains the separate ordinary UI journey. Keep this original
             # source-bound host verifier confined to its API/file/render tests and EXPECTED set.
-            '-only-testing:NoteCorePreviewTests',
+            *host_test_selection(),
             '-derivedDataPath', str(BUILD), 'CODE_SIGNING_ALLOWED=NO', '-resultBundlePath', str(result),
             '-collect-test-diagnostics', 'never', 'test'],
             cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, timeout=600)

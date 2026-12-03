@@ -64,7 +64,7 @@ def main():
                 report['temporary_device_deleted'] = True
             except subprocess.SubprocessError as error:
                 report.update(status='failed', cleanup_error=repr(error))
-        (OUTPUT / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
+        (OUTPUT / 'report.json').write_bytes((json.dumps(report, indent=2) + '\n').encode('utf-8'))
     assert report['status'] == 'runtime-boot-verified', report
 
 

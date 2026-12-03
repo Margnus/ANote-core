@@ -64,14 +64,14 @@ def main():
                 'PreviewAppRecoveryPreflight')}
             assert not names & forbidden, ('Excluded SDK implementation exported', names & forbidden)
             closure = audit(text, current_candidate=True)
-            (OUTPUT / (target + '-type-closure.json')).write_text(json.dumps(closure, indent=2) + '\n', encoding='utf-8', newline='\n')
+            (OUTPUT / (target + '-type-closure.json')).write_bytes((json.dumps(closure, indent=2) + '\n').encode('utf-8'))
             pin['apple']['targets'][target] = {'framework_sha256': sha(framework / 'NoteCanvasPrototype'),
                 'header_sha256': sha(framework / 'Headers/NoteCanvasPrototype.h')}
         # Reuse only the pinned synthetic fixture identities, never historical artifact hashes/results.
         descriptor = {'candidate_source_commit': commit, 'apple': {
             'targets': pin['apple']['targets'], 'fixture_sha256': pin['apple']['fixture_sha256']}}
         pin_path = OUTPUT / 'current-sdk.json'
-        pin_path.write_text(json.dumps(descriptor, indent=2) + '\n', encoding='utf-8', newline='\n')
+        pin_path.write_bytes((json.dumps(descriptor, indent=2) + '\n').encode('utf-8'))
         devices = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '--json']))['devices']
         runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '--json']))['runtimes']
         required = os.environ.get('NOTECORE_REQUIRED_IOS_RUNTIME')
@@ -92,7 +92,7 @@ def main():
     finally:
         report['artifact_sha256'] = {p.relative_to(OUTPUT).as_posix(): sha(p) for p in OUTPUT.rglob('*')
                                     if p.is_file() and p != OUTPUT / 'report.json'}
-        (OUTPUT / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
+        (OUTPUT / 'report.json').write_bytes((json.dumps(report, indent=2) + '\n').encode('utf-8'))
 
 
 if __name__ == '__main__':
