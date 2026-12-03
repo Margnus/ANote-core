@@ -14,6 +14,46 @@ import java.time.Duration
 @RequiresOptIn("Unfrozen NoteCore preview adapter; not a production SDK", level = RequiresOptIn.Level.ERROR)
 annotation class ExperimentalAndroidInkFrame
 
+/** Worker-only rasterizer for immutable scene resources. The borrowed Canvas must not escape. */
+@ExperimentalAndroidInkFrame
+interface AndroidMixedInkRaster {
+    val retainedResourceBytes: Long
+    fun retainedObjectBytes(obj: SceneObject): Long?
+    fun draw(obj: SceneObject, canvas: Canvas, remainingScratchBytes: Long, maxWork: Long): Long?
+}
+
+@OptIn(ExperimentalAndroidInkFrame::class)
+private class CanvasMixedPageRaster(private val source: AndroidMixedInkRaster) : MixedPageRasterPoc {
+    override val retainedResourceBytes = source.retainedResourceBytes
+
+    override fun retainedObjectBytes(obj: SceneObject): Long? = source.retainedObjectBytes(obj)
+
+    override fun rasterize(obj: SceneObject, grid: BrushTileGridPoc, target: ByteArray, scratchBytes: Long,
+        maxWork: Long, cancelled: () -> Boolean,
+    ): Long? {
+        // The zeroed worker-owned output is already reserved by the shared renderer.
+        // This additional reservation covers the native raster bitmap and its clear/copy.
+        val tileBytes = target.size.toLong()
+        val transferWork = tileBytes * 2
+        if (scratchBytes < tileBytes || maxWork < transferWork || cancelled()) return null
+        val bitmap = Bitmap.createBitmap(grid.width, grid.height, Bitmap.Config.ARGB_8888)
+        try {
+            if (bitmap.rowBytes != grid.width * 4 || bitmap.allocationByteCount.toLong() != tileBytes) return null
+            val canvas = Canvas(bitmap)
+            val scale = (1 / grid.pixelSize).toFloat()
+            canvas.scale(scale, scale)
+            canvas.translate(-grid.origin.x.toFloat(), -grid.origin.y.toFloat())
+            val allowance = maxWork - transferWork
+            val work = source.draw(obj, canvas, scratchBytes - tileBytes, allowance)
+            if (cancelled() || work == null || work !in 0..allowance) return null
+            bitmap.copyPixelsToBuffer(ByteBuffer.wrap(target))
+            return work + transferWork
+        } finally {
+            bitmap.recycle()
+        }
+    }
+}
+
 /** Restricted platform seam: no raw job, pool, reader, Bitmap or pixel array is exported. */
 @ExperimentalAndroidInkFrame
 @android.annotation.TargetApi(33)
@@ -25,13 +65,21 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
 ) {
     private val renderer = BrushRenderExecutorPoc(frame, layer, 48L*1024*1024, 64L*1024*1024, 2,
         beforeCompute = { beforeCompute() }, sharedExecutor = sharedExecutor)
-    class Request internal constructor(internal val job: BrushRenderJobPoc)
+    class Request internal constructor(internal val job: BrushRenderJobPoc) {
+        var completedSlices: Int = 0; private set
+        var work: Long = 0; private set
+
+        internal fun recordCompletion() {
+            completedSlices = job.completedPageSlices
+            work = job.pageWork
+        }
+    }
     private val requests = mutableMapOf<BrushRenderIdPoc, Request>() // at most two bounded handles
     val chargedBytes: Long get() = renderer.chargedBytes
     val isDrained: Boolean get() = renderer.isDrained && requests.isEmpty()
     fun expect(frame: FrameToken, layer: LayerId) { renderer.expect(frame, layer) }
     fun submit(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, x: Double, y: Double,
-        width: Int, height: Int, pixelSize: Double): Request? {
+        width: Int, height: Int, pixelSize: Double, mixed: AndroidMixedInkRaster? = null): Request? {
         val bytes = width.toLong()*height*4
         // The Xiaomi API35 allocator returned a 5120-byte stride for a 4096-byte
         // row. Reserve one additional alignment block before native allocation,
@@ -39,7 +87,8 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
         val rowUpper = ((width*4L+4095)/4096)*4096 + 4096
         val allowance = bytes*3 + rowUpper*height // CPU ink + composite + staging + one uploaded plane
         return when (val admitted = renderer.submitPage(scene, frame, layer,
-            BrushFrameGridPoc(PointD(x,y),width,height,pixelSize), 2L*1024*1024, allowance, 100_000_000, staged = true)) {
+            BrushFrameGridPoc(PointD(x,y),width,height,pixelSize), 2L*1024*1024, allowance, 100_000_000, staged = true,
+            mixedRaster = mixed?.let(::CanvasMixedPageRaster))) {
             is BrushRenderAdmissionPoc.Accepted -> Request(admitted.job).also { requests[admitted.job.id] = it }
             is BrushRenderAdmissionPoc.Rejected -> {
                 android.util.Log.d("NoteCoreRender", "frame-admission-rejected reason=${admitted.reason}")
@@ -51,7 +100,10 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
         renderer.settleAfterDrain().forEach { (id, ack) ->
             val request = requests[id] ?: return@forEach
             android.util.Log.d("NoteCoreRender", "staged-frame-result ack=$ack slices=${request.job.completedPageSlices} work=${request.job.pageWork} reason=${request.job.pageFailure}")
-            if (ack != BrushRenderAckPoc.QUARANTINED) requests.remove(id)
+            if (ack != BrushRenderAckPoc.QUARANTINED) {
+                request.recordCompletion()
+                requests.remove(id)
+            }
             consume(request, ack.name)
         }
     }

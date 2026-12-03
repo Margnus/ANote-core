@@ -1,0 +1,112 @@
+"""Run the full mixed checkpoint through the existing native Android frame bridge."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+import time
+import uuid
+
+from mobile_sqlite_s2_fixture import pinned_bodies
+from verify_sqlite_s2_checkpoint import ROOT, assets
+
+
+def verify(args, work):
+    sdk = Path(os.environ['ANDROID_HOME'])
+    adb = sdk / 'platform-tools/adb'
+    serial = f'emulator-{args.port}'
+    name = 'NoteCoreS2Surface-' + uuid.uuid4().hex
+    package = 'dev.notecore.preview'
+    runner = package + '.test/dev.notecore.app.ViewportInstrumentation'
+    bodies = pinned_bodies(args.input)
+    log = args.output / 'commands.log'
+
+    def run(*command, codes=(0,), data=None, timeout=60):
+        argv = list(map(str, command))
+        result = subprocess.run(argv, input=data, capture_output=True, timeout=timeout)
+        stdout, stderr = (value.decode(errors='replace') for value in (result.stdout, result.stderr))
+        with log.open('a', encoding='utf-8') as stream:
+            stream.write(f'{result.returncode} {shlex.join(argv)}\n{stdout}{stderr}')
+        if result.returncode not in codes:
+            raise RuntimeError(f'Unexpected command exit {result.returncode}. See {log}')
+        return stdout.strip()
+
+    def device(*command, **options):
+        return run(adb, '-s', serial, *command, **options)
+
+    assert not any(row.split()[:1] == [serial] for row in run(adb, 'devices').splitlines())
+    avds = work / 'avds'
+    avd = avds / (name + '.avd')
+    avd.mkdir(parents=True)
+    (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-36\n',
+                                      encoding='utf-8')
+    config = {'AvdId': name, 'abi.type': 'arm64-v8a', 'hw.cpu.arch': 'arm64', 'hw.cpu.ncore': '4',
+              'hw.ramSize': '4096', 'image.sysdir.1': str(args.image.resolve()) + '/',
+              'tag.id': args.image.parent.name, 'disk.dataPartition.size': '2147483648',
+              'hw.lcd.width': '1080', 'hw.lcd.height': '1040', 'hw.lcd.density': '160'}
+    (avd / 'config.ini').write_text(''.join(f'{key}={value}\n' for key, value in config.items()), encoding='utf-8')
+    environment = {**os.environ, 'ANDROID_AVD_HOME': str(avds), 'ANDROID_EMULATOR_HOME': str(work),
+                   'ANDROID_USER_HOME': str(work)}
+    with (args.output / 'emulator.log').open('wb') as stream:
+        emulator = subprocess.Popen([sdk / 'emulator/emulator', '-avd', name, '-port', str(args.port),
+                                     '-no-window', '-no-audio', '-no-snapshot', '-gpu', 'swiftshader_indirect'],
+                                    env=environment, stdout=stream, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(100):
+                assert emulator.poll() is None
+                if device('shell', 'getprop', 'sys.boot_completed', codes=(0, 1), timeout=10) == '1':
+                    break
+                time.sleep(2)
+            else:
+                raise RuntimeError('Emulator did not boot')
+            assert device('emu', 'avd', 'name').splitlines() == [name, 'OK']
+            assert device('shell', 'getprop', 'ro.build.version.sdk') == '36'
+            build = device('shell', 'getprop', 'ro.build.fingerprint')
+            device('shell', 'wm', 'dismiss-keyguard')
+            device('shell', 'wm', 'size', '1080x1040')
+            device('shell', 'wm', 'density', '160')
+            for apk in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk'):
+                assert device('install', ROOT / 'android-app/build/outputs/apk' / apk).endswith('Success')
+            device('shell', 'run-as', package, 'mkdir', '-p', 'cache/mixed-s2')
+            def stage(name, content):
+                device('shell', '-T', f'run-as {package} sh -c "cat > cache/mixed-s2/{name}"', data=content)
+            stage('body', (args.input / 's2-before.bin').read_bytes())
+            for digest, (payload, _) in assets().items():
+                stage(digest, payload)
+            try:
+                result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', 'mixed_s2_surface', runner,
+                                timeout=160)
+            finally:
+                device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
+            assert 'INSTRUMENTATION_RESULT: mixed_s2_status=passed' in result, result
+            line, = [row for row in result.splitlines() if row.startswith('INSTRUMENTATION_RESULT: mixed_s2=')]
+            receipt = json.loads(line.split('=', 1)[1])
+            assert receipt['checkpointSha256'] == bodies['before']['sha256']
+        finally:
+            if emulator.poll() is None:
+                emulator.terminate()
+                try:
+                    emulator.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    emulator.kill()
+                    emulator.wait()
+
+    report = {'status': 'passed', 'api': 36, 'build': build, 'viewport': [1024, 768], **receipt,
+              'scope': 'Full canonical S2 checkpoint in an instrumentation Activity using Android Canvas and the '
+                       'existing AndroidInkFrameExperiment and SurfaceControl. No normal NoteStore adoption, '
+                       'Apple host execution, device heap, or production storage evidence.'}
+    (args.output / 'verification.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--image', type=Path, required=True)
+    parser.add_argument('--input', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--port', type=int, default=5584)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=False)
+    with tempfile.TemporaryDirectory(prefix='s2-android-surface-', dir=ROOT / 'build') as folder:
+        verify(args, Path(folder))

@@ -1,0 +1,236 @@
+package dev.notecore.app
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.graphics.*
+import android.os.SystemClock
+import android.view.*
+import android.widget.FrameLayout
+import dev.notecore.canvas.preview.PreviewViewport
+import dev.notecore.canvas.prototype.*
+import java.io.DataInputStream
+import java.io.File
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import org.json.JSONObject
+
+/** Uses the pinned checkpoint fixture only; does not decode a user note or open its storage. */
+@OptIn(ExperimentalAndroidInkFrame::class)
+@android.annotation.TargetApi(33)
+internal class MixedS2SurfaceChecks(private val test: Instrumentation, private val activity: Activity) {
+    private val width = 1024
+    private val height = 768
+    private val layer = LayerId("ink")
+    private val directory = File(activity.cacheDir, "mixed-s2")
+    private val fixtureSha = "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+
+    private fun sha() = MessageDigest.getInstance("SHA-256")
+    private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
+
+    private class Artwork(override val id: ObjectId, override val layerId: LayerId, override val objectRevision: Long,
+        override val transform: Affine2D, val width: Double, val height: Double, val image: String? = null,
+        val text: String = "", val size: Float = 0f, val argb: Int = 0, val bold: Boolean = false,
+    ) : SceneObject {
+        override fun bounds() = transform.mapBounds(BoundsD(0.0, 0.0, width, height))
+    }
+
+    private fun DataInputStream.text(): String {
+        val size = readInt()
+        check(size in 0..4096)
+        return ByteArray(size).also(::readFully).decodeToString(throwOnInvalidSequence = true)
+    }
+
+    private fun load(images: MutableMap<String, Bitmap>): SceneSnapshot {
+        val hash = sha()
+        return DataInputStream(DigestInputStream(File(directory, "body").inputStream().buffered(), hash)).use { input ->
+            with(input) {
+                check(ByteArray(8).also(::readFully).decodeToString() == "NCS2BIN1")
+                val id = SceneId(text())
+                check(readLong() == 1L && text() == "S2 with images and text" && readInt() == 1)
+                check(text() == "s2-page" && text() == layer.value && readDouble() == 595.0 &&
+                    readDouble() == 2400.0 && text() == "BLANK" && readLong() == 1L)
+                check(readInt() == 10100)
+                val objects = List(10100) {
+                    val type = readUnsignedByte()
+                    val key = ObjectId(text())
+                    check(text() == layer.value)
+                    val revision = readLong()
+                    val pose = Affine2D(readDouble(), readDouble(), readDouble(), readDouble(), readDouble(), readDouble())
+                    when (type) {
+                        1 -> {
+                            val brush = BrushSpec(BrushKind.valueOf(text()), readInt(), readDouble(), readInt())
+                            check(readInt() == 100)
+                            val x = DoubleArray(100); val y = DoubleArray(100)
+                            val p = FloatArray(100); val t = LongArray(100)
+                            repeat(100) { i -> x[i] = readDouble(); y[i] = readDouble(); p[i] = readFloat(); t[i] = readLong() }
+                            StrokeObject(key, revision, layer, brush, StrokeSamples.copyOf(x, y, p, t), pose)
+                        }
+                        2 -> {
+                            val digest = text(); check(digest.matches(Regex("[a-f0-9]{64}")))
+                            val bytes = readLong(); val format = text()
+                            val w = readInt(); val h = readInt(); val orientation = readInt()
+                            check(bytes in 1..1024 * 1024 && format in setOf("JPEG", "PNG") && orientation in 1..8)
+                            val image = images.getOrPut(digest) {
+                                val file = File(directory, digest)
+                                check(file.length() == bytes)
+                                val original = file.readBytes(); check(sha().digest(original).hex() == digest)
+                                checkNotNull(BitmapFactory.decodeByteArray(original, 0, original.size,
+                                    BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = Bitmap.Config.ARGB_8888 }))
+                            }
+                            check(image.width == w && image.height == h)
+                            Artwork(key, layer, revision, pose, w.toDouble(), h.toDouble(), image = digest)
+                        }
+                        3 -> {
+                            val value = text(); val w = readDouble(); val h = readDouble()
+                            val size = readDouble(); val color = readInt(); val bold = readBoolean()
+                            check(!readBoolean() && readInt() == 1 && readInt() == 0 && readInt() == value.length)
+                            check(readDouble() == size && readInt() == color && readBoolean() == bold && !readBoolean())
+                            Artwork(key, layer, revision, pose, w, h, text = value, size = size.toFloat(), argb = color, bold = bold)
+                        }
+                        else -> error("Unknown fixture object type")
+                    }
+                }
+                check(read() == -1 && hash.digest().hex() == fixtureSha && images.size == 16)
+                check(objects.count { it is Artwork } == 100)
+                SceneSnapshot.restoredObjects(id, 1, objects)
+            }
+        }
+    }
+
+    private fun eventually(message: String, condition: () -> Boolean) {
+        val expires = SystemClock.uptimeMillis() + 60_000L
+        do {
+            var done = false
+            test.runOnMainSync { done = condition() }
+            if (done) return
+            SystemClock.sleep(24)
+        } while (SystemClock.uptimeMillis() < expires)
+        error(message)
+    }
+
+    fun verify(): String {
+        val images = mutableMapOf<String, Bitmap>()
+        val scene = load(images)
+        val drawn = mutableSetOf<ObjectId>()
+        val raster = object : AndroidMixedInkRaster {
+            override val retainedResourceBytes = images.values.sumOf { it.allocationByteCount.toLong() }
+            override fun retainedObjectBytes(obj: SceneObject) = if (obj is Artwork) 256L + obj.text.length * 2 else null
+            override fun draw(obj: SceneObject, canvas: Canvas, remainingScratchBytes: Long, maxWork: Long): Long? {
+                val art = obj as? Artwork ?: return null
+                val cost = canvas.width * canvas.height * 4L
+                if (cost > maxWork) return null
+                val t = art.transform
+                canvas.concat(Matrix().apply { setValues(floatArrayOf(t.a.toFloat(), t.c.toFloat(), t.tx.toFloat(),
+                    t.b.toFloat(), t.d.toFloat(), t.ty.toFloat(), 0f, 0f, 1f)) })
+                canvas.clipRect(0f, 0f, art.width.toFloat(), art.height.toFloat())
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                val image = art.image?.let(images::getValue)
+                if (image != null) canvas.drawBitmap(image, 0f, 0f, paint)
+                else {
+                    paint.color = art.argb; paint.textSize = art.size
+                    paint.typeface = if (art.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    canvas.drawText(art.text, 0f, -paint.ascent(), paint)
+                }
+                drawn.add(obj.id)
+                return cost
+            }
+        }
+        val viewport = PreviewViewport()
+        viewport.configurePage(595.0, 2400.0)
+        viewport.resize(width.toDouble(), height.toDouble())
+        val origin = viewport.toScene(0.0, 0.0)
+        val target = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        lateinit var executor: BoundedOwnerExecutor
+        lateinit var renderer: AndroidInkFrameExperiment
+        lateinit var presentation: View
+        var surface: SurfaceControl? = null
+        var image: AndroidInkFrameExperiment.SurfaceImage? = null
+        var outcome: String? = null
+        var work = 0L
+        var slices = 0
+        var displayed = false
+        var nativeClosed = 0
+        val token = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        test.runOnMainSync {
+            executor = BoundedOwnerExecutor(2, 64L * 1024 * 1024, "NoteCore-S2-mixed") {}
+            renderer = AndroidInkFrameExperiment(token, layer, executor,
+                wakeOwner = { handler.post { presentation.invalidate() } }, afterNativeClose = { nativeClosed++ })
+            val root = FrameLayout(activity)
+            val underlay = SurfaceView(activity)
+            underlay.holder.setFormat(PixelFormat.TRANSLUCENT)
+            underlay.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) = Unit
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+                    if (surface != null || w != width || h != height) return
+                    val canvas = holder.lockHardwareCanvas()
+                    try { canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR) }
+                    finally { holder.unlockCanvasAndPost(canvas) }
+                    surface = SurfaceControl.Builder().setName("NoteCore-mixed-S2")
+                        .setBufferSize(w, h).setParent(underlay.surfaceControl).build()
+                }
+                override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+            })
+            presentation = object : View(activity) {
+                override fun onDraw(canvas: Canvas) {
+                    val child = surface ?: return
+                    val attachment = rootSurfaceControl ?: return
+                    val frame = image ?: return
+                    if (!displayed && frame.ready) displayed = frame.schedule(child, attachment)
+                }
+            }
+            root.addView(underlay, FrameLayout.LayoutParams(width, height))
+            root.addView(presentation, FrameLayout.LayoutParams(width, height))
+            activity.setContentView(root)
+        }
+        try {
+            eventually("Missing original-sized surface") { surface?.isValid == true && presentation.rootSurfaceControl != null }
+            test.runOnMainSync {
+                checkNotNull(renderer.submit(scene, token, layer, origin.x, origin.y, width, height, 1 / viewport.scale, raster))
+            }
+            eventually("Mixed S2 did not publish: $outcome") {
+                executor.drainResults(limit = 1)
+                renderer.settleAfterDrain { request, ack ->
+                    outcome = ack; work = request.work; slices = request.completedSlices
+                    if (ack == "PUBLISHED") image = renderer.prepare(request, { it.drawColor(Color.WHITE) }, Matrix(), target, target)
+                }
+                image?.poll()
+                presentation.invalidate()
+                check(outcome == null || outcome == "PUBLISHED") { "Unexpected frame result $outcome, work=$work, slices=$slices" }
+                displayed
+            }
+            check(work in 1..100_000_000 && drawn.size == 100)
+            val bounds = IntArray(2)
+            test.runOnMainSync { presentation.getLocationOnScreen(bounds) }
+            SystemClock.sleep(250)
+            val screen = checkNotNull(test.uiAutomation.takeScreenshot())
+            val presentedColors = try {
+                check(bounds[0] + width <= screen.width && bounds[1] + height <= screen.height)
+                val colors = mutableSetOf<Int>()
+                for (y in 0 until 650 step 3) for (x in 415..480) colors.add(screen.getPixel(bounds[0] + x, bounds[1] + y))
+                check(Color.WHITE in colors && colors.size > 20) { "Compositor did not show mixed frame: ${colors.size} colors" }
+                colors.size
+            } finally { screen.recycle() }
+            test.runOnMainSync { checkNotNull(image).closeWithoutView(); renderer.close() }
+            eventually("Mixed S2 release did not drain") {
+                image?.poll()
+                renderer.isDrained && renderer.chargedBytes == 0L
+            }
+            val releasedImage = checkNotNull(image)
+            check(releasedImage.callbackCount == 1 && nativeClosed == 1)
+            return JSONObject().put("checkpointSha256", fixtureSha).put("strokes", 10000).put("points", 1000000)
+                .put("nativeMixedDrawn", drawn.size).put("originals", images.size).put("work", work).put("slices", slices)
+                .put("presentedSampleColors", presentedColors).put("uploadedRowStride", releasedImage.rowStride).put("releaseCallbacks", releasedImage.callbackCount)
+                .put("chargedBytesAfterReceipt", 0).toString()
+        } finally {
+            test.runOnMainSync {
+                image?.closeWithoutView()
+                renderer.close()
+                executor.stopAccepting()
+                surface?.release()
+            }
+            eventually("Mixed S2 worker did not stop") { executor.status().workerStopped }
+            images.values.forEach(Bitmap::recycle)
+        }
+    }
+}

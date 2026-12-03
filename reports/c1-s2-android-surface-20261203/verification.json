@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "api": 36,
+  "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+  "viewport": [
+    1024,
+    768
+  ],
+  "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "strokes": 10000,
+  "points": 1000000,
+  "nativeMixedDrawn": 100,
+  "originals": 16,
+  "work": 97152944,
+  "slices": 12116,
+  "presentedSampleColors": 260,
+  "uploadedRowStride": 4096,
+  "releaseCallbacks": 1,
+  "chargedBytesAfterReceipt": 0,
+  "scope": "Full canonical S2 checkpoint in an instrumentation Activity using Android Canvas and the existing AndroidInkFrameExperiment and SurfaceControl. No normal NoteStore adoption, Apple host execution, device heap, or production storage evidence.",
+  "build_inputs": {
+    "android-app/build/outputs/apk/debug/android-app-debug.apk": "150380e358d76ce5e99bb628408c0e79f9d080ddce2b1651ed4a24f7f811eabb",
+    "android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk": "a6c2398a4ef946745291893d95c68596ada541a53a5f6c585646c44898da3e80"
+  },
+  "raw_commands_sha256": "77e48763ad416773c7366ac1ae52a8799e557def21d5aa93ea8c094ca1da651b",
+  "decision": "Adopt the optional Android Canvas raster port with the existing staged worker and native retirement contract. Keep the probe in instrumentation pending typed NoteStore adoption."
+}

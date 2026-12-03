@@ -52,6 +52,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var imageBudgetOnly = false
     private var fontFallbackOnly = false
     private var mixedTileOnly = false
+    private var mixedS2Only = false
     override fun onCreate(arguments: Bundle?) {
         budgetOverlapOnly = arguments?.getString("notecore_case") == "budget_overlap"
         atomicCutAction = arguments?.getString("notecore_atomic_cut")
@@ -63,6 +64,7 @@ class ViewportInstrumentation : Instrumentation() {
         imageBudgetOnly = arguments?.getString("notecore_case") == "image_budget"
         fontFallbackOnly = arguments?.getString("notecore_case") == "font_fallback"
         mixedTileOnly = arguments?.getString("notecore_case") == "mixed_tile_dependencies"
+        mixedS2Only = arguments?.getString("notecore_case") == "mixed_s2_surface"
         pdfGeometryOnly = arguments?.getString("notecore_case") in listOf("pdf_geometry", "pdf_user_unit", "pdf_inherited")
         if (arguments?.getString("notecore_case") == "pdf_user_unit") { pdfFixture = "user-unit-2.pdf"; pdfUserUnit = 2.0 }
         if (arguments?.getString("notecore_case") == "pdf_inherited") pdfFixture = "inherited-geometry.pdf"
@@ -132,6 +134,11 @@ class ViewportInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, result); return
             }
             host = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (mixedS2Only) {
+                result.putString("mixed_s2", MixedS2SurfaceChecks(this, host).verify())
+                result.putString("mixed_s2_status", "passed")
+                finish(Activity.RESULT_OK, result); return
+            }
             if (denseAdmissionOnly) {
                 result.putString("dense_admission_report", DenseAdmissionHostChecks(this, host).verify())
                 result.putString("dense_admission_status", "passed")
