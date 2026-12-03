@@ -1,0 +1,68 @@
+{
+  "status": "passed",
+  "sqlite": "3.54.0",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "overlapping_read": {
+    "checkpointed_pages": 0,
+    "log_pages": 7124,
+    "max_segment_bytes": 262144,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "resources": 16,
+    "wal_bytes_after_reader_closed": 0
+  },
+  "environment": {
+    "runtime": "27.0",
+    "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "binary_target": "arm64 iOS 17 simulator",
+    "binary_sha256": "6bee0845634a81e5909ada97b0e6ad281041909996a0da3ccf0793ac9ca32274"
+  },
+  "raw_commands_sha256": "d96af2e59257fdde38312a690047fea3e9aafdd086239620694a235bca327892",
+  "scope": "Local smoke test actually ran on iOS 27.0 with complete S2 fixtures. The hosted iOS 17.5 run was queued separately. This receipt contains no iOS 17 runtime result or physical evidence.",
+  "local_checks": {
+    "gradle_fixture_generation": "passed",
+    "fixture_content_matched_pins": true,
+    "ci_protocol_unit_tests": 18,
+    "architecture_check": "passed"
+  },
+  "ios_17_workflow": {
+    "runtime_requested": "com.apple.CoreSimulator.SimRuntime.iOS-17-5",
+    "head_commit": "b849515b4899c65776cfcd03d455d93b442fa41c",
+    "run_id": 47135181456,
+    "execution_verified_in_this_receipt": false
+  }
+}
