@@ -106,6 +106,14 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     }
     init { setBackgroundColor(Color.TRANSPARENT); isFocusable = true; contentDescription = "手写画布，0笔" }
 
+    private fun drawCachedStroke(canvas: Canvas, stroke: RenderStroke) {
+        canvas.save(); canvas.concat(stroke.matrix)
+        ink.color = stroke.color; ink.strokeWidth = stroke.width; ink.style = Paint.Style.STROKE
+        if (stroke.dot) { ink.style = Paint.Style.FILL; canvas.drawCircle(stroke.x, stroke.y, stroke.width / 2, ink) }
+        else canvas.drawPath(stroke.path, ink)
+        canvas.restore()
+    }
+
     internal var observedCanvasHardware: Boolean? = null
         private set
     private var targetObserved = false
@@ -141,13 +149,14 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 cachedVersion = notebook.changeVersion; cachedPage = page.id
                 contentDescription = context.getString(R.string.canvas_description, notebook.strokeCount)
             }
-            for (stroke in paths) {
-                canvas.save(); canvas.concat(stroke.matrix)
-                ink.color = stroke.color; ink.strokeWidth = stroke.width; ink.style = Paint.Style.STROKE
-                if (stroke.dot) { ink.style = Paint.Style.FILL; canvas.drawCircle(stroke.x, stroke.y, stroke.width / 2, ink) }
-                else canvas.drawPath(stroke.path, ink)
-                canvas.restore()
-            }
+            if (notebook.isMixedMemoryPreview) {
+                canvas.clipRect(0f, 0f, page.width.toFloat(), page.height.toFloat())
+                var index = 0
+                notebook.forEachVisibleObject { obj ->
+                    if (obj is StrokeObject) drawCachedStroke(canvas, paths[index++])
+                    else checkNotNull(renderStore).drawMixedFallback(this, canvas, obj)
+                }
+            } else paths.forEach { drawCachedStroke(canvas, it) }
         }
         canvas.clipRect(0f,0f,notebook.currentPage.width.toFloat(),notebook.currentPage.height.toFloat())
         active?.takeIf { ownsInput }?.let {

@@ -76,7 +76,7 @@ def verify(args, work):
             for digest, (payload, _) in assets().items():
                 stage(digest, payload)
             try:
-                result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', 'mixed_s2_surface', runner,
+                result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
                                 timeout=160)
             finally:
                 device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
@@ -97,6 +97,10 @@ def verify(args, work):
               'scope': 'Full canonical S2 checkpoint in an instrumentation Activity using Android Canvas and the '
                        'existing AndroidInkFrameExperiment and SurfaceControl. No normal NoteStore adoption, '
                        'Apple host execution, device heap, or production storage evidence.'}
+    if args.case == 'mixed_s2_store':
+        report['scope'] = ('Full typed S2 in the original Android NoteStore, InkSurfaceHost and InkCanvasView '
+                           'using controlled in-memory admission. No production save, ordinary file opening, '
+                           'physical device, or Apple host evidence.')
     (args.output / 'verification.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 
@@ -105,6 +109,7 @@ if __name__ == '__main__':
     parser.add_argument('--image', type=Path, required=True)
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store'), default='mixed_s2_surface')
     parser.add_argument('--port', type=int, default=5584)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)

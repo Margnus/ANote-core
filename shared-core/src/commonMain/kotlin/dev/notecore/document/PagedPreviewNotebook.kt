@@ -6,8 +6,16 @@ import kotlin.jvm.JvmSynthetic
 import kotlin.native.HiddenFromObjC
 
 /** UI-owner preview session. Exactly one authority; selected-page projection is a read-only cache. */
-class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(initial: DocumentRoot, private val sessionNonce: String,
-                           budget: DocumentBudget = DocumentBudget(), private val ownerCheck: () -> Unit = {}) {
+class PagedPreviewNotebook private constructor(initial: DocumentRoot, private val sessionNonce: String,
+    budget: DocumentBudget, private val ownerCheck: () -> Unit, private val mixedMemory: Boolean,
+) {
+    @Throws(IllegalArgumentException::class)
+    constructor(initial: DocumentRoot, sessionNonce: String, budget: DocumentBudget = DocumentBudget(),
+        ownerCheck: () -> Unit = {},
+    ) : this(initial, sessionNonce, budget, ownerCheck, false)
+
+    val isMixedMemoryPreview: Boolean get() = mixedMemory
+    private val documentPointLimit = if (mixedMemory) MIXED_POINT_LIMIT else PagedPreviewCodec.MAX_POINTS
     private val memory: MemoryDocumentAuthority
     private val inputObjectLimit = budget.maxObjects
     private val inputByteLimit = budget.inputBytes
@@ -42,10 +50,11 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
     init {
         ownerCheck()
         require(validSessionNonce(sessionNonce))
-        require(budget.maxPages <= PagedPreviewCodec.MAX_PAGES && budget.maxObjects <= PagedPreviewCodec.MAX_OBJECTS && budget.liveBytes <= 8L * 1024 * 1024)
-        // The throwing constructor is still exported: it must not bypass validated adoption.
-        // Refuse before allocating the sole mutable authority or its identity/history state.
-        require(PreviewDocumentReader.accept(initial).failure == null) { "Unsupported preview content" }
+        if (!mixedMemory) {
+            require(budget.maxPages <= PagedPreviewCodec.MAX_PAGES && budget.maxObjects <= PagedPreviewCodec.MAX_OBJECTS &&
+                budget.liveBytes <= 8L * 1024 * 1024)
+            require(PreviewDocumentReader.accept(initial).failure == null) { "Unsupported preview content" }
+        }
         memory = MemoryDocumentAuthority(initial, budget, ownerCheck)
     }
     private fun root(): DocumentRoot { ownerCheck(); return memory.snapshot() }
@@ -56,7 +65,13 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
     val currentPageId: PageId get() { ownerCheck(); return selected }
     val currentPageIndex: Int get() = root().pages().indexOfFirst { it.id == selected }
     val currentPage: PageDescriptor get() = root().findPage(selected)!!
-    val totalStrokeCount: Int get() = root().scene.objectCount
+    val totalStrokeCount: Int get() {
+        val current = root()
+        if (!mixedMemory) return current.scene.objectCount
+        var count = 0
+        current.scene.forEachSceneObject { if (it is StrokeObject) count++ }
+        return count
+    }
     val strokeCount: Int get() = visible().size
     @OptIn(ExperimentalObjCRefinement::class)
     @HiddenFromObjC
@@ -76,6 +91,14 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
     val canUndo: Boolean get() { ownerCheck(); return !retired && !readOnly && input == null && pending == null && memory.status().nextUndoOperationId != null }
     val canRedo: Boolean get() { ownerCheck(); return !retired && !readOnly && input == null && pending == null && memory.status().nextRedoOperationId != null }
     fun snapshot(): DocumentRoot = root()
+    /** Original object order for mixed fallback and platform accessories. */
+    fun forEachVisibleObject(visit: (SceneObject) -> Unit) {
+        val layer = currentPage.layerId
+        root().scene.forEachSceneObject { if (it.layerId == layer) visit(it) }
+    }
+    private fun project(root: DocumentRoot): List<StrokeObject> =
+        if (mixedMemory) root.pageStrokes(currentPage.layerId) else root.pageObjects(selected)
+
     fun page(index: Int): PageDescriptor = root().page(index)
     /** Owner-only lookup. An out-of-range index is absence and does not change the session. */
     fun pageAt(index: Int): PageDescriptor? = root().pageAt(index)
@@ -83,9 +106,9 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
     private fun clearProjection() { projection = emptyList(); projectionRevision = -1L; projectionPage = null }
     private fun visible(): List<StrokeObject> {
         val root = root()
-        if (retired) return root.pageObjects(selected) // Do not reacquire a retained cache after retirement.
+        if (retired) return project(root) // Do not reacquire a retained cache after retirement.
         if (projectionRevision != root.revision || projectionPage != selected) {
-            projection = root.pageObjects(selected); projectionRevision = root.revision; projectionPage = selected
+            projection = project(root); projectionRevision = root.revision; projectionPage = selected
         }
         return projection
     }
@@ -292,7 +315,7 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
         if (!prepareEdit()) return false
         val root = root(); val source = currentPage; val objects = visible()
         val currentPoints = totalPoints(root)
-        if (objects.sumOf { it.samples.size } > PagedPreviewCodec.MAX_POINTS - currentPoints) return fail("复制后将超过预览容量，原页面仍保留", PreviewFailureKind.CAPACITY)
+        if (objects.sumOf { it.samples.size } > documentPointLimit - currentPoints) return fail("复制后将超过预览容量，原页面仍保留", PreviewFailureKind.CAPACITY)
         val page = PageId(identity("page") ?: return false); val layer = LayerId(identity("layer") ?: return false)
         val mapping = linkedMapOf<ObjectId, ObjectId>()
         for (obj in objects) mapping[obj.id] = ObjectId(identity("ink") ?: return false)
@@ -349,7 +372,8 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
     val inputBatchLimit: Int get() = PREVIEW_INPUT_BATCH_LIMIT
     private fun totalPoints(root: DocumentRoot): Int {
         var count = 0
-        root.scene.forEachObject { count += it.samples.size }
+        if (mixedMemory) root.scene.forEachSceneObject { if (it is StrokeObject) count += it.samples.size }
+        else root.scene.forEachObject { count += it.samples.size }
         return count
     }
     /** Copy-before-admission guard for synchronous platform producers. Null permits preparation only:
@@ -454,7 +478,7 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
         }
         fun noCapacity() = NewStrokePlan.Refused(rejectRealBatch(PreviewFailureKind.CAPACITY, InputRejection.CAPACITY))
         fun exhausted() = NewStrokePlan.Refused(rejectRealBatch(PreviewFailureKind.IDENTITY_EXHAUSTED))
-        val remaining = PagedPreviewCodec.MAX_POINTS - totalPoints(root)
+        val remaining = documentPointLimit - totalPoints(root)
         val maximum = minOf(PagedPreviewCodec.MAX_STROKE_POINTS, remaining)
         if (root.scene.objectCount >= inputObjectLimit || count > maximum) return noCapacity()
         val (operation, opSequence) = nextIdentity("op") ?: return exhausted()
@@ -554,12 +578,42 @@ class PagedPreviewNotebook @Throws(IllegalArgumentException::class) constructor(
         cancelStroke(); clearProjection(); memory.retireEditingState(); retired = true; return true
     }
     /** Committed content only. Capturing does not transfer responsibility for any pending completed stroke. */
-    fun capture(): PagedPreviewSnapshot = PagedPreviewSnapshot(root())
+    fun capture(): PagedPreviewSnapshot {
+        require(!mixedMemory) { "Mixed memory preview has no legacy file representation" }
+        return PagedPreviewSnapshot(root())
+    }
 
     /** Complete accepted input, including an uncommitted completion. Active input is never a checkpoint. */
-    fun captureRecovery(): PagedPreviewSnapshot { ownerCheck(); return PagedPreviewSnapshot(root(), pending) }
+    fun captureRecovery(): PagedPreviewSnapshot {
+        ownerCheck()
+        require(!mixedMemory) { "Mixed memory preview has no legacy file representation" }
+        return PagedPreviewSnapshot(root(), pending)
+    }
 
     companion object {
+        private const val MIXED_POINT_LIMIT = 1_020_000
+        /** Explicit in-memory C1 session for the original host. No legacy file adoption or save receipt. */
+        @Throws(IllegalArgumentException::class)
+        fun openMixedMemoryPreview(initial: DocumentRoot, sessionNonce: String, ownerCheck: () -> Unit): PagedPreviewNotebook {
+            ownerCheck()
+            require(initial.pageCount == 1 && validSessionNonce(sessionNonce))
+            var points = 0L
+            var mixed = false
+            initial.scene.forEachSceneObject { obj ->
+                when (obj) {
+                    is StrokeObject -> {
+                        require(obj.samples.size <= PagedPreviewCodec.MAX_STROKE_POINTS)
+                        points += obj.samples.size
+                    }
+                    is ImageSceneObject, is TextSceneObject -> mixed = true
+                    else -> throw IllegalArgumentException("Unsupported canonical mixed object")
+                }
+            }
+            require(mixed && points <= MIXED_POINT_LIMIT) { "Invalid mixed preview scene" }
+            return PagedPreviewNotebook(initial, sessionNonce,
+                DocumentBudget(maxPages = 1, maxObjects = 10_132, liveBytes = 32L * 1024 * 1024),
+                ownerCheck, true)
+        }
         /** Candidate pair-test ceiling for one eraser gesture; dense pages need the spatial index port later. */
         private const val ERASER_PAIR_TEST_BUDGET = 1_000_000
         private const val LASSO_PAIR_TEST_BUDGET = 1_000_000

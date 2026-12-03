@@ -1,0 +1,54 @@
+{
+  "status": "passed",
+  "api": 36,
+  "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+  "viewport": [
+    1024,
+    768
+  ],
+  "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "beforeStrokes": 10000,
+  "afterStrokes": 10001,
+  "mixedObjects": 100,
+  "revision": 2,
+  "windowPublications": 3,
+  "releaseCallbacks": 3,
+  "resizedViewport": "960x720",
+  "resizedCommittedPixel": true,
+  "activeOverlayPixel": true,
+  "legacyCaptureRejected": true,
+  "filesWritten": 0,
+  "scope": "Full typed S2 in the original Android NoteStore, InkSurfaceHost and InkCanvasView using controlled in-memory admission. No production save, ordinary file opening, physical device, or Apple host evidence.",
+  "frames": [
+    {
+      "slices": 12116,
+      "work": 97152944,
+      "viewport": [
+        1024,
+        768
+      ]
+    },
+    {
+      "slices": 12116,
+      "work": 97157270,
+      "viewport": [
+        1024,
+        768
+      ]
+    },
+    {
+      "slices": 11925,
+      "work": 91639962,
+      "viewport": [
+        960,
+        720
+      ]
+    }
+  ],
+  "final_render_charge": 0,
+  "jvm_tests": 834,
+  "ios_framework_and_swift_test_build": "passed",
+  "raw_commands_sha256": "4951c0e7d3592cf73ea40e90924c27397bbb1ca69a1be44eef4e95f8daef72e2",
+  "unresolved_early_retirement": "A diagnostic close using lost-endpoint retirement immediately after the resized buffer was scheduled did not obtain a release receipt within the harness timeout. The connected-window close after presentation uses the on-draw retirement path and passed.",
+  "decision": "Adopt the controlled mixed-memory session through the original Android host. Return its canonical root on close; keep ordinary legacy file gates and defer durable saving."
+}

@@ -8,6 +8,9 @@ import android.view.*
 import android.widget.FrameLayout
 import dev.notecore.canvas.preview.PreviewViewport
 import dev.notecore.canvas.prototype.*
+import dev.notecore.document.*
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.io.DataInputStream
 import java.io.File
 import java.security.DigestInputStream
@@ -40,7 +43,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         return ByteArray(size).also(::readFully).decodeToString(throwOnInvalidSequence = true)
     }
 
-    private fun load(images: MutableMap<String, Bitmap>): SceneSnapshot {
+    private fun load(images: MutableMap<String, Bitmap>, artwork: MutableMap<ObjectId, Artwork>? = null): SceneSnapshot {
         val hash = sha()
         return DataInputStream(DigestInputStream(File(directory, "body").inputStream().buffered(), hash)).use { input ->
             with(input) {
@@ -78,45 +81,58 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                                     BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = Bitmap.Config.ARGB_8888 }))
                             }
                             check(image.width == w && image.height == h)
-                            Artwork(key, layer, revision, pose, w.toDouble(), h.toDouble(), image = digest)
+                            val plan = Artwork(key, layer, revision, pose, w.toDouble(), h.toDouble(), image = digest)
+                            if (artwork == null) plan else {
+                                artwork[key] = plan
+                                MixedPreviewObjects.image(key, layer, revision, pose, digest, bytes, format, w, h, orientation)
+                            }
                         }
                         3 -> {
                             val value = text(); val w = readDouble(); val h = readDouble()
                             val size = readDouble(); val color = readInt(); val bold = readBoolean()
                             check(!readBoolean() && readInt() == 1 && readInt() == 0 && readInt() == value.length)
                             check(readDouble() == size && readInt() == color && readBoolean() == bold && !readBoolean())
-                            Artwork(key, layer, revision, pose, w, h, text = value, size = size.toFloat(), argb = color, bold = bold)
+                            val plan = Artwork(key, layer, revision, pose, w, h, text = value,
+                                size = size.toFloat(), argb = color, bold = bold)
+                            if (artwork == null) plan else {
+                                artwork[key] = plan
+                                MixedPreviewObjects.singleStyleText(key, layer, revision, pose, value, w, h, size, color, bold)
+                            }
                         }
                         else -> error("Unknown fixture object type")
                     }
                 }
                 check(read() == -1 && hash.digest().hex() == fixtureSha && images.size == 16)
-                check(objects.count { it is Artwork } == 100)
+                check(objects.count { it !is StrokeObject } == 100)
                 SceneSnapshot.restoredObjects(id, 1, objects)
             }
         }
+    }
+
+    private fun onMain(action: () -> Unit) {
+        var failure: Throwable? = null
+        test.runOnMainSync { failure = runCatching(action).exceptionOrNull() }
+        failure?.let { throw it }
     }
 
     private fun eventually(message: String, condition: () -> Boolean) {
         val expires = SystemClock.uptimeMillis() + 60_000L
         do {
             var done = false
-            test.runOnMainSync { done = condition() }
+            onMain { done = condition() }
             if (done) return
             SystemClock.sleep(24)
         } while (SystemClock.uptimeMillis() < expires)
         error(message)
     }
 
-    fun verify(): String {
-        val images = mutableMapOf<String, Bitmap>()
-        val scene = load(images)
-        val drawn = mutableSetOf<ObjectId>()
-        val raster = object : AndroidMixedInkRaster {
+    private fun raster(images: Map<String, Bitmap>, drawn: MutableSet<ObjectId>, artwork: Map<ObjectId, Artwork> = emptyMap()) =
+        object : AndroidMixedInkRaster {
             override val retainedResourceBytes = images.values.sumOf { it.allocationByteCount.toLong() }
-            override fun retainedObjectBytes(obj: SceneObject) = if (obj is Artwork) 256L + obj.text.length * 2 else null
+            private fun plan(obj: SceneObject) = obj as? Artwork ?: artwork[obj.id]
+            override fun retainedObjectBytes(obj: SceneObject) = plan(obj)?.let { 256L + it.text.length * 2 }
             override fun draw(obj: SceneObject, canvas: Canvas, remainingScratchBytes: Long, maxWork: Long): Long? {
-                val art = obj as? Artwork ?: return null
+                val art = plan(obj) ?: return null
                 val cost = canvas.width * canvas.height * 4L
                 if (cost > maxWork) return null
                 val t = art.transform
@@ -135,6 +151,12 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 return cost
             }
         }
+
+    fun verify(): String {
+        val images = mutableMapOf<String, Bitmap>()
+        val scene = load(images)
+        val drawn = mutableSetOf<ObjectId>()
+        val raster = raster(images, drawn)
         val viewport = PreviewViewport()
         viewport.configurePage(595.0, 2400.0)
         viewport.resize(width.toDouble(), height.toDouble())
@@ -152,7 +174,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         var nativeClosed = 0
         val token = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        test.runOnMainSync {
+        onMain {
             executor = BoundedOwnerExecutor(2, 64L * 1024 * 1024, "NoteCore-S2-mixed") {}
             renderer = AndroidInkFrameExperiment(token, layer, executor,
                 wakeOwner = { handler.post { presentation.invalidate() } }, afterNativeClose = { nativeClosed++ })
@@ -185,7 +207,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         }
         try {
             eventually("Missing original-sized surface") { surface?.isValid == true && presentation.rootSurfaceControl != null }
-            test.runOnMainSync {
+            onMain {
                 checkNotNull(renderer.submit(scene, token, layer, origin.x, origin.y, width, height, 1 / viewport.scale, raster))
             }
             eventually("Mixed S2 did not publish: $outcome") {
@@ -201,7 +223,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             }
             check(work in 1..100_000_000 && drawn.size == 100)
             val bounds = IntArray(2)
-            test.runOnMainSync { presentation.getLocationOnScreen(bounds) }
+            onMain { presentation.getLocationOnScreen(bounds) }
             SystemClock.sleep(250)
             val screen = checkNotNull(test.uiAutomation.takeScreenshot())
             val presentedColors = try {
@@ -211,7 +233,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 check(Color.WHITE in colors && colors.size > 20) { "Compositor did not show mixed frame: ${colors.size} colors" }
                 colors.size
             } finally { screen.recycle() }
-            test.runOnMainSync { checkNotNull(image).closeWithoutView(); renderer.close() }
+            onMain { checkNotNull(image).closeWithoutView(); renderer.close() }
             eventually("Mixed S2 release did not drain") {
                 image?.poll()
                 renderer.isDrained && renderer.chargedBytes == 0L
@@ -223,13 +245,123 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 .put("presentedSampleColors", presentedColors).put("uploadedRowStride", releasedImage.rowStride).put("releaseCallbacks", releasedImage.callbackCount)
                 .put("chargedBytesAfterReceipt", 0).toString()
         } finally {
-            test.runOnMainSync {
+            onMain {
                 image?.closeWithoutView()
                 renderer.close()
                 executor.stopAccepting()
                 surface?.release()
             }
             eventually("Mixed S2 worker did not stop") { executor.status().workerStopped }
+            images.values.forEach(Bitmap::recycle)
+        }
+    }
+
+    fun verifyStore(): String {
+        val images = mutableMapOf<String, Bitmap>()
+        val artwork = mutableMapOf<ObjectId, Artwork>()
+        val scene = load(images, artwork)
+        val page = PageDescriptor(PageId("s2-page"), layer, 595.0, 2400.0, contentRevision = 1)
+        val root = DocumentRoot.compose("S2 with images and text", scene, listOf(page))
+        check(PagedPreviewNotebook.open(root, "legacy-refusal").notebook == null)
+        val drawn = ConcurrentHashMap.newKeySet<ObjectId>()
+        val raster = raster(images, drawn, artwork)
+        val isolated = File(activity.cacheDir, "mixed-s2-store-" + UUID.randomUUID())
+        lateinit var store: NoteStore
+        lateinit var note: PagedPreviewNotebook
+        lateinit var view: InkCanvasView
+        lateinit var surfaceHost: InkSurfaceHost
+        var handedBack: DocumentRoot? = null
+        onMain {
+            store = NoteStore.isolated(activity, isolated)
+            note = store.adoptMixedMemory(root, raster)
+            check(note.strokeCount == 10000 && note.totalStrokeCount == 10000)
+            check(runCatching { note.captureRecovery() }.exceptionOrNull() is IllegalArgumentException)
+            val parent = FrameLayout(activity)
+            view = InkCanvasView(activity, note, {}, { error(it) })
+            check(note.selectPen(0xffff2200.toInt(), 16.0, BrushKind.MONOLINE))
+            view.penColor = 0xffff2200.toInt()
+            view.penWidth = 16.0
+            surfaceHost = InkSurfaceHost(view, store)
+            parent.addView(surfaceHost, FrameLayout.LayoutParams(width, height))
+            activity.setContentView(parent)
+            view.refreshPage()
+        }
+        try {
+            eventually("NoteStore did not publish the canonical mixed frame") {
+                store.inkFramePublications == 1 && store.inkFrameDraws > 0
+            }
+            val location = IntArray(2)
+            val down = SystemClock.uptimeMillis()
+            fun touch(phase: Int, y: Float) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), phase, 500f, y, 0)
+                try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
+            }
+            onMain {
+                view.getLocationOnScreen(location)
+                touch(MotionEvent.ACTION_DOWN, 345f)
+                touch(MotionEvent.ACTION_MOVE, 365f)
+                check(note.hasActiveStroke && note.snapshot() === root)
+            }
+            SystemClock.sleep(180)
+            val screenshot = checkNotNull(test.uiAutomation.takeScreenshot())
+            try {
+                val color = screenshot.getPixel(location[0] + 500, location[1] + 354)
+                check(Color.red(color) >= 224 && Color.green(color) < 80 && Color.blue(color) < 80) {
+                    "Missing active overlay pixel: ${Integer.toHexString(color)}"
+                }
+            } finally { screenshot.recycle() }
+            onMain {
+                check(store.inkFramePublications == 1 && note.hasActiveStroke)
+                touch(MotionEvent.ACTION_UP, 370f)
+                check(!note.hasActiveStroke && !note.hasPendingStroke && note.changeVersion == 2L)
+                check(note.totalStrokeCount == 10001 && note.strokeCount == 10001)
+                val current = note.snapshot().scene
+                check(artwork.keys.all { current.findObject(it) === scene.findObject(it) })
+            }
+            eventually("NoteStore did not republish edit revision") { store.inkFramePublications == 2 }
+            onMain { surfaceHost.layoutParams = FrameLayout.LayoutParams(960, 720) }
+            eventually("NoteStore did not publish the resized viewport") {
+                view.width == 960 && view.height == 720 && store.inkFramePublications == 3
+            }
+            val resized = IntArray(2)
+            onMain {
+                check(note.changeVersion == 2L && note.totalStrokeCount == 10001)
+                val stroke = note.stroke(10000)
+                val center = view.viewport.toView(stroke.samples.x(1), stroke.samples.y(1))
+                view.getLocationOnScreen(resized)
+                resized[0] += center.x.toInt()
+                resized[1] += center.y.toInt()
+            }
+            SystemClock.sleep(250)
+            val resizedImage = checkNotNull(test.uiAutomation.takeScreenshot())
+            try {
+                val ink = resizedImage.getPixel(resized[0], resized[1])
+                check(Color.red(ink) > 180 && Color.green(ink) < 120 && Color.blue(ink) < 120) {
+                    "Resized window did not show committed ink: ${Integer.toHexString(ink)}"
+                }
+            } finally { resizedImage.recycle() }
+            onMain {
+                handedBack = checkNotNull(store.finishMixedMemory(note))
+                check(store.activeDocumentId == null && handedBack?.revision == 2L)
+            }
+            eventually("Resized frame release did not drain") { !store.inkOwnerRetained }
+            onMain { check(store.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
+            eventually("Store did not settle") { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
+            check(drawn.size == 100 && store.inkReleaseCallbacks == 3 && store.inkChargedBytes == 0L)
+            check(isolated.listFiles().orEmpty().isEmpty())
+            return JSONObject().put("checkpointSha256", fixtureSha).put("beforeStrokes", 10000)
+                .put("afterStrokes", 10001).put("mixedObjects", drawn.size).put("revision", handedBack?.revision)
+                .put("windowPublications", store.inkFramePublications).put("releaseCallbacks", store.inkReleaseCallbacks)
+                .put("resizedViewport", "960x720").put("resizedCommittedPixel", true).put("activeOverlayPixel", true).put("legacyCaptureRejected", true).put("filesWritten", 0).toString()
+        } finally {
+            onMain {
+                if (handedBack == null) {
+                    note.cancelStroke()
+                    store.finishMixedMemory(note)
+                    store.beginOwnerRetirement()
+                }
+            }
+            eventually("Store retained rendering resources") { !store.inkOwnerRetained }
             images.values.forEach(Bitmap::recycle)
         }
     }

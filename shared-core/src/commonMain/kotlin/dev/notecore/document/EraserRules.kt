@@ -43,7 +43,7 @@ internal object EraserRules {
 
         var tests = 0
         val hits = mutableListOf<ObjectId>()
-        for (stroke in root.pageObjects(pageId)) {
+        for (stroke in root.pageStrokes(page.layerId)) {
             if (!PolylineGeometry.overlaps(eraserBounds, stroke.bounds())) continue
             // Page-space visual radius uses the largest singular value, never underestimating scale.
             val threshold = radius + stroke.brush.width / 2.0 * PolylineGeometry.maxScale(stroke.transform)

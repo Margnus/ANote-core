@@ -4,6 +4,39 @@ import dev.notecore.canvas.prototype.*
 import kotlin.test.*
 
 class PagedPreviewNotebookTest {
+    @Test fun mixedMemoryAdoptionKeepsCanonicalOrderAndNeverCapturesLegacyFiles() {
+        val layer = LayerId("ink")
+        val page = PageDescriptor(PageId("page"), layer, 595.0, 842.0, contentRevision = 1)
+        val image = MixedPreviewObjects.image(ObjectId("image"), layer, 1, Affine2D(),
+            "a".repeat(64), 256, "PNG", 16, 16, 1)
+        val text = MixedPreviewObjects.singleStyleText(ObjectId("text"), layer, 1, Affine2D(tx = 80.0),
+            "课堂", 120.0, 20.0, 14.0, -16777216, false)
+        val root = DocumentRoot.compose("Mixed note", SceneSnapshot.restoredObjects(SceneId("mixed-memory"), 1,
+            listOf(image, text)), listOf(page))
+        assertNull(PagedPreviewNotebook.open(root, "legacy").notebook)
+        val note = PagedPreviewNotebook.openMixedMemoryPreview(root, "memory", {})
+        assertSame(root, note.snapshot())
+        assertEquals(0, note.totalStrokeCount)
+        assertFailsWith<IllegalArgumentException> { note.capture() }
+        assertFailsWith<IllegalArgumentException> { note.captureRecovery() }
+        assertTrue(note.beginStroke(160.0, 50.0, 1f, 1L))
+        assertTrue(note.hasActiveStroke)
+        assertSame(root, note.snapshot())
+        assertTrue(note.endStroke(170.0, 55.0, 1f, 2L))
+        assertEquals(1, note.totalStrokeCount)
+        val order = mutableListOf<SceneObject>()
+        note.forEachVisibleObject(order::add)
+        assertEquals(listOf(image, text, note.stroke(0)), order)
+        assertTrue(note.eraseStrokes(listOf(PointD(165.0, 52.0)), 10.0))
+        assertEquals(0, note.strokeCount)
+        assertTrue(note.undo())
+        assertEquals(1, note.strokeCount)
+        assertSame(image, note.snapshot().scene.findObject(image.id))
+        assertSame(text, note.snapshot().scene.findObject(text.id))
+        assertTrue(note.retire())
+        assertFalse(note.beginStroke(0.0, 0.0, 1f, 3L))
+    }
+
     @Test fun fullLongNumericInputUndoRedoAndRenameRemainSaveableWithoutPointLoss() {
         val note = PagedPreviewNotebook.create("long-input", "title", "session")
         val size = 1000

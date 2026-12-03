@@ -68,6 +68,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             catalogSnapshot.sumOf { it.id.length.toLong() + it.title.length })
     }
     private var activeNotebook: PagedPreviewNotebook? = null
+    @OptIn(ExperimentalAndroidInkFrame::class)
+    private var mixedMemoryRaster: AndroidMixedInkRaster? = null
     // Main-owner presentation identities only. Never retain an Activity or another content authority.
     private val editors = mutableMapOf<String, java.lang.ref.WeakReference<EditorObserver>?>()
     private var notifyingEditors = false
@@ -94,6 +96,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             it.stage == OwnedWorkStage.DELIVERING || it.stage == OwnedWorkStage.DELIVERY_BLOCKED
         }) return StoreRetirementRequest.WORK_PENDING
         val note = activeNotebook
+        if (note?.isMixedMemoryPreview == true) return StoreRetirementRequest.SAVE_REJECTED
         if (note != null && !save(note.capture()) { _, _ -> }) return StoreRetirementRequest.SAVE_REJECTED
         ownerRetiring = true; retirementObserver = onRetired
         if (note != null) releaseActive(note, lostEndpoint = true) else retireInk(lostEndpoint = true)
@@ -134,7 +137,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         executor.checkOwnerThread()
         check(!ownerRetiring) { "Store owner is retiring" }
         require(opened.root === opened.recovery.root) { "Checkpoint/root mismatch" }
-        activeNotebook?.let { check(it.documentId == opened.root.id.value); return it }
+        activeNotebook?.let { check(!it.isMixedMemoryPreview && it.documentId == opened.root.id.value); return it }
         val result = PagedPreviewNotebook.openRecovery(opened.recovery, UUID.randomUUID().toString(),
             previewBudget(),
             executor::checkOwnerThread)
@@ -157,8 +160,45 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         activeSavedRoot.clear(); activeSavedPending.clear()
         return note
     }
+    /** Controlled preview owner entry. The caller retains the fixture and native resources until render drain. */
+    @OptIn(ExperimentalAndroidInkFrame::class)
+    internal fun adoptMixedMemory(root: DocumentRoot, raster: AndroidMixedInkRaster): PagedPreviewNotebook {
+        executor.checkOwnerThread()
+        check(!ownerRetiring && activeNotebook == null && editors.isEmpty())
+        root.scene.forEachSceneObject { obj ->
+            if (obj !is StrokeObject) require((raster.retainedObjectBytes(obj) ?: 0) > 0)
+        }
+        val note = PagedPreviewNotebook.openMixedMemoryPreview(root, UUID.randomUUID().toString(), executor::checkOwnerThread)
+        activeNotebook = note
+        mixedMemoryRaster = raster
+        return note
+    }
+
+    /** Return the current canonical root to the controlled caller instead of writing a preview file. */
+    internal fun finishMixedMemory(note: PagedPreviewNotebook): DocumentRoot? {
+        executor.checkOwnerThread()
+        if (activeNotebook !== note || !note.isMixedMemoryPreview || note.hasActiveStroke || note.hasPendingStroke) return null
+        val root = note.snapshot()
+        check(note.retire())
+        retireInk()
+        activeNotebook = null
+        mixedMemoryRaster = null
+        return root
+    }
+
+    @OptIn(ExperimentalAndroidInkFrame::class)
+    internal fun drawMixedFallback(view: InkCanvasView, canvas: android.graphics.Canvas, obj: SceneObject) {
+        executor.checkOwnerThread()
+        if (view.notebook !== activeNotebook) return
+        val raster = checkNotNull(mixedMemoryRaster)
+        val checkpoint = canvas.save()
+        try { check(raster.draw(obj, canvas, 0, Long.MAX_VALUE) != null) }
+        finally { canvas.restoreToCount(checkpoint) }
+    }
+
     internal fun attachActive(note: PagedPreviewNotebook) {
         executor.checkOwnerThread()
+        require(!note.isMixedMemoryPreview)
         check(!ownerRetiring) { "Store owner is retiring" }
         check(activeNotebook == null || activeNotebook === note) { "Release the previous owner only after snapshot admission" }
         activeNotebook = note
@@ -232,6 +272,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         executor.checkOwnerThread()
         if (ownerRetiring) return false
         val note = activeNotebook ?: return true
+        if (note.isMixedMemoryPreview) return false
         if (note.documentId == id) return true
         if (editors.isNotEmpty() || note.hasActiveStroke) return false
         return saveOwned(note.captureRecovery()) && releaseActive(note)
@@ -241,6 +282,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         executor.checkOwnerThread()
         if (ownerRetiring || opened.root !== opened.recovery.root) return EditorAdoption(null)
         activeNotebook?.let {
+            if (it.isMixedMemoryPreview) return EditorAdoption(null)
             if (it.documentId == opened.recovery.documentId) return EditorAdoption(it)
             if (editors.isNotEmpty() || it.hasActiveStroke) return EditorAdoption(null)
         }
@@ -249,7 +291,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     internal fun releaseActive(note: PagedPreviewNotebook, lostEndpoint: Boolean = false): Boolean {
         executor.checkOwnerThread(); check(activeNotebook === note)
-        if (editors.isNotEmpty() || note.hasActiveStroke) return false
+        if (editors.isNotEmpty() || note.hasActiveStroke || note.isMixedMemoryPreview) return false
         if (note.hasPendingStroke) {
             if (activeSavedRoot.get() !== note.snapshot() || activeSavedPending.get() !== note.pendingStroke() || ledger.latest(note.documentId) != null) return false
             check(note.retireAfterRecovery(note.captureRecovery()))
@@ -445,7 +487,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                 beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease)
             inkKey = key
             inkPending = inkRenderer!!.submit(scene,frame,view.notebook.currentPage.layerId,key.x,key.y,
-                key.width,key.height,1/key.scale)
+                key.width,key.height,1/key.scale, mixedMemoryRaster)
             inkAdmissionRejected = inkPending == null
         }
         val image = inkImage ?: return false

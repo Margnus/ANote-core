@@ -167,8 +167,8 @@ internal class BrushRenderOwnerPoc(
         if (!gate.canPublish(frame) || expectedLayer != layer || scene.id != frame.sceneId || scene.revision != frame.sceneRevision)
             return BrushRenderAdmissionPoc.Rejected("content-owner-mismatch")
         if (pending.size >= maxJobs) return BrushRenderAdmissionPoc.Rejected("job-capacity")
-        val objectLimit = if (mixedRaster == null) 4096 else 10_100
-        val pointLimit = if (mixedRaster == null) 200_000 else 1_000_000
+        val objectLimit = if (mixedRaster == null) 4096 else 10_132
+        val pointLimit = if (mixedRaster == null) 200_000 else 1_020_000
         if (scene.objectCount > objectLimit) return BrushRenderAdmissionPoc.Rejected("page-object-budget")
         var points = 0L
         var selected = 0
