@@ -1,0 +1,84 @@
+{
+  "status": "passed",
+  "sqlite": "3.18.2",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "read_admission": {
+    "transaction": "beginTransactionNonExclusive",
+    "concurrent_writer": "SQLiteDatabaseLockedException",
+    "autocommit_mixed_revision": "digest mismatch",
+    "writer_after_read": "committed",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "operation_resource_rows": 32
+  },
+  "staged_read": {
+    "old_bytes": 29086022,
+    "new_bytes": 29086022,
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "writer_commit_before_old_consume": true,
+    "failed_stages_remaining": 0,
+    "ledger_revisions_after_refusal": 2,
+    "source": "one-row CursorWindow reads into an isolated private file"
+  },
+  "staging_recovery": {
+    "cuts": {
+      "staging-cut-first": {
+        "signal": "SIGKILL",
+        "orphan_bytes": 262144,
+        "reclaimed": 1
+      },
+      "staging-cut-delivered": {
+        "signal": "SIGKILL",
+        "orphan_bytes": 29086022,
+        "reclaimed": 1
+      }
+    },
+    "live_owner_refused_sweep": true,
+    "repeat_sweep_reclaimed": 0,
+    "unrelated_entries_preserved": true,
+    "directory_mode": "0700",
+    "stage_file_mode": "0600",
+    "reopened_revision": 1,
+    "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+  },
+  "environment": {
+    "api": 26,
+    "build": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys"
+  },
+  "scope": "Isolated Android API 26 app_process checks with actual SIGKILL and kernel lock transfer. Pre-staged image originals verified. Production App integration, power loss, and physical timing remain open.",
+  "raw_commands_sha256": "c02d4f3e70c3034d8b1a5c4eac93f12a7fda0feb3d685ead3e05f7bb747cea65",
+  "decision": "Reclaim abandoned staged-read files only inside the owned staging directory and under its stable process lock. Preserve unrelated entries and files reachable through symlinks."
+}

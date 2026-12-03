@@ -9,7 +9,7 @@ import tempfile
 import time
 import uuid
 
-from mobile_sqlite_s2_fixture import SCHEMA, SEGMENTS, exercise, pinned_bodies
+from mobile_sqlite_s2_fixture import CHUNK_BYTES, SCHEMA, SEGMENTS, exercise, pinned_bodies
 from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 
 
@@ -105,6 +105,24 @@ def verify(args, work):
                                        'writer_commit_before_old_consume': True,
                                        'failed_stages_remaining': 0, 'ledger_revisions_after_refusal': 2,
                                        'source': 'one-row CursorWindow reads into an isolated private file'}
+            assert probe('staging-prepare', ';'.join((*SCHEMA, SEGMENTS)), before) == 'STAGING_READY'
+            assert device('shell', 'ls', '-ld', remote + '/crash-read-staging')[0].startswith('drwx------ ')
+            cuts = {}
+            for phase, size in (('staging-cut-first', CHUNK_BYTES), ('staging-cut-delivered', before_size)):
+                stdout = probe(phase, before, codes=(137,))
+                prefix = 'LIVE_OWNER_PROTECTED\n' if phase == 'staging-cut-delivered' else ''
+                assert stdout == prefix + f'CUT {phase}'
+                # The name passed by the harness is scoped to this temporary emulator.
+                listing = device('shell', f'ls -ln {remote}/crash-read-staging/verified-s2-*.part')[0]
+                orphan, = [row for row in listing.splitlines() if row.startswith('-')]
+                assert orphan.startswith('-rw------- ') and int(orphan.split()[4]) == size
+                assert probe('staging-recover', before) == f'STAGING_RECOVERED 1 {before}'
+                cuts[phase] = {'signal': 'SIGKILL', 'orphan_bytes': size, 'reclaimed': 1}
+            assert probe('staging-recover', before) == f'STAGING_RECOVERED 0 {before}'
+            evidence['staging_recovery'] = {'cuts': cuts, 'live_owner_refused_sweep': True,
+                                            'repeat_sweep_reclaimed': 0, 'unrelated_entries_preserved': True,
+                                            'directory_mode': '0700', 'stage_file_mode': '0600',
+                                            'reopened_revision': 1, 'reopened_sha256': before}
         finally:
             if emulator.poll() is None:
                 emulator.terminate()

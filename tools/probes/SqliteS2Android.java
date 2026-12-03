@@ -6,17 +6,27 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteDatabaseLockedException;
 import android.os.Process;
 
+import java.io.BufferedReader;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 public final class SqliteS2Android {
     private static final String DOCUMENT = "s2-mixed-budget";
@@ -274,11 +284,33 @@ public final class SqliteS2Android {
                 + before + " " + after);
     }
 
+    private static final String STAGE_PREFIX = "verified-s2-";
+    private static final String STAGE_SUFFIX = ".part";
+
+    private static int sweepStaging(Path directory) throws IOException {
+        int removed = 0;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, STAGE_PREFIX + "*" + STAGE_SUFFIX)) {
+            for (Path file : files) {
+                if (!file.getFileName().toString().matches("verified-s2-[0-9]+[.]part")
+                        || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                Files.delete(file);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    private static void createStagingDirectory(File directory) throws IOException {
+        Files.createDirectory(directory.toPath(),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+    }
+
     private static final class StagedCheckpoint implements AutoCloseable {
         final File file;
 
         StagedCheckpoint(File folder) throws IOException {
-            file = File.createTempFile("verified-s2-", ".part", folder);
+            file = Files.createTempFile(folder.toPath(), STAGE_PREFIX, STAGE_SUFFIX,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))).toFile();
         }
 
         @Override public void close() throws IOException {
@@ -329,7 +361,7 @@ public final class SqliteS2Android {
     private static void verifyStaging(File folder, String schema, String before, String after) throws Exception {
         File file = new File(folder, "s2-staging.sqlite");
         File staging = new File(folder, "snapshot-staging");
-        require(staging.mkdir(), "Could not create isolated staging");
+        createStagingDirectory(staging);
         File beforeBody = new File(folder, "s2-before.bin");
         File afterBody = new File(folder, "s2-after.bin");
         String[] first = {folder.getPath(), "write", "1", before, "none", before};
@@ -380,9 +412,101 @@ public final class SqliteS2Android {
                 + " COMMITTED_WITH_OLD_STAGE IO_RECLAIMED CORRUPT_RECLAIMED " + before + " " + after);
     }
 
+    private static File crashStagingDirectory(File folder) {
+        return new File(folder, "crash-read-staging");
+    }
+
+    private static File crashStagingDatabase(File folder) {
+        return new File(folder, "s2-crash-staging.sqlite");
+    }
+
+    private static void prepareStagingRecovery(File folder, String schema, String before) throws Exception {
+        File staging = crashStagingDirectory(folder);
+        createStagingDirectory(staging);
+        Files.write(new File(staging, "keep.txt").toPath(), new byte[]{42});
+        Files.createSymbolicLink(new File(staging, "verified-s2-1.part").toPath(),
+                new File(folder, "s2-before.bin").toPath());
+        try (SQLiteDatabase db = openFixture(crashStagingDatabase(folder))) {
+            for (String sql : schema.split(";")) db.execSQL(sql);
+            String[] first = {folder.getPath(), "write", "1", before, "none", before};
+            require(write(db, folder, first), "Could not seed crash fixture");
+        }
+        System.out.println("STAGING_READY");
+    }
+
+    private static void verifyLiveOwner(File folder, String expected) throws Exception {
+        java.lang.Process rival = new ProcessBuilder("/system/bin/app_process", "/system/bin",
+                SqliteS2Android.class.getName(), folder.getPath(), "staging-recover", expected)
+                .redirectErrorStream(true).start();
+        try {
+            require(rival.waitFor(10, TimeUnit.SECONDS), "Live owner probe did not exit");
+            try (BufferedReader response = new BufferedReader(new InputStreamReader(rival.getInputStream()))) {
+                require(rival.exitValue() == 0 && "OWNER_BUSY".equals(response.readLine()),
+                        "Live owner's stage was not protected");
+            }
+        } finally {
+            if (rival.isAlive()) rival.destroyForcibly();
+        }
+    }
+
+    private static void stagingAfterCut(File folder, String action, String expected) throws Exception {
+        File staging = crashStagingDirectory(folder);
+        Path path = staging.toPath();
+        require(Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS), "Missing crash staging directory");
+        // Keep this lock file at a stable path. Removing it could allow two live owners.
+        try (FileChannel channel = FileChannel.open(path.resolve("owner.lock"), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+             FileLock owner = channel.tryLock()) {
+            if (owner == null) {
+                require("staging-recover".equals(action), "Unexpected active staging owner");
+                System.out.println("OWNER_BUSY");
+                return;
+            }
+            File source = new File(folder, "s2-before.bin");
+            Map<String, Long> refs = resources(folder);
+            try (SQLiteDatabase db = openFixture(crashStagingDatabase(folder))) {
+                if ("staging-recover".equals(action)) {
+                    int removed = sweepStaging(path);
+                    require(Files.isSymbolicLink(path.resolve("verified-s2-1.part"))
+                                    && Files.readAllBytes(path.resolve("keep.txt"))[0] == 42,
+                            "Recovery changed an unrelated entry");
+                    require(count(db, "SELECT count(*) FROM operation") == 1
+                                    && count(db, "SELECT count(*) FROM operation_resource") == 16,
+                            "Recovery changed the committed ledger");
+                    try (StagedCheckpoint fresh = stageSnapshot(db, staging, 1, refs, (ordinal, payload) -> {})) {
+                        verifyStagedFile(fresh, source, expected);
+                    }
+                    require(sweepStaging(path) == 0, "Recovery left owned files");
+                    System.out.println("STAGING_RECOVERED " + removed + " " + expected);
+                    return;
+                }
+                require("staging-cut-first".equals(action) || "staging-cut-delivered".equals(action),
+                        "Unknown staging phase");
+                try (StagedCheckpoint staged = stageSnapshot(db, staging, 1, refs, (ordinal, payload) -> {
+                    if (ordinal == 0) cut(action, "staging-cut-first");
+                })) {
+                    require(!db.inTransaction() && staged.file.length() == source.length(), "Missing handoff");
+                    verifyLiveOwner(folder, expected);
+                    require(staged.file.length() == source.length(), "Rival changed a live stage");
+                    System.out.println("LIVE_OWNER_PROTECTED");
+                    cut(action, "staging-cut-delivered");
+                }
+                throw new AssertionError("Staging cut was not reached");
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         File folder = new File(args[0]);
         require(folder.getCanonicalPath().matches("/data/local/tmp/notecore-s2-[a-f0-9]+"), "Invalid fixture path");
+        if ("staging-prepare".equals(args[1])) {
+            prepareStagingRecovery(folder, args[2], args[3]);
+            return;
+        }
+        if (args[1].startsWith("staging-")) {
+            stagingAfterCut(folder, args[1], args[2]);
+            return;
+        }
         if ("verify-staging".equals(args[1])) {
             verifyStaging(folder, args[2], args[3], args[4]);
             return;
