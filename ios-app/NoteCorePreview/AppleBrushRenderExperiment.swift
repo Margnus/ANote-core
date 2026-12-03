@@ -58,13 +58,23 @@ final class AppleBrushRenderExperiment {
         workingBytes: Int64 = 65536,
         maxEdgeTests: Int64 = 20000000,
         staged: Bool = false,
+        mixed: AppleMixedInkRaster? = nil,
         beforeCompute: @escaping () throws -> Void = {},
         permitDelivery: @escaping () throws -> Bool = { true }
     ) throws -> AppleBrushDispatchExperiment? {
         try executor.checkOwner()
-        guard let job = owner.admitPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
-            width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
-            maxEdgeTests: maxEdgeTests, staged: staged) else { return nil }
+        let job: AppleBrushJobExperiment?
+        if let mixed {
+            guard staged else { return nil }
+            job = owner.admitMixedPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
+                width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
+                maxEdgeTests: maxEdgeTests, mixed: mixed)
+        } else {
+            job = owner.admitPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
+                width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
+                maxEdgeTests: maxEdgeTests, staged: staged)
+        }
+        guard let job else { return nil }
         return try dispatch(job, staged: staged, beforeCompute: beforeCompute, permitDelivery: permitDelivery)
     }
     private func dispatch(_ job: AppleBrushJobExperiment, staged: Bool = false, beforeCompute: @escaping () throws -> Void,

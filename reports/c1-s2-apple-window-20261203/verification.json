@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "viewport": [
+    1024,
+    768
+  ],
+  "scope": "Mixed S2 through a test UIKit window using the original Swift executor, Kotlin/Native owner and tracked Core Graphics provider. Ordinary PreviewModel, physical-device metrics, and minimum iOS execution are not covered.",
+  "framework_sha256": "342438b5157e38d6f21a64618e995b851e1de72b36ca7cdfccfaf74c5c98de7b",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2ThroughOriginalProviderAndUIKitWindow",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "originals": 16,
+  "mixed": 100,
+  "work": 97152944,
+  "slices": 12116,
+  "colors": 102,
+  "windowDraws": 1,
+  "releases": 1,
+  "charge": 0,
+  "device_type": "iPad Pro 11-inch M4 (8GB) simulator",
+  "strokes": 10000,
+  "points": 1000000,
+  "worker_slice_compute_ns": 7472734012,
+  "raw_commands_sha256": "233a3b6d266218b3e6a1b103677f1fc0b2a1aeef0935a9f894f865e39c2afc43",
+  "retained_provider_kept_charge_until_release": true,
+  "decision": "Adopt the synchronous Core Graphics tile raster with the existing worker and provider retirement. Keep isolated fixture adoption while preparing ordinary PreviewModel and NoteStore support."
+}

@@ -44,6 +44,31 @@ class AppleBrushResultExperiment internal constructor(internal val result: WorkR
 class AppleBrushReaderExperiment internal constructor(internal val reader: BrushRenderReaderPoc) {
     fun byteAt(offset: Int): Int = reader.byteAt(offset)
 }
+/** Synchronous worker-only raster port for the unfrozen preview. The tile address is
+ * valid only during draw and must not escape in a context, image, provider, or callback. */
+class AppleMixedInkRaster(
+    internal val retainedBytes: Long,
+    internal val objectBytes: (SceneObject) -> Long,
+    internal val draw: (SceneObject, Long, Int, Int, Double, Double, Double, Long, Long) -> Long,
+)
+
+@OptIn(ExperimentalForeignApi::class)
+private class AppleMixedPageRaster(private val port: AppleMixedInkRaster) : MixedPageRasterPoc {
+    override val retainedResourceBytes = port.retainedBytes
+    override fun retainedObjectBytes(obj: SceneObject): Long? = port.objectBytes(obj).takeIf { it > 0 }
+
+    override fun rasterize(obj: SceneObject, grid: BrushTileGridPoc, target: ByteArray, scratchBytes: Long,
+        maxWork: Long, cancelled: () -> Boolean,
+    ): Long? {
+        if (cancelled()) return null
+        val work = target.usePinned {
+            port.draw(obj, it.addressOf(0).rawValue.toLong(), grid.width, grid.height,
+                grid.origin.x, grid.origin.y, grid.pixelSize, scratchBytes, maxWork)
+        }
+        return work.takeIf { it in 0..maxWork && !cancelled() }
+    }
+}
+
 class AppleBrushOwnerExperiment(
     frame: FrameToken, layer: LayerId, residentBudget: Long, totalBudget: Long, maxJobs: Int,
     checkOwner: () -> Unit,
@@ -83,6 +108,18 @@ class AppleBrushOwnerExperiment(
     fun admitPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
         width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
         maxEdgeTests: Long = 20_000_000, staged: Boolean = false,
+    ): AppleBrushJobExperiment? = admitPageWithRaster(scene, frame, layer, originX, originY, width, height,
+        pixelSize, workingBytes, nativeAllowance, maxEdgeTests, staged, null)
+
+    fun admitMixedPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
+        width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
+        maxEdgeTests: Long, mixed: AppleMixedInkRaster,
+    ): AppleBrushJobExperiment? = admitPageWithRaster(scene, frame, layer, originX, originY, width, height,
+        pixelSize, workingBytes, nativeAllowance, maxEdgeTests, true, AppleMixedPageRaster(mixed))
+
+    private fun admitPageWithRaster(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
+        width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
+        maxEdgeTests: Long, staged: Boolean, raster: MixedPageRasterPoc?,
     ): AppleBrushJobExperiment? {
         check()
         if (workingBytes <= 0 || nativeAllowance < 0 || maxEdgeTests <= 0 || width !in 1..4096 || height !in 1..4096 || width.toLong() * height > 8388608 ||
@@ -93,7 +130,7 @@ class AppleBrushOwnerExperiment(
         return (owner.admitPage(scene, frame, layer,
             // The staged preview uses Android's same 2x2 profile and unchanged work cap.
             BrushFrameGridPoc(PointD(originX, originY), width, height, pixelSize, if (staged) 2 else 4),
-            workingBytes, nativeAllowance, maxEdgeTests, staged) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
+            workingBytes, nativeAllowance, maxEdgeTests, staged, raster) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
     }
     fun receive(job: AppleBrushJobExperiment, result: AppleBrushResultExperiment): Boolean = owner.receive(job.job, result.result)
     fun acknowledge(job: AppleBrushJobExperiment): String = owner.acknowledge(job.job).name

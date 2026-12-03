@@ -1195,3 +1195,277 @@ extension BrushRenderHostTests {
         add(artifact)
     }
 }
+
+private struct S2BodyReader {
+    let body: Data
+    var offset = 0
+
+    mutating func integer<T: FixedWidthInteger>(_ type: T.Type) throws -> T {
+        guard offset <= body.count - MemoryLayout<T>.size else { throw Failure.fixture }
+        let bits = body.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: type) }
+        offset += MemoryLayout<T>.size
+        return T(bigEndian: bits)
+    }
+
+    mutating func text() throws -> String {
+        let count = Int(try integer(UInt32.self))
+        guard count <= 4096, offset <= body.count - count,
+              let value = String(data: body[offset..<(offset + count)], encoding: .utf8) else { throw Failure.fixture }
+        offset += count
+        return value
+    }
+
+    mutating func double() throws -> Double { Double(bitPattern: try integer(UInt64.self)) }
+    enum Failure: Error { case fixture }
+}
+
+private final class S2Artwork: NSObject, SceneObject {
+    let id: ObjectId
+    let layerId: LayerId
+    let objectRevision: Int64
+    let transform: Affine2D
+    let size: CGSize
+    let artwork: Content
+    enum Content { case image(CGImage), text(CTLine, CGFloat) }
+
+    init(_ id: ObjectId, _ layer: LayerId, _ revision: Int64, _ transform: Affine2D, _ size: CGSize, _ content: Content) {
+        self.id = id; layerId = layer; objectRevision = revision; self.transform = transform
+        self.size = size; artwork = content
+    }
+
+    func bounds() -> BoundsD {
+        transform.mapBounds(bounds: BoundsD(left: 0, top: 0, right: size.width, bottom: size.height))
+    }
+
+    func draw(_ context: CGContext) {
+        let pose = transform
+        context.concatenate(CGAffineTransform(a: pose.a, b: pose.b, c: pose.c, d: pose.d, tx: pose.tx, ty: pose.ty))
+        let box = CGRect(origin: .zero, size: size)
+        context.clip(to: box)
+        switch artwork {
+        case .image(let source):
+            context.translateBy(x: 0, y: size.height); context.scaleBy(x: 1, y: -1)
+            context.interpolationQuality = .medium
+            context.draw(source, in: box)
+        case .text(let line, let ascent):
+            context.translateBy(x: 0, y: ascent); context.scaleBy(x: 1, y: -1)
+            context.textMatrix = .identity
+            context.textPosition = .zero
+            CTLineDraw(line, context)
+        }
+    }
+}
+
+private final class S2ProviderView: UIView {
+    var frameImage: AppleBrushImageExperiment?
+    private(set) var drawCount = 0
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.setFillColor(UIColor.white.cgColor)
+        context.fill(bounds)
+        guard let frameImage else { return }
+        context.saveGState()
+        context.translateBy(x: 0, y: bounds.height); context.scaleBy(x: 1, y: -1)
+        if (try? frameImage.drawUIKit(context, in: bounds)) == true { drawCount += 1 }
+        context.restoreGState()
+    }
+}
+
+extension BrushRenderHostTests {
+    private func readMixedS2Fixture() throws -> (SceneSnapshot, LayerId, Int, Int64, String) {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let file = root.appendingPathComponent("build/s2-checkpoint-input-20261202/s2-before.bin")
+        let body = try Data(contentsOf: file, options: .mappedIfSafe)
+        let hash = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
+        guard hash == "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+              body.prefix(8) == Data("NCS2BIN1".utf8) else { throw S2BodyReader.Failure.fixture }
+
+        var reader = S2BodyReader(body: body, offset: 8)
+        let document = SceneId(value: try reader.text())
+        let revision = try reader.integer(Int64.self)
+        guard revision == 1, try reader.text() == "S2 with images and text",
+              try reader.integer(UInt32.self) == 1, try reader.text() == "s2-page" else { throw S2BodyReader.Failure.fixture }
+        let layerName = try reader.text()
+        let layer = LayerId(value: layerName)
+        guard layerName == "ink", try reader.double() == 595, try reader.double() == 2400,
+              try reader.text() == "BLANK", try reader.integer(Int64.self) == revision,
+              try reader.integer(UInt32.self) == 10100 else { throw S2BodyReader.Failure.fixture }
+        let assetRoot = root.appendingPathComponent("fixtures/image-orientation", isDirectory: true)
+        let manifestData = try Data(contentsOf: assetRoot.appendingPathComponent("manifest.json"))
+        let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
+        let cases = try XCTUnwrap(manifest["cases"] as? [[String: Any]])
+        var originals = [String: URL]()
+        for entry in cases {
+            let digest = try XCTUnwrap(entry["sha256"] as? String)
+            let path = try XCTUnwrap(entry["file"] as? String)
+            originals[digest] = assetRoot.appendingPathComponent(path)
+        }
+
+        var images = [String: CGImage]()
+        var objects = [any SceneObject]()
+        objects.reserveCapacity(10100)
+        for _ in 0..<10100 {
+            let kind = try reader.integer(UInt8.self)
+            let id = ObjectId(value: try reader.text())
+            guard try reader.text() == layerName else { throw S2BodyReader.Failure.fixture }
+            let epoch = try reader.integer(Int64.self)
+            let pose = try Affine2D(a: reader.double(), b: reader.double(), c: reader.double(), d: reader.double(),
+                                    tx: reader.double(), ty: reader.double())
+            switch kind {
+            case 1:
+                guard try reader.text() == "MONOLINE" else { throw S2BodyReader.Failure.fixture }
+                let brush = try BrushSpec(kind: .monoline, algorithmVersion: reader.integer(Int32.self),
+                                          width: reader.double(), argb: reader.integer(Int32.self))
+                guard try reader.integer(UInt32.self) == 100 else { throw S2BodyReader.Failure.fixture }
+                let x = KotlinDoubleArray(size: 100), y = KotlinDoubleArray(size: 100)
+                let p = KotlinFloatArray(size: 100), t = KotlinLongArray(size: 100)
+                for n: Int32 in 0..<100 {
+                    x.set(index: n, value: try reader.double()); y.set(index: n, value: try reader.double())
+                    p.set(index: n, value: Float(bitPattern: try reader.integer(UInt32.self)))
+                    t.set(index: n, value: try reader.integer(Int64.self))
+                }
+                let samples = StrokeSamples.companion.doCopyOf(xs: x, ys: y, pressures: p, timesMicros: t)
+                objects.append(StrokeObject(id: id, objectRevision: epoch, layerId: layer, brush: brush,
+                                            samples: samples, transform: pose))
+            case 2:
+                let key = try reader.text(), length = try reader.integer(Int64.self), format = try reader.text()
+                let width = try reader.integer(Int32.self), height = try reader.integer(Int32.self)
+                let orientation = try reader.integer(Int32.self)
+                guard ["JPEG", "PNG"].contains(format), (1...8).contains(orientation) else { throw S2BodyReader.Failure.fixture }
+                let image: CGImage
+                if let cached = images[key] { image = cached }
+                else {
+                    let payload = try Data(contentsOf: XCTUnwrap(originals[key]))
+                    guard payload.count == length,
+                          SHA256.hash(data: payload).map({ String(format: "%02x", $0) }).joined() == key,
+                          let source = CGImageSourceCreateWithData(payload as CFData, nil),
+                          let decoded = CGImageSourceCreateImageAtIndex(source, 0,
+                              [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { throw S2BodyReader.Failure.fixture }
+                    image = decoded
+                    images[key] = image
+                }
+                guard image.width == Int(width), image.height == Int(height) else { throw S2BodyReader.Failure.fixture }
+                objects.append(S2Artwork(id, layer, epoch, pose, CGSize(width: Int(width), height: Int(height)), .image(image)))
+            case 3:
+                let value = try reader.text(), width = try reader.double(), height = try reader.double()
+                let points = try reader.double(), argb = try reader.integer(UInt32.self)
+                let bold = try reader.integer(UInt8.self)
+                guard try reader.integer(UInt8.self) == 0, try reader.integer(UInt32.self) == 1,
+                      try reader.integer(UInt32.self) == 0, try reader.integer(UInt32.self) == UInt32(value.utf16.count),
+                      try reader.double() == points, try reader.integer(UInt32.self) == argb,
+                      try reader.integer(UInt8.self) == bold, try reader.integer(UInt8.self) == 0 else { throw S2BodyReader.Failure.fixture }
+                let font = bold == 0 ? UIFont.systemFont(ofSize: points) : UIFont.boldSystemFont(ofSize: points)
+                let color = UIColor(red: CGFloat((argb >> 16) & 255) / 255, green: CGFloat((argb >> 8) & 255) / 255,
+                                    blue: CGFloat(argb & 255) / 255, alpha: CGFloat(argb >> 24) / 255)
+                let line = CTLineCreateWithAttributedString(NSAttributedString(string: value,
+                    attributes: [.font: font, .foregroundColor: color]))
+                objects.append(S2Artwork(id, layer, epoch, pose, CGSize(width: width, height: height),
+                                         .text(line, font.ascender)))
+            default: throw S2BodyReader.Failure.fixture
+            }
+        }
+        guard reader.offset == body.count, images.count == 16,
+              objects.filter({ $0 is S2Artwork }).count == 100 else { throw S2BodyReader.Failure.fixture }
+        let bytes = images.values.reduce(Int64(0)) { $0 + Int64($1.bytesPerRow * $1.height) }
+        return (SceneSnapshot.companion.restoredObjects(id: document, revision: revision, objects: objects),
+                layer, images.count, bytes, hash)
+    }
+
+    @MainActor func testMixedS2ThroughOriginalProviderAndUIKitWindow() async throws {
+        let (scene, layer, imageCount, imageBytes, sha) = try readMixedS2Fixture()
+        let token = FrameToken(sceneId: scene.id, sceneRevision: scene.revision, viewportVersion: 1,
+                               sessionGeneration: 1, surfaceGeneration: 1, requestSequence: 1)
+        let renderer = try AppleBrushRenderExperiment(frame: token, layer: layer, totalBytes: 64 * 1024 * 1024,
+                                                       maxJobs: 2, residentBytes: 48 * 1024 * 1024)
+        let windowScene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previousWindow = windowScene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: windowScene)
+        let controller = UIViewController()
+        let view = S2ProviderView(frame: CGRect(x: 0, y: 0, width: 512, height: 384))
+        view.isOpaque = true
+        window.rootViewController = controller
+        controller.view.addSubview(view)
+        window.makeKeyAndVisible()
+        view.layoutIfNeeded()
+        defer { window.isHidden = true; previousWindow?.makeKey(); try? renderer.close() }
+
+        var drawn = Set<String>() // Written by the worker, observed after terminal ACK.
+        let mixed = AppleMixedInkRaster(retainedBytes: imageBytes, objectBytes: { obj in
+            KotlinLong(value: obj is S2Artwork ? 512 : 0)
+        }, draw: { obj, address, width, height, originX, originY, pixelSize, _, limit in
+            autoreleasepool {
+                let w = Int(width.intValue), h = Int(height.intValue)
+                let work = Int64(w * h * 12)
+                guard let art = obj as? S2Artwork, work <= limit.int64Value,
+                      let pixels = UnsafeMutableRawPointer(bitPattern: Int(address.int64Value)),
+                      let context = CGContext(data: pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                          space: CGColorSpaceCreateDeviceRGB(),
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+                else { return KotlinLong(value: -1) }
+                context.translateBy(x: 0, y: Double(h)); context.scaleBy(x: 1, y: -1)
+                context.scaleBy(x: 1 / pixelSize.doubleValue, y: 1 / pixelSize.doubleValue)
+                context.translateBy(x: -originX.doubleValue, y: -originY.doubleValue)
+                art.draw(context)
+                context.flush()
+                drawn.insert(art.id.value)
+                return KotlinLong(value: work)
+            }
+        })
+        let viewport = PreviewViewport()
+        viewport.configurePage(width: 595, height: 2400)
+        viewport.resize(width: 1024, height: 768)
+        let start = viewport.toScene(x: 0, y: 0)
+        let dispatch = try XCTUnwrap(renderer.submitPage(scene: scene, frame: token, layer: layer,
+            originX: start.x, originY: start.y, width: 1024, height: 768, pixelSize: 1 / viewport.scale,
+            nativeAllowance: 1024 * 768 * 8, workingBytes: 2 * 1024 * 1024, maxEdgeTests: 100_000_000,
+            staged: true, mixed: mixed))
+        var ack: String?
+        try await eventually(timeout: 100) {
+            ack = try! renderer.drain().first ?? ack
+            return ack != nil
+        }
+        XCTAssertEqual(ack, "PUBLISHED")
+        XCTAssertEqual(dispatch.job.pageWork, 97_152_944)
+        XCTAssertEqual(dispatch.job.completedPageSlices, 12_116)
+        XCTAssertEqual(drawn.count, 100)
+        var releaseCount = 0
+        let built = try AppleBrushImageExperiment.create(renderer, dispatch, trackedSource: true,
+                                                         onSourceRelease: { releaseCount += 1 })
+        guard case .ready(let image) = built else { return XCTFail("Provider did not accept the full mixed frame") }
+        view.frameImage = image
+        view.setNeedsDisplay()
+        try await eventually { view.drawCount > 0 }
+        let shot = try XCTUnwrap(UIGraphicsImageRenderer(size: view.bounds.size).image { _ in
+            XCTAssertTrue(view.drawHierarchy(in: view.bounds, afterScreenUpdates: true))
+        }.cgImage)
+        let sampled = try XCTUnwrap(CGContext(data: nil, width: shot.width, height: shot.height,
+            bitsPerComponent: 8, bytesPerRow: shot.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+        sampled.draw(shot, in: CGRect(x: 0, y: 0, width: shot.width, height: shot.height))
+        let rgba = try XCTUnwrap(sampled.data).assumingMemoryBound(to: UInt8.self)
+        var colors = Set<UInt32>()
+        for y in stride(from: 0, to: 310, by: 7) {
+            for x in stride(from: 208, to: 245, by: 2) {
+                let offset = ((y * shot.height / 384) * shot.width + x * shot.width / 512) * 4
+                let rgb = (UInt32(rgba[offset]) << 16) | (UInt32(rgba[offset + 1]) << 8) | UInt32(rgba[offset + 2])
+                colors.insert(rgb)
+            }
+        }
+        XCTAssertTrue(colors.contains(0xffffff))
+        XCTAssertGreaterThan(colors.count, 12)
+        var held: CGDataProvider?
+        try image.retainSourceForTesting { held = $0 }
+        XCTAssertNotNil(held)
+        view.frameImage = nil
+        XCTAssertFalse(try image.close())
+        try renderer.close()
+        XCTAssertGreaterThan(renderer.chargedBytes, 0)
+        XCTAssertEqual(releaseCount, 0)
+        held = nil
+        try await eventually { renderer.isDrained && renderer.chargedBytes == 0 && releaseCount == 1 }
+        print("NOTECORE_APPLE_MIXED_S2 sha=\(sha) originals=\(imageCount) mixed=\(drawn.count) work=\(dispatch.job.pageWork) slices=\(dispatch.job.completedPageSlices) colors=\(colors.count) windowDraws=\(view.drawCount) releases=\(releaseCount) charge=\(renderer.chargedBytes)")
+    }
+}
