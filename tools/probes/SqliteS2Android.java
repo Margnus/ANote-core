@@ -3,6 +3,7 @@ package dev.notecore.probes;
 import android.database.Cursor;
 import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteDatabaseLockedException;
 import android.os.Process;
 
 import java.io.DataInputStream;
@@ -27,6 +28,11 @@ public final class SqliteS2Android {
             super("Invalid segment " + ordinal);
             this.ordinal = ordinal;
         }
+    }
+
+    @FunctionalInterface
+    private interface FirstSegment {
+        void read() throws Exception;
     }
 
     private static void require(boolean condition, String problem) {
@@ -66,6 +72,11 @@ public final class SqliteS2Android {
 
     private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources)
             throws Exception {
+        return verifyHead(db, revision, resources, () -> {});
+    }
+
+    private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources,
+                                     FirstSegment afterFirstSegment) throws Exception {
         String operation = "s2-" + revision;
         byte[] descriptor;
         try (Cursor head = db.rawQuery(
@@ -103,6 +114,7 @@ public final class SqliteS2Android {
                         "Wrong segment length " + index);
                 body.update(payload);
             }
+            if (index == 0) afterFirstSegment.read();
         }
         require(MessageDigest.isEqual(expected, body.digest()), "Body digest mismatch");
         Map<String, Long> actual = new TreeMap<>();
@@ -192,13 +204,76 @@ public final class SqliteS2Android {
         return true;
     }
 
-    public static void main(String[] args) throws Exception {
-        File folder = new File(args[0]);
-        require(folder.getCanonicalPath().matches("/data/local/tmp/notecore-s2-[a-f0-9]+"), "Invalid fixture path");
-        try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(new File(folder, "s2.sqlite"), null)) {
+    private static SQLiteDatabase openFixture(File file) {
+        SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(file, null);
+        try {
             db.setForeignKeyConstraintsEnabled(true);
             require(db.enableWriteAheadLogging(), "WAL unavailable");
             db.execSQL("PRAGMA synchronous=FULL");
+            return db;
+        } catch (RuntimeException | Error failure) {
+            db.close();
+            throw failure;
+        }
+    }
+
+    private static void verifyOverlap(File folder, String schema, String before, String after) throws Exception {
+        File file = new File(folder, "s2-overlap.sqlite");
+        String[] first = {folder.getPath(), "write", "1", before, "none", before};
+        String[] next = {folder.getPath(), "write", "2", after, "none", before};
+        Map<String, Long> refs = resources(folder);
+        try (SQLiteDatabase writer = openFixture(file)) {
+            for (String sql : schema.split(";")) writer.execSQL(sql);
+            require(write(writer, folder, first), "Could not seed revision 1");
+            try (SQLiteDatabase reader = openFixture(file)) {
+                reader.beginTransactionNonExclusive();
+                try {
+                    String old = hex(verifyHead(reader, 1, refs, () -> {
+                        try {
+                            write(writer, folder, next);
+                        } catch (SQLiteDatabaseLockedException expected) {
+                            return;
+                        }
+                        throw new AssertionError("Writer acquired a transaction during the API 26 reader");
+                    }));
+                    require(before.equals(old), "Serialized reader changed revisions");
+                } finally {
+                    reader.endTransaction();
+                }
+                require(count(writer, "SELECT count(*) FROM operation") == 1, "Locked writer left a receipt");
+
+                // Deliberately remove the transaction as a negative control. The first segment
+                // and descriptor came from revision 1, and the later queries see revision 2.
+                try {
+                    verifyHead(reader, 1, refs, () ->
+                            require(write(writer, folder, next), "Released writer did not commit revision 2"));
+                    throw new AssertionError("Mixed autocommit read passed verification");
+                } catch (IllegalStateException mixed) {
+                    if (!"Body digest mismatch".equals(mixed.getMessage())) throw mixed;
+                }
+
+                reader.beginTransactionNonExclusive();
+                try {
+                    require(after.equals(hex(verifyHead(reader, 2, refs))), "New reader missed the replacement");
+                } finally {
+                    reader.endTransaction();
+                }
+                require(count(writer, "SELECT count(*) FROM operation_resource") == 32,
+                        "Wrong resource receipt count");
+            }
+        }
+        System.out.println("OVERLAP LOCKED_WHILE_READING REJECTED_MIXED_AUTOCOMMIT COMMITTED_AFTER_READ "
+                + before + " " + after);
+    }
+
+    public static void main(String[] args) throws Exception {
+        File folder = new File(args[0]);
+        require(folder.getCanonicalPath().matches("/data/local/tmp/notecore-s2-[a-f0-9]+"), "Invalid fixture path");
+        if ("verify-overlap".equals(args[1])) {
+            verifyOverlap(folder, args[2], args[3], args[4]);
+            return;
+        }
+        try (SQLiteDatabase db = openFixture(new File(folder, "s2.sqlite"))) {
             switch (args[1]) {
                 case "init":
                     for (String sql : args[2].split(";")) db.execSQL(sql);

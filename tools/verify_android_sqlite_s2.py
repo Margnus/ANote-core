@@ -9,7 +9,7 @@ import tempfile
 import time
 import uuid
 
-from mobile_sqlite_s2_fixture import exercise, pinned_bodies
+from mobile_sqlite_s2_fixture import SCHEMA, SEGMENTS, exercise, pinned_bodies
 from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 
 
@@ -86,6 +86,16 @@ def verify(args, work):
                 device('push', ASSETS / entry['file'], remote + '/resources/' + key)
 
             evidence = exercise(probe, expected)
+            before, after = (expected[label]['sha256'] for label in ('before', 'after'))
+            result = probe('verify-overlap', ';'.join((*SCHEMA, SEGMENTS)), before, after)
+            assert result == ('OVERLAP LOCKED_WHILE_READING REJECTED_MIXED_AUTOCOMMIT COMMITTED_AFTER_READ '
+                              + before + ' ' + after)
+            evidence['read_admission'] = {'transaction': 'beginTransactionNonExclusive',
+                                          'concurrent_writer': 'SQLiteDatabaseLockedException',
+                                          'autocommit_mixed_revision': 'digest mismatch',
+                                          'writer_after_read': 'committed',
+                                          'old_sha256': before, 'new_sha256': after,
+                                          'operation_resource_rows': 32}
         finally:
             if emulator.poll() is None:
                 emulator.terminate()
