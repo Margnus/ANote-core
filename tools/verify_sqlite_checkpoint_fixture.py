@@ -2,6 +2,8 @@
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,7 @@ import sys
 import tempfile
 
 from sqlite_checkpoint_fixture import Checkpoint, Rejected, commit, digest, open_store
+from sqlite_s2_segments import CHUNK_BYTES, SegmentedCheckpoint, verify_segments
 from verification_hash import verification_digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +72,7 @@ def decode(command, content):
     return Checkpoint(base64.b64decode(identity, validate=True).decode(), int(revision), canonical)
 
 
-def worker(folder, op, base, source, kind, fault):
+def worker(folder, op, base, source, kind, fault, *, segmented=False):
     # All workers are children of the verifier. Read and write only its fresh synthetic directory.
     if folder.parent != BUILD.resolve() or not folder.name.startswith('dev041-checkpoint-'):
         raise ValueError('invalid fixture directory')
@@ -87,7 +90,13 @@ def worker(folder, op, base, source, kind, fault):
 
     try:
         checkpoint = decode(command, content)
-        with open_store(folder) as db:
+        with ExitStack() as ownership:
+            if segmented:
+                stage = ownership.enter_context(tempfile.TemporaryDirectory(prefix='canonical-', dir=folder))
+                normalized = Path(stage) / 'checkpoint.bin'
+                normalized.write_bytes(checkpoint.canonical)
+                checkpoint = SegmentedCheckpoint.from_file(checkpoint.document_id, checkpoint.revision, normalized)
+            db = ownership.enter_context(open_store(folder, segmented=segmented))
             if fault == 'capacity-full':
                 pages, = db.execute('PRAGMA page_count').fetchone()
                 db.execute(f'PRAGMA max_page_count={pages}')
@@ -106,10 +115,13 @@ def worker(folder, op, base, source, kind, fault):
     print(json.dumps(result), flush=True)
 
 
-def verify_resource_import(imported, transferred, v1, v2):
+def verify_resource_import(imported, transferred, v1, v2, *, segmented=False):
     payloads = {'resource-a.bin': b'dev041-synthetic-attachment-A\x00' * 129,
                 'resource-b.bin': b'dev041-synthetic-attachment-B\x00' * 133}
     inputs = {'legacy.ncp': v1, 'transfer.ncp': v2, **payloads}
+    if segmented:
+        inputs['changed-source.ncp'] = v1.replace(b'P\t1\t2\t', b'P\t1.0\t2.0\t', 1)
+        assert inputs['changed-source.ncp'] != v1
     manifest = sorted((digest(data).hex(), len(data)) for data in payloads.values())
     expected_files = {digest(data).hex(): data for data in payloads.values()}
     observations = {}
@@ -118,13 +130,13 @@ def verify_resource_import(imported, transferred, v1, v2):
         (folder / '.fixture-scope').write_text(SCOPE, encoding='utf-8')
         for name, data in inputs.items():
             (folder / name).write_bytes(data)
-        with open_store(folder, initialize=True):
+        with open_store(folder, initialize=True, segmented=segmented):
             pass
 
         def invoke(label, expected, *, operation='attach-legacy', source='legacy.ncp', kind='attached', cut='none'):
             result = subprocess.run(
                 [sys.executable, str(Path(__file__).resolve()), '--worker', str(folder), operation,
-                 'new', source, kind, cut],
+                 'new', source, kind, cut, *(['--segmented-migration'] if segmented else [])],
                 capture_output=True, timeout=45,
             )
             assert result.returncode == (CUT_EXIT_CODE if cut != 'none' else 0), (label, result)
@@ -136,11 +148,20 @@ def verify_resource_import(imported, transferred, v1, v2):
             observations[label] = observation
 
         def snapshot():
-            with open_store(folder) as db:
+            with open_store(folder, segmented=segmented) as db:
+                db.execute('BEGIN')
                 assert db.execute('PRAGMA integrity_check').fetchone() == ('ok',)
                 assert db.execute('PRAGMA foreign_key_check').fetchall() == []
+                documents = db.execute('SELECT id,revision,checkpoint FROM document ORDER BY id').fetchall()
+                if segmented:
+                    complete = []
+                    for document_id, revision, descriptor in documents:
+                        output = io.BytesIO()
+                        verify_segments(db, document_id, descriptor, output=output)
+                        complete.append((document_id, revision, output.getvalue()))
+                    documents = complete
                 return {
-                    'documents': db.execute('SELECT id,revision,checkpoint FROM document ORDER BY id').fetchall(),
+                    'documents': documents,
                     'sources': db.execute('SELECT document_id,original FROM legacy_source ORDER BY document_id').fetchall(),
                     'operations': db.execute('SELECT id,document_id FROM operation ORDER BY id').fetchall(),
                     'resources': db.execute('SELECT sha256,size FROM resource ORDER BY sha256').fetchall(),
@@ -183,6 +204,11 @@ def verify_resource_import(imported, transferred, v1, v2):
         assert published_files() == {first_sha: expected_files[first_sha], second_sha: invalid_target}
         occupied.unlink()  # Remove only the synthetic corruption that this verifier injected.
 
+        if segmented:
+            invoke('first_segment_uncommitted', None, cut='first-segment')
+            assert snapshot() == pending
+            assert published_files() == expected_files
+
         invoke('joint_transaction_uncommitted', None, cut='before-commit')
         assert snapshot() == pending
         assert published_files() == expected_files
@@ -203,6 +229,19 @@ def verify_resource_import(imported, transferred, v1, v2):
         invoke('replay_resource_order_independent', {'status': 'REPLAYED', 'revision': imported.revision},
                kind='attached-reversed')
         invoke('committed_manifest_conflict', {'status': 'OPERATION_CONFLICT'}, kind='attached-conflict')
+        if segmented:
+            invoke('same_canonical_different_archive', {'status': 'OPERATION_CONFLICT'}, source='changed-source.ncp')
+            with open_store(folder, segmented=True) as db:
+                damaged_archive = b'X' + v1[1:]
+                db.execute('UPDATE legacy_source SET original=? WHERE document_id=?',
+                           (damaged_archive, imported.document_id))
+            invoke('archive_corruption_refuses_replay', {'status': 'REPAIR_REQUIRED'})
+            assert snapshot() == {**committed, 'sources': sorted([
+                (document_id, damaged_archive if document_id == imported.document_id else body)
+                for document_id, body in committed['sources']
+            ])}
+            with open_store(folder, segmented=True) as db:
+                db.execute('UPDATE legacy_source SET original=? WHERE document_id=?', (v1, imported.document_id))
         damaged = bytes([expected_files[first_sha][0] ^ 1]) + expected_files[first_sha][1:]
         (folder / 'resources' / first_sha).write_bytes(damaged)
         invoke('same_size_corruption_refuses_receipt', {'status': 'REPAIR_REQUIRED'})
@@ -353,16 +392,43 @@ def verify():
     }
 
 
+def verify_segmented_migration():
+    command, codec_hashes = codec_environment()
+    original, v2 = V1.read_bytes(), V2.read_bytes()
+    old_stroke = b'S\tink-1\t-1\t2.5\t2\nP\t1\t2\t0.3\t123\nP\t3\t4\t0.8\t456\n'
+    assert original.count(old_stroke) == 1
+    points = b''.join(f'P\t1\t2\t0.3\t{i}\n'.encode() for i in range(18000))
+    v1 = original.replace(old_stroke, b'S\tink-1\t-1\t2.5\t18000\n' + points, 1)
+    imported, transferred = decode(command, v1), decode(command, v2)
+    assert imported.revision == 2 and imported.canonical.startswith(b'NCPREVIEW\t2\n')
+    alias = v1.replace(b'P\t1\t2\t', b'P\t1.0\t2.0\t', 1)
+    assert decode(command, alias) == imported and alias != v1
+    segment_count = (len(imported.canonical) + CHUNK_BYTES - 1) // CHUNK_BYTES
+    assert segment_count >= 2 and len(v1) > CHUNK_BYTES
+    cases = verify_resource_import(imported, transferred, v1, v2, segmented=True)
+    assert V1.read_bytes() == original and V2.read_bytes() == v2
+    return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'signal': CUT_METHOD,
+            'scope': 'Isolated host store, synthetic NCP v1/v2, canonical bodies decoded by the original JVM codec.',
+            'v1': {'points': 18000, 'archive_bytes': len(v1), 'archive_sha256': digest(v1).hex(),
+                   'canonical_bytes': len(imported.canonical), 'canonical_sha256': digest(imported.canonical).hex(),
+                   'segments': segment_count},
+            'v2': {'archive_bytes': len(v2), 'archive_sha256': digest(v2).hex(),
+                   'canonical_sha256': digest(transferred.canonical).hex()},
+            'resource_import': cases, 'codec_artifact_sha256': codec_hashes}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', nargs=6, help=argparse.SUPPRESS)
     parser.add_argument('--output', type=Path, help='Write the verification report to a new file')
+    parser.add_argument('--segmented-migration', action='store_true')
     args = parser.parse_args()
     if args.worker:
-        worker(Path(args.worker[0]).resolve(), *args.worker[1:])
+        worker(Path(args.worker[0]).resolve(), *args.worker[1:], segmented=args.segmented_migration)
     else:
         BUILD.mkdir(exist_ok=True)
-        report = json.dumps(verify(), ensure_ascii=False, indent=2) + '\n'
+        report = json.dumps(verify_segmented_migration() if args.segmented_migration else verify(),
+                            ensure_ascii=False, indent=2) + '\n'
         if args.output:
             with args.output.open('x', encoding='utf-8') as output:
                 output.write(report)

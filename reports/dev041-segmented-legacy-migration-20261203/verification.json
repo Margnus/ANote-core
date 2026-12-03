@@ -1,0 +1,101 @@
+{
+  "status": "passed",
+  "sqlite_version": "3.54.0",
+  "signal": "SIGKILL",
+  "scope": "Isolated host SQLite, actual JVM NCP codec, synthetic legacy input and resources. The source is a capped archive BLOB, verified by bounded slices on replay. Migration decode and archive write use the existing fixture adapter in memory. No mobile segmented migration, heap, App, or physical durability evidence.",
+  "v1": {
+    "points": 18000,
+    "archive_bytes": 276964,
+    "archive_sha256": "5a278498ec6556e38357838c5dcf32f13e9eebb22c6b70d4edd7ea0694c8efad",
+    "canonical_bytes": 349040,
+    "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+    "segments": 2
+  },
+  "v2": {
+    "archive_bytes": 8059,
+    "archive_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "canonical_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3"
+  },
+  "resource_import": {
+    "observations": {
+      "previous_document": {
+        "status": "COMMITTED",
+        "revision": 11
+      },
+      "one_resource_published": {
+        "cut": "resource-published",
+        "pid": 14406
+      },
+      "pending_manifest_conflict": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "pending_operation_reserved_document": {
+        "status": "DOCUMENT_RESERVED"
+      },
+      "pending_operation_cannot_bypass_manifest": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "occupied_hash_refuses_overwrite": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "first_segment_uncommitted": {
+        "cut": "first-segment",
+        "pid": 14417
+      },
+      "joint_transaction_uncommitted": {
+        "cut": "before-commit",
+        "pid": 14419
+      },
+      "joint_transaction_committed_before_receipt": {
+        "cut": "after-commit",
+        "pid": 14421
+      },
+      "replay_resource_order_independent": {
+        "status": "REPLAYED",
+        "revision": 2
+      },
+      "committed_manifest_conflict": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "same_canonical_different_archive": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "archive_corruption_refuses_replay": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "same_size_corruption_refuses_receipt": {
+        "status": "REPAIR_REQUIRED"
+      }
+    },
+    "resource_manifest": [
+      [
+        "274bb35d9433deae00fe66be279d875808d960827f44a7ab70b7531c346fd8f7",
+        3990
+      ],
+      [
+        "422c4fd09080cc90b8cd5e56c064e96308078b974ee18239bb39218743bd08f1",
+        3870
+      ]
+    ],
+    "partial_publication_retains_all_task_pins": true,
+    "joint_commit_transfers_pins_to_references": true,
+    "published_inode_reused": true
+  },
+  "codec_artifact_sha256": {
+    "canvas-main.jar": "32e543af4a8ff898da8bafda0cadfde9de0110aad3c49bf1dd6a19e94c1a6740",
+    "shared-main.jar": "1fa3c001385faf0db6adda8dc586b52823713903c45600a6193765b402d786bb",
+    "kotlin-stdlib-2.2.21.jar": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd"
+  },
+  "regressions": {
+    "previous_host_store": "passed",
+    "full_s2_segmented_checkpoint": "passed"
+  },
+  "archive_replay_transfer_bytes_max": 262144,
+  "archive_input_bytes_max": 4194304,
+  "implementation_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7",
+    "tools/verify_sqlite_checkpoint_fixture.py": "e72e58c1d83c2b058ac9c4c4b8bcfee2ad9dee1b73bea38f997b650ce8eeca0c",
+    "tools/probes/SqliteLegacyFixture.java": "356baa2167a07ae2100ed4e8035109744ef0f2bbd8b7f421e13738376264d8a0"
+  }
+}

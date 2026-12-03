@@ -9,6 +9,9 @@ import tempfile
 
 import sqlite_s2_segments as segments
 
+# Matches the isolated JVM legacy fixture adapter, not the App's input allowance.
+MAX_SEGMENTED_ARCHIVE_BYTES = 4 * 1024 * 1024
+
 SCHEMA = (
     """CREATE TABLE document (
            id TEXT PRIMARY KEY NOT NULL,
@@ -171,6 +174,27 @@ def verify_head(db, document_id, head, *, segmented):
             raise Rejected(str(error)) from error
 
 
+def archived_source_matches(db, document_id, expected, *, segmented):
+    if not segmented:
+        archived = db.execute('SELECT original FROM legacy_source WHERE document_id=?',
+                              (document_id,)).fetchone()
+        return archived is not None and digest(archived[0]) == expected
+    row = db.execute("SELECT length(original) FROM legacy_source "
+                     "WHERE document_id=? AND typeof(original)='blob'", (document_id,)).fetchone()
+    if row is None or not 0 < row[0] <= MAX_SEGMENTED_ARCHIVE_BYTES:
+        return False
+    size, = row
+    checksum = hashlib.sha256()
+    for offset in range(0, size, segments.CHUNK_BYTES):
+        length = min(segments.CHUNK_BYTES, size - offset)
+        payload, = db.execute('SELECT substr(original,?,?) FROM legacy_source WHERE document_id=?',
+                              (offset + 1, length, document_id)).fetchone()
+        if len(payload) != length:
+            return False
+        checksum.update(payload)
+    return checksum.digest() == expected
+
+
 def check_operation(db, operation_id, identity, manifest, folder, *, reserve=False, segmented=False):
     document_id, base_revision, revision, _, source_sha = identity
     prior = db.execute(
@@ -189,11 +213,8 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
         if head is None or head[0] < revision:
             raise Rejected('REPAIR_REQUIRED')
         verify_head(db, document_id, head, segmented=segmented)
-        if source_sha is not None:
-            archived = db.execute('SELECT original FROM legacy_source WHERE document_id=?',
-                                  (document_id,)).fetchone()
-            if archived is None or digest(archived[0]) != source_sha:
-                raise Rejected('REPAIR_REQUIRED')
+        if source_sha is not None and not archived_source_matches(db, document_id, source_sha, segmented=segmented):
+            raise Rejected('REPAIR_REQUIRED')
         for sha, size in manifest:
             if not matches_resource(folder / 'resources' / sha, sha, size):
                 raise Rejected('REPAIR_REQUIRED')
@@ -232,8 +253,8 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
         raise Rejected('INVALID_IDENTITY')
     if original is not None and base_revision is not None:
         raise Rejected('IMPORT_REQUIRES_NEW_DOCUMENT')
-    if segmented and original is not None:
-        raise Rejected('INVALID_SOURCE')
+    if segmented and original is not None and not 0 < len(original) <= MAX_SEGMENTED_ARCHIVE_BYTES:
+        raise Rejected('SOURCE_CAPACITY')
     if original is None and (base_revision is not None or not segmented):
         if checkpoint.revision != (0 if base_revision is None else base_revision + 1):
             raise Rejected('INVALID_REVISION')
