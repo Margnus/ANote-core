@@ -123,23 +123,16 @@ object S2MixedStagedRender {
         }
 
         val hostWorkLimit = 100_000_000L
-        val workLimit = if (appViewport) {
-            val (job, failure) = execute(hostWorkLimit)
-            check(failure.failure in setOf("raster-work-budget", "page-work-budget") && failure.pixels == null)
-            check(owner.receive(job, WorkResult.Succeeded(failure)))
-            check(owner.acknowledge(job) == BrushRenderAckPoc.FAILED)
-            check(owner.chargedBytes == 0L)
-            raster.painted.clear()
-            200_000_000L // Finish only to measure the missing margin at the actual viewport geometry.
-        } else hostWorkLimit
-        val (job, result) = execute(workLimit)
+        val (job, result) = execute(hostWorkLimit)
         check(result.failure == null) { "${result.failure}: work=${job.pageWork}, slices=${job.completedPageSlices}" }
         check(raster.painted == fixture.mixed.map { it.id }.toSet()) { "Painted ${raster.painted.size} mixed objects" }
         check(owner.receive(job, WorkResult.Succeeded(result)))
         check(owner.acknowledge(job) == BrushRenderAckPoc.PUBLISHED)
         val reader = checkNotNull(owner.borrow(job))
         val digest = ByteArray(grid.width * grid.height * 4) { reader.byteAt(it).toByte() }.sha()
-        if (!appViewport) check(digest == "0c7e08be1a8dc79efb7e5d94e4eb2c6b2dcce6d25183477a778480d852df0f58")
+        val expectedDigest = if (appViewport) "ce44c649af8c3f50a3d03be5a06c3aa1bc5b69527db04a56606e2ba771e260ad"
+            else "0c7e08be1a8dc79efb7e5d94e4eb2c6b2dcce6d25183477a778480d852df0f58"
+        check(digest == expectedDigest) { "Unexpected full-frame digest: $digest" }
         owner.returnReader(reader)
         val (denied, failure) = execute(job.pageWork - 1)
         check(failure.failure in setOf("page-work-budget", "raster-work-budget") && failure.pixels == null)
@@ -150,6 +143,6 @@ object S2MixedStagedRender {
         check(!owner.isDrained)
         owner.returnReader(previous)
         check(owner.isDrained && owner.chargedBytes == 0L)
-        println("""{"status":"passed","stroke_objects":${fixture.strokes.size},"points":${fixture.strokes.sumOf { it.samples.size }},"mixed_objects_rasterized":${raster.painted.size},"originals":${originals.size},"viewport":[${grid.width},${grid.height}],"page_units_per_pixel":${grid.pixelSize},"work":${job.pageWork},"host_work_limit":$hostWorkLimit,"fits_host_limit":${!appViewport},"completed_run_work_limit":$workLimit,"one_below_measured_work_refused":true,"failed_retry_retained_previous_frame":true,"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"rgba_sha256":"$digest","fixture_font_sha256":"$fontHash","single_publication_after_last_slice":true,"reader_retirement_drained":true,"scope":"JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."}""")
+        println("""{"status":"passed","stroke_objects":${fixture.strokes.size},"points":${fixture.strokes.sumOf { it.samples.size }},"mixed_objects_rasterized":${raster.painted.size},"originals":${originals.size},"viewport":[${grid.width},${grid.height}],"page_units_per_pixel":${grid.pixelSize},"work":${job.pageWork},"host_work_limit":$hostWorkLimit,"fits_host_limit":true,"one_below_measured_work_refused":true,"failed_retry_retained_previous_frame":true,"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"rgba_sha256":"$digest","fixture_font_sha256":"$fontHash","single_publication_after_last_slice":true,"reader_retirement_drained":true,"scope":"JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."}""")
     }
 }

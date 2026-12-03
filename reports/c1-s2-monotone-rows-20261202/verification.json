@@ -1,0 +1,127 @@
+{
+  "status": "passed",
+  "baseline_commit": "4d24d66270c2b8b4373f351bd957448b923b971a",
+  "overview": {
+    "baseline_work": 79655285,
+    "candidate": {
+      "status": "passed",
+      "stroke_objects": 10000,
+      "points": 1000000,
+      "mixed_objects_rasterized": 100,
+      "originals": 16,
+      "viewport": [
+        128,
+        512
+      ],
+      "page_units_per_pixel": 5.0,
+      "work": 66472065,
+      "host_work_limit": 100000000,
+      "fits_host_limit": true,
+      "one_below_measured_work_refused": true,
+      "failed_retry_retained_previous_frame": true,
+      "slices": 10896,
+      "peak_logical_reservation": 36256982,
+      "rgba_sha256": "0c7e08be1a8dc79efb7e5d94e4eb2c6b2dcce6d25183477a778480d852df0f58",
+      "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+      "single_publication_after_last_slice": true,
+      "reader_retirement_drained": true,
+      "scope": "JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."
+    }
+  },
+  "app_viewport": {
+    "baseline_work": 123574722,
+    "candidate": {
+      "status": "passed",
+      "stroke_objects": 10000,
+      "points": 1000000,
+      "mixed_objects_rasterized": 100,
+      "originals": 16,
+      "viewport": [
+        1024,
+        768
+      ],
+      "page_units_per_pixel": 3.125,
+      "work": 97152944,
+      "host_work_limit": 100000000,
+      "fits_host_limit": true,
+      "one_below_measured_work_refused": true,
+      "failed_retry_retained_previous_frame": true,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "rgba_sha256": "ce44c649af8c3f50a3d03be5a06c3aa1bc5b69527db04a56606e2ba771e260ad",
+      "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+      "single_publication_after_last_slice": true,
+      "reader_retirement_drained": true,
+      "scope": "JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."
+    }
+  },
+  "app_viewport_after_lasso": {
+    "baseline_work": 123590668,
+    "candidate": {
+      "status": "passed",
+      "stroke_objects": 10000,
+      "points": 1000000,
+      "mixed_objects_rasterized": 100,
+      "originals": 16,
+      "viewport": [
+        1024,
+        768
+      ],
+      "page_units_per_pixel": 3.125,
+      "work": 97164634,
+      "host_work_limit": 100000000,
+      "fits_host_limit": true,
+      "one_below_measured_work_refused": true,
+      "failed_retry_retained_previous_frame": true,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "rgba_sha256": "7fdb302da992cefeaf39f2cf5dc995ad45f67783a4a7d39bf09c10c61dc28d02",
+      "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+      "single_publication_after_last_slice": true,
+      "reader_retirement_drained": true,
+      "scope": "JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."
+    },
+    "transformed_strokes": 1040,
+    "revision": 2,
+    "method": "Same selection and transform as S2MixedAuthorityProbe committed through MemoryDocumentAuthority. Same canonical edited root fixture and Java2D adapter for both comparisons."
+  },
+  "ink_only_prefix": {
+    "work": 25118108,
+    "rgba_sha256": "0236c5a1dd9e30ed4f9e061b72ccabab182dc2a39a00809d13dab0a6936b80c3",
+    "discarded_global_candidate_median_ns": {
+      "baseline": 120211042.0,
+      "candidate": 137433312.5
+    },
+    "adopted_candidate_median_ns": {
+      "baseline": 104028874.5,
+      "candidate": 108873354.0
+    },
+    "scope": "ABBA, two JVMs per variant and five warm measurements per process. Final baseline rebuilt as a full canvas module. App timings remain unmeasured."
+  },
+  "ios_simulator": {
+    "test_count": 15,
+    "checks": [
+      "dev.notecore.canvas.prototype.BrushRenderThreadTest.nativeCancellationAndCloseKeepChargeWhileWorkerIsBlocked",
+      "dev.notecore.canvas.prototype.BrushRenderThreadTest.nativeImageKeepsCopyAllowanceUntilCgReleaseAndReaderReturn",
+      "dev.notecore.canvas.prototype.BrushRenderThreadTest.nativeWorkerGeneratesMaskAndRgbaWithOwnerOnlyResourceSettlement",
+      "dev.notecore.canvas.prototype.BrushTileCGImageTest.adjacentNearestScaledImagesMatchWholeImage",
+      "dev.notecore.canvas.prototype.BrushTileCGImageTest.filteredTilesUseTrueNeighborBorderAndClipToNonoverlappingCore",
+      "dev.notecore.canvas.prototype.BrushTileCGImageTest.premultipliedImageCompositesOriginalMarkerColorAndSingleAlpha",
+      "dev.notecore.canvas.prototype.BrushTileCGImageTest.transformedTilePresentationObservesMinificationAndRotationBoundaries",
+      "dev.notecore.canvas.prototype.StagedBrushPagePocTest.mixedStagingKeepsCanonicalInkAndRgbaOrderAndAccountsForRetainedResources",
+      "dev.notecore.canvas.prototype.StagedBrushPagePocTest.partialCancellationWorkFailureAndOldViewportKeepWholeReservationUntilAck",
+      "dev.notecore.canvas.prototype.StagedBrushPagePocTest.stagedAtlasMatchesIndependentColdPartitionsAndNeverExposesPartialPixels",
+      "dev.notecore.canvas.prototype.StagedBrushPagePocTest.stagedPreparationIsBudgetedAndEmptyPageCompletesWithoutAlternateScene",
+      "dev.notecore.canvas.prototype.SweptDiscTileUnionTest.cumulativeLimitsRejectWholeResultEvenWhenEachSegmentFits",
+      "dev.notecore.canvas.prototype.SweptDiscTileUnionTest.retracedSegmentsShareSingleAlphaAndAdjacentTilesMatchWideTile",
+      "dev.notecore.canvas.prototype.SweptDiscTileUnionTest.rotatedAndShearedStrokesHaveNoHorizontalOrVerticalTileSeam",
+      "dev.notecore.canvas.prototype.SweptDiscTileUnionTest.rowCrossingsPreserveTransformedCoverageAndUseReservedScratch"
+    ],
+    "runtime": "iOS 27.0 (24A434)",
+    "test_binary_sha256": "576d235e6b547c8d6f2c3d8a987a5c0b08dfef67da78aee4a244daf10431defc",
+    "raw_test_log_sha256": "a6edc90e8eb947d4de2e4add6f5dbbeb6046b991227d474f00b226f00a5bdf25"
+  },
+  "jvm_tests": 833,
+  "decision": "Adopt monotone chains only in the mixed staged path, retaining per-sample blending and the ink-only row traversal. Retain the original 100 million work limit.",
+  "scope": "Full canonical S2 geometry and fixed-font Java2D raster compared on JVM. Selected Kotlin/Native common and CoreGraphics tests ran in iOS 27. Original App mixed rendering, minimum iOS runtime and physical metrics remain unmeasured."
+}

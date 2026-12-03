@@ -137,16 +137,17 @@ internal class ChunkedBrushPoc private constructor(
     fun renderSwept(frame: FrameToken, grid: BrushTileGridPoc, maxTargetDeviation: Double = 0.125,
         maxWorkingBytes: Long = 1024 * 1024, maxCandidateChunks: Int = 128,
         maxEdgeTests: Long = 20_000_000, maxGeneratedVertices: Long = 400_000,
-        projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, cancelled: () -> Boolean = { false },
+        projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, sweepMonotoneRows: Boolean = false, cancelled: () -> Boolean = { false },
     ): BrushTileBuild {
         if (segmentsPerChunk != SweptDiscGeometryPoc.SEGMENT_EDGES) return BrushTileBuild.Rejected("segment-layout")
         return renderUnion(frame, grid, maxTargetDeviation, maxWorkingBytes, maxCandidateChunks,
-            maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, reuseCrossingRows = reuseCrossingRows, cancelled = cancelled)
+            maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, reuseCrossingRows = reuseCrossingRows,
+            sweepMonotoneRows = sweepMonotoneRows, cancelled = cancelled)
     }
 
     private fun renderUnion(frame: FrameToken, grid: BrushTileGridPoc, sceneTolerance: Double,
         maxWorkingBytes: Long, maxCandidateChunks: Int, maxEdgeTests: Long, maxGeneratedVertices: Long,
-        swept: Boolean, projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, cancelled: () -> Boolean,
+        swept: Boolean, projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, sweepMonotoneRows: Boolean = false, cancelled: () -> Boolean,
     ): BrushTileBuild {
         require(maxWorkingBytes > 0 && maxCandidateChunks > 0 && maxEdgeTests > 0 && maxGeneratedVertices > 0)
         require(sceneTolerance.isFinite() && sceneTolerance in 0.0001..4.0)
@@ -262,13 +263,27 @@ internal class ChunkedBrushPoc private constructor(
                 val first = rasterPath.start(contour); val last = rasterPath.end(contour)
                 var left = Double.POSITIVE_INFINITY; var top = Double.POSITIVE_INFINITY
                 var right = Double.NEGATIVE_INFINITY; var bottom = Double.NEGATIVE_INFINITY
+                val checkMonotone = sweepMonotoneRows && crossingEdges != null && last - first <= crossingEdges.size
+                var topVertex = first
+                var previousY = if (checkMonotone) rasterPath.y(last - 1) else 0.0
+                var firstDirection = 0
+                var direction = 0
+                var turns = 0
                 for (i in first until last) {
                     if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
                     if (work++ % 256 == 0L && cancelled()) return BrushTileBuild.Cancelled
                     val vx = rasterPath.x(i); val vy = rasterPath.y(i)
-                    left = minOf(left, vx); top = minOf(top, vy)
-                    right = maxOf(right, vx); bottom = maxOf(bottom, vy)
+                    if (vy < top) { top = vy; topVertex = i }
+                    left = minOf(left, vx); right = maxOf(right, vx); bottom = maxOf(bottom, vy)
+                    if (checkMonotone && previousY != vy) {
+                        val nextDirection = if (previousY < vy) 1 else -1
+                        if (firstDirection == 0) firstDirection = nextDirection
+                        else if (direction != nextDirection) turns++
+                        direction = nextDirection
+                    }
+                    previousY = vy
                 }
+                if (direction != firstDirection) turns++
                 val x0 = floor((left - grid.origin.x) / grid.pixelSize).coerceIn(0.0, grid.width.toDouble()).toInt()
                 val x1 = floor((right - grid.origin.x) / grid.pixelSize).coerceIn(-1.0, grid.width - 1.0).toInt()
                 val y0 = floor((top - grid.origin.y) / grid.pixelSize).coerceIn(0.0, grid.height.toDouble()).toInt()
@@ -281,6 +296,11 @@ internal class ChunkedBrushPoc private constructor(
                 // Keep the exact original cross product. The shared row only filters edges
                 // whose endpoints lie on the same side of py; it does not divide or round x.
                 if (crossingEdges != null && last - first <= crossingEdges.size) {
+                    // With exactly one ascent and one descent around the ring, both
+                    // chains starting at the minimum Y advance monotonically with py.
+                    val monotone = checkMonotone && turns == 2
+                    var forward = topVertex
+                    var backward = topVertex
                     for (y in y0..y1) for (sy in 0 until ss) {
                         if (cancelled()) return BrushTileBuild.Cancelled
                         val py = grid.origin.y + (y + (sy + 0.5) / ss) * grid.pixelSize
@@ -297,14 +317,31 @@ internal class ChunkedBrushPoc private constructor(
                         }
                         if (firstUncovered > x1) continue
                         var count = 0
-                        var ay = rasterPath.y(first)
-                        for (i in first until last) {
-                            if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
-                            if (work++ % 256 == 0L && cancelled()) return BrushTileBuild.Cancelled
-                            val j = if (i + 1 == last) first else i + 1
-                            val by = rasterPath.y(j)
-                            if ((ay <= py) != (by <= py)) crossingEdges[count++] = i
-                            ay = by
+                        if (monotone) {
+                            while (true) {
+                                if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                                work++
+                                val next = if (forward + 1 == last) first else forward + 1
+                                if (rasterPath.y(next) > py) { crossingEdges[count++] = forward; break }
+                                forward = next
+                            }
+                            while (true) {
+                                if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                                work++
+                                val previous = if (backward == first) last - 1 else backward - 1
+                                if (rasterPath.y(previous) > py) { crossingEdges[count++] = previous; break }
+                                backward = previous
+                            }
+                        } else {
+                            var ay = rasterPath.y(first)
+                            for (i in first until last) {
+                                if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                                if (work++ % 256 == 0L && cancelled()) return BrushTileBuild.Cancelled
+                                val j = if (i + 1 == last) first else i + 1
+                                val by = rasterPath.y(j)
+                                if ((ay <= py) != (by <= py)) crossingEdges[count++] = i
+                                ay = by
+                            }
                         }
                         if (count == 0) continue
                         for (x in firstUncovered..x1) {

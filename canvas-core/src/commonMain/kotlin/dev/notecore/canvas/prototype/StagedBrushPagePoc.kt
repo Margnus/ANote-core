@@ -81,7 +81,8 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                     ChunkedBrushBuild.Cancelled -> return fail("cancelled")
                 }
                 when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
-                    maxEdgeTests = available, projectSegment = true, reuseCrossingRows = true, cancelled = cancelled)) {
+                    maxEdgeTests = available, projectSegment = true, reuseCrossingRows = true,
+                    sweepMonotoneRows = mixedRaster != null, cancelled = cancelled)) {
                     is BrushTileBuild.Ready -> {
                         val blendWork = rendered.tile.coverageRectangle.channels
                         if (blendWork > available - rendered.edgeTests) return fail("page-work-budget")

@@ -75,8 +75,10 @@ class SweptDiscTileUnionTest {
             val tileGrid = grid.copy(origin = PointD(-2.5, 8.75), pixelSize = 0.6, samplesPerAxis = samples)
             val reference = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid))
             val row = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid, reuseCrossingRows = true))
+            val chain = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid,
+                reuseCrossingRows = true, sweepMonotoneRows = true))
             val tight = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tileGrid, reuseCrossingRows = true,
-                maxWorkingBytes = reference.peakWorkingLogicalBytes))
+                sweepMonotoneRows = true, maxWorkingBytes = reference.peakWorkingLogicalBytes))
             assertEquals(reference.edgeTests, tight.edgeTests)
             assertTrue(row.peakWorkingLogicalBytes > reference.peakWorkingLogicalBytes)
             assertTrue(row.edgeTests < reference.edgeTests)
@@ -87,6 +89,7 @@ class SweptDiscTileUnionTest {
             for (y in 0 until tileGrid.height) for (x in 0 until tileGrid.width) {
                 val bits = reference.tile.coverageBits(x, y)
                 assertEquals(bits, row.tile.coverageBits(x, y))
+                assertEquals(bits, chain.tile.coverageBits(x, y))
                 assertEquals(bits, tight.tile.coverageBits(x, y))
                 if (bits != 0) {
                     val bounds = row.tile.coverageRectangle
