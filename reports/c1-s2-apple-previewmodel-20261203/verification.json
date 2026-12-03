@@ -1,0 +1,52 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "viewports": [
+    [
+      1024,
+      768
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      960,
+      720
+    ]
+  ],
+  "scope": "Controlled memory notebook through the original PreviewModel, UIKit canvas and tracked provider. Synthetic canvas pen samples, no file writes. Physical-device metrics and minimum iOS are pending.",
+  "framework_sha256": "40c5efb21c5599bdf2d6f9ac6282cfe4567c00747b642b20a0e4acad0ed42688",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2ThroughOriginalPreviewModel",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "originals": 16,
+  "mixed": 100,
+  "strokes": 10001,
+  "revision": 2,
+  "publications": 3,
+  "initialWork": 97152944,
+  "updatedWork": 97157601,
+  "resizedWork": 91640157,
+  "windowDraws": 4,
+  "charge": 0,
+  "files": 0,
+  "provider_settlements": 3,
+  "active_overlay_pixel": true,
+  "resized_committed_pixel": true,
+  "legacy_export_unavailable": true,
+  "raw_commands_sha256": "b4752b45ad6e680e40f7a246c3bf1ddf8313c64e45511db69aaceff727d508a2",
+  "regressions": {
+    "original_provider": {
+      "tests": 1,
+      "work": 97152944,
+      "slices": 12116
+    },
+    "ordinary_preview": {
+      "tests": 2,
+      "scope": "Native display and detach, plus dense 1900-stroke file save and reopen.",
+      "raw_commands_sha256": "05edf1bad531e0d5bc8c6ae469124d370bb2c171db84381c52603502b5ad63ee"
+    },
+    "common_architecture": "passed"
+  }
+}

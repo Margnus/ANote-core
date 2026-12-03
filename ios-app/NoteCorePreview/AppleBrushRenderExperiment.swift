@@ -2,6 +2,12 @@ import Foundation
 import CoreGraphics
 import NoteCanvasPrototype
 
+struct AppleMixedMemoryInk {
+    let raster: AppleMixedInkRaster
+    let contains: (SceneObject) -> Bool
+    let drawFallback: (SceneObject, CGContext) -> Void
+}
+
 // Experiment only. Reuses the existing worker and Kotlin resource authority, no payload queue.
 final class AppleBrushDispatchExperiment {
     let job: AppleBrushJobExperiment

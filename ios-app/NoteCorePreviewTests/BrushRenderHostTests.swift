@@ -1219,23 +1219,11 @@ private struct S2BodyReader {
     enum Failure: Error { case fixture }
 }
 
-private final class S2Artwork: NSObject, SceneObject {
-    let id: ObjectId
-    let layerId: LayerId
-    let objectRevision: Int64
+private struct S2Artwork {
     let transform: Affine2D
     let size: CGSize
     let artwork: Content
     enum Content { case image(CGImage), text(CTLine, CGFloat) }
-
-    init(_ id: ObjectId, _ layer: LayerId, _ revision: Int64, _ transform: Affine2D, _ size: CGSize, _ content: Content) {
-        self.id = id; layerId = layer; objectRevision = revision; self.transform = transform
-        self.size = size; artwork = content
-    }
-
-    func bounds() -> BoundsD {
-        transform.mapBounds(bounds: BoundsD(left: 0, top: 0, right: size.width, bottom: size.height))
-    }
 
     func draw(_ context: CGContext) {
         let pose = transform
@@ -1273,7 +1261,7 @@ private final class S2ProviderView: UIView {
 }
 
 extension BrushRenderHostTests {
-    private func readMixedS2Fixture() throws -> (SceneSnapshot, LayerId, Int, Int64, String) {
+    private func readMixedS2Fixture() throws -> (DocumentRoot, [String: S2Artwork], Int, Int64, String) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let file = root.appendingPathComponent("build/s2-checkpoint-input-20261202/s2-before.bin")
@@ -1304,6 +1292,7 @@ extension BrushRenderHostTests {
         }
 
         var images = [String: CGImage]()
+        var artwork = [String: S2Artwork]()
         var objects = [any SceneObject]()
         objects.reserveCapacity(10100)
         for _ in 0..<10100 {
@@ -1347,7 +1336,9 @@ extension BrushRenderHostTests {
                     images[key] = image
                 }
                 guard image.width == Int(width), image.height == Int(height) else { throw S2BodyReader.Failure.fixture }
-                objects.append(S2Artwork(id, layer, epoch, pose, CGSize(width: Int(width), height: Int(height)), .image(image)))
+                objects.append(try MixedPreviewObjects.shared.image(id: id, layer: layer, revision: epoch, transform: pose,
+                    sha256: key, encodedBytes: length, format: format, width: width, height: height, orientation: orientation))
+                artwork[id.value] = S2Artwork(transform: pose, size: CGSize(width: Int(width), height: Int(height)), artwork: .image(image))
             case 3:
                 let value = try reader.text(), width = try reader.double(), height = try reader.double()
                 let points = try reader.double(), argb = try reader.integer(UInt32.self)
@@ -1361,20 +1352,52 @@ extension BrushRenderHostTests {
                                     blue: CGFloat(argb & 255) / 255, alpha: CGFloat(argb >> 24) / 255)
                 let line = CTLineCreateWithAttributedString(NSAttributedString(string: value,
                     attributes: [.font: font, .foregroundColor: color]))
-                objects.append(S2Artwork(id, layer, epoch, pose, CGSize(width: width, height: height),
-                                         .text(line, font.ascender)))
+                objects.append(try MixedPreviewObjects.shared.singleStyleText(id: id, layer: layer, revision: epoch,
+                    transform: pose, text: value, width: width, height: height, points: points, argb: Int32(bitPattern: argb), bold: bold != 0))
+                artwork[id.value] = S2Artwork(transform: pose, size: CGSize(width: width, height: height), artwork: .text(line, font.ascender))
             default: throw S2BodyReader.Failure.fixture
             }
         }
         guard reader.offset == body.count, images.count == 16,
-              objects.filter({ $0 is S2Artwork }).count == 100 else { throw S2BodyReader.Failure.fixture }
+              artwork.count == 100 else { throw S2BodyReader.Failure.fixture }
         let bytes = images.values.reduce(Int64(0)) { $0 + Int64($1.bytesPerRow * $1.height) }
-        return (SceneSnapshot.companion.restoredObjects(id: document, revision: revision, objects: objects),
-                layer, images.count, bytes, hash)
+        let scene = SceneSnapshot.companion.restoredObjects(id: document, revision: revision, objects: objects)
+        let page = PageDescriptor(id: PageId(value: "s2-page"), layerId: layer, width: 595, height: 2400,
+                                  paper: .blank, contentRevision: revision)
+        return (DocumentRoot.companion.compose(title: "S2 with images and text", scene: scene, pages: [page]),
+                artwork, images.count, bytes, hash)
+    }
+
+    private func makeMixedInk(_ artwork: [String: S2Artwork], imageBytes: Int64,
+                              didDraw: @escaping (String) -> Void = { _ in }) -> AppleMixedMemoryInk {
+        let mixed = AppleMixedInkRaster(retainedBytes: imageBytes, objectBytes: { obj in
+            KotlinLong(value: artwork[obj.id.value] != nil ? 512 : 0)
+        }, draw: { obj, address, width, height, originX, originY, pixelSize, _, limit in
+            autoreleasepool {
+                let w = Int(width.intValue), h = Int(height.intValue)
+                let work = Int64(w * h * 12)
+                guard let art = artwork[obj.id.value], work <= limit.int64Value,
+                      let pixels = UnsafeMutableRawPointer(bitPattern: Int(address.int64Value)),
+                      let context = CGContext(data: pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                          space: CGColorSpaceCreateDeviceRGB(),
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+                else { return KotlinLong(value: -1) }
+                context.translateBy(x: 0, y: Double(h)); context.scaleBy(x: 1, y: -1)
+                context.scaleBy(x: 1 / pixelSize.doubleValue, y: 1 / pixelSize.doubleValue)
+                context.translateBy(x: -originX.doubleValue, y: -originY.doubleValue)
+                art.draw(context)
+                context.flush()
+                didDraw(obj.id.value)
+                return KotlinLong(value: work)
+            }
+        })
+        return AppleMixedMemoryInk(raster: mixed, contains: { artwork[$0.id.value] != nil },
+                                   drawFallback: { object, context in artwork[object.id.value]?.draw(context) })
     }
 
     @MainActor func testMixedS2ThroughOriginalProviderAndUIKitWindow() async throws {
-        let (scene, layer, imageCount, imageBytes, sha) = try readMixedS2Fixture()
+        let (root, artwork, imageCount, imageBytes, sha) = try readMixedS2Fixture()
+        let scene = root.scene, layer = root.page(index: 0).layerId
         let token = FrameToken(sceneId: scene.id, sceneRevision: scene.revision, viewportVersion: 1,
                                sessionGeneration: 1, surfaceGeneration: 1, requestSequence: 1)
         let renderer = try AppleBrushRenderExperiment(frame: token, layer: layer, totalBytes: 64 * 1024 * 1024,
@@ -1393,27 +1416,7 @@ extension BrushRenderHostTests {
         defer { window.isHidden = true; previousWindow?.makeKey(); try? renderer.close() }
 
         var drawn = Set<String>() // Written by the worker, observed after terminal ACK.
-        let mixed = AppleMixedInkRaster(retainedBytes: imageBytes, objectBytes: { obj in
-            KotlinLong(value: obj is S2Artwork ? 512 : 0)
-        }, draw: { obj, address, width, height, originX, originY, pixelSize, _, limit in
-            autoreleasepool {
-                let w = Int(width.intValue), h = Int(height.intValue)
-                let work = Int64(w * h * 12)
-                guard let art = obj as? S2Artwork, work <= limit.int64Value,
-                      let pixels = UnsafeMutableRawPointer(bitPattern: Int(address.int64Value)),
-                      let context = CGContext(data: pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                          space: CGColorSpaceCreateDeviceRGB(),
-                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
-                else { return KotlinLong(value: -1) }
-                context.translateBy(x: 0, y: Double(h)); context.scaleBy(x: 1, y: -1)
-                context.scaleBy(x: 1 / pixelSize.doubleValue, y: 1 / pixelSize.doubleValue)
-                context.translateBy(x: -originX.doubleValue, y: -originY.doubleValue)
-                art.draw(context)
-                context.flush()
-                drawn.insert(art.id.value)
-                return KotlinLong(value: work)
-            }
-        })
+        let mixed = makeMixedInk(artwork, imageBytes: imageBytes) { drawn.insert($0) }.raster
         let viewport = PreviewViewport()
         viewport.configurePage(width: 595, height: 2400)
         viewport.resize(width: 1024, height: 768)
@@ -1468,4 +1471,109 @@ extension BrushRenderHostTests {
         try await eventually { renderer.isDrained && renderer.chargedBytes == 0 && releaseCount == 1 }
         print("NOTECORE_APPLE_MIXED_S2 sha=\(sha) originals=\(imageCount) mixed=\(drawn.count) work=\(dispatch.job.pageWork) slices=\(dispatch.job.completedPageSlices) colors=\(colors.count) windowDraws=\(view.drawCount) releases=\(releaseCount) charge=\(renderer.chargedBytes)")
     }
+
+    @MainActor func testMixedS2ThroughOriginalPreviewModel() async throws {
+        let (root, artwork, imageCount, imageBytes, sha) = try readMixedS2Fixture()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-mixed-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let model = PreviewModel(directory: directory, observeWriteBoundary: { _ in XCTFail("Mixed session wrote a preview file") })
+        var drawn = Set<String>() // Worker writes, owner checks after the third frame is delivered.
+        let note = try model.adoptMixedMemory(root, ink: makeMixedInk(artwork, imageBytes: imageBytes) { drawn.insert($0) })
+        XCTAssertEqual(note.totalStrokeCount, 10_000)
+        let windowScene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previousWindow = windowScene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: windowScene)
+        let controller = UIViewController()
+        let view = InkUIView(note: note)
+        view.renderModel = model
+        view.changed = { model.changed() }
+        view.failed = { XCTFail($0) }
+        view.penColor = Int32(bitPattern: 0xff00e000)
+        view.penWidth = 14
+        view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        window.rootViewController = controller
+        controller.view.addSubview(view)
+        window.makeKeyAndVisible()
+        view.contentScaleFactor = 1
+        view.layoutIfNeeded(); view.setNeedsDisplay()
+        defer {
+            note.cancelStroke()
+            _ = model.finishMixedMemory(note)
+            _ = model.beginOwnerRetirement()
+            window.isHidden = true
+            previousWindow?.makeKey()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        func renderedPixel(_ point: CGPoint) throws -> [Int] {
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.preferredRange = .standard
+            let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { _ in
+                XCTAssertTrue(view.drawHierarchy(in: view.bounds, afterScreenUpdates: true))
+            }
+            let x = Int(view.viewport.offsetX + point.x * view.viewport.scale)
+            let y = Int(view.viewport.offsetY + point.y * view.viewport.scale)
+            return try pixel(XCTUnwrap(image.cgImage), x, y)
+        }
+        let start = CGPoint(x: 140, y: 180), end = CGPoint(x: 265, y: 180)
+        let middle = CGPoint(x: 200, y: 180), green = [0, 224, 0, 255]
+        try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
+        let initialWork = model.lastInkPageWork
+        XCTAssertEqual(initialWork, 97_152_944)
+        XCTAssertNotEqual(try renderedPixel(start), green)
+        XCTAssertTrue(view.beginInkForTesting(at: start, time: 1))
+        XCTAssertTrue(note.hasActiveStroke)
+        XCTAssertNil(model.finishMixedMemory(note))
+        XCTAssertEqual(note.changeVersion, 1)
+        view.moveInkForTesting(to: middle, time: 2)
+        XCTAssertEqual(try renderedPixel(CGPoint(x: 170, y: 180)), green)
+        view.endInkForTesting(at: end, time: 3)
+        XCTAssertFalse(note.hasActiveStroke)
+        XCTAssertEqual(note.changeVersion, 2)
+        XCTAssertEqual(model.revision, 2)
+        XCTAssertEqual(note.totalStrokeCount, 10_001)
+        let after = note.snapshot()
+        func mixedObjects(in scene: SceneSnapshot) -> [SceneObject] {
+            var mixed = [SceneObject]()
+            scene.forEachSceneObject { object in
+                if !(object is StrokeObject) { mixed.append(object) }
+            }
+            return mixed
+        }
+        let beforeMixed = mixedObjects(in: root.scene), afterMixed = mixedObjects(in: after.scene)
+        XCTAssertEqual(afterMixed.count, 100)
+        for (before, updated) in zip(beforeMixed, afterMixed) { XCTAssertTrue(before === updated) }
+        XCTAssertEqual(after.scene.objectCount, 10_101)
+        model.prepareExport()
+        XCTAssertNil(model.exportDocument)
+        let initialDraws = model.inkFrameDraws
+        try await eventually(timeout: 60) { model.inkFramePublications == 2 && model.inkFrameDraws > initialDraws }
+        let updatedWork = model.lastInkPageWork
+        XCTAssertGreaterThan(updatedWork, initialWork)
+        XCTAssertEqual(try renderedPixel(middle), green)
+
+        let editedDraws = model.inkFrameDraws
+        view.frame.size = CGSize(width: 960, height: 720)
+        view.layoutIfNeeded(); view.setNeedsDisplay()
+        try await eventually(timeout: 60) { model.inkFramePublications == 3 && model.inkFrameDraws > editedDraws }
+        let resizedWork = model.lastInkPageWork
+        XCTAssertLessThan(resizedWork, updatedWork)
+        XCTAssertEqual(try renderedPixel(middle), green)
+        var held: CGDataProvider?
+        try model.retainInkSourceForTesting { held = $0 }
+        XCTAssertNotNil(held)
+        XCTAssertTrue(model.finishMixedMemory(note) === after)
+        XCTAssertNil(model.current)
+        XCTAssertGreaterThan(model.inkChargedBytes, 0)
+        held = nil
+        try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
+        XCTAssertEqual(model.ownerRetirementStatus.pendingWrites, 0)
+        XCTAssertEqual(drawn.count, 100)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+        print("NOTECORE_APPLE_MIXED_OWNER sha=\(sha) originals=\(imageCount) mixed=\(afterMixed.count) " +
+              "strokes=\(Int(after.scene.objectCount) - afterMixed.count) revision=\(after.revision) publications=\(model.inkFramePublications) " +
+              "initialWork=\(initialWork) updatedWork=\(updatedWork) resizedWork=\(resizedWork) " +
+              "windowDraws=\(model.inkFrameDraws) charge=\(model.inkChargedBytes) files=0")
+    }
+
 }

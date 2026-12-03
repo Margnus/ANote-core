@@ -134,7 +134,11 @@ final class InkUIView: UIView {
         let transform: CGAffineTransform
         let dot: CGPoint?
     }
-    private var cached: [CachedStroke] = []
+    private enum CachedObject {
+        case stroke(CachedStroke)
+        case mixed(SceneObject)
+    }
+    private var cached: [CachedObject] = []
     private var cachedPage = ""
     private var configuredPage = ""
     private var cachedVersion: Int64 = -1
@@ -217,8 +221,8 @@ final class InkUIView: UIView {
         let committedFrameDrawn = renderModel?.drawCommittedInk(c, note: note, view: self) ?? false
         if !committedFrameDrawn {
             if cachedVersion != note.changeVersion || cachedPage != page.id.value {
-                cached = (0..<note.strokeCount).map { index in
-                    let stroke = note.stroke(index: index), samples = stroke.samples, m = stroke.transform
+                func cacheStroke(_ stroke: StrokeObject) -> CachedObject {
+                    let samples = stroke.samples, m = stroke.transform
                     let p = UIBezierPath(); p.lineCapStyle = .round; p.lineJoinStyle = .round
                     let start = CGPoint(x: samples.x(index: 0), y: samples.y(index: 0))
                     p.move(to: start)
@@ -227,13 +231,26 @@ final class InkUIView: UIView {
                         let next = CGPoint(x: samples.x(index: point), y: samples.y(index: point))
                         p.addLine(to: next); moved = moved || next != start
                     }
-                    return CachedStroke(path: p, color: inkColor(BrushDisplayRules.shared.displayArgb(brush: stroke.brush)), width: stroke.brush.width,
-                        transform: CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty), dot: moved ? nil : start)
+                    return .stroke(CachedStroke(path: p, color: inkColor(BrushDisplayRules.shared.displayArgb(brush: stroke.brush)), width: stroke.brush.width,
+                        transform: CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty), dot: moved ? nil : start))
+                }
+                if note.isMixedMemoryPreview {
+                    cached.removeAll(keepingCapacity: true)
+                    note.forEachVisibleObject { [self] object in
+                        if let stroke = object as? StrokeObject { cached.append(cacheStroke(stroke)) }
+                        else { cached.append(.mixed(object)) }
+                    }
+                } else {
+                    cached = (0..<note.strokeCount).map { cacheStroke(note.stroke(index: $0)) }
                 }
                 cachedVersion = note.changeVersion; cachedPage = page.id.value
                 accessibilityValue = "\(note.strokeCount)笔"
             }
-            for stroke in cached {
+            for object in cached {
+                guard case .stroke(let stroke) = object else {
+                    if case .mixed(let mixed) = object { renderModel?.drawMixedFallback(mixed, in: c, note: note) }
+                    continue
+                }
                 c.saveGState(); c.concatenate(stroke.transform)
                 if let dot = stroke.dot {
                     stroke.color.setFill()
@@ -354,12 +371,14 @@ final class InkUIView: UIView {
         guard active == nil, let touch = touches.first(where: { $0.type == .pencil || ($0.type == .direct && fingerDrawing) }) else { return }
         guard !note.hasActiveStroke else { failed("其他画布正在输入，请完成后重试"); return }
         guard let samples = preparedSamples(touch, event: event, phase: .down), let first = samples.first else { return }
-        let p = first.point
-        guard (0...note.currentPage.width).contains(p.x), (0...note.currentPage.height).contains(p.y) else { return }
+        _ = beginInk(samples, first: first.point, touch: touch)
+    }
+    private func beginInk(_ samples: [RealSample], first p: CGPoint, touch: UITouch? = nil) -> Bool {
+        guard (0...note.currentPage.width).contains(p.x), (0...note.currentPage.height).contains(p.y) else { return false }
         let pen = note.edit(request: PreviewEditSelectPen(argb: penColor, width: penWidth, kind: penKind))
-        guard pen.accepted else { failed(previewFailureMessage(pen.failure)); return }
+        guard pen.accepted else { failed(previewFailureMessage(pen.failure)); return false }
         let result = offerReal(samples, phase: .down)
-        guard result.admitted else { rejectInput(previewFailureMessage(result.failure)); return }
+        guard result.admitted else { rejectInput(previewFailureMessage(result.failure)); return false }
         inputOperation = note.activeInputOperationId
         inputWindow?.acceptedInput(from: self)
         active = touch; path = UIBezierPath(); path?.lineCapStyle = .round; path?.lineJoinStyle = .round
@@ -367,6 +386,7 @@ final class InkUIView: UIView {
         for sample in samples.dropFirst() {
             path?.addLine(to: sample.point)
         }
+        return true
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         if navigating { navigate(fingers(event), moving: true); return }
@@ -380,6 +400,9 @@ final class InkUIView: UIView {
         }
         guard !suppressSequence, let active = active, touches.contains(active), ownsInput else { return }
         guard let samples = preparedSamples(active, event: event, phase: .move) else { return }
+        moveInk(samples)
+    }
+    private func moveInk(_ samples: [RealSample]) {
         let result = offerReal(samples, phase: .move)
         guard result.admitted else { rejectInput(previewFailureMessage(result.failure)); return }
         for sample in samples {
@@ -424,9 +447,12 @@ final class InkUIView: UIView {
         if suppressSequence { if remaining.isEmpty { suppressSequence = false }; return }
         guard let active = active, touches.contains(active), ownsInput else { return }
         guard let samples = preparedSamples(active, event: event, phase: .up) else { return }
+        endInk(samples, suppressFollowingTouches: !remaining.isEmpty)
+    }
+    private func endInk(_ samples: [RealSample], suppressFollowingTouches: Bool) {
         let result = offerReal(samples, phase: .up)
         guard result.admitted else { rejectInput(previewFailureMessage(result.failure)); return }
-        self.active = nil; inputOperation = nil; path = nil; suppressSequence = !remaining.isEmpty
+        self.active = nil; inputOperation = nil; path = nil; suppressSequence = suppressFollowingTouches
         switch result.disposition {
         case .committed: changed()
         case .pendingCommit: failed("已完成笔迹尚未提交，已保留，请重试保存")
@@ -434,6 +460,17 @@ final class InkUIView: UIView {
         }
         setNeedsDisplay()
     }
+    #if DEBUG
+    func beginInkForTesting(at point: CGPoint, time: Int64) -> Bool {
+        beginInk([RealSample(point: point, pressure: 1, time: time)], first: point)
+    }
+    func moveInkForTesting(to point: CGPoint, time: Int64) {
+        moveInk([RealSample(point: point, pressure: 1, time: time)])
+    }
+    func endInkForTesting(at point: CGPoint, time: Int64) {
+        endInk([RealSample(point: point, pressure: 1, time: time)], suppressFollowingTouches: false)
+    }
+    #endif
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         if let toolTouch, !touches.contains(toolTouch) { return }
         cancelInk()

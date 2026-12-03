@@ -129,7 +129,7 @@ final class PreviewModel: ObservableObject {
         if !editors.isEmpty { return .windowPending }
         if current?.hasActiveStroke == true || current?.hasPendingStroke == true { return .inputPending }
         if transferBusy || exportDocument != nil { return .transferPending }
-        guard save() else { return .saveRejected }
+        guard current?.isMixedMemoryPreview != true, save() else { return .saveRejected }
         // No more document/transfer admission; accepted IO still uses the same worker and ledger.
         ownerRetiring = true; retirementObserver = onRetired
         precondition(current?.retire() ?? true)
@@ -172,6 +172,7 @@ final class PreviewModel: ObservableObject {
         var rect: CGRect { CGRect(x: originX, y: originY, width: Double(width) * pixelSize, height: Double(height) * pixelSize) }
     }
     // One render responsibility may outlive its view. No retiring payload queue or new worker.
+    private var mixedMemoryInk: AppleMixedMemoryInk?
     private var inkRenderer: AppleBrushRenderExperiment?
     private var inkImage: AppleBrushImageExperiment?
     private var inkPending: AppleBrushDispatchExperiment?
@@ -184,6 +185,9 @@ final class PreviewModel: ObservableObject {
     private weak var inkView: InkUIView?
     private(set) var inkFramePublications = 0
     private(set) var inkFrameDraws = 0
+    #if DEBUG
+    private(set) var lastInkPageWork: Int64 = 0
+    #endif
     private(set) var inkRejectedTargets = 0
     var inkChargedBytes: Int64 { precondition(Thread.isMainThread); return inkRenderer?.chargedBytes ?? 0 }
     var inkOwnerRetained: Bool { precondition(Thread.isMainThread); return inkRenderer != nil }
@@ -201,6 +205,7 @@ final class PreviewModel: ObservableObject {
                   current?.documentId == key.document, current?.changeVersion == key.revision,
                   current?.currentPageId.value == key.page, inkView?.surfaceIdentity == key.surface else { return }
             #if DEBUG
+            lastInkPageWork = item.job.pageWork
             let imageStartedAt = DispatchTime.now().uptimeNanoseconds
             #endif
             let imageBuild = try! AppleBrushImageExperiment.create(renderer, item, trackedSource: true,
@@ -324,7 +329,8 @@ final class PreviewModel: ObservableObject {
             inkPending = try! renderer.submitPage(scene: root.scene, frame: frame, layer: note.currentPage.layerId,
                 originX: key.originX, originY: key.originY, width: key.width, height: key.height, pixelSize: key.pixelSize,
                 nativeAllowance: Int64(key.width) * Int64(key.height) * 8, workingBytes: 2 * 1024 * 1024,
-                maxEdgeTests: 100000000, staged: root.scene.objectCount > 256, beforeCompute: beforeInkCompute)
+                maxEdgeTests: 100000000, staged: note.isMixedMemoryPreview || root.scene.objectCount > 256,
+                mixed: mixedMemoryInk?.raster, beforeCompute: beforeInkCompute)
             inkRetryOnProgress = inkPending == nil
         }
         return false
@@ -369,6 +375,39 @@ final class PreviewModel: ObservableObject {
         precondition(Thread.isMainThread && current == nil)
         let notebook = try prepareNotebook(root, recovery: recovery)
         installNotebook(notebook, root: root, persisted: persisted, recovery: recovery)
+    }
+    func adoptMixedMemory(_ root: DocumentRoot, ink: AppleMixedMemoryInk) throws -> PagedPreviewNotebook {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, editors.isEmpty, !transferBusy, exportDocument == nil else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        var hasMissingArtwork = false
+        root.scene.forEachSceneObject { object in
+            if !(object is StrokeObject) && !ink.contains(object) { hasMissingArtwork = true }
+        }
+        guard !hasMissingArtwork else { throw CocoaError(.fileReadCorruptFile) }
+        let notebook = try PagedPreviewNotebook.companion.openMixedMemoryPreview(initial: root, sessionNonce: UUID().uuidString,
+            ownerCheck: { precondition(Thread.isMainThread) })
+        mixedMemoryInk = ink
+        installNotebook(notebook, root: root, persisted: false, recovery: nil)
+        return notebook
+    }
+    func finishMixedMemory(_ note: PagedPreviewNotebook) -> DocumentRoot? {
+        precondition(Thread.isMainThread)
+        guard current === note, note.isMixedMemoryPreview, editors.isEmpty, !note.hasActiveStroke, !note.hasPendingStroke else {
+            return nil
+        }
+        let root = note.snapshot()
+        precondition(note.retire())
+        retireInk(); inkView = nil
+        navigationEpoch += 1; current = nil; mixedMemoryInk = nil
+        return root
+    }
+    func drawMixedFallback(_ object: SceneObject, in context: CGContext, note: PagedPreviewNotebook) {
+        guard current === note, let ink = mixedMemoryInk else { return }
+        context.saveGState()
+        ink.drawFallback(object, context)
+        context.restoreGState()
     }
     private func prepareNotebook(_ root: DocumentRoot, recovery: PagedPreviewSnapshot?) throws -> PagedPreviewNotebook {
         let budget = previewBudget
@@ -562,7 +601,7 @@ final class PreviewModel: ObservableObject {
     }
     func changed() { revision = current?.changeVersion ?? 0; save() }
     func prepareExport(editor: UUID? = nil) {
-        guard !ownerRetiring, !transferBusy, exportDocument == nil, let note = current else { return }
+        guard !ownerRetiring, !transferBusy, exportDocument == nil, let note = current, !note.isMixedMemoryPreview else { return }
         if let editor {
             guard editors.contains(editor), !note.hasActiveStroke else {
                 status = "其他窗口正在输入，请完成后再导出"; return
@@ -645,6 +684,7 @@ final class PreviewModel: ObservableObject {
         guard let note = current else { return true }
         _ = note.retryPendingStroke()
         revision = note.changeVersion
+        if note.isMixedMemoryPreview { return !note.hasPendingStroke }
         let snapshot = note.captureRecovery(), previous = ledger.latest(documentId: note.documentId)
         if savedRoot === snapshot.root && savedPending === snapshot.pending && previous == nil {
             status = note.hasPendingStroke ? "未提交笔迹已保存为恢复记录，请重试提交" : "已保存到本机 · \(note.totalStrokeCount) 笔"; return true
@@ -678,11 +718,11 @@ final class PreviewModel: ObservableObject {
                     if case .succeeded = result { success = true } else { success = false }
                     precondition(self.ledger.complete(attempt: input.0, success: success))
                     let snapshot = input.0.snapshot
-                    if success && self.current?.documentId == snapshot.documentId {
+                    if success, let current = self.current, !current.isMixedMemoryPreview, current.documentId == snapshot.documentId {
                         self.savedRoot = (snapshot as? PagedPreviewSnapshot)?.root
                         self.savedPending = (snapshot as? PagedPreviewSnapshot)?.pending
                     }
-                    if let current = self.current, current.documentId == snapshot.documentId,
+                    if let current = self.current, !current.isMixedMemoryPreview, current.documentId == snapshot.documentId,
                        snapshot.sameContent(other: current.captureRecovery()) {
                         self.status = success ? (current.hasPendingStroke ? "未提交笔迹已保存为恢复记录，请重试提交" : "已保存到本机 · \(current.totalStrokeCount) 笔")
                             : "保存失败，更改仍保留在本机会话，请重试"
@@ -705,7 +745,7 @@ final class PreviewModel: ObservableObject {
     private func prepareCurrentClose(cancelInput: Bool) -> Bool {
         guard let note = current else { return true }
         if cancelInput { note.cancelStroke() }
-        guard !note.hasActiveStroke, save() else { return false }
+        guard !note.isMixedMemoryPreview, !note.hasActiveStroke, save() else { return false }
         if note.hasPendingStroke {
             guard savedRoot === note.snapshot(), savedPending === note.pendingStroke(), ledger.latest(documentId: note.documentId) == nil,
                   !transferBusy, exportDocument == nil else { return false }

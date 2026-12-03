@@ -13,10 +13,15 @@ from mobile_sqlite_s2_fixture import pinned_bodies
 from verify_sqlite_s2_checkpoint import ROOT
 
 SIMCTL = ('xcrun', 'simctl')
-TEST = 'NoteCorePreviewTests/BrushRenderHostTests/testMixedS2ThroughOriginalProviderAndUIKitWindow'
+TESTS = {
+    'provider': ('testMixedS2ThroughOriginalProviderAndUIKitWindow', 'NOTECORE_APPLE_MIXED_S2'),
+    'owner': ('testMixedS2ThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
+}
 
 
 def verify(args, work):
+    method, marker = TESTS[args.case]
+    test = 'NoteCorePreviewTests/BrushRenderHostTests/' + method
     expected = pinned_bodies(ROOT / 'build/s2-checkpoint-input-20261202')['before']
     framework = ROOT / 'shared-core/build/bin/iosSimulatorArm64/releaseFramework'
     binary = framework / 'NoteCanvasPrototype.framework/NoteCanvasPrototype'
@@ -43,35 +48,55 @@ def verify(args, work):
     try:
         run(*SIMCTL, 'bootstatus', device, '-b', timeout=180)
         completed = run(*command, '-destination', 'id=' + device, '-parallel-testing-enabled', 'NO',
-                        '-only-testing:' + TEST, '-resultBundlePath', args.output / 'MixedS2.xcresult',
+                        '-only-testing:' + test, '-resultBundlePath', args.output / 'MixedS2.xcresult',
                         'test-without-building', timeout=240)
-        record, = re.findall(r'^NOTECORE_APPLE_MIXED_S2 (.+)$', completed, re.MULTILINE)
+        record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
         fields = dict(item.split('=', 1) for item in record.split())
         assert 'Executed 1 test, with 0 failures' in completed
         assert fields['sha'] == expected['sha256']
-        for key, value in {'mixed': 100, 'originals': 16, 'work': 97152944, 'slices': 12116,
-                           'releases': 1, 'charge': 0}.items():
+        expected_fields = {'mixed': 100, 'originals': 16, 'charge': 0}
+        extra_evidence = {}
+        if args.case == 'owner':
+            expected_fields.update(strokes=10001, revision=2, publications=3, initialWork=97152944, files=0)
+            assert 0 < int(fields['resizedWork']) < int(fields['updatedWork']) <= 100_000_000
+            assert int(fields['windowDraws']) >= 3
+            presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
+            assert presented == [('1024', '768'), ('1024', '768'), ('960', '720')]
+            settled = re.findall(r'NOTECORE_RENDER provider-owner-settled charged=(\d+)', completed)
+            assert len(settled) == 3 and settled[-1] == '0'
+            extra_evidence = {'provider_settlements': len(settled), 'active_overlay_pixel': True,
+                              'resized_committed_pixel': True, 'legacy_export_unavailable': True}
+        else:
+            expected_fields.update(work=97152944, slices=12116, releases=1)
+            assert int(fields['colors']) > 12 and int(fields['windowDraws']) > 0
+        for key, value in expected_fields.items():
             assert int(fields[key]) == value
-        assert int(fields['colors']) > 12 and int(fields['windowDraws']) > 0
     finally:
         try:
             run(*SIMCTL, 'shutdown', device, codes=(0, 1, 149))
         finally:
             run(*SIMCTL, 'delete', device)
 
+    if args.case == 'owner':
+        viewports = [[1024, 768], [1024, 768], [960, 720]]
+        scope = ('Controlled memory notebook through the original PreviewModel, UIKit canvas and tracked provider. '
+                 'Synthetic canvas pen samples, no file writes. Physical-device metrics and minimum iOS are pending.')
+    else:
+        viewports = [[1024, 768]]
+        scope = ('Mixed S2 through a test UIKit window using the original Swift executor, Kotlin/Native owner '
+                 'and tracked Core Graphics provider. Ordinary PreviewModel, physical-device metrics, '
+                 'and minimum iOS execution are not covered.')
     evidence = {'status': 'passed', 'runtime': runtime['version'], 'runtime_build': runtime['buildversion'],
-                'viewport': [1024, 768], 'scope': 'Mixed S2 through a test UIKit window using the original Swift '
-                'executor, Kotlin/Native owner and tracked Core Graphics provider. Ordinary PreviewModel, '
-                'physical-device metrics, and minimum iOS execution are not covered.',
-                'framework_sha256': sha256(binary.read_bytes()).hexdigest(),
-                'test': TEST, 'checkpoint_sha256': fields.pop('sha'),
-                **{key: int(value) for key, value in fields.items()}}
+                'viewports': viewports, 'scope': scope, 'framework_sha256': sha256(binary.read_bytes()).hexdigest(),
+                'test': test, 'checkpoint_sha256': fields.pop('sha'),
+                **{key: int(value) for key, value in fields.items()}, **extra_evidence}
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--case', choices=TESTS, default='provider')
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-27-0')
     parser.add_argument('--device-type', default='com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB')
     args = parser.parse_args()
