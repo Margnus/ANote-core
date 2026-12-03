@@ -213,7 +213,8 @@ def analyze(capture, pre, post, apk, processor, output):
     output.mkdir(parents=True, exist_ok=False)
 
     def run(label, args):
-        (output/(label+'.args.json')).write_text(json.dumps([str(processor), *args], indent=2)+'\n', encoding='utf-8', newline='\n')
+        command = json.dumps([str(processor), *args], indent=2) + '\n'
+        (output / (label + '.args.json')).write_bytes(command.encode('utf-8'))
         with (output/(label+'.stdout.txt')).open('wb') as stdout, (output/(label+'.stderr.txt')).open('wb') as stderr:
             result = subprocess.run([str(processor), *args], stdout=stdout, stderr=stderr, timeout=180)
         if result.returncode:
@@ -228,7 +229,7 @@ def analyze(capture, pre, post, apk, processor, output):
         stats_sql = 'SELECT name,idx,value,severity,source FROM stats;'
         rows = []
         for label, query in [('frames',frame_sql), ('stats',stats_sql)]:
-            (output/(label+'.sql')).write_text(query+'\n',encoding='utf-8',newline='\n')
+            (output / (label + '.sql')).write_bytes((query + '\n').encode('utf-8'))
             data=run(label,['query','--no-progress','--format','csv',str(trace),query])
             reader = csv.DictReader(io.StringIO(data))
             columns = {'surface_frame_token','ts','dur'} if label == 'frames' else {'name','idx','value','severity','source'}
@@ -245,7 +246,8 @@ def analyze(capture, pre, post, apk, processor, output):
         raise
     finally:
         report['evidence_sha256'] = {p.name:sha(p) for p in output.iterdir() if p.is_file() and p.name!='verification.json'}
-        (output/'verification.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8',newline='\n')
+        verification = json.dumps(report, ensure_ascii=False, indent=2) + '\n'
+        (output / 'verification.json').write_bytes(verification.encode('utf-8'))
     return report
 
 

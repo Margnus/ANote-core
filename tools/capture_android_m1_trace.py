@@ -87,8 +87,8 @@ def capture(adb, serial, output, seconds=310):
         raise
     finally:
         report['finished_utc'] = now()
-        (output / 'trace.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n',
-                                           encoding='utf-8', newline='\n')
+        receipt = json.dumps(report, ensure_ascii=False, indent=2) + '\n'
+        (output / 'trace.json').write_bytes(receipt.encode('utf-8'))
 
 
 if __name__ == '__main__':

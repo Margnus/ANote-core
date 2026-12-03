@@ -66,7 +66,9 @@ def checks():
                     capture('fake-adb', 'selected-device', root / case, seconds=5)
                 except (ValueError, RuntimeError, KeyboardInterrupt) as caught:
                     error = caught
-            report = json.loads((root / case / 'trace.json').read_text(encoding='utf-8'))
+            receipt = (root / case / 'trace.json').read_bytes()
+            assert receipt.endswith(b'\n') and b'\r\n' not in receipt
+            report = json.loads(receipt)
             assert not report['m1_accepted'] and not report['trace_metrics_verified']
             for label, record in report['artifacts'].items():
                 for suffix, key in [('.stdout.txt', 'sha256'), ('.stderr.txt', 'stderr_sha256')]:
