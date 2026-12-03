@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import uuid
 
-from mobile_sqlite_s2_fixture import exercise, pinned_bodies
+from mobile_sqlite_s2_fixture import SEGMENTS, SCHEMA, exercise, pinned_bodies
 from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 
 SIMCTL = ('xcrun', 'simctl')
@@ -52,6 +52,15 @@ def verify(args, work):
             return run(*SIMCTL, 'spawn', device, binary, work, *command, codes=codes)
 
         evidence = exercise(probe, expected)
+        before, after = (expected[label]['sha256'] for label in ('before', 'after'))
+        prefix = 'NOTECORE_SQLITE '
+        lines = probe('verify-overlap', ';'.join((*SCHEMA, SEGMENTS)), before, after).splitlines()
+        receipt, = [json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix)]
+        assert receipt['old_sha256'] == before and receipt['new_sha256'] == after
+        assert 0 <= receipt['checkpointed_pages'] < receipt['log_pages']
+        assert receipt['max_segment_bytes'] == evidence['segment_bytes']
+        assert receipt['wal_bytes_after_reader_closed'] == 0 and receipt['resources'] == evidence['resources']
+        evidence['overlapping_read'] = receipt
     finally:
         try:
             run(*SIMCTL, 'shutdown', device, codes=(0, 1, 149))
@@ -61,6 +70,7 @@ def verify(args, work):
     evidence.update(environment={'runtime': runtime['version'], 'build': runtime['buildversion'],
                                  'device_type': args.device_type, 'binary_target': 'arm64 iOS 17 simulator'},
                     scope='System SQLite3 in fresh simctl spawn processes on the simulator. '
+                          'Three separate SQLite connections verify read/write overlap in a second synthetic database. '
                           'Original resources are prestaged. No App integration, physical device, or heap evidence.')
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 

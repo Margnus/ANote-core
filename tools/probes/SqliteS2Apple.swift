@@ -44,7 +44,8 @@ private func originals(_ root: URL) throws -> [(String, Int)] {
     }.sorted { $0.0 < $1.0 }
 }
 
-private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)]) throws -> String {
+private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
+                        afterFirstSegment: () throws -> Void = {}) throws -> String {
     try require(try db.number("SELECT revision FROM document WHERE id='\(doc)'") == revision)
     guard let descriptor = try boundedBlob(db, """
         SELECT CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 THEN checkpoint END
@@ -69,6 +70,7 @@ private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)])
             FROM checkpoint_segment WHERE document_id='\(doc)' AND ordinal=\(ordinal)
             """), data.count == min(segment, total - ordinal * segment) else { throw SegmentError.invalid(ordinal) }
         hash.update(data: data)
+        if ordinal == 0 { try afterFirstSegment() }
     }
     let checksum = hex(hash.finalize())
     try require(checksum == hex(descriptor.suffix(32)))
@@ -155,6 +157,41 @@ private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _
     print("COMMITTED")
 }
 
+private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, nextDigest: String) throws {
+    let path = root.appendingPathComponent("s2-overlap.sqlite").path
+    let writer = try DB(path)
+    try writer.exec("PRAGMA foreign_keys=ON")
+    try require(try writer.query("PRAGMA journal_mode") == "wal")
+    try require(try writer.number("PRAGMA synchronous") == 2)
+    for sql in schema.split(separator: ";") { try writer.exec(String(sql)) }
+    try write(writer, root, 1, baseDigest, "none", baseDigest)
+
+    let reader = try DB(path, readOnly: true)
+    let refs = try originals(root)
+    var freshDigest: String?
+    var logPages: Int32 = -1, checkpointedPages: Int32 = -1
+    try reader.exec("BEGIN")
+    let heldDigest = try verifyHead(reader, 1, refs) {
+        try write(writer, root, 2, nextDigest, "none", baseDigest)
+        let fresh = try DB(path, readOnly: true)
+        try fresh.exec("BEGIN")
+        freshDigest = try verifyHead(fresh, 2, refs)
+        try fresh.exec("COMMIT")
+        let checkpoint = sqlite3_wal_checkpoint_v2(writer.handle, "main", SQLITE_CHECKPOINT_PASSIVE,
+                                                  &logPages, &checkpointedPages)
+        try require(checkpoint == SQLITE_OK && checkpointedPages >= 0 && checkpointedPages < logPages)
+    }
+    try require(heldDigest == baseDigest && freshDigest == nextDigest)
+    try reader.exec("COMMIT")
+    let truncated = sqlite3_wal_checkpoint_v2(writer.handle, "main", SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
+    let wal = URL(fileURLWithPath: path + "-wal")
+    let walBytes = try wal.resourceValues(forKeys: [.fileSizeKey]).fileSize
+    try require(truncated == SQLITE_OK && walBytes == 0)
+    try emit(["old_sha256": heldDigest, "new_sha256": nextDigest, "log_pages": logPages,
+              "checkpointed_pages": checkpointedPages, "wal_bytes_after_reader_closed": 0,
+              "max_segment_bytes": segment, "resources": refs.count])
+}
+
 @main
 enum SqliteS2Apple {
     static func main() throws {
@@ -167,6 +204,8 @@ enum SqliteS2Apple {
         try require(try db.query("PRAGMA journal_mode") == "wal")
         try require(try db.number("PRAGMA synchronous") == 2)
         switch args[2] {
+        case "verify-overlap":
+            try verifyOverlap(root, schema: args[3], baseDigest: args[4], nextDigest: args[5])
         case "init":
             for sql in args[3].split(separator: ";") { try db.exec(String(sql)) }
             print("SQLITE \(String(cString: sqlite3_libversion()))")

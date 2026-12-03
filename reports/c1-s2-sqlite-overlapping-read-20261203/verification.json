@@ -1,0 +1,117 @@
+{
+  "status": "passed",
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "host": {
+    "sqlite": "3.54.0",
+    "fresh_reader": {
+      "revision": 2,
+      "segments": 111,
+      "max_transfer_bytes": 262144,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "resources": 16
+    },
+    "cross_snapshot_read": "REPAIR_REQUIRED",
+    "pinned_wal": {
+      "log_pages": 7129,
+      "checkpointed_pages": 0
+    },
+    "open_reader": {
+      "revision": 1,
+      "segments": 111,
+      "max_transfer_bytes": 262144,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "resources": 16
+    },
+    "wal_bytes_after_reader_closed": 0
+  },
+  "ios": {
+    "sqlite": "3.54.0",
+    "runtime": "27.0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "binary_target": "arm64 iOS 17 simulator",
+    "checkpointed_pages": 0,
+    "log_pages": 7124,
+    "max_segment_bytes": 262144,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "resources": 16,
+    "wal_bytes_after_reader_closed": 0,
+    "raw_commands_sha256": "d45df3de159bf23fd262904984d8a1ca78655d8bdd078668fbdfcbb27584eb02"
+  },
+  "regressions": {
+    "host_full_s2_crash_replay_and_integrity": {
+      "initial_first_segment_cut": {
+        "cut": "first-segment"
+      },
+      "initial_commit_receipt_lost": {
+        "cut": "after-commit"
+      },
+      "initial_replay": {
+        "status": "REPLAYED",
+        "revision": 1
+      },
+      "corrupt_base_overwrite_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "mid_replacement_cut": {
+        "cut": "first-segment"
+      },
+      "before_commit_cut": {
+        "cut": "before-commit"
+      },
+      "replacement_receipt_lost": {
+        "cut": "after-commit"
+      },
+      "replacement_replay": {
+        "status": "REPLAYED",
+        "revision": 2
+      },
+      "conflicting_operation": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "corrupt_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "missing_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "damaged_original_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "one_byte_past_body_cap": {
+        "status": "SEGMENT_CAPACITY"
+      }
+    },
+    "ios_full_s2_crash_replay_and_oversize": {
+      "cuts": {
+        "initial_first_segment": "empty",
+        "replacement_first_segment": 1,
+        "replacement_before_commit": 1,
+        "replacement_after_commit": 2
+      },
+      "retry_after_commit": {
+        "result": "REPLAYED",
+        "operation_rows": 2,
+        "resource_reference_rows": 32
+      },
+      "oversized_row": {
+        "bytes": 3145728,
+        "result": "rejected at segment 1"
+      }
+    },
+    "host_legacy_migration": "passed"
+  },
+  "scope": "Synthetic stores only. SQLite snapshot consistency, bounded segment transfer, and WAL retirement. Android read overlap, minimum iOS execution, physical memory, and production integration remain open."
+}

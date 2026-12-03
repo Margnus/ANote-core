@@ -144,7 +144,7 @@ def verify(inputs):
             assert row.get('cut') == cut if cut != 'none' else row['status'] == expected, row
             return row
 
-        def read(name):
+        def read(name, *, after_first_segment=None):
             with open_store(folder, segmented=True) as db:
                 db.execute('BEGIN')
                 head = read_head(db, DOC, segmented=True)
@@ -160,10 +160,24 @@ def verify(inputs):
                 assert all(matches_resource(folder / 'resources' / key, key, size) for key, size in resources)
                 with tempfile.TemporaryDirectory(dir=folder) as stage:
                     path = Path(stage) / 'read.bin'
+                    count = largest = 0
                     with path.open('wb') as output:
-                        size = verify_segments(db, DOC, head[1], output=output)
+                        class StagingSink:
+                            def write(self, segment):
+                                nonlocal count, largest
+                                assert len(segment) <= CHUNK_BYTES
+                                assert output.write(segment) == len(segment)
+                                count += 1
+                                largest = max(largest, len(segment))
+                                if count == 1 and after_first_segment is not None:
+                                    after_first_segment(head[1])
+
+                        size = verify_segments(db, DOC, head[1], output=StagingSink())
                     assert size == bodies[name]['bytes'] and fingerprint(path)[1].hex() == bodies[name]['sha256']
+                    assert count == bodies[name]['segments']
                     inspect_body(path, head[0], sources)
+                return {'revision': head[0], 'segments': count, 'max_transfer_bytes': largest,
+                        'sha256': bodies[name]['sha256'], 'resources': len(resources)}
 
         observations = {}
         observations['initial_first_segment_cut'] = invoke('before', None, cut='first-segment')
@@ -185,8 +199,31 @@ def verify(inputs):
         read('before')
         observations['before_commit_cut'] = invoke('after', None, cut='before-commit')
         read('before')
-        observations['replacement_receipt_lost'] = invoke('after', None, cut='after-commit')
-        read('after')
+        overlapping = {}
+
+        def replace_while_reader_is_open(old_descriptor):
+            observations['replacement_receipt_lost'] = invoke('after', None, cut='after-commit')
+            overlapping['fresh_reader'] = read('after')
+            with open_store(folder, segmented=True) as fresh:
+                # A descriptor from a previous transaction must not validate new segment rows.
+                fresh.execute('BEGIN')
+                try:
+                    verify_segments(fresh, DOC, old_descriptor)
+                except InvalidSegments as error:
+                    assert str(error) == 'REPAIR_REQUIRED'
+                else:
+                    raise AssertionError('Cross-transaction descriptor and segments were accepted')
+                overlapping['cross_snapshot_read'] = 'REPAIR_REQUIRED'
+                fresh.execute('COMMIT')
+                busy, log, copied = fresh.execute('PRAGMA wal_checkpoint(PASSIVE)').fetchone()
+                assert busy == 0 and 0 <= copied < log
+                overlapping['pinned_wal'] = {'log_pages': log, 'checkpointed_pages': copied}
+
+        overlapping['open_reader'] = read('before', after_first_segment=replace_while_reader_is_open)
+        with open_store(folder, segmented=True) as db:
+            assert db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone() == (0, 0, 0)
+            assert (folder / 'checkpoint.sqlite-wal').stat().st_size == 0
+        overlapping['wal_bytes_after_reader_closed'] = 0
         observations['replacement_replay'] = invoke('after', 'REPLAYED')
         observations['conflicting_operation'] = invoke('after', 'OPERATION_CONFLICT', operation='before')
 
@@ -228,7 +265,7 @@ def verify(inputs):
         else:
             raise AssertionError('Oversized checkpoint was accepted')
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
-                'bodies': bodies, 'operation_observations': observations,
+                'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
 
 
