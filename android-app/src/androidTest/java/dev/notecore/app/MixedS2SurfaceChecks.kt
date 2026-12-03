@@ -3,6 +3,8 @@ package dev.notecore.app
 import android.app.Activity
 import android.app.Instrumentation
 import android.graphics.*
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.*
 import android.widget.FrameLayout
@@ -256,7 +258,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         }
     }
 
-    fun verifyStore(): String {
+    fun verifyStore(detachAfterSchedule: Boolean = false): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val scene = load(images, artwork)
@@ -271,8 +273,15 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         lateinit var view: InkCanvasView
         lateinit var surfaceHost: InkSurfaceHost
         var handedBack: DocumentRoot? = null
+        var finishRequested = false
         onMain {
-            store = NoteStore.isolated(activity, isolated)
+            store = NoteStore.isolated(activity, isolated, afterInkBufferSubmitted = {
+                if (detachAfterSchedule && store.inkFramePublications == 2 && !finishRequested) {
+                    finishRequested = true
+                    // Above the current frame's handoff, request actual Activity Window teardown.
+                    Handler(Looper.getMainLooper()).postAtFrontOfQueue { activity.finish() }
+                }
+            })
             note = store.adoptMixedMemory(root, raster)
             check(note.strokeCount == 10000 && note.totalStrokeCount == 10000)
             check(runCatching { note.captureRecovery() }.exceptionOrNull() is IllegalArgumentException)
@@ -323,23 +332,30 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             eventually("NoteStore did not publish the resized viewport") {
                 view.width == 960 && view.height == 720 && store.inkFramePublications == 3
             }
-            val resized = IntArray(2)
-            onMain {
-                check(note.changeVersion == 2L && note.totalStrokeCount == 10001)
-                val stroke = note.stroke(10000)
-                val center = view.viewport.toView(stroke.samples.x(1), stroke.samples.y(1))
-                view.getLocationOnScreen(resized)
-                resized[0] += center.x.toInt()
-                resized[1] += center.y.toInt()
-            }
-            SystemClock.sleep(250)
-            val resizedImage = checkNotNull(test.uiAutomation.takeScreenshot())
-            try {
-                val ink = resizedImage.getPixel(resized[0], resized[1])
-                check(Color.red(ink) > 180 && Color.green(ink) < 120 && Color.blue(ink) < 120) {
-                    "Resized window did not show committed ink: ${Integer.toHexString(ink)}"
+            if (detachAfterSchedule) {
+                eventually("Scheduled frame did not lose its actual window") {
+                    finishRequested && !view.isAttachedToWindow && view.rootSurfaceControl == null
                 }
-            } finally { resizedImage.recycle() }
+                eventually("Detached window did not release its scheduled buffer") { !store.inkOwnerRetained }
+            } else {
+                val resized = IntArray(2)
+                onMain {
+                    check(note.changeVersion == 2L && note.totalStrokeCount == 10001)
+                    val stroke = note.stroke(10000)
+                    val center = view.viewport.toView(stroke.samples.x(1), stroke.samples.y(1))
+                    view.getLocationOnScreen(resized)
+                    resized[0] += center.x.toInt()
+                    resized[1] += center.y.toInt()
+                }
+                SystemClock.sleep(250)
+                val resizedImage = checkNotNull(test.uiAutomation.takeScreenshot())
+                try {
+                    val ink = resizedImage.getPixel(resized[0], resized[1])
+                    check(Color.red(ink) > 180 && Color.green(ink) < 120 && Color.blue(ink) < 120) {
+                        "Resized window did not show committed ink: ${Integer.toHexString(ink)}"
+                    }
+                } finally { resizedImage.recycle() }
+            }
             onMain {
                 handedBack = checkNotNull(store.finishMixedMemory(note))
                 check(store.activeDocumentId == null && handedBack?.revision == 2L)
@@ -352,7 +368,9 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             return JSONObject().put("checkpointSha256", fixtureSha).put("beforeStrokes", 10000)
                 .put("afterStrokes", 10001).put("mixedObjects", drawn.size).put("revision", handedBack?.revision)
                 .put("windowPublications", store.inkFramePublications).put("releaseCallbacks", store.inkReleaseCallbacks)
-                .put("resizedViewport", "960x720").put("resizedCommittedPixel", true).put("activeOverlayPixel", true).put("legacyCaptureRejected", true).put("filesWritten", 0).toString()
+                .put("resizedViewport", "960x720").put("resizedCommittedPixel", !detachAfterSchedule)
+                .put("windowDetachedAfterBufferQueued", detachAfterSchedule).put("activeOverlayPixel", true)
+                .put("legacyCaptureRejected", true).put("filesWritten", 0).toString()
         } finally {
             onMain {
                 if (handedBack == null) {

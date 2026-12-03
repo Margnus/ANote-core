@@ -1,0 +1,26 @@
+{
+  "status": "passed",
+  "api": 36,
+  "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+  "viewport": [
+    1024,
+    768
+  ],
+  "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "beforeStrokes": 10000,
+  "afterStrokes": 10001,
+  "mixedObjects": 100,
+  "revision": 2,
+  "windowPublications": 3,
+  "releaseCallbacks": 3,
+  "resizedViewport": "960x720",
+  "resizedCommittedPixel": false,
+  "windowDetachedAfterBufferQueued": true,
+  "activeOverlayPixel": true,
+  "legacyCaptureRejected": true,
+  "filesWritten": 0,
+  "scope": "Full typed S2 through the original Android host. Activity Window teardown requested after the resized buffer is queued. Scope excludes physical GPU delays and disk writes.",
+  "final_render_charge": 0,
+  "resized_committed_pixel_checked": false,
+  "raw_commands_sha256": "c33066b46ecc3c023012b3e5d8d425df644dd2a744a2bb91f8dc88d7bfd60383"
+}

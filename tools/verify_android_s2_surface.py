@@ -101,6 +101,10 @@ def verify(args, work):
         report['scope'] = ('Full typed S2 in the original Android NoteStore, InkSurfaceHost and InkCanvasView '
                            'using controlled in-memory admission. No production save, ordinary file opening, '
                            'physical device, or Apple host evidence.')
+    if args.case == 'mixed_s2_detach':
+        assert receipt['windowDetachedAfterBufferQueued'] and receipt['releaseCallbacks'] == receipt['windowPublications'] == 3
+        report['scope'] = ('Full typed S2 through the original Android host. Activity Window teardown requested '
+                           'after the resized buffer is queued. Scope excludes physical GPU delays and disk writes.')
     (args.output / 'verification.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 
@@ -109,7 +113,7 @@ if __name__ == '__main__':
     parser.add_argument('--image', type=Path, required=True)
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store'), default='mixed_s2_surface')
+    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach'), default='mixed_s2_surface')
     parser.add_argument('--port', type=int, default=5584)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
