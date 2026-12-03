@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "sqlite": "3.18.2",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "read_admission": {
+    "transaction": "beginTransactionNonExclusive",
+    "concurrent_writer": "SQLiteDatabaseLockedException",
+    "autocommit_mixed_revision": "digest mismatch",
+    "writer_after_read": "committed",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "operation_resource_rows": 32
+  },
+  "staged_read": {
+    "old_bytes": 29086022,
+    "new_bytes": 29086022,
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "writer_commit_before_old_consume": true,
+    "failed_stages_remaining": 0,
+    "ledger_revisions_after_refusal": 2,
+    "source": "one-row CursorWindow reads into an isolated private file",
+    "read_transaction_closed_before_delivery": true,
+    "injected_io_failure_after_first_segment": true,
+    "corrupted_last_segment_rejected": true,
+    "damaged_database_row_preserved": true
+  },
+  "environment": {
+    "api": 26,
+    "build": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys"
+  },
+  "scope": "Isolated API 26 process and synthetic full S2. Verified temporary file ownership, streamed digest and normal failure cleanup. Production decode, forced-stop staging cleanup, tails and physical heap remain open.",
+  "raw_commands_sha256": "746287d2ac3ceba5b5a1d3b3c5849370c42e36805788b4c03200a64a62749c29"
+}

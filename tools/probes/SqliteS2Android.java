@@ -9,7 +9,10 @@ import android.os.Process;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.TreeMap;
@@ -31,8 +34,8 @@ public final class SqliteS2Android {
     }
 
     @FunctionalInterface
-    private interface FirstSegment {
-        void read() throws Exception;
+    private interface ReadSegment {
+        void accept(int ordinal, byte[] payload) throws Exception;
     }
 
     private static void require(boolean condition, String problem) {
@@ -72,11 +75,11 @@ public final class SqliteS2Android {
 
     private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources)
             throws Exception {
-        return verifyHead(db, revision, resources, () -> {});
+        return verifyHead(db, revision, resources, (ordinal, payload) -> {});
     }
 
     private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources,
-                                     FirstSegment afterFirstSegment) throws Exception {
+                                     ReadSegment readSegment) throws Exception {
         String operation = "s2-" + revision;
         byte[] descriptor;
         try (Cursor head = db.rawQuery(
@@ -104,17 +107,18 @@ public final class SqliteS2Android {
                 == (size + SEGMENT - 1) / SEGMENT, "Wrong segment count");
         MessageDigest body = sha();
         for (int index = 0; (long) index * SEGMENT < size; index++) {
+            byte[] payload;
             try (Cursor part = db.rawQuery(
                     "SELECT CASE WHEN typeof(payload)='blob' AND length(payload)<=262144 THEN payload END "
                     + "FROM checkpoint_segment WHERE document_id=? AND ordinal=?",
                     new String[]{DOCUMENT, Integer.toString(index)})) {
                 if (!part.moveToFirst() || part.isNull(0)) throw new InvalidSegment(index);
-                byte[] payload = part.getBlob(0);
+                payload = part.getBlob(0);
                 require(payload.length == Math.min(SEGMENT, size - (long) index * SEGMENT),
                         "Wrong segment length " + index);
-                body.update(payload);
             }
-            if (index == 0) afterFirstSegment.read();
+            body.update(payload);
+            readSegment.accept(index, payload);
         }
         require(MessageDigest.isEqual(expected, body.digest()), "Body digest mismatch");
         Map<String, Long> actual = new TreeMap<>();
@@ -228,7 +232,8 @@ public final class SqliteS2Android {
             try (SQLiteDatabase reader = openFixture(file)) {
                 reader.beginTransactionNonExclusive();
                 try {
-                    String old = hex(verifyHead(reader, 1, refs, () -> {
+                    String old = hex(verifyHead(reader, 1, refs, (ordinal, payload) -> {
+                        if (ordinal != 0) return;
                         try {
                             write(writer, folder, next);
                         } catch (SQLiteDatabaseLockedException expected) {
@@ -245,8 +250,11 @@ public final class SqliteS2Android {
                 // Deliberately remove the transaction as a negative control. The first segment
                 // and descriptor came from revision 1, and the later queries see revision 2.
                 try {
-                    verifyHead(reader, 1, refs, () ->
-                            require(write(writer, folder, next), "Released writer did not commit revision 2"));
+                    verifyHead(reader, 1, refs, (ordinal, payload) -> {
+                        if (ordinal == 0) {
+                            require(write(writer, folder, next), "Released writer did not commit revision 2");
+                        }
+                    });
                     throw new AssertionError("Mixed autocommit read passed verification");
                 } catch (IllegalStateException mixed) {
                     if (!"Body digest mismatch".equals(mixed.getMessage())) throw mixed;
@@ -266,9 +274,119 @@ public final class SqliteS2Android {
                 + before + " " + after);
     }
 
+    private static final class StagedCheckpoint implements AutoCloseable {
+        final File file;
+
+        StagedCheckpoint(File folder) throws IOException {
+            file = File.createTempFile("verified-s2-", ".part", folder);
+        }
+
+        @Override public void close() throws IOException {
+            Files.delete(file.toPath());
+        }
+    }
+
+    // Only the caller that receives the verified handle may read the private staging file.
+    private static StagedCheckpoint stageSnapshot(SQLiteDatabase db, File folder, int revision,
+                                                  Map<String, Long> refs, ReadSegment afterWrite) throws Exception {
+        require(!db.inTransaction(), "Staging requires its own read transaction");
+        StagedCheckpoint staged = new StagedCheckpoint(folder);
+        try {
+            db.beginTransactionNonExclusive();
+            try {
+                try (FileOutputStream output = new FileOutputStream(staged.file)) {
+                    verifyHead(db, revision, refs, (ordinal, payload) -> {
+                        output.write(payload);
+                        afterWrite.accept(ordinal, payload);
+                    });
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            return staged;
+        } catch (Exception | Error failure) {
+            try {
+                staged.close();
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+    }
+
+    private static void verifyStagedFile(StagedCheckpoint staged, File source, String expected) throws Exception {
+        require(staged.file.length() == source.length(), "Staged length changed");
+        MessageDigest digest = sha();
+        byte[] segment = new byte[SEGMENT];
+        try (FileInputStream input = new FileInputStream(staged.file)) {
+            int read;
+            while ((read = input.read(segment)) != -1) digest.update(segment, 0, read);
+        }
+        require(expected.equals(hex(digest.digest())), "Staged digest changed");
+    }
+
+    private static void verifyStaging(File folder, String schema, String before, String after) throws Exception {
+        File file = new File(folder, "s2-staging.sqlite");
+        File staging = new File(folder, "snapshot-staging");
+        require(staging.mkdir(), "Could not create isolated staging");
+        File beforeBody = new File(folder, "s2-before.bin");
+        File afterBody = new File(folder, "s2-after.bin");
+        String[] first = {folder.getPath(), "write", "1", before, "none", before};
+        String[] next = {folder.getPath(), "write", "2", after, "none", before};
+        Map<String, Long> refs = resources(folder);
+        ReadSegment accept = (ordinal, payload) -> {};
+        try (SQLiteDatabase writer = openFixture(file)) {
+            for (String sql : schema.split(";")) writer.execSQL(sql);
+            require(write(writer, folder, first), "Could not seed staging base");
+            try (SQLiteDatabase reader = openFixture(file)) {
+                IOException interrupted = new IOException("Synthetic staging write failure after the first segment");
+                try (StagedCheckpoint unexpected = stageSnapshot(reader, staging, 1, refs, (ordinal, payload) -> {
+                    require(ordinal == 0 && payload.length == SEGMENT, "Missing first write");
+                    throw interrupted;
+                })) {
+                    throw new AssertionError("Incomplete stage was delivered");
+                } catch (IOException failure) {
+                    require(failure == interrupted && failure.getSuppressed().length == 0, "Wrong I/O outcome");
+                }
+                require(staging.list().length == 0 && !reader.inTransaction(), "Failed stage retained responsibility");
+                require(count(writer, "SELECT count(*) FROM operation") == 1, "Failed stage changed the ledger");
+
+                try (StagedCheckpoint old = stageSnapshot(reader, staging, 1, refs, accept)) {
+                    require(!reader.inTransaction(), "Stage delivered with an open transaction");
+                    require(write(writer, folder, next), "Consumer held the SQLite writer slot");
+                    verifyStagedFile(old, beforeBody, before);
+                    try (StagedCheckpoint current = stageSnapshot(reader, staging, 2, refs, accept)) {
+                        verifyStagedFile(current, afterBody, after);
+                    }
+                }
+
+                writer.execSQL("UPDATE checkpoint_segment SET payload=zeroblob(length(payload)) "
+                        + "WHERE ordinal=(SELECT max(ordinal) FROM checkpoint_segment)");
+                try (StagedCheckpoint unexpected = stageSnapshot(reader, staging, 2, refs, accept)) {
+                    throw new AssertionError("Corrupt stage was delivered");
+                } catch (IllegalStateException corrupt) {
+                    if (!"Body digest mismatch".equals(corrupt.getMessage())) throw corrupt;
+                }
+                require(staging.list().length == 0 && !reader.inTransaction(), "Corrupt stage retained responsibility");
+                require(count(writer, "SELECT count(*) FROM operation") == 2, "Rejected stage changed the ledger");
+                require(count(writer, "SELECT count(*) FROM operation_resource") == 32, "Resource references changed");
+                require(count(writer, "SELECT count(*) FROM checkpoint_segment "
+                        + "WHERE ordinal=(SELECT max(ordinal) FROM checkpoint_segment) AND payload=zeroblob(length(payload))")
+                        == 1, "Rejected stage changed the damaged row");
+            }
+        }
+        System.out.println("STAGED " + beforeBody.length() + " " + afterBody.length()
+                + " COMMITTED_WITH_OLD_STAGE IO_RECLAIMED CORRUPT_RECLAIMED " + before + " " + after);
+    }
+
     public static void main(String[] args) throws Exception {
         File folder = new File(args[0]);
         require(folder.getCanonicalPath().matches("/data/local/tmp/notecore-s2-[a-f0-9]+"), "Invalid fixture path");
+        if ("verify-staging".equals(args[1])) {
+            verifyStaging(folder, args[2], args[3], args[4]);
+            return;
+        }
         if ("verify-overlap".equals(args[1])) {
             verifyOverlap(folder, args[2], args[3], args[4]);
             return;

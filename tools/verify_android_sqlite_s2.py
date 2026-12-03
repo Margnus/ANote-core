@@ -96,6 +96,15 @@ def verify(args, work):
                                           'writer_after_read': 'committed',
                                           'old_sha256': before, 'new_sha256': after,
                                           'operation_resource_rows': 32}
+            staged = probe('verify-staging', ';'.join((*SCHEMA, SEGMENTS)), before, after)
+            before_size, after_size = (expected[label]['bytes'] for label in ('before', 'after'))
+            assert staged == (f'STAGED {before_size} {after_size} COMMITTED_WITH_OLD_STAGE '
+                              f'IO_RECLAIMED CORRUPT_RECLAIMED {before} {after}')
+            evidence['staged_read'] = {'old_bytes': before_size, 'new_bytes': after_size,
+                                       'old_sha256': before, 'new_sha256': after,
+                                       'writer_commit_before_old_consume': True,
+                                       'failed_stages_remaining': 0, 'ledger_revisions_after_refusal': 2,
+                                       'source': 'one-row CursorWindow reads into an isolated private file'}
         finally:
             if emulator.poll() is None:
                 emulator.terminate()
