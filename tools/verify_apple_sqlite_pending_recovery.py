@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing
 import hashlib
+import io
 import json
 from pathlib import Path
 import plistlib
@@ -14,6 +15,7 @@ import time
 import uuid
 
 from sqlite_checkpoint_fixture import SCHEMA
+from sqlite_s2_segments import CHUNK_BYTES, DESCRIPTOR, MAGIC, SCHEMA as SEGMENT_TABLE, verify_segments
 from verify_apple_sqlite_joint_checkpoint import wait_for_exit
 from pending_recovery_profiles import load_pending_profile
 from verify_sqlite_pending_recovery import ROOT, sha
@@ -21,6 +23,7 @@ from verify_sqlite_pending_recovery import ROOT, sha
 APP = ROOT / 'tools/probes/SqlitePendingCheckpointApp.swift'
 SUPPORT = ROOT / 'tools/probes/SqliteProbeSupport.swift'
 ANDROID = ROOT / 'reports/dev041-android-pending-recovery-20261118.json'
+SEGMENTED_ANDROID = ROOT / 'reports/dev041-android-segmented-pending-20261204/verification.json'
 
 
 def verify(args, work):
@@ -34,9 +37,9 @@ def verify(args, work):
             raise RuntimeError((label, result.returncode, result.stderr.decode(errors='replace')))
         return result.stdout
 
-    pin, _, fixtures, source, inputs = load_pending_profile(args.current_build)
+    pin, host, fixtures, source, inputs = load_pending_profile(args.current_build, segmented=args.segmented)
     if args.current_build:
-        android_path = ROOT / 'reports/dev041-android-highlighter-migration-20261119.json'
+        android_path = SEGMENTED_ANDROID if args.segmented else ROOT / 'reports/dev041-android-highlighter-migration-20261119.json'
         framework = args.current_build / 'shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework'
     else:
         android_path = ANDROID
@@ -46,6 +49,12 @@ def verify(args, work):
     original, canonical = (fixtures[key] for key in ('prepare.ncp', 'confirmed-final.ncp'))
     assert hashlib.sha256(original).hexdigest() == android['source_archive_sha256']
     assert hashlib.sha256(canonical).hexdigest() == android['canonical_sha256']
+    schema_version = 3 if args.segmented else 2
+    canonical_sha = hashlib.sha256(canonical).digest()
+    stored = DESCRIPTOR.pack(MAGIC, len(canonical), canonical_sha) if args.segmented else canonical
+    if args.segmented:
+        assert android['schema_version'] == host['schema_version'] == schema_version
+        inputs.append(ROOT / 'tools/sqlite_s2_segments.py')
     target = {'framework_sha256': sha(framework / 'NoteCanvasPrototype'),
               'header_sha256': sha(framework / 'Headers/NoteCanvasPrototype.h')}
     if not args.current_build:
@@ -90,16 +99,24 @@ def verify(args, work):
             with closing(sqlite3.connect((scratch / 'pending.sqlite').as_uri() + '?mode=rw', uri=True)) as db:
                 assert db.execute('PRAGMA integrity_check').fetchone() == ('ok',)
                 assert db.execute('PRAGMA foreign_key_check').fetchall() == []
+                assert db.execute('PRAGMA user_version').fetchone() == (schema_version,)
                 documents = db.execute('SELECT id,revision,checkpoint FROM document').fetchall()
                 archived = db.execute('SELECT document_id,original FROM legacy_source').fetchall()
                 operations = db.execute('SELECT * FROM operation').fetchall()
                 if not committed:
                     assert documents == archived == operations == []
+                    if args.segmented:
+                        assert db.execute('SELECT count(*) FROM checkpoint_segment').fetchone() == (0,)
                     return
                 (identity, revision, content), = documents
-                assert identity and revision == android['checkpoint_revision'] and content == canonical
+                assert identity and revision == android['checkpoint_revision'] and content == stored
+                if args.segmented:
+                    body = io.BytesIO()
+                    assert verify_segments(db, identity, content, output=body) == len(canonical)
+                    assert body.getvalue() == canonical
+                    assert db.execute('SELECT count(*) FROM checkpoint_segment').fetchone() == (host['segments'],)
                 assert archived == [(identity, original)]
-                assert operations == [('recover-legacy', identity, None, revision, hashlib.sha256(canonical).digest(),
+                assert operations == [('recover-legacy', identity, None, revision, hashlib.sha256(stored).digest(),
                                        hashlib.sha256(original).digest())]
 
     try:
@@ -113,7 +130,11 @@ def verify(args, work):
         folder.mkdir(parents=True)
         for name, contents in fixtures.items():
             (folder / name).write_bytes(contents)
-        (folder / 'schema.json').write_text(json.dumps(SCHEMA), encoding='utf-8')
+        schema = (*SCHEMA, SEGMENT_TABLE) if args.segmented else SCHEMA
+        (folder / 'schema.json').write_text(json.dumps(schema), encoding='utf-8')
+        (folder / 'profile.json').write_text(json.dumps({
+            'schema': schema_version, 'input_bytes': host['recovery_admitted_bytes'],
+        }), encoding='utf-8')
         marker = folder / 'result.json'
         committed = False
         for key, expected in android['observations'].items():
@@ -149,7 +170,7 @@ def verify(args, work):
     after = json.loads(run('devices-after', *simctl, 'list', 'devices', '-j'))
     assert not any(item['udid'] == device for group in after['devices'].values() for item in group)
 
-    return {
+    report = {
         'status': 'passed', 'scope': 'UIKit App sandbox and native SQLite on iOS simulator; process kills',
         **source, 'runtime': {
             'identifier': args.runtime, 'version': runtime['version'], 'build': runtime['buildversion']},
@@ -164,6 +185,11 @@ def verify(args, work):
             ROOT / 'tools/sqlite_checkpoint_fixture.py', ROOT / 'tools/verify_apple_sqlite_joint_checkpoint.py')},
         'raw_sha256': {path.name: sha(path) for path in sorted(output.iterdir()) if path.is_file()},
     }
+    if args.segmented:
+        for name in ('schema_version', 'pending_points', 'source_bytes', 'canonical_bytes', 'segments'):
+            report[name] = host[name]
+        report['segment_bytes'] = CHUNK_BYTES
+    return report
 
 
 if __name__ == '__main__':
@@ -172,10 +198,13 @@ if __name__ == '__main__':
     decoder.add_argument('--framework', type=Path, help='Use the fixed C1 framework')
     decoder.add_argument('--current-build', type=lambda path: Path(path).resolve(),
                          help='Use the framework built from the verified current preview commit')
+    parser.add_argument('--segmented', action='store_true', help='Use schema v3 and the host-verified dense envelope')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-27-0')
     parser.add_argument('--device-type', default='com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro')
     args = parser.parse_args()
+    if args.segmented and not args.current_build:
+        parser.error('--segmented requires --current-build')
     args.output = args.output.resolve()
     args.output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix='dev041-apple-pending-', dir=ROOT / 'build') as directory:
