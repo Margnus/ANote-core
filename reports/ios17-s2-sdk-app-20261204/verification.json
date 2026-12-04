@@ -1,0 +1,134 @@
+{
+  "status": "passed",
+  "workflow_run_id": 47136264514,
+  "artifact_id": 15744169254,
+  "artifact_sha256": "1528de691487c66e6e11cbaeea748d1285d793d8bcf3007ad23d3c35edddb3c0",
+  "executed_source_commit": "b7a588aadd199485fb052c4d941b3fc09b225690",
+  "artifact_entry_sha256": {
+    "ios17-preflight/report.json": "877b6f64268414084bb04c38df4414fe9019681e5e89c09c5c3d10c117762edd",
+    "ios17-sqlite-s2/verification.json": "e5777c7a84f94cf36641e2e4a31d4e7579df3695b86670c9f083afc4472a666a",
+    "apple-sdk-current/report.json": "e62170fb0b8aaa4917d09b97341c25cc4b32dc39c0619a5223324e9c67c59a19",
+    "apple-sdk-current/consumer/verification.json": "e52411d009b5f4b6d09f2ba6678cf04fbcf604877d290b6a3e11926d080e7a74",
+    "apple-candidate/report.json": "b407900a0daf82eb726b89010724da406505d1a1c78b369029ecd74367e689f3"
+  },
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-17-5",
+    "version": "17.5",
+    "build": "21F79"
+  },
+  "sqlite_s2": {
+    "status": "passed",
+    "sqlite": "3.43.2",
+    "write_connection": {
+      "journal_mode": "wal",
+      "synchronous": "FULL"
+    },
+    "segment_bytes": 262144,
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    },
+    "resources": 16,
+    "cuts": {
+      "initial_first_segment": "empty",
+      "replacement_first_segment": 1,
+      "replacement_before_commit": 1,
+      "replacement_after_commit": 2
+    },
+    "retry_after_commit": {
+      "result": "REPLAYED",
+      "operation_rows": 2,
+      "resource_reference_rows": 32
+    },
+    "oversized_row": {
+      "bytes": 3145728,
+      "result": "rejected at segment 1"
+    },
+    "overlapping_read": {
+      "checkpointed_pages": 0,
+      "log_pages": 7124,
+      "max_segment_bytes": 262144,
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "resources": 16,
+      "wal_bytes_after_reader_closed": 0
+    },
+    "staged_read": {
+      "corrupt_stage_reclaimed": true,
+      "directory_mode": "0700",
+      "failed_stages_remaining": 0,
+      "file_mode": "0600",
+      "intercepted_write_reclaimed": true,
+      "new_bytes": 29086022,
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "old_bytes": 29086022,
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "operation_resource_rows": 32,
+      "wal_truncated_before_consume": true
+    },
+    "environment": {
+      "runtime": "17.5",
+      "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-17-5",
+      "build": "21F79",
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+      "binary_target": "arm64 iOS 17 simulator",
+      "binary_sha256": "21f090e1322be32922f14ad9aea09e357c04d6671f68d8bcb0120b4d7f972364"
+    },
+    "raw_commands_sha256": "915e4b7ab5e32c7c67e4369baa30dcd4b57af12ccbc2baac91b546cbbcbd7f07",
+    "scope": "System SQLite3 in fresh simctl spawn processes on the simulator. Three separate SQLite connections verify read/write overlap in a second synthetic database. Original resources are prestaged. No App integration, physical device, or heap evidence."
+  },
+  "independent_sdk": {
+    "targets": {
+      "iosSimulatorArm64": {
+        "consumer_sha256": "04af80467b05d0d6fea607609483a1604745ccd699ce088fb44807243f4676df",
+        "framework_sha256": "fff4ff5d40bfcb41decba6e535f8bfbe7465f7293d13aaa904a232603ec8b046",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "link_min_os": "17.0"
+      },
+      "iosArm64": {
+        "consumer_sha256": "24c55e027c40588c70b032bbaa4ac2c9138df5f3a3b85959f99a40afee064df2",
+        "framework_sha256": "dd83314250bb5143902c7dbd060c296586ed64ea20bf086fdfab07a3510c4302",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "link_min_os": "17.0"
+      }
+    },
+    "selected_typed_channels_and_recovery": {
+      "budget_typed": "INPUT_BYTES",
+      "invalid_edit_preserved_pending": true,
+      "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+      "missing_index_is_nil": true,
+      "pid": 21645,
+      "point_factory_invalid_values_refused": true,
+      "recovery_admitted_bytes": 2248,
+      "recovery_refused_bytes": 2247,
+      "retry_preserved_checkpoint_bytes": true,
+      "tool_commands_verified": true,
+      "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+    },
+    "compatibility_nserror_channels": {
+      "budget_constructor_nserror": "KotlinException",
+      "budget_copy_nserror": "KotlinException",
+      "malformed_recovery_nserror": "KotlinException"
+    }
+  },
+  "original_app": {
+    "framework_sha256": "b645059afef4f3e9a79581234d74a1034a9dae0bf41e4d044f143d858fc7e996",
+    "native_tests": {
+      "canvas-core": 251,
+      "shared-core": 536
+    },
+    "app_host_tests": 90,
+    "ordinary_ui_tests": [
+      "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()"
+    ]
+  },
+  "scope": "Pinned CI commit on actual iOS 17.5 simulator. Excludes iOS 17.0 execution, Apple staging SIGKILL recovery, physical devices, complete mixed UIKit editing, and production SQLite integration."
+}
