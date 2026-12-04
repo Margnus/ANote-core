@@ -10,7 +10,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
+from sqlite_s2_segments import (
+    CHUNK_BYTES, SCHEMA as SEGMENT_SCHEMA, SegmentedCheckpoint, descriptor, verify_segments, write_segments,
+)
 from verify_resource_gc_rules import QUERY, ROOT
 
 SPACE = 'fixture-space'
@@ -20,6 +24,7 @@ KEY = (SPACE, DIGEST)
 CUTS = ('reserved', 'linked', 'source-removed', 'delete-pending', 'tombstone-removed')
 SOURCE_NAME = 'published.bin'
 TOMBSTONE_NAME = 'retired.bin'
+DOCUMENT_ID = 'handoff-document'
 SCHEMA = """
 CREATE TABLE resource(id TEXT UNIQUE NOT NULL, space TEXT NOT NULL, hash TEXT NOT NULL,
                       state TEXT NOT NULL, verified INTEGER NOT NULL, promoted_at INTEGER,
@@ -272,6 +277,114 @@ def check_references():
             'reader_verified_payload_before_release': True}
 
 
+def snapshot_head(db):
+    row = db.execute('SELECT revision,checkpoint FROM document WHERE id=?', (DOCUMENT_ID,)).fetchone()
+    references = db.execute("""SELECT space,hash FROM resource_ref WHERE kind='document' AND owner=?
+                               ORDER BY space,hash""", (DOCUMENT_ID,)).fetchall()
+    return row, references
+
+
+def stage_snapshot(folder, output):
+    with closing(connect(folder)) as db:
+        db.execute('BEGIN')
+        head = snapshot_head(db)
+        (_, checkpoint), _ = head
+        verify_segments(db, DOCUMENT_ID, checkpoint, output=output)
+        db.execute('COMMIT')
+    return head
+
+
+def admit_snapshot(db, expected, owner):
+    with writer(db):
+        if snapshot_head(db) != expected:
+            return 'STALE_SNAPSHOT'
+        _, references = expected
+        db.executemany("INSERT INTO resource_ref VALUES(?,?,'reader-pin',?)",
+                       [(*key, owner) for key in references])
+    return 'ADMITTED'
+
+
+def publish_snapshot(db, checkpoint, *, with_resource):
+    with writer(db):
+        db.execute("""INSERT INTO document VALUES(?,?,?) ON CONFLICT(id)
+                      DO UPDATE SET revision=excluded.revision,checkpoint=excluded.checkpoint""",
+                   (checkpoint.document_id, checkpoint.revision, checkpoint.canonical))
+        write_segments(db, checkpoint, lambda _: None)
+        db.execute("DELETE FROM resource_ref WHERE kind='document' AND owner=?", (checkpoint.document_id,))
+        if with_resource:
+            db.execute("INSERT INTO resource_ref VALUES(?,?,'document',?)", (*KEY, checkpoint.document_id))
+
+
+def check_snapshot_handoff():
+    observations = {}
+    for advance_first in (False, True):
+        with fixture() as folder, closing(connect(folder)) as db, tempfile.TemporaryFile(dir=folder) as staged:
+            db.execute('CREATE TABLE document (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, checkpoint BLOB NOT NULL)')
+            db.execute(SEGMENT_SCHEMA)
+            checkpoints = []
+            for revision in (1, 2):
+                path = folder / f'checkpoint-{revision}.bin'
+                path.write_bytes(bytes([revision]) * (CHUNK_BYTES + 19))
+                checkpoints.append(SegmentedCheckpoint.from_file(DOCUMENT_ID, revision, path))
+            before, after = checkpoints
+            original = file_identity(folder / SOURCE_NAME)
+            publish_snapshot(db, before, with_resource=True)
+            assert invoke(folder, 'retire', status='PROTECTED')
+            prepared = stage_snapshot(folder, staged)
+            assert prepared == ((1, before.canonical), [KEY])
+            assert db.execute("SELECT count(*) FROM resource_ref WHERE kind='reader-pin'").fetchone() == (0,)
+            owner = uuid.uuid4().hex
+
+            if advance_first:
+                publish_snapshot(db, after, with_resource=False)
+                verify_state(folder, 'promoted', True, False, original)
+                assert admit_snapshot(db, prepared, owner) == 'STALE_SNAPSHOT'
+                assert invoke(folder, 'retire', status='RETIRED')
+                assert admit_snapshot(db, prepared, owner) == 'STALE_SNAPSHOT'
+                assert db.execute('SELECT count(*) FROM resource_ref').fetchone() == (0,)
+                verify_state(folder, 'retired', False, False, original)
+                staged.seek(0)
+                staged.truncate()
+                current = stage_snapshot(folder, staged)
+                assert current == ((2, after.canonical), [])
+                assert admit_snapshot(db, current, owner) == 'ADMITTED'
+                staged.seek(0)
+                assert staged.read() == after.path.read_bytes()
+                observations['advance_before_admission'] = {
+                    'staged_revision': 1, 'admission': 'STALE_SNAPSHOT', 'retry_revision': 2,
+                    'released_resource_retired': True, 'stale_snapshot_published': False,
+                }
+                continue
+
+            assert admit_snapshot(db, prepared, owner) == 'ADMITTED'
+            publish_snapshot(db, after, with_resource=False)
+            # A consumer can delay opening the original asset until after the old SQL snapshot is gone.
+            assert db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone() == (0, 0, 0)
+            wal_bytes = (folder / 'catalog.sqlite-wal').stat().st_size
+            assert wal_bytes == 0
+            protected = invoke(folder, 'retire', status='PROTECTED')
+            assert db.execute('SELECT kind,owner FROM resource_ref').fetchall() == [('reader-pin', owner)]
+            with writer(db):
+                assert db.execute("DELETE FROM resource_ref WHERE space=? AND hash=? AND kind='reader-pin' AND owner=?",
+                                  (*KEY, uuid.uuid4().hex)).rowcount == 0
+            verify_state(folder, 'promoted', True, False, original)
+            with (folder / SOURCE_NAME).open('rb') as payload:
+                assert payload.read() == PAYLOAD
+            staged.seek(0)
+            assert staged.read() == before.path.read_bytes()
+            with writer(db):
+                assert db.execute("DELETE FROM resource_ref WHERE space=? AND hash=? AND kind='reader-pin' AND owner=?",
+                                  (*KEY, owner)).rowcount == 1
+            retired = invoke(folder, 'retire', status='RETIRED')
+            verify_state(folder, 'retired', False, False, original)
+            observations['admission_before_advance'] = {
+                'staged_revision': 1, 'current_revision': 2, 'wal_bytes_after_truncate': wal_bytes,
+                'late_resource_sha256': DIGEST, 'collector_while_pinned': protected, 'collector_after_release': retired,
+            }
+    size, _ = descriptor(before.canonical)
+    return {'body_bytes': size, 'segment_bytes': CHUNK_BYTES, 'observations': observations}
+
+
 def check_collisions():
     with fixture() as folder:
         original = file_identity(folder / SOURCE_NAME)
@@ -321,9 +434,10 @@ def main():
         'status': 'passed', 'scope': 'Disposable host SQLite and filesystem with subprocess exits',
         'sqlite_version': sqlite3.sqlite_version, 'crash_and_recovery': check_crashes(),
         'reference_coordination': check_references(), 'occupied_and_missing_paths': check_collisions(),
+        'snapshot_handoff': check_snapshot_handoff(),
         'power_loss_verified': False, 'source_sha256': {
             name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-            for name in ('tools/verify_resource_retirement.py', 'tools/verify_resource_gc_rules.py')
+            for name in ('tools/verify_resource_retirement.py', 'tools/verify_resource_gc_rules.py', 'tools/sqlite_s2_segments.py')
         },
     }
     print(json.dumps(report, indent=2))
