@@ -1,0 +1,164 @@
+{
+  "status": "passed",
+  "milestone": "DEV-041",
+  "scope": "iOS simulator UIKit App sandbox with system SQLite and fixed Kotlin/Native codec",
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "sqlite": "3.54.0"
+  },
+  "simulator_link_floor": "17.0",
+  "segmented": true,
+  "archive_bytes": 276964,
+  "archive_sha256": "5a278498ec6556e38357838c5dcf32f13e9eebb22c6b70d4edd7ea0694c8efad",
+  "canonical_bytes": 349040,
+  "canonical_segments": 2,
+  "resource_manifest": [
+    [
+      "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+      4152
+    ],
+    [
+      "ab916f7a748e994a4b04442d062c309cf493efdd3764d6f41a59969def47dc09",
+      4728
+    ]
+  ],
+  "native_checkpoint_matches_jvm_reference": true,
+  "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+  "app_sandbox_verified": true,
+  "candidate_source_commit": "b2997428d4d3953bfc2a94f11a05205360bc01bf",
+  "retained_source_bytes_exact": true,
+  "pending_pins_transition_to_committed_references": true,
+  "resource_inode_reused": true,
+  "replayed_resource_inodes": {
+    "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3": 27912214,
+    "ab916f7a748e994a4b04442d062c309cf493efdd3764d6f41a59969def47dc09": 27913675
+  },
+  "prior_dev038_stages_retested": 25,
+  "existing_simulator_inventory_unchanged": true,
+  "temporary_simulator_deleted": true,
+  "production_connected": false,
+  "physical_verified": false,
+  "power_loss_verified": false,
+  "framework_sha256": "4e213be7fe01123071b8fac323a37a0d79b816349843d6bfc14b342b43bc692e",
+  "probe_sha256": "d20eb536f7d47ddd6d20c526d2a7495c36a97c64248025f7d85446f1abb2d698",
+  "control_sha256": "5fbf409d645901ce540643c3ef1d63ac06b57e8cd8727daf21f3fa09065b051f",
+  "host_jvm_sha256": {
+    "kotlin-stdlib-2.2.21.jar": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd",
+    "canvas-core-android-0.0.0-c1.aar": "4d80b415f483fdd707bc37248abd0cf93b39905d3e5167bb2452a1bfe567a2d4",
+    "shared-core-android-0.0.0-c1.aar": "55bc9a3d861f7df1ef5bcc6967bbbbd26238c66dfd5ef583c77a98d8f332b112"
+  },
+  "source_sha256": {
+    "tools/verify_apple_sqlite_joint_checkpoint.py": "91f64de175ed8c08535d271289b8fec9bd37b6ef9d26acc28963115d8704f2cc",
+    "tools/probes/SqliteJointCheckpoint.swift": "6c25c3876404462a84d4e77f2f4ae7434388a36aac5ad4f60514f38b31df65dd",
+    "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+    "tools/probes/SqliteCrashProbe.swift": "105c32019456346070c642c607aa49ec0551aa6cede31c85d55f3a5ff82c3115",
+    "reports/c1-pinned-sdk-20261117.json": "e76590af3c726bc59f24742b657b3f30f8f31a4c72f64ae96b510abc8e6face7",
+    "fixtures/storage/dev041-legacy-v1.ncp": "f4aee724613403f773fe194dd972d3ed03cc25d01642731e023e16acedfa91c9",
+    "fixtures/transfer/android-paged-v2.ncp": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "tools/verify_sqlite_capabilities.py": "df6fae9ae8f9c7a40f57b338c3c8606e11163511b631b1791f4701d72a2f9895",
+    "tools/probes/SqliteLegacyFixture.java": "356baa2167a07ae2100ed4e8035109744ef0f2bbd8b7f421e13738376264d8a0",
+    "tools/probes/SqliteJointCheckpointApp.swift": "9a5e49b77c0017ee56e693e98499edb6be6f1419b02393229ae822cfcf0c6d66",
+    "reports/dev041-android-segmented-migration-20261203/verification.json": "1a1c0b56c8051b7f8c8f48a5574a9f0132f6b521a606c89c825e3d3096a60217"
+  },
+  "observations": {
+    "initial_document": {
+      "status": "SEEDED",
+      "pid": 3442,
+      "simctl_launch_pid": 3442,
+      "terminated": true
+    },
+    "first_resource_published": {
+      "cut": "resource-published",
+      "pid": 3472,
+      "simctl_launch_pid": 3472,
+      "terminated": true
+    },
+    "pending_manifest_conflict": {
+      "status": "OPERATION_CONFLICT",
+      "pid": 3487,
+      "simctl_launch_pid": 3487,
+      "terminated": true
+    },
+    "occupied_target_refuses_overwrite": {
+      "status": "REPAIR_REQUIRED",
+      "pid": 3509,
+      "simctl_launch_pid": 3509,
+      "terminated": true
+    },
+    "first_segment_uncommitted": {
+      "cut": "first-segment",
+      "pid": 3535,
+      "simctl_launch_pid": 3535,
+      "terminated": true
+    },
+    "joint_sql_transaction_uncommitted": {
+      "cut": "before-commit",
+      "pid": 3545,
+      "simctl_launch_pid": 3545,
+      "terminated": true
+    },
+    "committed_before_receipt": {
+      "cut": "after-commit",
+      "pid": 3556,
+      "simctl_launch_pid": 3556,
+      "terminated": true
+    },
+    "retire_committed_resource": {
+      "status": "PROTECTED",
+      "pid": 3579,
+      "simctl_launch_pid": 3579,
+      "terminated": true
+    },
+    "late_cancel_after_commit": {
+      "status": "ALREADY_COMMITTED",
+      "pid": 3606,
+      "simctl_launch_pid": 3606,
+      "terminated": true
+    },
+    "exact_replay": {
+      "status": "REPLAYED",
+      "pid": 3633,
+      "simctl_launch_pid": 3633,
+      "terminated": true
+    },
+    "committed_manifest_conflict": {
+      "status": "OPERATION_CONFLICT",
+      "pid": 3654,
+      "simctl_launch_pid": 3654,
+      "terminated": true
+    },
+    "different_source_same_canonical": {
+      "status": "OPERATION_CONFLICT",
+      "pid": 3678,
+      "simctl_launch_pid": 3678,
+      "terminated": true
+    },
+    "same_size_corruption_refuses_receipt": {
+      "status": "REPAIR_REQUIRED",
+      "pid": 3704,
+      "simctl_launch_pid": 3704,
+      "terminated": true
+    },
+    "damage_archive": {
+      "status": "ARCHIVE_DAMAGED",
+      "pid": 3729,
+      "simctl_launch_pid": 3729,
+      "terminated": true
+    },
+    "archive_damage_refuses_replay": {
+      "status": "REPAIR_REQUIRED",
+      "pid": 3751,
+      "simctl_launch_pid": 3751,
+      "terminated": true
+    }
+  },
+  "cross_platform_android_api26_sha_match": true,
+  "legacy_mode_regression_stages": 36,
+  "legacy_mode_dev038_regressions": 25,
+  "full_receipt_sha256": "eb7776f1509e3cae0262bef17c9d3fa302ed5e80bb2b9899016ed38a180b86eb",
+  "legacy_regression_receipt_sha256": "7c7867eb475774b763e0acbb9b883e1c6f3f9d6e4591e1e3e53f2d6858fb8c1a"
+}

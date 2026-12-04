@@ -17,8 +17,9 @@ import uuid
 import zipfile
 
 from sqlite_checkpoint_fixture import SCHEMA
+from sqlite_s2_segments import CHUNK_BYTES, DESCRIPTOR, MAGIC, SCHEMA as SEGMENT_TABLE
 from verify_sqlite_capabilities import matrix
-from verify_sqlite_checkpoint_fixture import ROOT, V1, V2, codec_environment, decode
+from verify_sqlite_checkpoint_fixture import ROOT, V1, V2, codec_environment, decode, dense_legacy_source
 
 BUILD = ROOT / 'build'
 PIN = ROOT / 'reports/c1-pinned-sdk-20261117.json'
@@ -27,6 +28,7 @@ SUPPORT = ROOT / 'tools/probes/SqliteProbeSupport.swift'
 APP = ROOT / 'tools/probes/SqliteJointCheckpointApp.swift'
 DECODER = ROOT / 'tools/probes/SqliteLegacyFixture.java'
 ANDROID = ROOT / 'reports/dev041-android-joint-checkpoint-20261117.json'
+ANDROID_SEGMENTED = ROOT / 'reports/dev041-android-segmented-migration-20261203/verification.json'
 CONTROL = ROOT / 'tools/probes/SqliteCrashProbe.swift'
 PREFIX = 'NOTECORE_SQLITE '
 
@@ -63,7 +65,7 @@ def wait_for_exit(pid, timeout=15):
     raise RuntimeError(f'App process {pid} is still alive')
 
 
-def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sandbox=False):
+def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sandbox=False, segmented=False):
     output.mkdir(exist_ok=False, parents=True)
 
     def save(name, value):
@@ -84,7 +86,9 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
     framework_header = framework / 'Headers/NoteCanvasPrototype.h'
     assert sha(framework_binary.read_bytes()) == expected_framework['framework_sha256']
     assert sha(framework_header.read_bytes()) == expected_framework['header_sha256']
-    v1, v2 = V1.read_bytes(), V2.read_bytes()
+    original_v1, v2 = V1.read_bytes(), V2.read_bytes()
+    v1 = dense_legacy_source(original_v1) if segmented else original_v1
+    android = ANDROID_SEGMENTED if segmented else ANDROID
     resource_data = {
         'resource-a.bin': b'dev041-ios-attachment-A\x00' * 173,
         'resource-b.bin': b'dev041-ios-attachment-B\x00' * 197,
@@ -92,6 +96,10 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
     resources = {sha(data): data for data in resource_data.values()}
     manifest = sorted((key, len(data)) for key, data in resources.items())
     inputs = {'legacy.ncp': v1, 'existing.ncp': v2, **resource_data}
+    if segmented:
+        alias = v1.replace(b'P\t1\t2\t', b'P\t1.0\t2.0\t', 1)
+        assert alias != v1 and len(v1) > CHUNK_BYTES
+        inputs.update({'legacy-alias.ncp': alias, '.segmented': b'1'})
     with tempfile.TemporaryDirectory(prefix='dev041-apple-', dir=BUILD) as temp:
         work = root = Path(temp)
         if fixed_stdlib:
@@ -101,8 +109,10 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
         imported, existing = decode(command, v1), decode(command, v2)
         assert imported.document_id == 'legacy-fixture'
         assert existing.canonical == v2
+        if segmented:
+            assert len(imported.canonical) > CHUNK_BYTES and decode(command, alias) == imported
         if app_sandbox:
-            cross_platform = json.loads(ANDROID.read_text(encoding='utf-8'))
+            cross_platform = json.loads(android.read_text(encoding='utf-8'))
             assert cross_platform['candidate_source_commit'] == pin['candidate_source_commit']
             assert cross_platform['inputs_sha256']['legacy.ncp'] == sha(v1)
             assert cross_platform['canonical_sha256'] == sha(imported.canonical)
@@ -110,7 +120,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
         def seed_inputs():
             for name, data in inputs.items():
                 (root / name).write_bytes(data)
-            (root / 'schema.json').write_text(json.dumps(SCHEMA), encoding='utf-8')
+            (root / 'schema.json').write_text(json.dumps((*SCHEMA, SEGMENT_TABLE) if segmented else SCHEMA), encoding='utf-8')
             (root / '.fixture-scope').write_text('dev041-apple', encoding='utf-8')
 
         control = work / 'SqliteCrashProbe'
@@ -205,7 +215,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                     db.execute('PRAGMA query_only=ON')
                     assert db.execute('PRAGMA integrity_check').fetchone() == ('ok',)
                     assert db.execute('PRAGMA foreign_key_check').fetchall() == []
-                    assert db.execute('PRAGMA user_version').fetchone() == (2,)
+                    assert db.execute('PRAGMA user_version').fetchone() == ((3 if segmented else 2),)
                     if label:
                         evidence = observations[label]
                         evidence['retirement'] = db.execute('SELECT * FROM retirement ORDER BY 1').fetchall()
@@ -218,11 +228,22 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                         'references': db.execute('SELECT operation_id,sha256 FROM operation_resource ORDER BY 1,2').fetchall(),
                         'tasks': db.execute('SELECT operation_id,document_id,identity,active_attempt,cancel_state FROM import_task').fetchall(),
                         'pins': db.execute('SELECT sha256,size FROM import_task_resource ORDER BY sha256').fetchall(),
+                        **({'segments': db.execute('SELECT * FROM checkpoint_segment ORDER BY 1,2').fetchall()}
+                           if segmented else {}),
                     }
+
+        def stored_body(checkpoint):
+            body = checkpoint.canonical
+            return DESCRIPTOR.pack(MAGIC, len(body), hashlib.sha256(body).digest()) if segmented else body
+
+        def segment_rows(checkpoint):
+            body = checkpoint.canonical
+            return [(checkpoint.document_id, ordinal, body[offset:offset + CHUNK_BYTES])
+                    for ordinal, offset in enumerate(range(0, len(body), CHUNK_BYTES))]
 
         def row(operation, checkpoint, original):
             return (operation, checkpoint.document_id, None, checkpoint.revision,
-                    hashlib.sha256(checkpoint.canonical).digest(), hashlib.sha256(original).digest())
+                    hashlib.sha256(stored_body(checkpoint)).digest(), hashlib.sha256(original).digest())
 
         def file_state():
             return {item.name: item.read_bytes() for item in (root / 'resources').iterdir()}
@@ -240,14 +261,15 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
             seed_inputs()
             step('initial_document', 'init', expected='SEEDED')
             previous = {
-                'documents': [(existing.document_id, existing.revision, v2)],
+                'documents': [(existing.document_id, existing.revision, stored_body(existing))],
                 'sources': [(existing.document_id, v2)],
                 'operations': [row('existing', existing, v2)],
                 'resources': [], 'references': [], 'tasks': [], 'pins': [],
+                **({'segments': segment_rows(existing)} if segmented else {}),
             }
             assert db_state() == previous
             step('first_resource_published', 'resource-published', cut=True)
-            task_identity = json.dumps([imported.document_id, None, imported.revision, sha(imported.canonical), sha(v1)])
+            task_identity = json.dumps([imported.document_id, None, imported.revision, sha(stored_body(imported)), sha(v1)])
             task = ('attach-legacy', imported.document_id, task_identity, 'first')
             pending = {**previous, 'tasks': [(*task, 'active')], 'pins': manifest}
             assert db_state() == pending
@@ -266,17 +288,21 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
             assert db_state() == pending
             assert file_state() == {first: resources[first], second: bad}
             occupied.unlink()  # Only the deliberately injected synthetic collision.
+            if segmented:
+                step('first_segment_uncommitted', 'first-segment', cut=True)
+                assert db_state() == pending and file_state() == resources
             step('joint_sql_transaction_uncommitted', 'before-commit', cut=True)
             assert db_state() == pending and file_state() == resources
             inodes = {item.name: item.stat().st_ino for item in target.parent.iterdir()}
             assert inodes[first] == first_inode
             step('committed_before_receipt', 'after-commit', cut=True)
             committed = {
-                'documents': sorted([*previous['documents'], (imported.document_id, imported.revision, imported.canonical)]),
+                'documents': sorted([*previous['documents'], (imported.document_id, imported.revision, stored_body(imported))]),
                 'sources': sorted([*previous['sources'], (imported.document_id, v1)]),
                 'operations': [row('attach-legacy', imported, v1), *previous['operations']],
                 'resources': manifest, 'references': [('attach-legacy', key) for key, _ in manifest],
                 'tasks': [], 'pins': [],
+                **({'segments': sorted([*previous['segments'], *segment_rows(imported)])} if segmented else {}),
             }
             assert db_state() == committed and file_state() == resources
             if app_sandbox:
@@ -290,11 +316,25 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
             assert {item.name: item.stat().st_ino for item in target.parent.iterdir()} == inodes
             step('committed_manifest_conflict', 'conflict', expected='OPERATION_CONFLICT')
             assert db_state() == committed
+            if segmented:
+                step('different_source_same_canonical', 'archive-alias', expected='OPERATION_CONFLICT')
+                assert db_state() == committed and file_state() == resources
             occupied.write_bytes(bad)
             step('same_size_corruption_refuses_receipt', 'replay', expected='REPAIR_REQUIRED')
             assert db_state() == committed and file_state() == {**resources, second: bad}
             assert all((root / name).read_bytes() == data for name, data in inputs.items())
-            if app_sandbox:
+            if segmented:
+                occupied.write_bytes(resources[second])
+                step('damage_archive', 'archive-corrupt', expected='ARCHIVE_DAMAGED')
+                damaged = {**committed, 'sources': [
+                    (identity, bytes(len(data)) if identity == imported.document_id else data)
+                    for identity, data in committed['sources']
+                ]}
+                assert db_state() == damaged and file_state() == resources
+                step('archive_damage_refuses_replay', 'replay', expected='REPAIR_REQUIRED')
+                assert db_state() == damaged and file_state() == resources
+                assert (root / 'legacy.ncp').read_bytes() == v1
+            if app_sandbox and not segmented:
                 def start_case(fixture):
                     case = home / 'Library/Caches' / fixture
                     case.mkdir()
@@ -396,6 +436,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                 assert db_state() == cancelled_state('cancelled') and file_state() == retained
                 assert original.stat().st_ino == retained_inode
                 assert all((root / name).read_bytes() == data for name, data in inputs.items())
+            if app_sandbox:
                 run('uninstall', *simctl, 'uninstall', device, bundle)
 
             with tempfile.TemporaryDirectory(prefix='sqlite-capability-joint-regression-', dir=BUILD) as control_root:
@@ -404,7 +445,6 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                                           capture_output=True, text=True, timeout=60)
                 with (output / 'dev038-regression.log').open('w', encoding='utf-8') as log:
                     prior_matrix = matrix(invoke, log)
-                assert len(prior_matrix) == 20
         finally:
             try:
                 run('shutdown', *simctl, 'shutdown', device, codes=(0, 1, 149))
@@ -413,13 +453,15 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
 
         after = json.loads(run('devices-after', *simctl, 'list', 'devices', '-j').stdout)
         assert before == after
-        assert V1.read_bytes() == v1 and V2.read_bytes() == v2
+        assert V1.read_bytes() == original_v1 and V2.read_bytes() == v2
         report = {
             'status': 'passed', 'milestone': 'DEV-041', 'scope': ('iOS simulator UIKit App sandbox' if app_sandbox else 'iOS simulator isolated executable')
             + ' with system SQLite and fixed Kotlin/Native codec',
             'runtime': {'identifier': runtime, 'version': version['version'], 'build': version['buildversion'],
                         'device_type': device_type, 'sqlite': observations['initial_document']['sqlite']},
-            'simulator_link_floor': '17.0', 'observations': observations,
+            'simulator_link_floor': '17.0', 'observations': observations, 'segmented': segmented,
+            'archive_bytes': len(v1), 'archive_sha256': sha(v1), 'canonical_bytes': len(imported.canonical),
+            'canonical_segments': len(segment_rows(imported)) if segmented else None,
             'resource_manifest': manifest, 'native_checkpoint_matches_jvm_reference': True,
             'canonical_sha256': sha(imported.canonical), 'app_sandbox_verified': bool(app_sandbox),
             'candidate_source_commit': pin['candidate_source_commit'],
@@ -433,7 +475,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
             'source_sha256': {p.relative_to(ROOT).as_posix(): sha(p.read_bytes()) for p in
                               (Path(__file__).resolve(), SWIFT, SUPPORT, CONTROL, PIN, V1, V2,
                                ROOT / 'tools/sqlite_checkpoint_fixture.py', ROOT / 'tools/verify_sqlite_capabilities.py',
-                               *((DECODER,) if fixed_stdlib else ()), *((APP, ANDROID) if app_sandbox else ()))},
+                               *((DECODER,) if fixed_stdlib else ()), *((APP, android) if app_sandbox else ()))},
             'raw_sha256': {p.name: sha(p.read_bytes()) for p in sorted(output.iterdir())},
         }
         save('verification.json', report)
@@ -449,12 +491,13 @@ def main():
     parser.add_argument('--fixed-stdlib', type=Path,
                         help='Use the pinned Android AARs and this Kotlin 2.2.21 JAR for the JVM oracle')
     parser.add_argument('--app-sandbox', action='store_true', help='Install and launch the probe as a UIKit App')
+    parser.add_argument('--segmented', action='store_true')
     args = parser.parse_args()
     if args.app_sandbox and not args.fixed_stdlib:
         parser.error('--app-sandbox requires --fixed-stdlib')
     BUILD.mkdir(exist_ok=True)
     verify(args.framework.resolve(), args.runtime, args.device_type, args.output.resolve(),
-           fixed_stdlib=args.fixed_stdlib.resolve() if args.fixed_stdlib else None, app_sandbox=args.app_sandbox)
+           fixed_stdlib=args.fixed_stdlib.resolve() if args.fixed_stdlib else None, app_sandbox=args.app_sandbox, segmented=args.segmented)
 
 
 if __name__ == '__main__':

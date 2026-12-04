@@ -46,6 +46,18 @@ final class DB {
         guard result == SQLITE_ROW, let text = sqlite3_column_text(prepared,0) else { throw ProbeFailure.sqlite(result) }
         return String(cString: text)
     }
+    func boundedBlob(_ sql: String, _ values: [String], limit: Int) throws -> Data? {
+        let prepared = try statement(sql, values)
+        defer { sqlite3_finalize(prepared) }
+        let result = sqlite3_step(prepared)
+        if result == SQLITE_DONE { return nil }
+        guard result == SQLITE_ROW else { throw ProbeFailure.sqlite(result) }
+        guard sqlite3_column_type(prepared, 0) == SQLITE_BLOB else { return nil }
+        let count = Int(sqlite3_column_bytes(prepared, 0))
+        guard count > 0, count <= limit, let bytes = sqlite3_column_blob(prepared, 0) else { return nil }
+        return Data(bytes: bytes, count: count)
+    }
+
     func number(_ sql: String) throws -> Int { guard let value = try query(sql), let number = Int(value) else { throw ProbeFailure.invariant }; return number }
 }
 func emit(_ value: [String:Any]) throws {

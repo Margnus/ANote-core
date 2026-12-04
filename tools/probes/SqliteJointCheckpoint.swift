@@ -85,15 +85,23 @@ private struct Resource {
     }
 }
 
+private let checkpointSegmentBytes = 256 * 1024
+
 private struct Checkpoint {
     let id: String
     let revision: Int64
     let source: Data
     let canonical: Data
-    let canonicalHash: String
     let sourceHash: String
+    let segmented: Bool
+    let storedBody: Data
+    let storedHash: String
 
-    init(_ file: URL) throws {
+    init(_ file: URL, segmented: Bool) throws {
+        if segmented {
+            let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            try require(size > 0 && size <= 4 * 1024 * 1024)
+        }
         let bytes = try Data(contentsOf: file)
         guard let text = String(data: bytes, encoding: .utf8)
         else { throw ProbeFailure.invariant }
@@ -103,14 +111,24 @@ private struct Checkpoint {
         id = root.id.value
         revision = root.revision
         canonical = try Data(codec.encode(root: root).utf8)
-        canonicalHash = hash(canonical)
         sourceHash = hash(bytes)
+        self.segmented = segmented
+        if segmented {
+            var descriptor = Data([0x53, 0x32, 0x43, 0x48, 0x55, 0x4e, 0x31, 0])
+            var size = UInt64(canonical.count).bigEndian
+            withUnsafeBytes(of: &size) { descriptor.append(contentsOf: $0) }
+            descriptor.append(contentsOf: SHA256.hash(data: canonical))
+            storedBody = descriptor
+        } else {
+            storedBody = canonical
+        }
+        storedHash = hash(storedBody)
     }
 
     func taskIdentity() throws -> String {
         // Use the same array order and separators as the fixed host probe.
         let idJSON = try String(decoding: JSONEncoder().encode(id), as: UTF8.self)
-        return "[\(idJSON), null, \(revision), \"\(canonicalHash)\", \"\(sourceHash)\"]"
+        return "[\(idJSON), null, \(revision), \"\(storedHash)\", \"\(sourceHash)\"]"
     }
 }
 
@@ -133,12 +151,54 @@ private func stop(at stage: String, folder: URL) throws -> Never {
     throw ProbeFailure.invariant
 }
 
-private func record(_ db: DB, _ operation: String, _ checkpoint: Checkpoint) throws {
+private func record(_ db: DB, _ operation: String, _ checkpoint: Checkpoint, folder: URL,
+                    stage: String) throws {
     try db.exec("INSERT INTO document VALUES(?,?,?)", [checkpoint.id, String(checkpoint.revision)],
-                blobs: [checkpoint.canonical])
+                blobs: [checkpoint.storedBody])
+    if checkpoint.segmented {
+        for (ordinal, offset) in stride(from: 0, to: checkpoint.canonical.count, by: checkpointSegmentBytes).enumerated() {
+            let bytes = checkpoint.canonical.subdata(in: offset..<min(offset + checkpointSegmentBytes, checkpoint.canonical.count))
+            try db.exec("INSERT INTO checkpoint_segment VALUES(?,?,?)", [checkpoint.id, String(ordinal)], blobs: [bytes])
+            if ordinal == 0 && stage == "first-segment" { try stop(at: stage, folder: folder) }
+        }
+    }
     try db.exec("INSERT INTO legacy_source VALUES(?,?)", [checkpoint.id], blobs: [checkpoint.source])
     try db.exec("INSERT INTO operation VALUES(?,?,NULL,?,?,?)", [operation, checkpoint.id, String(checkpoint.revision)],
-                blobs: [Data(SHA256.hash(data: checkpoint.canonical)), Data(SHA256.hash(data: checkpoint.source))])
+                blobs: [Data(SHA256.hash(data: checkpoint.storedBody)), Data(SHA256.hash(data: checkpoint.source))])
+}
+
+private func verifySegmentedBody(_ db: DB, _ checkpoint: Checkpoint) throws {
+    let descriptor = try db.boundedBlob("""
+        SELECT CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 THEN checkpoint END
+        FROM document WHERE id=?
+        """, [checkpoint.id], limit: 48)
+    guard descriptor == checkpoint.storedBody else { throw Admission.repairRequired }
+
+    var canonical = SHA256()
+    var count = 0
+    for (ordinal, offset) in stride(from: 0, to: checkpoint.canonical.count, by: checkpointSegmentBytes).enumerated() {
+        let length = min(checkpointSegmentBytes, checkpoint.canonical.count - offset)
+        guard let part = try db.boundedBlob("""
+            SELECT CASE WHEN typeof(payload)='blob' AND length(payload)=\(length) THEN payload END
+            FROM checkpoint_segment WHERE document_id=? AND ordinal=\(ordinal)
+            """, [checkpoint.id], limit: checkpointSegmentBytes), part.count == length else { throw Admission.repairRequired }
+        canonical.update(data: part)
+        count += 1
+    }
+    guard try db.query("SELECT count(*) FROM checkpoint_segment WHERE document_id=?", [checkpoint.id]) == String(count),
+          Data(canonical.finalize()) == Data(SHA256.hash(data: checkpoint.canonical)) else { throw Admission.repairRequired }
+
+    guard try db.query("SELECT length(original) FROM legacy_source WHERE document_id=? AND typeof(original)='blob'",
+                       [checkpoint.id]) == String(checkpoint.source.count) else { throw Admission.repairRequired }
+    var source = SHA256()
+    for offset in stride(from: 0, to: checkpoint.source.count, by: checkpointSegmentBytes) {
+        let length = min(checkpointSegmentBytes, checkpoint.source.count - offset)
+        guard let part = try db.boundedBlob("SELECT substr(original,\(offset + 1),\(length)) FROM legacy_source WHERE document_id=?",
+                                            [checkpoint.id], limit: checkpointSegmentBytes),
+              part.count == length else { throw Admission.repairRequired }
+        source.update(data: part)
+    }
+    guard Data(source.finalize()) == Data(SHA256.hash(data: checkpoint.source)) else { throw Admission.repairRequired }
 }
 
 private func openWriter(_ database: URL) throws -> DB {
@@ -162,14 +222,18 @@ private func importCheckpoint(_ db: DB, _ folder: URL, _ checkpoint: Checkpoint,
                 """, [operation])
             guard document == checkpoint.id, saved == manifest,
                   try db.query("SELECT revision FROM operation WHERE id=?", [operation]) == String(checkpoint.revision),
-                  try db.query("SELECT lower(hex(checkpoint_sha256)) FROM operation WHERE id=?", [operation]) == checkpoint.canonicalHash,
+                  try db.query("SELECT lower(hex(checkpoint_sha256)) FROM operation WHERE id=?", [operation]) == checkpoint.storedHash,
                   try db.query("SELECT lower(hex(source_sha256)) FROM operation WHERE id=?", [operation]) == checkpoint.sourceHash
             else { throw Admission.conflict }
-            let savedCheckpoint = try db.query("SELECT CAST(checkpoint AS TEXT) FROM document WHERE id=?", [checkpoint.id])
-            let savedSource = try db.query("SELECT CAST(original AS TEXT) FROM legacy_source WHERE document_id=?", [checkpoint.id])
-            guard savedCheckpoint.map({ Data($0.utf8) }) == checkpoint.canonical,
-                  savedSource.map({ Data($0.utf8) }) == checkpoint.source
-            else { throw Admission.repairRequired }
+            if checkpoint.segmented {
+                try verifySegmentedBody(db, checkpoint)
+            } else {
+                let savedCheckpoint = try db.query("SELECT CAST(checkpoint AS TEXT) FROM document WHERE id=?", [checkpoint.id])
+                let savedSource = try db.query("SELECT CAST(original AS TEXT) FROM legacy_source WHERE document_id=?", [checkpoint.id])
+                guard savedCheckpoint.map({ Data($0.utf8) }) == checkpoint.canonical,
+                      savedSource.map({ Data($0.utf8) }) == checkpoint.source
+                else { throw Admission.repairRequired }
+            }
             for resource in resources {
                 guard try db.query("SELECT size FROM resource WHERE sha256=?", [resource.sha]) == String(resource.payload.count)
                 else { throw Admission.repairRequired }
@@ -250,7 +314,7 @@ private func importCheckpoint(_ db: DB, _ folder: URL, _ checkpoint: Checkpoint,
         if try replay(db) { return "REPLAYED" }
         try verifyPending(db)
         if try acknowledgeCancellation() { return "CANCELLED" }
-        try record(db, operation, checkpoint)
+        try record(db, operation, checkpoint, folder: folder, stage: stage)
         for resource in resources {
             try resource.validate()
             let size = String(resource.payload.count)
@@ -407,11 +471,12 @@ struct SqliteJointCheckpoint {
 #endif
 
     private static func run(folder: URL, stage: String) throws -> [String: Any] {
-        try require(["init", "resource-published", "before-commit", "after-commit", "replay", "conflict",
+        try require(["init", "first-segment", "archive-alias", "archive-corrupt", "resource-published", "before-commit", "after-commit", "replay", "conflict",
                      "cancel-request", "cancel-stale", "cancel-live", "retire", "retire-pin", "retire-release",
                      "retire-stale-release", "retire-reserved", "retire-moved", "retire-delete-pending",
                      "retire-unlinked", "retire-move-sync-failure", "retire-unlink-sync-failure"].contains(stage))
         try require(String(contentsOf: folder.appendingPathComponent(".fixture-scope"), encoding: .utf8) == "dev041-apple")
+        let segmented = FileManager.default.fileExists(atPath: folder.appendingPathComponent(".segmented").path)
         let database = folder.appendingPathComponent("checkpoint.sqlite")
         try require(FileManager.default.fileExists(atPath: database.path) == (stage != "init"))
         let db = try openWriter(database)
@@ -419,27 +484,32 @@ struct SqliteJointCheckpoint {
         var result: [String: Any] = ["stage": stage, "pid": getpid(), "sqlite": String(cString: sqlite3_libversion())]
         if stage == "init" {
             let statements = try JSONDecoder().decode([String].self, from: Data(contentsOf: folder.appendingPathComponent("schema.json")))
-            let checkpoint = try Checkpoint(folder.appendingPathComponent("existing.ncp"))
+            let checkpoint = try Checkpoint(folder.appendingPathComponent("existing.ncp"), segmented: segmented)
             try immediate(db) {
                 for statement in statements { try db.exec(statement) }
                 try db.exec("ALTER TABLE import_task ADD COLUMN active_attempt TEXT NOT NULL DEFAULT 'first'")
                 try db.exec("ALTER TABLE import_task ADD COLUMN cancel_state TEXT NOT NULL DEFAULT 'active'")
                 try db.exec("CREATE TABLE retirement(sha256 TEXT PRIMARY KEY, state TEXT NOT NULL, identity TEXT NOT NULL)")
                 try db.exec("CREATE TABLE retirement_reader(sha256 TEXT, owner TEXT, PRIMARY KEY(sha256,owner))")
-                try db.exec("PRAGMA user_version=2")
-                try record(db, "existing", checkpoint)
+                try db.exec(segmented ? "PRAGMA user_version=3" : "PRAGMA user_version=2")
+                try record(db, "existing", checkpoint, folder: folder, stage: stage)
             }
             result["status"] = "SEEDED"
         } else {
-            try require(db.number("PRAGMA user_version") == 2)
-            let checkpoint = try Checkpoint(folder.appendingPathComponent("legacy.ncp"))
+            try require(db.number("PRAGMA user_version") == (segmented ? 3 : 2))
+            let input = stage == "archive-alias" ? "legacy-alias.ncp" : "legacy.ncp"
+            let checkpoint = try Checkpoint(folder.appendingPathComponent(input), segmented: segmented)
             let targets = folder.appendingPathComponent("resources")
             try FileManager.default.createDirectory(at: targets, withIntermediateDirectories: true)
             let files = stage == "conflict" ? ["resource-a.bin"] : ["resource-a.bin", "resource-b.bin"]
             let resources = try files.map { try Resource(folder: targets, source: folder.appendingPathComponent($0)) }
                 .sorted { $0.sha < $1.sha }
             do {
-                if stage.hasPrefix("retire") {
+                if stage == "archive-corrupt" {
+                    try require(segmented)
+                    try db.exec("UPDATE legacy_source SET original=zeroblob(length(original)) WHERE document_id=?", [checkpoint.id])
+                    result["status"] = "ARCHIVE_DAMAGED"
+                } else if stage.hasPrefix("retire") {
                     result["status"] = try retirementStep(db, folder, resources[0], stage: stage)
                 } else {
                     result["status"] = try importCheckpoint(db, folder, checkpoint, resources, stage: stage)
