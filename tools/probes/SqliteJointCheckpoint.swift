@@ -145,8 +145,11 @@ private func emitJoint(_ event: [String: Any], folder: URL) throws {
 #endif
 }
 
-private func stop(at stage: String, folder: URL) throws -> Never {
-    try emitJoint(["cut": stage, "pid": getpid()], folder: folder)
+private func stop(at stage: String, folder: URL, evidence: [String: Any] = [:]) throws -> Never {
+    var event = evidence
+    event["cut"] = stage
+    event["pid"] = getpid()
+    try emitJoint(event, folder: folder)
     kill(getpid(), SIGKILL)
     throw ProbeFailure.invariant
 }
@@ -434,6 +437,75 @@ private func retirementStep(_ db: DB, _ folder: URL, _ resource: Resource, stage
     }
 }
 
+private let readerLockName = "snapshot-owner.lock"
+private let readerOwnerPrefix = "snapshot-reader/"
+
+private enum ReaderLockUnavailable: String, Error {
+    case identityUnknown = "LOCK_IDENTITY_UNKNOWN"
+    case busy = "OWNER_BUSY"
+}
+
+private func lockIdentity(_ metadata: stat) -> String {
+    "\(metadata.st_dev):\(metadata.st_ino)"
+}
+
+private func withReaderLock<T>(_ db: DB, folder: URL, _ body: () throws -> T) throws -> T {
+    let path = folder.appendingPathComponent(readerLockName).path
+    let fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+    guard fd >= 0 else { throw ReaderLockUnavailable.identityUnknown }
+    defer { close(fd) }
+    var opened = stat()
+    guard fstat(fd, &opened) == 0, opened.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG),
+          try db.query("SELECT identity FROM retirement_reader_scope") == lockIdentity(opened)
+    else { throw ReaderLockUnavailable.identityUnknown }
+    if flock(fd, LOCK_EX | LOCK_NB) != 0 {
+        guard errno == EWOULDBLOCK else { throw ReaderLockUnavailable.identityUnknown }
+        throw ReaderLockUnavailable.busy
+    }
+    var named = stat()
+    guard lstat(path, &named) == 0, lockIdentity(named) == lockIdentity(opened)
+    else { throw ReaderLockUnavailable.identityUnknown }
+    return try body()
+}
+
+private func recoverPins(_ db: DB, folder: URL) throws -> String {
+    do {
+        return try withReaderLock(db, folder: folder) {
+            try immediate(db) {
+                try db.exec("DELETE FROM retirement_reader WHERE substr(owner,1,?)=?",
+                            [String(readerOwnerPrefix.utf8.count), readerOwnerPrefix])
+                return "RECOVERED_\(sqlite3_changes(db.handle))"
+            }
+        }
+    } catch let error as ReaderLockUnavailable {
+        return error.rawValue
+    }
+}
+
+private func stopPinnedReader(_ db: DB, folder: URL, resource: Resource) throws -> Never {
+    try withReaderLock(db, folder: folder) {
+        let owner = readerOwnerPrefix + UUID().uuidString.lowercased()
+        try immediate(db) {
+            try require(db.query("SELECT 1 FROM retirement WHERE sha256=?", [resource.sha]) == nil)
+            try resource.validate()
+            try db.exec("INSERT INTO retirement_reader VALUES(?,?)", [resource.sha, owner])
+        }
+        let asset = try FileHandle(forReadingFrom: resource.target)
+        defer { try? asset.close() }
+        try require(asset.readToEnd() == resource.payload)
+        let evidence: [String: Any] = ["pid": getpid(), "owner": owner, "resource_sha256": resource.sha]
+        let ready = try JSONSerialization.data(withJSONObject: evidence, options: [.sortedKeys])
+        try ready.write(to: folder.appendingPathComponent("reader-ready.json"), options: .atomic)
+        let proceed = folder.appendingPathComponent("reader-proceed")
+        let deadline = ProcessInfo.processInfo.systemUptime + 30
+        while !FileManager.default.fileExists(atPath: proceed.path) && ProcessInfo.processInfo.systemUptime < deadline {
+            usleep(25_000)
+        }
+        try require(FileManager.default.fileExists(atPath: proceed.path))
+        try stop(at: "reader-cut", folder: folder, evidence: evidence)
+    }
+}
+
 #if !DEV041_APP
 @main
 #endif
@@ -449,8 +521,14 @@ struct SqliteJointCheckpoint {
         try require(args.count == 3)
         let stage = args[2]
         let folder = URL(fileURLWithPath: args[1]).standardizedFileURL
-        try require(folder.deletingLastPathComponent().lastPathComponent == "build"
-                    && folder.lastPathComponent.hasPrefix("dev041-apple-"))
+        let parent = folder.deletingLastPathComponent()
+        if stage == "reader-recover" {
+            try require(parent.lastPathComponent == "Caches"
+                        && parent.deletingLastPathComponent().lastPathComponent == "Library"
+                        && folder.lastPathComponent == "dev041-apple-reader-recovery")
+        } else {
+            try require(parent.lastPathComponent == "build" && folder.lastPathComponent.hasPrefix("dev041-apple-"))
+        }
         try emitJoint(run(folder: folder, stage: stage), folder: folder)
     }
 #endif
@@ -463,7 +541,8 @@ struct SqliteJointCheckpoint {
               bundle.hasPrefix("dev.notecore.probes.sqlitejointapple.") else { throw ProbeFailure.invariant }
         let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
         let fixture = args[3]
-        try require(["dev041-apple-joint", "dev041-apple-cancel-stopped", "dev041-apple-cancel-live"].contains(fixture))
+        try require(["dev041-apple-joint", "dev041-apple-cancel-stopped", "dev041-apple-cancel-live",
+                     "dev041-apple-reader-recovery"].contains(fixture))
         let folder = home.appendingPathComponent("Library/Caches", isDirectory: true)
             .appendingPathComponent(fixture, isDirectory: true)
         try emitJoint(run(folder: folder, stage: args[2]), folder: folder)
@@ -474,7 +553,8 @@ struct SqliteJointCheckpoint {
         try require(["init", "first-segment", "archive-alias", "archive-corrupt", "resource-published", "before-commit", "after-commit", "replay", "conflict",
                      "cancel-request", "cancel-stale", "cancel-live", "retire", "retire-pin", "retire-release",
                      "retire-stale-release", "retire-reserved", "retire-moved", "retire-delete-pending",
-                     "retire-unlinked", "retire-move-sync-failure", "retire-unlink-sync-failure"].contains(stage))
+                     "retire-unlinked", "retire-move-sync-failure", "retire-unlink-sync-failure",
+                     "reader-cut", "reader-recover"].contains(stage))
         try require(String(contentsOf: folder.appendingPathComponent(".fixture-scope"), encoding: .utf8) == "dev041-apple")
         let segmented = FileManager.default.fileExists(atPath: folder.appendingPathComponent(".segmented").path)
         let database = folder.appendingPathComponent("checkpoint.sqlite")
@@ -483,6 +563,12 @@ struct SqliteJointCheckpoint {
         defer { db.close() }
         var result: [String: Any] = ["stage": stage, "pid": getpid(), "sqlite": String(cString: sqlite3_libversion())]
         if stage == "init" {
+            let lock = folder.appendingPathComponent(readerLockName)
+            let fd = open(lock.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode_t(0o600))
+            try require(fd >= 0)
+            var metadata = stat()
+            let measured = fstat(fd, &metadata)
+            try require(close(fd) == 0 && measured == 0)
             let statements = try JSONDecoder().decode([String].self, from: Data(contentsOf: folder.appendingPathComponent("schema.json")))
             let checkpoint = try Checkpoint(folder.appendingPathComponent("existing.ncp"), segmented: segmented)
             try immediate(db) {
@@ -491,6 +577,8 @@ struct SqliteJointCheckpoint {
                 try db.exec("ALTER TABLE import_task ADD COLUMN cancel_state TEXT NOT NULL DEFAULT 'active'")
                 try db.exec("CREATE TABLE retirement(sha256 TEXT PRIMARY KEY, state TEXT NOT NULL, identity TEXT NOT NULL)")
                 try db.exec("CREATE TABLE retirement_reader(sha256 TEXT, owner TEXT, PRIMARY KEY(sha256,owner))")
+                try db.exec("CREATE TABLE retirement_reader_scope(identity TEXT NOT NULL)")
+                try db.exec("INSERT INTO retirement_reader_scope VALUES(?)", [lockIdentity(metadata)])
                 try db.exec(segmented ? "PRAGMA user_version=3" : "PRAGMA user_version=2")
                 try record(db, "existing", checkpoint, folder: folder, stage: stage)
             }
@@ -509,6 +597,10 @@ struct SqliteJointCheckpoint {
                     try require(segmented)
                     try db.exec("UPDATE legacy_source SET original=zeroblob(length(original)) WHERE document_id=?", [checkpoint.id])
                     result["status"] = "ARCHIVE_DAMAGED"
+                } else if stage == "reader-cut" {
+                    try stopPinnedReader(db, folder: folder, resource: resources[0])
+                } else if stage == "reader-recover" {
+                    result["status"] = try recoverPins(db, folder: folder)
                 } else if stage.hasPrefix("retire") {
                     result["status"] = try retirementStep(db, folder, resources[0], stage: stage)
                 } else {

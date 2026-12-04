@@ -1,0 +1,788 @@
+{
+  "status": "passed",
+  "milestone": "DEV-041",
+  "scope": "iOS simulator UIKit App sandbox with system SQLite and fixed Kotlin/Native codec",
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+    "sqlite": "3.54.0"
+  },
+  "simulator_link_floor": "17.0",
+  "observations": {
+    "initial_document": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11107,
+      "sqlite": "3.54.0",
+      "stage": "init",
+      "status": "SEEDED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11107,
+      "terminated": true
+    },
+    "first_resource_published": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "resource-published",
+      "pid": 11130,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11130,
+      "terminated": true
+    },
+    "pending_manifest_conflict": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11141,
+      "sqlite": "3.54.0",
+      "stage": "conflict",
+      "status": "OPERATION_CONFLICT",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11141,
+      "terminated": true
+    },
+    "occupied_target_refuses_overwrite": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11167,
+      "sqlite": "3.54.0",
+      "stage": "replay",
+      "status": "REPAIR_REQUIRED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11167,
+      "terminated": true
+    },
+    "joint_sql_transaction_uncommitted": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "before-commit",
+      "pid": 11190,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11190,
+      "terminated": true
+    },
+    "committed_before_receipt": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "after-commit",
+      "pid": 11205,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11205,
+      "terminated": true
+    },
+    "retire_committed_resource": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11216,
+      "sqlite": "3.54.0",
+      "stage": "retire",
+      "status": "PROTECTED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11216,
+      "terminated": true,
+      "retirement": [],
+      "retirement_readers": []
+    },
+    "late_cancel_after_commit": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11241,
+      "sqlite": "3.54.0",
+      "stage": "cancel-request",
+      "status": "ALREADY_COMMITTED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11241,
+      "terminated": true
+    },
+    "exact_replay": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11263,
+      "sqlite": "3.54.0",
+      "stage": "replay",
+      "status": "REPLAYED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11263,
+      "terminated": true
+    },
+    "committed_manifest_conflict": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11282,
+      "sqlite": "3.54.0",
+      "stage": "conflict",
+      "status": "OPERATION_CONFLICT",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11282,
+      "terminated": true
+    },
+    "same_size_corruption_refuses_receipt": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11301,
+      "sqlite": "3.54.0",
+      "stage": "replay",
+      "status": "REPAIR_REQUIRED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11301,
+      "terminated": true
+    },
+    "seed_cancel_after_stop": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11322,
+      "sqlite": "3.54.0",
+      "stage": "init",
+      "status": "SEEDED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11322,
+      "terminated": true
+    },
+    "cancel_after_stop_publish": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "resource-published",
+      "pid": 11342,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11342,
+      "terminated": true
+    },
+    "retire_active_task": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11355,
+      "sqlite": "3.54.0",
+      "stage": "retire",
+      "status": "PROTECTED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11355,
+      "terminated": true,
+      "retirement": [],
+      "retirement_readers": []
+    },
+    "reader_pin_before_cancel": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11377,
+      "sqlite": "3.54.0",
+      "stage": "retire-pin",
+      "status": "PINNED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11377,
+      "terminated": true,
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "reader-new"
+        ]
+      ]
+    },
+    "stale_cancel_after_stop": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11402,
+      "sqlite": "3.54.0",
+      "stage": "cancel-stale",
+      "status": "STALE_ATTEMPT",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11402,
+      "terminated": true
+    },
+    "request_cancel_after_stop": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11423,
+      "sqlite": "3.54.0",
+      "stage": "cancel-request",
+      "status": "CANCEL_REQUESTED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11423,
+      "terminated": true
+    },
+    "ack_cancel_after_stop": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11445,
+      "sqlite": "3.54.0",
+      "stage": "replay",
+      "status": "CANCELLED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11445,
+      "terminated": true
+    },
+    "retry_cancelled_after_stop": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11467,
+      "sqlite": "3.54.0",
+      "stage": "replay",
+      "status": "CANCELLED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11467,
+      "terminated": true
+    },
+    "late_reader_release": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11490,
+      "sqlite": "3.54.0",
+      "stage": "retire-stale-release",
+      "status": "STALE_READER",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11490,
+      "terminated": true,
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "reader-new"
+        ]
+      ]
+    },
+    "retire_reader_protected": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11512,
+      "sqlite": "3.54.0",
+      "stage": "retire",
+      "status": "PROTECTED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11512,
+      "terminated": true,
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "reader-new"
+        ]
+      ]
+    },
+    "release_reader": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11534,
+      "sqlite": "3.54.0",
+      "stage": "retire-release",
+      "status": "RELEASED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11534,
+      "terminated": true,
+      "retirement": [],
+      "retirement_readers": []
+    },
+    "retirement_reserved": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "retire-reserved",
+      "pid": 11557,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11557,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retiring",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "retiring_refuses_new_pin": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11568,
+      "sqlite": "3.54.0",
+      "stage": "retire-pin",
+      "status": "RESOURCE_NOT_AVAILABLE",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11568,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retiring",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "same_bytes_different_inode": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11590,
+      "sqlite": "3.54.0",
+      "stage": "retire",
+      "status": "REPAIR_REQUIRED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11590,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retiring",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": {
+        "identity": "16777234:28047978",
+        "sha256": "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3"
+      }
+    },
+    "retirement_moved": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "retire-moved",
+      "pid": 11612,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11612,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retiring",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": {
+        "identity": "16777234:28046542",
+        "sha256": "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3"
+      }
+    },
+    "move_directory_sync_failure": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "directory_sync_errno": 20,
+      "pid": 11624,
+      "sqlite": "3.54.0",
+      "stage": "retire-move-sync-failure",
+      "status": "DIRECTORY_SYNC_FAILED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11624,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retiring",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": {
+        "identity": "16777234:28046542",
+        "sha256": "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3"
+      }
+    },
+    "retirement_delete_pending": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "retire-delete-pending",
+      "pid": 11647,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11647,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "delete-pending",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": {
+        "identity": "16777234:28046542",
+        "sha256": "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3"
+      }
+    },
+    "retirement_unlinked": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "cut": "retire-unlinked",
+      "pid": 11663,
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11663,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "delete-pending",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "unlink_directory_sync_failure": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "directory_sync_errno": 20,
+      "pid": 11679,
+      "sqlite": "3.54.0",
+      "stage": "retire-unlink-sync-failure",
+      "status": "DIRECTORY_SYNC_FAILED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11679,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "delete-pending",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "retirement_recovered": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11701,
+      "sqlite": "3.54.0",
+      "stage": "retire",
+      "status": "RETIRED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11701,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retired",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "retirement_replayed": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11723,
+      "sqlite": "3.54.0",
+      "stage": "retire",
+      "status": "RETIRED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11723,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retired",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "retired_refuses_new_pin": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11747,
+      "sqlite": "3.54.0",
+      "stage": "retire-pin",
+      "status": "RESOURCE_NOT_AVAILABLE",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11747,
+      "terminated": true,
+      "retirement": [
+        [
+          "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+          "retired",
+          "16777234:28046542"
+        ]
+      ],
+      "retirement_readers": [],
+      "retirement_file": null
+    },
+    "seed_live_cancel": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11771,
+      "sqlite": "3.54.0",
+      "stage": "init",
+      "status": "SEEDED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11771,
+      "terminated": true
+    },
+    "request_while_producer_live": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11794,
+      "sqlite": "3.54.0",
+      "stage": "cancel-live",
+      "status": "CANCELLED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11794,
+      "terminated": true
+    },
+    "retry_live_cancelled": {
+      "bundle": "dev.notecore.probes.sqlitejointapple.p6f23774a7b48452185d096b628b271da",
+      "pid": 11813,
+      "sqlite": "3.54.0",
+      "stage": "replay",
+      "status": "CANCELLED",
+      "data_container_uuid": "60FB0E4D-DD4B-4370-A721-23548DB0910E",
+      "simctl_launch_pid": 11813,
+      "terminated": true
+    }
+  },
+  "segmented": false,
+  "archive_bytes": 98,
+  "archive_sha256": "f4aee724613403f773fe194dd972d3ed03cc25d01642731e023e16acedfa91c9",
+  "canonical_bytes": 182,
+  "canonical_segments": null,
+  "resource_manifest": [
+    [
+      "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3",
+      4152
+    ],
+    [
+      "ab916f7a748e994a4b04442d062c309cf493efdd3764d6f41a59969def47dc09",
+      4728
+    ]
+  ],
+  "native_checkpoint_matches_jvm_reference": true,
+  "canonical_sha256": "80381cc97e119e4be6ba20315ba818b7b13a0c9d5c78c4f01d796653d4329c5b",
+  "app_sandbox_verified": true,
+  "candidate_source_commit": "b2997428d4d3953bfc2a94f11a05205360bc01bf",
+  "retained_source_bytes_exact": true,
+  "pending_pins_transition_to_committed_references": true,
+  "resource_inode_reused": true,
+  "replayed_resource_inodes": {
+    "1b7001780d0cc8ea85d2c59e49c5a92bfb60549602cf45bffb570b276e1c7ca3": 28044401,
+    "ab916f7a748e994a4b04442d062c309cf493efdd3764d6f41a59969def47dc09": 28045498
+  },
+  "prior_dev038_stages_retested": 25,
+  "existing_simulator_inventory_unchanged": true,
+  "temporary_simulator_deleted": true,
+  "production_connected": false,
+  "physical_verified": false,
+  "power_loss_verified": false,
+  "framework_sha256": "4e213be7fe01123071b8fac323a37a0d79b816349843d6bfc14b342b43bc692e",
+  "probe_sha256": "27f50c4affb532a2f4c19b43881565f1a2017dc40a33344a222d734a4b6c893b",
+  "control_sha256": "5fbf409d645901ce540643c3ef1d63ac06b57e8cd8727daf21f3fa09065b051f",
+  "host_jvm_sha256": {
+    "kotlin-stdlib-2.2.21.jar": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd",
+    "canvas-core-android-0.0.0-c1.aar": "4d80b415f483fdd707bc37248abd0cf93b39905d3e5167bb2452a1bfe567a2d4",
+    "shared-core-android-0.0.0-c1.aar": "55bc9a3d861f7df1ef5bcc6967bbbbd26238c66dfd5ef583c77a98d8f332b112"
+  },
+  "source_sha256": {
+    "tools/verify_apple_sqlite_joint_checkpoint.py": "45d3d9ad034fa03f7ade2b2a91e50ba3f5d53b9cf895f52455f62ba59a353fdf",
+    "tools/probes/SqliteJointCheckpoint.swift": "3eeb0d08b4881d5c879632773ac9ad0aee2a5d1028f7260f2d280cd61a240486",
+    "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+    "tools/probes/SqliteCrashProbe.swift": "105c32019456346070c642c607aa49ec0551aa6cede31c85d55f3a5ff82c3115",
+    "reports/c1-pinned-sdk-20261117.json": "e76590af3c726bc59f24742b657b3f30f8f31a4c72f64ae96b510abc8e6face7",
+    "fixtures/storage/dev041-legacy-v1.ncp": "f4aee724613403f773fe194dd972d3ed03cc25d01642731e023e16acedfa91c9",
+    "fixtures/transfer/android-paged-v2.ncp": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "tools/verify_sqlite_capabilities.py": "df6fae9ae8f9c7a40f57b338c3c8606e11163511b631b1791f4701d72a2f9895",
+    "tools/probes/SqliteLegacyFixture.java": "356baa2167a07ae2100ed4e8035109744ef0f2bbd8b7f421e13738376264d8a0",
+    "tools/probes/SqliteJointCheckpointApp.swift": "9a5e49b77c0017ee56e693e98499edb6be6f1419b02393229ae822cfcf0c6d66",
+    "reports/dev041-android-joint-checkpoint-20261117.json": "20e91ae759dc47e0bf6572021a1a527a28aa1c55c5ee328859be4fe307cc0f4b"
+  },
+  "raw_sha256": {
+    "ack_cancel_after_stop-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ack_cancel_after_stop-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ack_cancel_after_stop.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ack_cancel_after_stop.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ack_cancel_after_stop.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ack_cancel_after_stop.stdout.log": "1faa9c6541d2fcc3d59073bf182ac9d176e616be7981ea19a665d604078f1bb0",
+    "boot.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "boot.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bootstatus.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bootstatus.stdout.log": "cf660e8e1dcaee0f7684ced1db8a93e3810d0c333c442d7a697ef80b1416731c",
+    "cancel_after_stop_publish.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cancel_after_stop_publish.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cancel_after_stop_publish.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cancel_after_stop_publish.stdout.log": "e2dae1d4c3da6f2309d1587c4c7f5615cd408e9d763ae964e350e74ccac167e5",
+    "committed_before_receipt.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_before_receipt.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_before_receipt.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_before_receipt.stdout.log": "4bbbcf189db3ae89cb1edac0135cbd9e42e8a7a841471103f15c8a2ee65e975b",
+    "committed_manifest_conflict-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_manifest_conflict-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_manifest_conflict.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_manifest_conflict.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_manifest_conflict.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "committed_manifest_conflict.stdout.log": "dcc5752fcdcf1fda1243631c78c3b799de5b4368cfd3f85eaf68882951630aa7",
+    "compile-control.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-control.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-joint.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-joint.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "create.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "create.stdout.log": "ec166e78c771d4a5a30236719d37fbbed1d67159a4d7bf06010d4e2b7b3ea287",
+    "data-container.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "data-container.stdout.log": "05c5c0495cf7c04d941d1df685e912dcbe8c61bf25bf585b575c8200c77de92f",
+    "delete.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "delete.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dev038-regression.log": "2afe924c5a573e2ffbf58c21cc13bfd2840bde5dc196e433d3afbc572b3d1ea8",
+    "devices-after.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "devices-after.stdout.log": "5edf043da7a3f1c7c107e1b738cdbee2a5d1bbf5222fefb58543a205bf31d13b",
+    "devices-before.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "devices-before.stdout.log": "5edf043da7a3f1c7c107e1b738cdbee2a5d1bbf5222fefb58543a205bf31d13b",
+    "exact_replay-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exact_replay-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exact_replay.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exact_replay.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exact_replay.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exact_replay.stdout.log": "95700764a03a9584096f4d48c0fd27b6d855a7c94f20dc6874b39bad9e0dccc0",
+    "first_resource_published.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "first_resource_published.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "first_resource_published.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "first_resource_published.stdout.log": "a7be2058bf682dfee9109a7dde7655609432e2c23b993fdf089457d5117074bf",
+    "initial_document-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "initial_document-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "initial_document.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "initial_document.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "initial_document.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "initial_document.stdout.log": "1137474d761bb0ee59dc849827d5140c38466b4f2c4ee336b086857f620913b1",
+    "install.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "install.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "installed-app.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "installed-app.stdout.log": "274cefcf19ce1f1e06f404b624d0294e2dff6283ad84cb0e245aecd3c31d6a86",
+    "joint_sql_transaction_uncommitted.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "joint_sql_transaction_uncommitted.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "joint_sql_transaction_uncommitted.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "joint_sql_transaction_uncommitted.stdout.log": "7dcb3a9a5ac30ba58319ea3f9f3f3c08677d1e93e2ad4ee22293f9fd1ec388c6",
+    "late_cancel_after_commit-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_cancel_after_commit-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_cancel_after_commit.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_cancel_after_commit.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_cancel_after_commit.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_cancel_after_commit.stdout.log": "5c57b137a7334804f4c7fe82ee364ef0eec0c21cbc42e961c40c2bccd1ebd2d5",
+    "late_reader_release-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_reader_release-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_reader_release.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_reader_release.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_reader_release.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "late_reader_release.stdout.log": "e88f325687917af77268add22a90bddde6c50b176377fe6096eb8b9d896dc749",
+    "link-platform.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "link-platform.stdout.log": "be3cc587bccd91bae2cbe762dd01f328642edd779fda9784f9edeb49a1337434",
+    "move_directory_sync_failure-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "move_directory_sync_failure-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "move_directory_sync_failure.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "move_directory_sync_failure.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "move_directory_sync_failure.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "move_directory_sync_failure.stdout.log": "e514c4afd03ae0a8693bafbe993cac002366f161341e95e228536a968453a8d3",
+    "occupied_target_refuses_overwrite-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "occupied_target_refuses_overwrite-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "occupied_target_refuses_overwrite.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "occupied_target_refuses_overwrite.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "occupied_target_refuses_overwrite.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "occupied_target_refuses_overwrite.stdout.log": "67e72f5dd7d8b4c04aa68269a8e607feb12e22e07a51f4da93929d9a1559828e",
+    "pending_manifest_conflict-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pending_manifest_conflict-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pending_manifest_conflict.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pending_manifest_conflict.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pending_manifest_conflict.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pending_manifest_conflict.stdout.log": "8d7a43de0d71229ab500fd037abbc427d8d4f2d8a8824f9d023cf1044268ce54",
+    "reader_pin_before_cancel-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reader_pin_before_cancel-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reader_pin_before_cancel.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reader_pin_before_cancel.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reader_pin_before_cancel.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reader_pin_before_cancel.stdout.log": "c24e1bd5d38de331d39c34f98075f52d5d8351385e94c987efb2c81263c3c87f",
+    "release_reader-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release_reader-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release_reader.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release_reader.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release_reader.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "release_reader.stdout.log": "7eaedd23863e58124a13cf57a828ea0be2c00f73976f4646da3b3ec6a234d091",
+    "request_cancel_after_stop-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_cancel_after_stop-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_cancel_after_stop.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_cancel_after_stop.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_cancel_after_stop.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_cancel_after_stop.stdout.log": "16820bb2404818e6895020dc71a4258019b5bc0ddfc3c3c30f7fc5063451d7aa",
+    "request_while_producer_live-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_while_producer_live-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_while_producer_live.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_while_producer_live.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_while_producer_live.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_while_producer_live.stdout.log": "bc619b515ce146dc30482f732c90fabac3c5e61291358d9006e19f73275b13c5",
+    "retire_active_task-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_active_task-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_active_task.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_active_task.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_active_task.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_active_task.stdout.log": "37641f502fa289e0ce29046231985bbf96640f1cf1b63f6ba2a5c73b7f3e99fb",
+    "retire_committed_resource-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_committed_resource-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_committed_resource.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_committed_resource.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_committed_resource.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_committed_resource.stdout.log": "6332779a178e692ab0a9b88437b5d38d6031bf079aaa8bda54e8554b0f953963",
+    "retire_reader_protected-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_reader_protected-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_reader_protected.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_reader_protected.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_reader_protected.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retire_reader_protected.stdout.log": "7b2596dc31c550cfdfb741efa30e9721a222033072b6e066592e7a5720768a19",
+    "retired_refuses_new_pin-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retired_refuses_new_pin-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retired_refuses_new_pin.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retired_refuses_new_pin.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retired_refuses_new_pin.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retired_refuses_new_pin.stdout.log": "06c86bab3062b59df3c467df7e6d06b4bcb0924533aafd2094ca4f1510488c97",
+    "retirement_delete_pending.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_delete_pending.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_delete_pending.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_delete_pending.stdout.log": "aac5b0fdf3b30b297cbbaacd89027e1f6746be24b296579479ec920ca675f5aa",
+    "retirement_moved.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_moved.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_moved.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_moved.stdout.log": "448c6668a9e6929e31d74d5e0ccbd49130434183e6f8b683ad2cc6c472e23a3f",
+    "retirement_recovered-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_recovered-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_recovered.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_recovered.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_recovered.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_recovered.stdout.log": "570dba14bbcfe8e85196cf9f517e4b41a4c4d69a9f7c96f0aecfc2aeea754e89",
+    "retirement_replayed-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_replayed-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_replayed.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_replayed.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_replayed.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_replayed.stdout.log": "b97b4829bafa235730a5ac9cb3f6ff36805a458c05eb5ba801d779fdefa28ebb",
+    "retirement_reserved.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_reserved.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_reserved.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_reserved.stdout.log": "e2244c782d5a82dc1e9fe77b329f73d5097dba244106dd897da843bd4d127e34",
+    "retirement_unlinked.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_unlinked.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_unlinked.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retirement_unlinked.stdout.log": "f1a1fcc767ef1de0a4aa564d35df09f05024e2853d39ce2ce57ba6915e5808bd",
+    "retiring_refuses_new_pin-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retiring_refuses_new_pin-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retiring_refuses_new_pin.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retiring_refuses_new_pin.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retiring_refuses_new_pin.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retiring_refuses_new_pin.stdout.log": "c739d9643719fc17dabcea439b28c86e83e052ff29f19df4f87687cc28af3ce7",
+    "retry_cancelled_after_stop-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_cancelled_after_stop-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_cancelled_after_stop.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_cancelled_after_stop.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_cancelled_after_stop.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_cancelled_after_stop.stdout.log": "b1c7bd2a1ea51cd2a285da066be9cf34562a7b9e3730098b9ec3f2793f6a52a1",
+    "retry_live_cancelled-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_live_cancelled-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_live_cancelled.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_live_cancelled.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_live_cancelled.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "retry_live_cancelled.stdout.log": "635136b41617e264e5e91ae4120594a491472fffcb5eb9fffb493e04b2a3e0bd",
+    "runtimes.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtimes.stdout.log": "59654e7aa7f910ae210a068f6d3a13fc31727c64bd07cedb0f588a16666e2e11",
+    "same_bytes_different_inode-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_bytes_different_inode-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_bytes_different_inode.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_bytes_different_inode.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_bytes_different_inode.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_bytes_different_inode.stdout.log": "3da39130eb421471ba9c50c49eeb047090e452c63c1355af20449be0e23705e9",
+    "same_size_corruption_refuses_receipt-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_size_corruption_refuses_receipt-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_size_corruption_refuses_receipt.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_size_corruption_refuses_receipt.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_size_corruption_refuses_receipt.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "same_size_corruption_refuses_receipt.stdout.log": "e8f59ef568912aa0bfc24d75f6c0c63c1fb8eff11ec152fbd7de3a8ecfc8f609",
+    "seed_cancel_after_stop-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_cancel_after_stop-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_cancel_after_stop.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_cancel_after_stop.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_cancel_after_stop.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_cancel_after_stop.stdout.log": "dc64887c0cd0b85f7c7113ac9ad16830c87b990d618c5a362eddbe4431c31470",
+    "seed_live_cancel-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_live_cancel-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_live_cancel.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_live_cancel.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_live_cancel.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "seed_live_cancel.stdout.log": "f9c4905cd1b8d327ccfe19f2bb1d4acd2a1647b779fd8ea08fbcb4d407f7f6d8",
+    "shutdown.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "shutdown.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sign-probe.stderr.log": "4dfdf62c600c85868f76890ff5496191f139bb1cb5047946930d7ec570a8831a",
+    "sign-probe.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stale_cancel_after_stop-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stale_cancel_after_stop-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stale_cancel_after_stop.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stale_cancel_after_stop.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stale_cancel_after_stop.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stale_cancel_after_stop.stdout.log": "f108cf40d0b0b9580811c5791796b774eba8190966923bd5e6133d2180deb64e",
+    "uninstall.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "uninstall.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unlink_directory_sync_failure-terminate.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unlink_directory_sync_failure-terminate.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unlink_directory_sync_failure.app-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unlink_directory_sync_failure.app-stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unlink_directory_sync_failure.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unlink_directory_sync_failure.stdout.log": "e1b1ccc386c29f0ba3ac9e8d71a226c892accb43d771f4a53e498ffad637e09e"
+  }
+}

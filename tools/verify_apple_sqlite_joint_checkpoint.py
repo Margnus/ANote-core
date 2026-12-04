@@ -151,6 +151,9 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
         run('compile-joint', *compiler, '-F', framework.parent, SUPPORT, SWIFT, *app_options, '-lsqlite3', '-o', binary)
         if app_sandbox:
             run('sign-probe', 'codesign', '--force', '--sign', '-', app)
+        if app_sandbox and segmented:
+            rival_binary = work / 'SqliteReaderRecoveryRival'
+            run('compile-reader-rival', *compiler, '-F', framework.parent, SUPPORT, SWIFT, '-lsqlite3', '-o', rival_binary)
         run('compile-control', *compiler, SUPPORT, CONTROL, '-lsqlite3', '-o', control)
         link = run('link-platform', 'xcrun', 'vtool', '-show-build', binary).stdout.decode()
         assert 'minos 17.0' in link and 'IOSSIMULATOR' in link
@@ -163,7 +166,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
         uuid.UUID(device)
         observations = {}
 
-        def step(label, stage, *, cut=False, expected=None):
+        def step(label, stage, *, cut=False, expected=None, during=None):
             if app_sandbox:
                 marker = root / 'result.json'
                 marker.unlink(missing_ok=True)
@@ -175,6 +178,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                 match = re.fullmatch(re.escape(bundle) + r': (\d+)', launch)
                 assert match, launch
                 pid = int(match[1])
+                concurrent = during(pid) if during else {}
                 deadline = time.monotonic() + 45
                 while not marker.exists() and time.monotonic() < deadline:
                     time.sleep(.1)
@@ -190,7 +194,7 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                 if not cut:
                     run(label + '-terminate', *simctl, 'terminate', device, bundle)
                 wait_for_exit(pid)
-                launch_evidence = {'simctl_launch_pid': pid, 'terminated': True}
+                launch_evidence = {'simctl_launch_pid': pid, 'terminated': True, **concurrent}
             else:
                 result = run(label, *simctl, 'spawn', device, binary, root, stage, codes=(137,) if cut else (0,))
                 event, = [json.loads(line[len(PREFIX):]) for line in result.stdout.decode().splitlines()
@@ -334,6 +338,77 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                 step('archive_damage_refuses_replay', 'replay', expected='REPAIR_REQUIRED')
                 assert db_state() == damaged and file_state() == resources
                 assert (root / 'legacy.ncp').read_bytes() == v1
+            if app_sandbox and segmented:
+                root = home / 'Library/Caches/dev041-apple-reader-recovery'
+                root.mkdir()
+                seed_inputs()
+                step('seed_reader_recovery', 'init', expected='SEEDED')
+                assert db_state() == previous
+                step('reader_recovery_publish', 'resource-published', cut=True)
+                retained = {first: resources[first]}
+                assert db_state() == pending and file_state() == retained
+                step('reader_recovery_cancel', 'cancel-request', expected='CANCEL_REQUESTED')
+                assert db_state() == {**pending, 'tasks': [(*task, 'requested')]}
+                step('reader_recovery_ack_cancel', 'replay', expected='CANCELLED')
+                cancelled = {**pending, 'tasks': [(*task, 'cancelled')]}
+                assert db_state() == cancelled and file_state() == retained
+                step('unrelated_reader_pin', 'retire-pin', expected='PINNED')
+                assert db_state('unrelated_reader_pin') == cancelled and file_state() == retained
+                original = root / 'resources' / first
+                inode = original.stat().st_ino
+
+                def challenge_owner(pid):
+                    ready = root / 'reader-ready.json'
+                    deadline = time.monotonic() + 15
+                    while not ready.exists() and time.monotonic() < deadline:
+                        time.sleep(.1)
+                    assert ready.is_file(), 'live reader never opened the resource'
+                    record = json.loads(ready.read_bytes())
+                    assert record['pid'] == pid and record['resource_sha256'] == first
+
+                    def rival(label, status):
+                        result = run(label, *simctl, 'spawn', device, rival_binary, root, 'reader-recover', timeout=10)
+                        event, = [json.loads(line[len(PREFIX):]) for line in result.stdout.decode().splitlines()
+                                  if line.startswith(PREFIX)]
+                        assert event['status'] == status and event['pid'] > 0 and event['pid'] != pid
+                        return event
+
+                    lock = root / 'snapshot-owner.lock'
+                    busy = rival('live_lock_rival', 'OWNER_BUSY')
+                    original_lock = lock.with_name('original-owner.lock')
+                    lock.rename(original_lock)
+                    try:
+                        lock.touch(mode=0o600, exist_ok=False)
+                        replaced = rival('replaced_lock_rival', 'LOCK_IDENTITY_UNKNOWN')
+                    finally:
+                        original_lock.replace(lock)
+                    assert original.stat().st_ino == inode and original.read_bytes() == resources[first]
+                    (root / 'reader-proceed').touch(exist_ok=False)
+                    return {'reader_ready': record, 'busy': busy, 'replaced': replaced}
+
+                step('held_reader_cut', 'reader-cut', cut=True, during=challenge_owner)
+                assert db_state('held_reader_cut') == cancelled and file_state() == retained
+                event = observations['held_reader_cut']
+                assert event['owner'] == event['reader_ready']['owner']
+                assert re.fullmatch(r'snapshot-reader/[0-9a-f-]{36}', event['owner'])
+                pinned = [(first, 'reader-new'), (first, event['owner'])]
+                assert set(event['retirement_readers']) == set(pinned)
+                step('retire_held_pins_after_cut', 'retire', expected='PROTECTED')
+                assert db_state('retire_held_pins_after_cut') == cancelled and file_state() == retained
+                assert set(observations['retire_held_pins_after_cut']['retirement_readers']) == set(pinned)
+                step('recovered_reader_pin', 'reader-recover', expected='RECOVERED_1')
+                assert db_state('recovered_reader_pin') == cancelled and file_state() == retained
+                assert observations['recovered_reader_pin']['retirement_readers'] == [(first, 'reader-new')]
+                step('repeated_reader_recovery', 'reader-recover', expected='RECOVERED_0')
+                assert db_state('repeated_reader_recovery') == cancelled and file_state() == retained
+                step('unrelated_pin_still_protects', 'retire', expected='PROTECTED')
+                assert db_state() == cancelled and file_state() == retained and original.stat().st_ino == inode
+                step('release_unrelated_pin', 'retire-release', expected='RELEASED')
+                assert db_state() == cancelled and file_state() == retained
+                step('retire_after_reader_recovery', 'retire', expected='RETIRED')
+                assert db_state('retire_after_reader_recovery') == cancelled and file_state() == {}
+                assert observations['retire_after_reader_recovery']['retirement_readers'] == []
+                assert all((root / name).read_bytes() == data for name, data in inputs.items())
             if app_sandbox and not segmented:
                 def start_case(fixture):
                     case = home / 'Library/Caches' / fixture
@@ -478,6 +553,8 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                                *((DECODER,) if fixed_stdlib else ()), *((APP, android) if app_sandbox else ()))},
             'raw_sha256': {p.name: sha(p.read_bytes()) for p in sorted(output.iterdir())},
         }
+        if app_sandbox and segmented:
+            report['reader_recovery_rival_sha256'] = sha(rival_binary.read_bytes())
         save('verification.json', report)
         print(f'{output / "verification.json"}: {len(observations)} isolated stages, {len(prior_matrix)} DEV-038 regressions')
 
