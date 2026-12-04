@@ -13,6 +13,7 @@ import uuid
 import zipfile
 
 from sqlite_checkpoint_fixture import SCHEMA
+from sqlite_s2_segments import SCHEMA as SEGMENT_TABLE
 from pending_recovery_profiles import load_pending_profile
 from verify_sqlite_pending_recovery import ROOT, STDLIB_PIN, sha
 
@@ -39,7 +40,7 @@ def verify(args, work):
             raise RuntimeError(f'{shlex.join(command)} exited {result.returncode}; see {log}')
         return result.stdout if binary else result.stdout.decode().strip()
 
-    pin, host, fixtures, source, inputs = load_pending_profile(args.current_build)
+    pin, host, fixtures, source, inputs = load_pending_profile(args.current_build, segmented=args.segmented)
     if args.current_build:
         paths = {f'{name}-debug.aar': args.current_build / name / 'build/outputs/aar' / f'{name}-debug.aar'
                  for name in ('canvas-core', 'shared-core')}
@@ -81,7 +82,11 @@ def verify(args, work):
                 merged.writestr(name, compiled.read(name))
         for name, contents in fixtures.items():
             merged.writestr('assets/' + name, contents)
-        merged.writestr('assets/schema.json', json.dumps(SCHEMA))
+        schema = (*SCHEMA, SEGMENT_TABLE) if args.segmented else SCHEMA
+        merged.writestr('assets/schema.json', json.dumps(schema))
+        merged.writestr('assets/profile.json', json.dumps({
+            'schema': 3 if args.segmented else 2, 'input_bytes': host['recovery_admitted_bytes'],
+        }))
     run(jdk / 'bin/keytool', '-genkeypair', '-keystore', key, '-storepass', 'disposable', '-alias', 'probe',
         '-dname', 'CN=Disposable NoteCore Probe', '-keyalg', 'RSA', '-validity', '2')
     run(tools / 'apksigner', 'sign', '--ks', key, '--ks-pass', 'pass:disposable', '--out', apk, unsigned)
@@ -132,10 +137,13 @@ def verify(args, work):
             installed = device('shell', 'pm', 'path', package).removeprefix('package:')
             assert installed.startswith('/data/app/') and installed.endswith('/base.apk')
             assert device('exec-out', 'cat', installed, binary=True) == apk.read_bytes()
-            for stage, status in (('seed', 'SEEDED'), ('invalid', 'INVALID_SOURCE'), ('capacity', 'INPUT_CAPACITY'),
-                                  ('before-commit', None), ('empty', 'EMPTY'), ('after-commit', None),
-                                  ('present', 'PRESENT'), ('replay', 'REPLAYED'), ('duplicate', 'STALE_BASE'),
-                                  ('present', 'PRESENT')):
+            stages = [('seed', 'SEEDED'), ('invalid', 'INVALID_SOURCE'), ('capacity', 'INPUT_CAPACITY')]
+            if args.segmented:
+                stages += [('first-segment', None), ('empty', 'EMPTY')]
+            stages += [('before-commit', None), ('empty', 'EMPTY'), ('after-commit', None),
+                       ('present', 'PRESENT'), ('replay', 'REPLAYED'), ('duplicate', 'STALE_BASE'),
+                       ('present', 'PRESENT')]
+            for stage, status in stages:
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'stage', stage,
                                 f'{package}/{CLASS}', codes=(0, 1))
                 prefix = 'INSTRUMENTATION_RESULT: pending='
@@ -161,7 +169,7 @@ def verify(args, work):
                     emulator.kill()
                     emulator.wait(timeout=10)
 
-    return {
+    report = {
         'status': 'passed', 'scope': 'Android API 26 instrumentation in a fresh App sandbox; process kills',
         **source, 'runtime': runtime, 'observations': observations,
         'source_unchanged': True, 'checkpoint_revision': host['checkpoint_revision'],
@@ -173,6 +181,11 @@ def verify(args, work):
             STDLIB_PIN, *inputs)},
         'raw_sha256': {path.name: sha(path) for path in sorted(args.output.iterdir())},
     }
+    if args.segmented:
+        for name in ('schema_version', 'pending_points', 'source_bytes', 'canonical_bytes', 'segment_bytes', 'segments'):
+            report[name] = host[name]
+        report['inputs_sha256']['tools/sqlite_s2_segments.py'] = sha(ROOT / 'tools/sqlite_s2_segments.py')
+    return report
 
 
 if __name__ == '__main__':
@@ -181,9 +194,12 @@ if __name__ == '__main__':
     parser.add_argument('--stdlib', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--port', type=int, default=5588)
+    parser.add_argument('--segmented', action='store_true', help='Use schema v3 and the host-verified dense envelope')
     parser.add_argument('--current-build', type=lambda path: Path(path).resolve(),
                         help='Use the debug AARs for the verified current preview commit')
     args = parser.parse_args()
+    if args.segmented and not args.current_build:
+        parser.error('--segmented requires --current-build')
     args.stdlib = args.stdlib.resolve()
     args.output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix='dev041-android-pending-', dir=ROOT / 'build') as directory:
