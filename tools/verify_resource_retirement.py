@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
 import sqlite3
 import stat
 import subprocess
@@ -25,6 +26,8 @@ CUTS = ('reserved', 'linked', 'source-removed', 'delete-pending', 'tombstone-rem
 SOURCE_NAME = 'published.bin'
 TOMBSTONE_NAME = 'retired.bin'
 DOCUMENT_ID = 'handoff-document'
+OWNER_LOCK = 'snapshot-owner.lock'
+OWNER_PREFIX = 'staged-snapshot/'
 SCHEMA = """
 CREATE TABLE resource(id TEXT UNIQUE NOT NULL, space TEXT NOT NULL, hash TEXT NOT NULL,
                       state TEXT NOT NULL, verified INTEGER NOT NULL, promoted_at INTEGER,
@@ -178,6 +181,12 @@ def worker(folder, command):
         raise ValueError('Expected a dedicated synthetic fixture')
     if command == 'reader':
         status = reader(folder)
+    elif command == 'snapshot-reader':
+        hold_snapshot_reader(folder)
+        return
+    elif command == 'recover-snapshot-readers':
+        print(json.dumps({'pid': os.getpid(), **recover_snapshot_readers(folder)}), flush=True)
+        return
     elif command in (*CUTS, 'retire'):
         status = retirement(folder, command)
     else:
@@ -315,18 +324,149 @@ def publish_snapshot(db, checkpoint, *, with_resource):
             db.execute("INSERT INTO resource_ref VALUES(?,?,'document',?)", (*KEY, checkpoint.document_id))
 
 
+def snapshot_fixture(folder, db):
+    db.execute('CREATE TABLE document (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, checkpoint BLOB NOT NULL)')
+    db.execute(SEGMENT_SCHEMA)
+    checkpoints = []
+    for revision in (1, 2):
+        path = folder / f'checkpoint-{revision}.bin'
+        path.write_bytes(bytes([revision]) * (CHUNK_BYTES + 19))
+        checkpoints.append(SegmentedCheckpoint.from_file(DOCUMENT_ID, revision, path))
+    return checkpoints
+
+
+class OwnerLockUnavailable(Exception):
+    pass
+
+
+@contextmanager
+def snapshot_owner_lock(folder, db):
+    import fcntl
+
+    path = folder / OWNER_LOCK
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as error:
+        raise OwnerLockUnavailable('LOCK_IDENTITY_UNKNOWN') from error
+    try:
+        opened = os.fstat(fd)
+        identity = db.execute('SELECT device,inode FROM snapshot_reader_scope WHERE space=?', (SPACE,)).fetchone()
+        if not stat.S_ISREG(opened.st_mode) or identity != (opened.st_dev, opened.st_ino):
+            raise OwnerLockUnavailable('LOCK_IDENTITY_UNKNOWN')
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise OwnerLockUnavailable('OWNER_BUSY') from error
+        try:
+            named = path.lstat()
+        except OSError as error:
+            raise OwnerLockUnavailable('LOCK_IDENTITY_UNKNOWN') from error
+        if (named.st_dev, named.st_ino) != identity:
+            raise OwnerLockUnavailable('LOCK_IDENTITY_UNKNOWN')
+        yield
+    finally:
+        os.close(fd)
+
+
+def hold_snapshot_reader(folder):
+    with closing(connect(folder)) as db, snapshot_owner_lock(folder, db), tempfile.TemporaryFile(dir=folder) as staged:
+        head = stage_snapshot(folder, staged)
+        owner = OWNER_PREFIX + uuid.uuid4().hex
+        assert admit_snapshot(db, head, owner) == 'ADMITTED'
+        with (folder / SOURCE_NAME).open('rb') as asset:
+            assert hashlib.sha256(asset.read()).hexdigest() == DIGEST
+            print(json.dumps({'status': 'RESOURCE_OPEN', 'pid': os.getpid(), 'owner': owner}), flush=True)
+            (folder / 'snapshot-reader.ready').touch()
+            if sys.stdin.readline() != 'release\n':
+                raise RuntimeError('Reader lost release signal')
+        with writer(db):
+            assert db.execute("DELETE FROM resource_ref WHERE space=? AND hash=? AND kind='reader-pin' AND owner=?",
+                              (*KEY, owner)).rowcount == 1
+
+
+def recover_snapshot_readers(folder):
+    with closing(connect(folder)) as db:
+        try:
+            with snapshot_owner_lock(folder, db), writer(db):
+                removed = db.execute("""DELETE FROM resource_ref WHERE space=? AND kind='reader-pin'
+                                        AND substr(owner,1,?)=?""", (SPACE, len(OWNER_PREFIX), OWNER_PREFIX)).rowcount
+        except OwnerLockUnavailable as error:
+            return {'status': str(error), 'released': 0}
+    return {'status': 'RECOVERED', 'released': removed}
+
+
+def check_snapshot_owner_death():
+    with fixture() as folder, closing(connect(folder)) as db:
+        before, after = snapshot_fixture(folder, db)
+        publish_snapshot(db, before, with_resource=True)
+        lock = folder / OWNER_LOCK
+        lock.touch(0o600, exist_ok=False)
+        metadata = lock.lstat()
+        db.execute('CREATE TABLE snapshot_reader_scope(space TEXT PRIMARY KEY, device INTEGER, inode INTEGER)')
+        db.execute('INSERT INTO snapshot_reader_scope VALUES(?,?,?)', (SPACE, metadata.st_dev, metadata.st_ino))
+        argv = [sys.executable, '-B', __file__, str(folder), 'snapshot-reader']
+        with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              encoding='utf-8') as child:
+            try:
+                deadline = time.monotonic() + 15
+                ready = folder / 'snapshot-reader.ready'
+                while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
+                    time.sleep(.05)
+                assert ready.exists() and child.poll() is None, 'Reader did not reach resource-open'
+                reader_receipt = json.loads(child.stdout.readline())
+                assert reader_receipt['pid'] == child.pid and reader_receipt['status'] == 'RESOURCE_OPEN'
+                publish_snapshot(db, after, with_resource=False)
+                original = file_identity(folder / SOURCE_NAME)
+                live = invoke(folder, 'recover-snapshot-readers', status='OWNER_BUSY')
+                assert live['released'] == 0
+                assert invoke(folder, 'retire', status='PROTECTED')
+
+                held = folder / 'original-owner.lock'
+                lock.rename(held)
+                lock.touch(0o600, exist_ok=False)
+                replaced = invoke(folder, 'recover-snapshot-readers', status='LOCK_IDENTITY_UNKNOWN')
+                assert replaced['released'] == 0
+                assert db.execute("SELECT owner FROM resource_ref").fetchall() == [(reader_receipt['owner'],)]
+                assert invoke(folder, 'retire', status='PROTECTED')
+                held.replace(lock)
+                child.kill()
+                assert child.wait(timeout=15) == -signal.SIGKILL
+            finally:
+                if child.poll() is None:
+                    child.kill()
+        assert invoke(folder, 'retire', status='PROTECTED')
+        another_space = 'unrelated-space'
+        with writer(db):
+            db.execute("""INSERT INTO resource(id,space,hash,state,verified,promoted_at)
+                          VALUES('other-attachment',?,?,'promoted',1,1)""", (another_space, DIGEST))
+            other = [(*KEY, 'reader-pin', 'other-coordinator'), (*KEY, 'history', OWNER_PREFIX + 'historical-version'),
+                     (another_space, DIGEST, 'reader-pin', reader_receipt['owner'])]
+            db.executemany('INSERT INTO resource_ref VALUES(?,?,?,?)', other)
+        recovered = invoke(folder, 'recover-snapshot-readers', status='RECOVERED')
+        assert recovered['released'] == 1 and recovered['pid'] != reader_receipt['pid']
+        assert set(db.execute('SELECT * FROM resource_ref')) == set(other)
+        assert invoke(folder, 'retire', status='PROTECTED')
+        repeated = invoke(folder, 'recover-snapshot-readers', status='RECOVERED')
+        assert repeated['released'] == 0
+        with writer(db):
+            for space, digest, kind, owner in other:
+                if space != SPACE:
+                    continue
+                assert db.execute('DELETE FROM resource_ref WHERE space=? AND hash=? AND kind=? AND owner=?',
+                                  (space, digest, kind, owner)).rowcount == 1
+        retired = invoke(folder, 'retire', status='RETIRED')
+        verify_state(folder, 'retired', False, False, original)
+        assert db.execute('SELECT * FROM resource_ref').fetchall() == [other[-1]]
+        assert snapshot_head(db) == ((2, after.canonical), [])
+    return {'reader': reader_receipt, 'signal': 'SIGKILL', 'while_owner_alive': live, 'replacement_lock': replaced,
+            'after_exit': recovered, 'repeat': repeated, 'unrelated_references_preserved': True, 'retirement': retired}
+
+
 def check_snapshot_handoff():
     observations = {}
     for advance_first in (False, True):
         with fixture() as folder, closing(connect(folder)) as db, tempfile.TemporaryFile(dir=folder) as staged:
-            db.execute('CREATE TABLE document (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, checkpoint BLOB NOT NULL)')
-            db.execute(SEGMENT_SCHEMA)
-            checkpoints = []
-            for revision in (1, 2):
-                path = folder / f'checkpoint-{revision}.bin'
-                path.write_bytes(bytes([revision]) * (CHUNK_BYTES + 19))
-                checkpoints.append(SegmentedCheckpoint.from_file(DOCUMENT_ID, revision, path))
-            before, after = checkpoints
+            before, after = snapshot_fixture(folder, db)
             original = file_identity(folder / SOURCE_NAME)
             publish_snapshot(db, before, with_resource=True)
             assert invoke(folder, 'retire', status='PROTECTED')
@@ -440,6 +580,8 @@ def main():
             for name in ('tools/verify_resource_retirement.py', 'tools/verify_resource_gc_rules.py', 'tools/sqlite_s2_segments.py')
         },
     }
+    if os.name == 'posix':
+        report['snapshot_owner_death'] = check_snapshot_owner_death()
     print(json.dumps(report, indent=2))
 
 

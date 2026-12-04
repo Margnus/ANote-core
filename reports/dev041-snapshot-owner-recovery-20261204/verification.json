@@ -1,0 +1,215 @@
+{
+  "status": "passed",
+  "scope": "Disposable host SQLite and filesystem with subprocess exits",
+  "sqlite_version": "3.54.0",
+  "crash_and_recovery": [
+    {
+      "stage": "reserved",
+      "observed_state": [
+        "retiring",
+        true,
+        false
+      ],
+      "process_receipts": [
+        {
+          "cut": "reserved",
+          "pid": 8254
+        },
+        {
+          "status": "RESOURCE_NOT_AVAILABLE",
+          "pid": 8255
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8256
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8257
+        }
+      ]
+    },
+    {
+      "stage": "linked",
+      "observed_state": [
+        "retiring",
+        true,
+        true
+      ],
+      "process_receipts": [
+        {
+          "cut": "linked",
+          "pid": 8258
+        },
+        {
+          "status": "RESOURCE_NOT_AVAILABLE",
+          "pid": 8259
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8260
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8261
+        }
+      ]
+    },
+    {
+      "stage": "source-removed",
+      "observed_state": [
+        "retiring",
+        false,
+        true
+      ],
+      "process_receipts": [
+        {
+          "cut": "source-removed",
+          "pid": 8262
+        },
+        {
+          "status": "RESOURCE_NOT_AVAILABLE",
+          "pid": 8263
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8264
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8265
+        }
+      ]
+    },
+    {
+      "stage": "delete-pending",
+      "observed_state": [
+        "delete-pending",
+        false,
+        true
+      ],
+      "process_receipts": [
+        {
+          "cut": "delete-pending",
+          "pid": 8266
+        },
+        {
+          "status": "RESOURCE_NOT_AVAILABLE",
+          "pid": 8267
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8268
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8269
+        }
+      ]
+    },
+    {
+      "stage": "tombstone-removed",
+      "observed_state": [
+        "delete-pending",
+        false,
+        false
+      ],
+      "process_receipts": [
+        {
+          "cut": "tombstone-removed",
+          "pid": 8270
+        },
+        {
+          "status": "RESOURCE_NOT_AVAILABLE",
+          "pid": 8271
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8272
+        },
+        {
+          "status": "RETIRED",
+          "pid": 8273
+        }
+      ]
+    }
+  ],
+  "reference_coordination": {
+    "stale_task_confirmed": false,
+    "task_pin_released_on_confirmation": true,
+    "live_reader_blocked_retirement_after_task_cancel": true,
+    "stale_reader_release_rejected": true,
+    "reader_verified_payload_before_release": true
+  },
+  "occupied_and_missing_paths": {
+    "same_bytes_different_inode_preserved": true,
+    "moved_and_delete_pending_inode_rechecked": true,
+    "unexpected_missing_paths_rejected": true
+  },
+  "snapshot_handoff": {
+    "body_bytes": 262163,
+    "segment_bytes": 262144,
+    "observations": {
+      "admission_before_advance": {
+        "staged_revision": 1,
+        "current_revision": 2,
+        "wal_bytes_after_truncate": 0,
+        "late_resource_sha256": "06b38b6c182e1dc4db470ed425f3cd6448aaa3d0e52259f48e06752d42a83a21",
+        "collector_while_pinned": {
+          "status": "PROTECTED",
+          "pid": 8287
+        },
+        "collector_after_release": {
+          "status": "RETIRED",
+          "pid": 8288
+        }
+      },
+      "advance_before_admission": {
+        "staged_revision": 1,
+        "admission": "STALE_SNAPSHOT",
+        "retry_revision": 2,
+        "released_resource_retired": true,
+        "stale_snapshot_published": false
+      }
+    }
+  },
+  "power_loss_verified": false,
+  "source_sha256": {
+    "tools/verify_resource_retirement.py": "bc70c6aeb8b0c7f4bfd8fed4e76e76385f6398feeb7a69b1a64d36578c87424e",
+    "tools/verify_resource_gc_rules.py": "5f506399cb6ad7b318f93d0f12178d58d7702ce6588cdf959203b098c1283dc7",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+  },
+  "snapshot_owner_death": {
+    "reader": {
+      "status": "RESOURCE_OPEN",
+      "pid": 8291,
+      "owner": "staged-snapshot/11fb9ba97c0a49438c856c64d53db765"
+    },
+    "signal": "SIGKILL",
+    "while_owner_alive": {
+      "pid": 8292,
+      "status": "OWNER_BUSY",
+      "released": 0
+    },
+    "replacement_lock": {
+      "pid": 8294,
+      "status": "LOCK_IDENTITY_UNKNOWN",
+      "released": 0
+    },
+    "after_exit": {
+      "pid": 8297,
+      "status": "RECOVERED",
+      "released": 1
+    },
+    "repeat": {
+      "pid": 8299,
+      "status": "RECOVERED",
+      "released": 0
+    },
+    "unrelated_references_preserved": true,
+    "retirement": {
+      "status": "RETIRED",
+      "pid": 8300
+    }
+  }
+}
