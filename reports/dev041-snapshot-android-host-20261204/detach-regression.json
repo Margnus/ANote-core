@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "api": 36,
+  "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+  "viewport": [
+    1024,
+    768
+  ],
+  "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "beforeStrokes": 10000,
+  "afterStrokes": 10001,
+  "mixedObjects": 100,
+  "revision": 2,
+  "windowPublications": 3,
+  "releaseCallbacks": 3,
+  "resizedViewport": "960x720",
+  "resizedCommittedPixel": false,
+  "windowDetachedAfterBufferQueued": true,
+  "activeOverlayPixel": true,
+  "legacyCaptureRejected": true,
+  "filesWritten": 0,
+  "scope": "Full typed S2 through the original Android host. Activity Window teardown requested after the resized buffer is queued. Scope excludes physical GPU delays and disk writes.",
+  "apk_sha256": {
+    "debug/android-app-debug.apk": "d7a921063a19e0a12ddf6e0c2fb804673a72389fd142168ecbe0c81205bb934b",
+    "androidTest/debug/android-app-debug-androidTest.apk": "720291b38863a2818ad529c928066038881c3c5876ba4adc305518182f5047b3"
+  },
+  "raw_sha256": {
+    "commands.log": "18ced5cc9c37f8d6a02cac31e1b4d707f378ad154e2b077c7413cf0693d12ec2",
+    "emulator.log": "d404db6b3ac1eda306096593976c76efa801420b81738765fd703fe91b6d139b"
+  }
+}

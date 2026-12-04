@@ -1,5 +1,6 @@
 """Run the full mixed checkpoint through the existing native Android frame bridge."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,9 @@ import time
 import uuid
 
 from mobile_sqlite_s2_fixture import pinned_bodies
-from verify_sqlite_s2_checkpoint import ROOT, assets
+from sqlite_checkpoint_fixture import commit, open_store
+from sqlite_s2_segments import SegmentedCheckpoint
+from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
 
 def verify(args, work):
@@ -21,6 +24,19 @@ def verify(args, work):
     package = 'dev.notecore.preview'
     runner = package + '.test/dev.notecore.app.ViewportInstrumentation'
     bodies = pinned_bodies(args.input)
+    originals = assets()
+    body = args.input / 's2-before.bin'
+    sqlite_handoff = args.case == 'mixed_s2_sqlite_store'
+    if sqlite_handoff:
+        seed = work / 'seed'
+        seed.mkdir()
+        with open_store(seed, initialize=True, segmented=True) as db:
+            checkpoint = SegmentedCheckpoint.from_file(DOC, 1, body)
+            receipt = commit(db, 's2-1', None, checkpoint, folder=seed,
+                             resources=tuple(payload for payload, _ in originals.values()))
+            assert (receipt.status, receipt.revision) == ('COMMITTED', 1)
+            assert db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone() == (0, 0, 0)
+        body = seed / 'checkpoint.sqlite'
     log = args.output / 'commands.log'
 
     def run(*command, codes=(0,), data=None, timeout=60):
@@ -72,8 +88,8 @@ def verify(args, work):
             device('shell', 'run-as', package, 'mkdir', '-p', 'cache/mixed-s2')
             def stage(name, content):
                 device('shell', '-T', f'run-as {package} sh -c "cat > cache/mixed-s2/{name}"', data=content)
-            stage('body', (args.input / 's2-before.bin').read_bytes())
-            for digest, (payload, _) in assets().items():
+            stage('checkpoint.sqlite' if sqlite_handoff else 'body', body.read_bytes())
+            for digest, (payload, _) in originals.items():
                 stage(digest, payload)
             try:
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
@@ -105,6 +121,25 @@ def verify(args, work):
         assert receipt['windowDetachedAfterBufferQueued'] and receipt['releaseCallbacks'] == receipt['windowPublications'] == 3
         report['scope'] = ('Full typed S2 through the original Android host. Activity Window teardown requested '
                            'after the resized buffer is queued. Scope excludes physical GPU delays and disk writes.')
+    if sqlite_handoff:
+        assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
+        assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
+        assert receipt['walBytesBeforeHostOpen'] == 0
+        assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3 and receipt['resizedCommittedPixel']
+        report['scope'] = ('API 36 SQLite snapshot staged inside the instrumentation sandbox and consumed by the '
+                           'original NoteStore and InkSurfaceHost through controlled mixed-memory admission. '
+                           'Resource collector eligibility verified before and after lease release.')
+        report['seed_db_sha256'] = hashlib.sha256(body.read_bytes()).hexdigest()
+        report['apk_sha256'] = {name: hashlib.sha256((ROOT / 'android-app/build/outputs/apk' / name).read_bytes()).hexdigest()
+                                for name in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')}
+        tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
+        report['source_sha256'] = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                                   for path in (Path(__file__).resolve(), tests / 'MixedS2SnapshotHandoff.kt',
+                                                tests / 'MixedS2SurfaceChecks.kt', tests / 'ViewportInstrumentation.kt',
+                                                ROOT / 'tools/sqlite_checkpoint_fixture.py',
+                                                ROOT / 'tools/sqlite_s2_segments.py')}
+        report['raw_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                                for path in sorted(args.output.iterdir())}
     (args.output / 'verification.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 
@@ -113,7 +148,8 @@ if __name__ == '__main__':
     parser.add_argument('--image', type=Path, required=True)
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach'), default='mixed_s2_surface')
+    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store'),
+                        default='mixed_s2_surface')
     parser.add_argument('--port', type=int, default=5584)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)

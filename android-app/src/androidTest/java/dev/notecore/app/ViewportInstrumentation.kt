@@ -55,6 +55,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedS2Only = false
     private var mixedS2StoreOnly = false
     private var mixedS2DetachOnly = false
+    private var mixedS2SqliteOnly = false
     override fun onCreate(arguments: Bundle?) {
         budgetOverlapOnly = arguments?.getString("notecore_case") == "budget_overlap"
         atomicCutAction = arguments?.getString("notecore_atomic_cut")
@@ -69,6 +70,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2Only = arguments?.getString("notecore_case") == "mixed_s2_surface"
         mixedS2StoreOnly = arguments?.getString("notecore_case") == "mixed_s2_store"
         mixedS2DetachOnly = arguments?.getString("notecore_case") == "mixed_s2_detach"
+        mixedS2SqliteOnly = arguments?.getString("notecore_case") == "mixed_s2_sqlite_store"
         pdfGeometryOnly = arguments?.getString("notecore_case") in listOf("pdf_geometry", "pdf_user_unit", "pdf_inherited")
         if (arguments?.getString("notecore_case") == "pdf_user_unit") { pdfFixture = "user-unit-2.pdf"; pdfUserUnit = 2.0 }
         if (arguments?.getString("notecore_case") == "pdf_inherited") pdfFixture = "inherited-geometry.pdf"
@@ -138,9 +140,13 @@ class ViewportInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, result); return
             }
             host = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly) {
+            if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly || mixedS2SqliteOnly) {
                 val checks = MixedS2SurfaceChecks(this, host)
-                result.putString("mixed_s2", if (mixedS2Only) checks.verify() else checks.verifyStore(detachAfterSchedule = mixedS2DetachOnly))
+                result.putString("mixed_s2", when {
+                    mixedS2Only -> checks.verify()
+                    mixedS2SqliteOnly -> checks.verifySqliteStore()
+                    else -> checks.verifyStore(detachAfterSchedule = mixedS2DetachOnly)
+                })
                 result.putString("mixed_s2_status", "passed")
                 finish(Activity.RESULT_OK, result); return
             }

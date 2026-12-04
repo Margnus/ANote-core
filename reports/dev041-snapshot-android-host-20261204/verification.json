@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "api": 36,
+  "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+  "viewport": [
+    1024,
+    768
+  ],
+  "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "beforeStrokes": 10000,
+  "afterStrokes": 10001,
+  "mixedObjects": 100,
+  "revision": 2,
+  "windowPublications": 3,
+  "releaseCallbacks": 3,
+  "resizedViewport": "960x720",
+  "resizedCommittedPixel": true,
+  "windowDetachedAfterBufferQueued": false,
+  "activeOverlayPixel": true,
+  "legacyCaptureRejected": true,
+  "filesWritten": 0,
+  "sqliteStagedBytes": 29086022,
+  "sqliteSegments": 111,
+  "resourcesPinnedAfterCatalogRemoval": 16,
+  "walBytesBeforeHostOpen": 0,
+  "resourcesEligibleAfterHostRelease": 16,
+  "scope": "API 36 SQLite snapshot staged inside the instrumentation sandbox and consumed by the original NoteStore and InkSurfaceHost through controlled mixed-memory admission. Resource collector eligibility verified before and after lease release.",
+  "seed_db_sha256": "8c101b345cd269ac55c41b1ee662f6f62ba47c114fcf8d9d4d3d50d369cdaa2a",
+  "apk_sha256": {
+    "debug/android-app-debug.apk": "d7a921063a19e0a12ddf6e0c2fb804673a72389fd142168ecbe0c81205bb934b",
+    "androidTest/debug/android-app-debug-androidTest.apk": "720291b38863a2818ad529c928066038881c3c5876ba4adc305518182f5047b3"
+  },
+  "source_sha256": {
+    "tools/verify_android_s2_surface.py": "aa0618862819dc1db5fd2f01b7e3cfc559ad2dbceeca1619ae03e0534f369fe0",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SnapshotHandoff.kt": "51a49092e4688efc8911b095b4b075e55bc5fb0803d03679607eb26783839d0f",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "4e43af2ac823ab6de56e44a2b231eed3f609a9aadf92c04d572e38776a56e08f",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "baffea46d9d52838b4f792acaabe52b5c56729f3ea225dcb017152f962e38630",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+  },
+  "raw_sha256": {
+    "commands.log": "15e405bb94035db3b03f295bdb24615bdcc54fbc3f69c89a8c97265e357d875f",
+    "emulator.log": "06096dd5b3b504c97724f28e8390fbe543a1975b21c125ae46c919e1c1cb6ec0"
+  }
+}

@@ -45,9 +45,10 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         return ByteArray(size).also(::readFully).decodeToString(throwOnInvalidSequence = true)
     }
 
-    private fun load(images: MutableMap<String, Bitmap>, artwork: MutableMap<ObjectId, Artwork>? = null): SceneSnapshot {
+    private fun load(images: MutableMap<String, Bitmap>, artwork: MutableMap<ObjectId, Artwork>? = null,
+                     body: File = File(directory, "body")): SceneSnapshot {
         val hash = sha()
-        return DataInputStream(DigestInputStream(File(directory, "body").inputStream().buffered(), hash)).use { input ->
+        return DataInputStream(DigestInputStream(body.inputStream().buffered(), hash)).use { input ->
             with(input) {
                 check(ByteArray(8).also(::readFully).decodeToString() == "NCS2BIN1")
                 val id = SceneId(text())
@@ -258,10 +259,13 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         }
     }
 
-    fun verifyStore(detachAfterSchedule: Boolean = false): String {
+    fun verifySqliteStore(): String =
+        MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
+
+    fun verifyStore(detachAfterSchedule: Boolean = false, body: File = File(directory, "body")): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
-        val scene = load(images, artwork)
+        val scene = load(images, artwork, body)
         val page = PageDescriptor(PageId("s2-page"), layer, 595.0, 2400.0, contentRevision = 1)
         val root = DocumentRoot.compose("S2 with images and text", scene, listOf(page))
         check(PagedPreviewNotebook.open(root, "legacy-refusal").notebook == null)
