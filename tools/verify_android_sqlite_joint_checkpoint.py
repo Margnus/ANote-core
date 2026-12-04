@@ -96,6 +96,11 @@ def verify(args, work):
     manifest.write_text((PROBES / 'atomic-promote-AndroidManifest.xml').read_text(encoding='utf-8')
                         .replace('dev.notecore.probes.atomicpromote', package)
                         .replace('dev.notecore.probes.AtomicPromoteProbe', 'dev.notecore.probes.SqliteJointCheckpointAndroid')
+                        .replace('android:hasCode="true" />', 'android:hasCode="true">'
+                                 '<provider android:name="dev.notecore.probes.SqliteJointCheckpointAndroid$ReaderRecoveryProvider"'
+                                 f' android:authorities="{package}.reader-recovery"'
+                                 ' android:exported="false" android:process=":readerRecovery" />'
+                                 '</application>')
                         .replace('Disposable atomic promote probe', 'Disposable SQLite joint checkpoint probe'), encoding='utf-8')
     classes = work / 'classes'
     run(jdk / 'bin/javac', '--release', '8', '-cp', str(android_jar) + os.pathsep + classpath,
@@ -330,6 +335,47 @@ def verify(args, work):
                 step('archive_damage_refuses_replay', 'replay', expected='REPAIR_REQUIRED')
                 assert state('archive_damage_refuses_replay') == (archive_damaged, published)
                 assert app('cat', f'{scope}/legacy.ncp', binary=True) == v1
+
+                scope = 'cache/dev041-joint-' + str(uuid.uuid4())
+                seed('seed_reader_recovery')
+                step('reader_recovery_publish', 'resource-published')
+                database, retained = state('reader_recovery_publish')
+                assert database == pending and list(retained) == resource_ids[:1]
+                resource = resource_ids[0]
+                step('reader_recovery_cancel', 'cancel-request', expected='CANCEL_REQUESTED')
+                assert state('reader_recovery_cancel') == (cancellation_state('requested'), retained)
+                step('reader_recovery_ack_cancel', 'replay', expected='CANCELLED')
+                cancelled = cancellation_state('cancelled')
+                assert state('reader_recovery_ack_cancel') == (cancelled, retained)
+                step('unrelated_reader_pin', 'retire-pin', expected='PINNED')
+                assert state('unrelated_reader_pin') == (cancelled, retained)
+                step('held_reader_cut', 'reader-cut')
+                assert state('held_reader_cut') == (cancelled, retained)
+                cut = observations['held_reader_cut']
+                assert cut['resource_sha256'] == resource
+                assert re.fullmatch(r'snapshot-reader/[0-9a-f-]{36}', cut['owner'])
+                assert set(map(tuple, cut['retirement_readers'])) == {(resource, 'reader-new'), (resource, cut['owner'])}
+                for name, status in (('busy', 'OWNER_BUSY'), ('replaced', 'LOCK_IDENTITY_UNKNOWN')):
+                    rival = cut[name]
+                    assert rival['status'] == status and rival['pid'] > 0 and rival['pid'] != cut['pid']
+                    assert re.fullmatch(r'u:r:untrusted_app(?:_[0-9]+)?:s0.*', rival['domain']), rival
+                step('retire_held_pins_after_cut', 'retire', expected='PROTECTED')
+                assert state('retire_held_pins_after_cut') == (cancelled, retained)
+                assert observations['retire_held_pins_after_cut']['retirement_readers'] == cut['retirement_readers']
+                step('recovered_reader_pin', 'reader-recover', expected='RECOVERED_1')
+                assert state('recovered_reader_pin') == (cancelled, retained)
+                assert observations['recovered_reader_pin']['retirement_readers'] == [(resource, 'reader-new')]
+                step('repeated_reader_recovery', 'reader-recover', expected='RECOVERED_0')
+                assert state('repeated_reader_recovery') == (cancelled, retained)
+                step('unrelated_pin_still_protects', 'retire', expected='PROTECTED')
+                assert state('unrelated_pin_still_protects') == (cancelled, retained)
+                step('release_unrelated_pin', 'retire-release', expected='RELEASED')
+                assert state('release_unrelated_pin') == (cancelled, retained)
+                step('retire_after_reader_recovery', 'retire', expected='RETIRED')
+                assert state('retire_after_reader_recovery') == (cancelled, {})
+                assert observations['retire_after_reader_recovery']['retirement_readers'] == []
+                for filename, data in inputs.items():
+                    assert app('cat', f'{scope}/{filename}', binary=True) == data
             else:
                 scope = 'cache/dev041-joint-' + str(uuid.uuid4())
                 seed('seed_cancel_after_stop')

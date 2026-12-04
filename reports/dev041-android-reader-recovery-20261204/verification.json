@@ -1,0 +1,667 @@
+{
+  "status": "passed",
+  "environment": {
+    "api": "26",
+    "fingerprint": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys",
+    "abi": "arm64-v8a",
+    "selinux": "Enforcing",
+    "kernel": "3.18.94+"
+  },
+  "avd": "replaced",
+  "segmented": true,
+  "archive_bytes": 276964,
+  "canonical_bytes": 349040,
+  "observations": {
+    "seeded": {
+      "status": "SEEDED",
+      "stage": "init",
+      "pid": 2699,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"SEEDED\",\"stage\":\"init\",\"pid\":2699,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "8e9fee51bb0d5651df3d7bc0e5353e37085012eae4b6b39398347ac7e8e478b4"
+      },
+      "resources": {},
+      "retirement_file": null
+    },
+    "partial_publish": {
+      "cut": "resource-published",
+      "pid": 2734,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "8e9fee51bb0d5651df3d7bc0e5353e37085012eae4b6b39398347ac7e8e478b4",
+        "checkpoint.sqlite-wal": "9c400b5e1c29f05d295e88bb5e457e2035c2876239312ac5fbca23b8a97d0eea"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "pending_conflict": {
+      "status": "OPERATION_CONFLICT",
+      "stage": "conflict",
+      "pid": 2788,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"OPERATION_CONFLICT\",\"stage\":\"conflict\",\"pid\":2788,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "648102a0d5e5f35f5f83180068dc9550e9455c1960580ca5e0b7c807c5410054"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "first_segment_uncommitted": {
+      "cut": "first-segment",
+      "pid": 2833,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "648102a0d5e5f35f5f83180068dc9550e9455c1960580ca5e0b7c807c5410054",
+        "checkpoint.sqlite-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "uncommitted": {
+      "cut": "before-commit",
+      "pid": 2890,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "648102a0d5e5f35f5f83180068dc9550e9455c1960580ca5e0b7c807c5410054",
+        "checkpoint.sqlite-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "occupied_corrupt": {
+      "status": "REPAIR_REQUIRED",
+      "stage": "replay",
+      "pid": 2953,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"REPAIR_REQUIRED\",\"stage\":\"replay\",\"pid\":2953,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "648102a0d5e5f35f5f83180068dc9550e9455c1960580ca5e0b7c807c5410054"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "658753fe728e4b5a17703a609f7484569180580c14dbd781a0f23609882c2663"
+        }
+      },
+      "retirement_file": null
+    },
+    "committed_without_receipt": {
+      "cut": "after-commit",
+      "pid": 3010,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6",
+        "checkpoint.sqlite-wal": "ef323c678e86105a5c23c821d841df19e38d03472ad3c1f3e4728f568bf2a1ba"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "retire_committed_resource": {
+      "status": "PROTECTED",
+      "stage": "retire",
+      "pid": 3069,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"PROTECTED\",\"stage\":\"retire\",\"pid\":3069,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "late_cancel_after_commit": {
+      "status": "ALREADY_COMMITTED",
+      "stage": "cancel-request",
+      "pid": 3119,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"ALREADY_COMMITTED\",\"stage\":\"cancel-request\",\"pid\":3119,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "replayed": {
+      "status": "REPLAYED",
+      "stage": "replay",
+      "pid": 3169,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"REPLAYED\",\"stage\":\"replay\",\"pid\":3169,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "committed_conflict": {
+      "status": "OPERATION_CONFLICT",
+      "stage": "conflict",
+      "pid": 3221,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"OPERATION_CONFLICT\",\"stage\":\"conflict\",\"pid\":3221,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "different_source_same_canonical": {
+      "status": "OPERATION_CONFLICT",
+      "stage": "archive-alias",
+      "pid": 3271,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"OPERATION_CONFLICT\",\"stage\":\"archive-alias\",\"pid\":3271,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "committed_corruption": {
+      "status": "REPAIR_REQUIRED",
+      "stage": "replay",
+      "pid": 3328,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"REPAIR_REQUIRED\",\"stage\":\"replay\",\"pid\":3328,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "284fac875886fcd0d041b1bd59326dcb689404d20d763ed223251fe0b5cc14d6"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "658753fe728e4b5a17703a609f7484569180580c14dbd781a0f23609882c2663"
+        }
+      },
+      "retirement_file": null
+    },
+    "archive_damage": {
+      "status": "ARCHIVE_DAMAGED",
+      "stage": "archive-corrupt",
+      "pid": 3402,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"ARCHIVE_DAMAGED\",\"stage\":\"archive-corrupt\",\"pid\":3402,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "6a318eea59347bee82b897ab0c79d5dbb5021cafedf48364339b65bbe1a8f9bb"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "archive_damage_refuses_replay": {
+      "status": "REPAIR_REQUIRED",
+      "stage": "replay",
+      "pid": 3452,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"REPAIR_REQUIRED\",\"stage\":\"replay\",\"pid\":3452,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "6a318eea59347bee82b897ab0c79d5dbb5021cafedf48364339b65bbe1a8f9bb"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115115,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        },
+        "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079": {
+          "inode": 115117,
+          "sha256": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079"
+        }
+      },
+      "retirement_file": null
+    },
+    "seed_reader_recovery": {
+      "status": "SEEDED",
+      "stage": "init",
+      "pid": 3549,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"SEEDED\",\"stage\":\"init\",\"pid\":3549,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "dc05a42cee1123122f01435c46bec74afdbda549f690cb80903a7fd6fedda433"
+      },
+      "resources": {},
+      "retirement_file": null
+    },
+    "reader_recovery_publish": {
+      "cut": "resource-published",
+      "pid": 3583,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "dc05a42cee1123122f01435c46bec74afdbda549f690cb80903a7fd6fedda433",
+        "checkpoint.sqlite-wal": "e4fb12e1115d37e30f3a232044586fad655b7269819e65006cfa0e393a16e238"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "reader_recovery_cancel": {
+      "status": "CANCEL_REQUESTED",
+      "stage": "cancel-request",
+      "pid": 3634,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"CANCEL_REQUESTED\",\"stage\":\"cancel-request\",\"pid\":3634,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "c5e4c9bd01fdbaed819068087d875170952fb24a883ee76555fb864e88bf53db"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "reader_recovery_ack_cancel": {
+      "status": "CANCELLED",
+      "stage": "replay",
+      "pid": 3679,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"CANCELLED\",\"stage\":\"replay\",\"pid\":3679,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "5350f607244e06e9b4cc0a4ed14f807679f5e054f3676189449d3cbddaca7485"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "unrelated_reader_pin": {
+      "status": "PINNED",
+      "stage": "retire-pin",
+      "pid": 3722,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"PINNED\",\"stage\":\"retire-pin\",\"pid\":3722,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "reader-new"
+        ]
+      ],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "8a1e2aff7adffe3ba1385eb2768be8e6ae3f99225ce6c255c95bf0c64608f02e"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "held_reader_cut": {
+      "owner": "snapshot-reader/4a714700-53dd-454c-8421-de5d8b01129e",
+      "resource_sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+      "busy": {
+        "status": "OWNER_BUSY",
+        "pid": 3797,
+        "domain": "u:r:untrusted_app:s0:c512,c768"
+      },
+      "replaced": {
+        "status": "LOCK_IDENTITY_UNKNOWN",
+        "pid": 3797,
+        "domain": "u:r:untrusted_app:s0:c512,c768"
+      },
+      "cut": "reader-cut",
+      "pid": 3779,
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0",
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "reader-new"
+        ],
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "snapshot-reader/4a714700-53dd-454c-8421-de5d8b01129e"
+        ]
+      ],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "8a1e2aff7adffe3ba1385eb2768be8e6ae3f99225ce6c255c95bf0c64608f02e",
+        "checkpoint.sqlite-wal": "2ef1a59ebe88c995d5c4cb55e7d19d763cc014aa4feb4f5bb502e0e424127a90"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "retire_held_pins_after_cut": {
+      "status": "PROTECTED",
+      "stage": "retire",
+      "pid": 3845,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"PROTECTED\",\"stage\":\"retire\",\"pid\":3845,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "reader-new"
+        ],
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "snapshot-reader/4a714700-53dd-454c-8421-de5d8b01129e"
+        ]
+      ],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "78efe3da03ee205884aa5175727bfd52782107721caab2e251604e7789930bd7"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "recovered_reader_pin": {
+      "status": "RECOVERED_1",
+      "stage": "reader-recover",
+      "pid": 3889,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"RECOVERED_1\",\"stage\":\"reader-recover\",\"pid\":3889,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "reader-new"
+        ]
+      ],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "89db5e3b5b1fae61decb7d364f90fa0b5577bd7c4a42756cd68254b2786c980b"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "repeated_reader_recovery": {
+      "status": "RECOVERED_0",
+      "stage": "reader-recover",
+      "pid": 3933,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"RECOVERED_0\",\"stage\":\"reader-recover\",\"pid\":3933,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "reader-new"
+        ]
+      ],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "89db5e3b5b1fae61decb7d364f90fa0b5577bd7c4a42756cd68254b2786c980b"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "unrelated_pin_still_protects": {
+      "status": "PROTECTED",
+      "stage": "retire",
+      "pid": 3976,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"PROTECTED\",\"stage\":\"retire\",\"pid\":3976,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "reader-new"
+        ]
+      ],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "89db5e3b5b1fae61decb7d364f90fa0b5577bd7c4a42756cd68254b2786c980b"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "release_unrelated_pin": {
+      "status": "RELEASED",
+      "stage": "retire-release",
+      "pid": 4019,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"RELEASED\",\"stage\":\"retire-release\",\"pid\":4019,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "6ac56f59d65073a88f459f38826721e998322391cbc51576e4f3711a0a13a898"
+      },
+      "resources": {
+        "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda": {
+          "inode": 115132,
+          "sha256": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda"
+        }
+      },
+      "retirement_file": null
+    },
+    "retire_after_reader_recovery": {
+      "status": "RETIRED",
+      "stage": "retire",
+      "pid": 4063,
+      "sqlite": "3.18.2",
+      "domain": "u:r:untrusted_app:s0:c512,c768",
+      "instrumentation": "INSTRUMENTATION_RESULT: joint={\"status\":\"RETIRED\",\"stage\":\"retire\",\"pid\":4063,\"sqlite\":\"3.18.2\",\"domain\":\"u:r:untrusted_app:s0:c512,c768\"}\nINSTRUMENTATION_CODE: -1",
+      "retirement": [
+        [
+          "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+          "retired",
+          "65056:115132"
+        ]
+      ],
+      "retirement_readers": [],
+      "db_and_wal_sha256": {
+        "checkpoint.sqlite": "97398f327d2c9d833bb22daa4a401916b80aa45963ed03db7584d4d7c6ccdcf1"
+      },
+      "resources": {},
+      "retirement_file": null
+    }
+  },
+  "host_integrity_and_foreign_keys": "passed after all 27 stages",
+  "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+  "inputs_sha256": {
+    "legacy.ncp": "5a278498ec6556e38357838c5dcf32f13e9eebb22c6b70d4edd7ea0694c8efad",
+    "existing.ncp": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "schema.json": "a87c1eea39fe48b4db4e75c3b31954a353d485c1be1ecc1cdcb3d0c81ad249f9",
+    "resource-a.bin": "72621c7df3457d99906142885469b197aca139696dee6bc7758009b5ff660cda",
+    "resource-b.bin": "ee8b32dd4b3dc7d3f419d954ce52cff3103d5cf5965f463b3d53ed2bdd236079",
+    "legacy-alias.ncp": "14dbb360615ec6a069be42361fc878f81a96b288ef26771879940d809d4551f6"
+  },
+  "candidate_source_commit": "b2997428d4d3953bfc2a94f11a05205360bc01bf",
+  "aars_sha256": {
+    "canvas-core-android-0.0.0-c1.aar": "4d80b415f483fdd707bc37248abd0cf93b39905d3e5167bb2452a1bfe567a2d4",
+    "shared-core-android-0.0.0-c1.aar": "55bc9a3d861f7df1ef5bcc6967bbbbd26238c66dfd5ef583c77a98d8f332b112"
+  },
+  "apk_sha256": "90663c81016b3be47d5ba309bbf451ea209f4bfa93b20463b9e09035071f0fc9",
+  "atomic_apk_sha256": "6c214d2de85b5dee2c4c7263fc7abb5ec994c8d459345ab5b29c45f742e675c0",
+  "jni_sha256": "539834aaa8b90f15ba5872f72e24422f431b9c331681e4c8e5ba0e0857f7bfa1",
+  "source_sha256": {
+    "tools/verify_android_sqlite_joint_checkpoint.py": "3dd37ce460bd8946fa9032034151204358a3552e9aa5baaa53be2cd4b6a33a38",
+    "tools/probes/AtomicPromoteProbe.java": "d362b84363f1b040e3e683f611006d2ce3f9fc977c78294ee19e35304574ced3",
+    "tools/probes/SqliteJointCheckpointAndroid.java": "d9f026495dea679dd8e664b7166ca8487c3a9d776a7015761c2a7077d1e3d7e4",
+    "tools/probes/atomic-promote-AndroidManifest.xml": "d4bb3980917d8c225d4084e3c8bd3a231fe0f7082c226d66db5ac05c35896385",
+    "tools/probes/SqliteLegacyFixture.java": "356baa2167a07ae2100ed4e8035109744ef0f2bbd8b7f421e13738376264d8a0",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "reports/c1-pinned-sdk-20261117.json": "e76590af3c726bc59f24742b657b3f30f8f31a4c72f64ae96b510abc8e6face7",
+    "reports/android-atomic-promote-api26.json": "af627daf02026b1893734e7423ebb414f63068aaf320953af442398f7cd2a667"
+  }
+}

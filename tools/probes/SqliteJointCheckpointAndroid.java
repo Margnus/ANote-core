@@ -2,8 +2,11 @@ package dev.notecore.probes;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
@@ -12,8 +15,10 @@ import android.system.OsConstants;
 import android.system.StructStat;
 import dev.notecore.document.PagedPreviewCodec;
 import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -33,6 +38,8 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
     private static final String OP = "attach-legacy";
     private static final int SEGMENT = 256 * 1024;
     private static final long SEGMENT_MAGIC = 0x53324348554e3100L;
+    private static final String READER_LOCK = "snapshot-owner.lock";
+    private static final String READER_PREFIX = "snapshot-reader/";
     private boolean segmented;
     private String stage, scope;
     private Integer directorySyncErrno;
@@ -215,7 +222,11 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
     }
 
     private static void cut(Path folder, String stage) throws Exception {
-        JSONObject marker = new JSONObject().put("cut", stage).put("pid", Process.myPid()).put("domain", domain());
+        cut(folder, stage, new JSONObject());
+    }
+
+    private static void cut(Path folder, String stage, JSONObject marker) throws Exception {
+        marker.put("cut", stage).put("pid", Process.myPid()).put("domain", domain());
         AtomicPromoteProbe.write(folder.resolve(stage + ".json"), marker.toString().getBytes(StandardCharsets.UTF_8));
         Process.killProcess(Process.myPid());
         throw new AssertionError("SIGKILL returned");
@@ -475,6 +486,129 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
         return retire(db, folder, resource);
     }
 
+    private static String identity(StructStat metadata) {
+        return metadata.st_dev + ":" + metadata.st_ino;
+    }
+
+    private static FileDescriptor openReaderLock(Path folder) throws Refused {
+        try {
+            return Os.open(folder.resolve(READER_LOCK).toString(),
+                    OsConstants.O_RDWR | OsConstants.O_CLOEXEC | OsConstants.O_NOFOLLOW | OsConstants.O_NONBLOCK, 0);
+        } catch (ErrnoException error) {
+            throw new Refused("LOCK_IDENTITY_UNKNOWN");
+        }
+    }
+
+    private static void validateReaderLock(SQLiteDatabase db, Path folder, FileDescriptor fd) throws Exception {
+        StructStat opened = Os.fstat(fd);
+        StructStat named = Os.lstat(folder.resolve(READER_LOCK).toString());
+        if (!OsConstants.S_ISREG(opened.st_mode) || !identity(opened).equals(identity(named))
+                || !identity(opened).equals(text(db, "SELECT identity FROM retirement_reader_scope")))
+            throw new Refused("LOCK_IDENTITY_UNKNOWN");
+    }
+
+    private static String recoverPins(SQLiteDatabase db, Path folder) throws Exception {
+        try {
+            FileDescriptor fd = openReaderLock(folder);
+            try {
+                validateReaderLock(db, folder, fd);
+                try (FileOutputStream stream = new FileOutputStream(fd);
+                     FileLock guard = stream.getChannel().tryLock()) {
+                    if (guard == null) return "OWNER_BUSY";
+                    validateReaderLock(db, folder, fd);
+                    db.beginTransactionNonExclusive();
+                    try {
+                        checkWriter(db);
+                        int removed = db.delete("retirement_reader", "substr(owner,1,?)=?",
+                                new String[]{Integer.toString(READER_PREFIX.length()), READER_PREFIX});
+                        db.setTransactionSuccessful();
+                        return "RECOVERED_" + removed;
+                    } finally { db.endTransaction(); }
+                }
+            } finally { if (fd.valid()) Os.close(fd); }
+        } catch (Refused refusal) {
+            return refusal.status;
+        }
+    }
+
+    private static Path fixtureFolder(android.content.Context context, String scope) {
+        require(scope != null && scope.matches("dev041-joint-[0-9a-f-]{36}"), "isolated fixture");
+        Path folder = context.getCacheDir().toPath().resolve(scope);
+        require(Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS), "fixture directory");
+        return folder;
+    }
+
+    public static final class ReaderRecoveryProvider extends ContentProvider {
+        @Override public boolean onCreate() { return true; }
+        @Override public Bundle call(String method, String scope, Bundle extras) {
+            require("recover".equals(method), "unknown fixture method");
+            Path folder = fixtureFolder(getContext(), scope);
+            try (SQLiteDatabase db = openWriter(folder.resolve("checkpoint.sqlite"), SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)) {
+                Bundle event = new Bundle();
+                event.putString("status", recoverPins(db, folder));
+                event.putInt("pid", Process.myPid());
+                event.putString("domain", domain());
+                return event;
+            } catch (Exception error) {
+                throw new IllegalStateException("Reader recovery probe failed", error);
+            }
+        }
+        @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public String getType(Uri uri) { throw new UnsupportedOperationException(); }
+        @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
+        @Override public int delete(Uri uri, String selection, String[] args) { throw new UnsupportedOperationException(); }
+        @Override public int update(Uri uri, ContentValues values, String selection, String[] args) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    private JSONObject checkRival(String expected) throws Exception {
+        Uri endpoint = Uri.parse("content://" + getTargetContext().getPackageName() + ".reader-recovery");
+        Bundle reply = getTargetContext().getContentResolver().call(endpoint, "recover", scope, null);
+        require(reply != null && expected.equals(reply.getString("status")) && reply.getInt("pid") != Process.myPid(),
+                "Independent reader recovery " + expected);
+        return new JSONObject().put("status", reply.getString("status"))
+                .put("pid", reply.getInt("pid")).put("domain", reply.getString("domain"));
+    }
+
+    private void crashPinnedReader(SQLiteDatabase db, Path folder, Resource resource) throws Exception {
+        FileDescriptor fd = openReaderLock(folder);
+        try (FileOutputStream stream = new FileOutputStream(fd); FileLock guard = stream.getChannel().tryLock()) {
+            require(guard != null, "Unexpected active reader coordinator");
+            validateReaderLock(db, folder, fd);
+            String owner = READER_PREFIX + UUID.randomUUID();
+            db.beginTransactionNonExclusive();
+            try {
+                checkWriter(db);
+                require(text(db, "SELECT 1 FROM retirement WHERE sha256=?", resource.sha) == null
+                        && attachmentIdentity(resource.target, resource) != null, "Reader cannot open resource");
+                db.execSQL("INSERT INTO retirement_reader VALUES(?,?)", new Object[]{resource.sha, owner});
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
+            try (InputStream asset = Files.newInputStream(resource.target)) {
+                for (byte value : resource.contents) require(asset.read() == (value & 255), "Reader resource bytes");
+                require(asset.read() == -1, "Reader resource length");
+                JSONObject busy = checkRival("OWNER_BUSY");
+                Path lock = folder.resolve(READER_LOCK);
+                Path saved = folder.resolve("fixture-original-owner.lock");
+                Files.move(lock, saved);
+                JSONObject replaced;
+                try {
+                    Files.createFile(lock);
+                    replaced = checkRival("LOCK_IDENTITY_UNKNOWN");
+                } finally {
+                    Files.deleteIfExists(lock);
+                    Files.move(saved, lock);
+                }
+                validateReaderLock(db, folder, fd);
+                cut(folder, stage, new JSONObject().put("owner", owner).put("resource_sha256", resource.sha)
+                        .put("busy", busy).put("replaced", replaced));
+            }
+        } finally { if (fd.valid()) Os.close(fd); }
+    }
+
     private static String domain() throws Exception {
         return new String(Files.readAllBytes(Paths.get("/proc/self/attr/current")), StandardCharsets.UTF_8).trim();
     }
@@ -490,10 +624,10 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
     @Override public void onStart() {
         Bundle output = new Bundle();
         try {
-            Path folder = getTargetContext().getCacheDir().toPath().resolve(scope);
-            require(scope.matches("dev041-joint-[0-9a-f-]{36}") && Files.isDirectory(folder), "isolated fixture");
+            Path folder = fixtureFolder(getTargetContext(), scope);
             require(stage.matches("init|resource-published|first-segment|archive-alias|archive-corrupt|before-commit|after-commit|replay|conflict|cancel-request|cancel-stale|cancel-live"
-                    + "|retire|retire-(pin|release|stale-release|reserved|moved|delete-pending|unlinked|move-sync-failure|unlink-sync-failure)"), "stage");
+                    + "|retire|retire-(pin|release|stale-release|reserved|moved|delete-pending|unlinked|move-sync-failure|unlink-sync-failure)"
+                    + "|reader-(cut|recover)"), "stage");
             Path path = folder.resolve("checkpoint.sqlite");
             boolean initial = stage.equals("init");
             require(Files.exists(path) != initial, "fixture database lifecycle");
@@ -501,6 +635,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
             String status, sqlite;
             try (SQLiteDatabase db = openWriter(path, flags)) {
                 if (initial) {
+                    Path lock = Files.createFile(folder.resolve(READER_LOCK));
                     JSONArray statements = new JSONArray(new String(Files.readAllBytes(folder.resolve("schema.json")),
                             StandardCharsets.UTF_8));
                     Checkpoint existing = new Checkpoint(folder.resolve("existing.ncp"), segmented);
@@ -512,6 +647,9 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                         db.execSQL("ALTER TABLE import_task ADD COLUMN cancel_state TEXT NOT NULL DEFAULT 'active'");
                         db.execSQL("CREATE TABLE retirement(sha256 TEXT PRIMARY KEY, state TEXT NOT NULL, identity TEXT NOT NULL)");
                         db.execSQL("CREATE TABLE retirement_reader(sha256 TEXT, owner TEXT, PRIMARY KEY(sha256,owner))");
+                        db.execSQL("CREATE TABLE retirement_reader_scope(identity TEXT NOT NULL)");
+                        db.execSQL("INSERT INTO retirement_reader_scope VALUES(?)",
+                                new Object[]{identity(Os.lstat(lock.toString()))});
                         db.setVersion(segmented ? 3 : 2);
                         record(db, folder, "existing", existing);
                         db.setTransactionSuccessful();
@@ -534,6 +672,11 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                             status = "ARCHIVE_DAMAGED";
                         } else if (stage.startsWith("retire")) {
                             status = retirementStep(db, folder, resources.get(0));
+                        } else if (stage.equals("reader-cut")) {
+                            crashPinnedReader(db, folder, resources.get(0));
+                            throw new AssertionError("Reader was not killed");
+                        } else if (stage.equals("reader-recover")) {
+                            status = recoverPins(db, folder);
                         } else if (stage.equals("cancel-request") || stage.equals("cancel-stale")) {
                             status = requestCancellation(db, value, resources, stage.equals("cancel-stale") ? "stale" : "first");
                         } else {
