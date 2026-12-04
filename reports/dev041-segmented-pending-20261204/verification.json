@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "scope": "Host SQLite and current JVM HIGHLIGHTER/1; synthetic source; isolated migration",
+  "sqlite_version": "3.54.0",
+  "checkpoint_revision": 2,
+  "recovery_admitted_bytes": 338136,
+  "source_unchanged": true,
+  "observations": {
+    "confirmed_document_requires_normal_import": {
+      "status": "INVALID_SOURCE"
+    },
+    "truncated_refused": {
+      "status": "INVALID_SOURCE"
+    },
+    "capacity_refused": {
+      "status": "INPUT_CAPACITY"
+    },
+    "dies_after_first_segment": {
+      "cut": "first-segment",
+      "pid": 5940
+    },
+    "dies_before_commit": {
+      "cut": "before-commit",
+      "pid": 5944
+    },
+    "dies_after_commit_before_receipt": {
+      "cut": "after-commit",
+      "pid": 5948
+    },
+    "same_operation_replays": {
+      "status": "REPLAYED",
+      "revision": 2
+    },
+    "different_operation_cannot_reimport": {
+      "status": "STALE_BASE"
+    }
+  },
+  "current_jvm_sha256": {
+    "canvas-main.jar": "32e543af4a8ff898da8bafda0cadfde9de0110aad3c49bf1dd6a19e94c1a6740",
+    "shared-main.jar": "1fa3c001385faf0db6adda8dc586b52823713903c45600a6193765b402d786bb",
+    "kotlin-stdlib-2.2.21.jar": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd"
+  },
+  "offline_jvm_receipt_sha256": "4cf7a0ec4f49b14368afe7449b8035a8018d723ffb099cbfec0e307e82721a2f",
+  "derived_fixture_sha256": {
+    "prepare.ncp": "a5b280c88cd333fd6c35f05e2531dfe802e00a889cb4a46ac99f22a0d6db73f7",
+    "confirmed-final.ncp": "27992c921ac32fd57e37e40944f8b8fd4013792b357139dbf86977e6c15d6e9c"
+  },
+  "source_sha256": {
+    "tools/verify_sqlite_pending_recovery.py": "b5aed8ddf69d13557739f5e0e67ed22c13435b75e435c85efa64785cc753925a",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "tools/probes/SqlitePendingRecoveryFixture.java": "f881732c90082875c5c2b3ae2952260ac22e297aa8b0f3dc2a3db652790f4093",
+    "reports/c1-pinned-sdk-20261117.json": "e76590af3c726bc59f24742b657b3f30f8f31a4c72f64ae96b510abc8e6face7",
+    "reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/prepare.ncp": "c423570f4ddd500c5465b03c963af2d9851a6bbb2e71e656efeb53f5d620afc5",
+    "reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/confirmed-final.ncp": "0d063cf9a0d29051f55fa3f439898c04d6b8542243949ebe599f0d73eb897b7e",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7",
+    "tools/verify_sqlite_checkpoint_fixture.py": "b754dec1f9d31c5c78d0ba2ae1a0268bd5ea852c3adae469f758144f955ebef7",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/PreviewDocumentReader.kt": "8a961b3ecf2ee6a0dad837265ec2e68b795ab47a54ba87c84f9f3e7a503c7067",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/PreviewRecoveryCodec.kt": "09ea79e043e982d98ce0f31c328595548548d47275da2fdff175775482b14aae"
+  },
+  "schema_version": 3,
+  "pending_points": 12000,
+  "source_bytes": 315409,
+  "canonical_bytes": 315185,
+  "segment_bytes": 262144,
+  "segments": 2
+}
