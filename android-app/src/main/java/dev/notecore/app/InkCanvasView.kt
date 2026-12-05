@@ -57,12 +57,11 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     private val paths = mutableListOf<RenderStroke>()
     private var active: Path? = null
     private val pressurePreview = ControlledActivePressurePreview()
-    private var pressureFrame: ControlledPressureFrame? = null
-    private var pressureRenderer: NativeBrushRenderer? = null
+    private val pressurePath = NativeBrushRenderer.ActivePressurePath()
+    internal val pressurePathConversions get() = pressurePath.sealedConversions to pressurePath.tailConversions
     private fun clearPressurePreview() {
         pressurePreview.clear()
-        pressureFrame = null
-        pressureRenderer = null
+        pressurePath.clear()
     }
     private var activePointer = -1
     private var inputOperation: String? = null
@@ -133,7 +132,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     private var targetObserved = false
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (pressureFrame != null && !ownsInput) clearPressurePreview()
+        if (pressurePath.hasFrame && !ownsInput) clearPressurePreview()
         observedCanvasHardware = canvas.isHardwareAccelerated
         // Diagnostic only: inspect the actual destination, not View.isHardwareAccelerated.
         // No document identity/content; the renderer remains the complete canonical Path.
@@ -182,11 +181,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         active?.takeIf { ownsInput }?.let {
             if (penKind == BrushKind.PRESSURE) {
                 val frame = pressurePreview.update(notebook)
-                if (frame !== pressureFrame) {
-                    pressureFrame = frame
-                    pressureRenderer = frame?.let { NativeBrushRenderer.prepare(it.plans) }
-                }
-                pressureRenderer?.draw(canvas)
+                pressurePath.update(frame?.plans, frame?.sealedSegmentCount ?: 0)?.draw(canvas)
             } else {
                 ink.style = Paint.Style.STROKE; ink.color = BrushDisplayRules.displayArgb(BrushSpec(penKind, 1, penWidth, penColor)); ink.strokeWidth = penWidth.toFloat()
                 if (moved) canvas.drawPath(it, ink) else { ink.style = Paint.Style.FILL; canvas.drawCircle(startX, startY, penWidth.toFloat() / 2, ink) }

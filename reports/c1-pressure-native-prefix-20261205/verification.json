@@ -1,0 +1,72 @@
+{
+  "status": "passed",
+  "scope": "Controlled native draw-path reuse on a 132-sample stroke, simulated Android stylus and UIKit real-scalar test entry. Android samples actual SurfaceControl pixels; Apple samples its tracked Core Graphics provider in a bitmap context. No physical throughput, heap, edge AA, full S2 or minimum-OS claim.",
+  "decision": "Keep the native sealed prefix per active view and append only the newly converted tail to the platform-copied prefix. Continue using one winding fill for the whole stroke.",
+  "both_hosts": {
+    "active_updates": 3,
+    "sealed_segments_converted": 1,
+    "tail_segment_conversions": 2,
+    "unchanged_frame_conversions": 0,
+    "cache_cleared_on_commit": true,
+    "samples_committed": 132,
+    "seam_alpha_single_application": true,
+    "native_publications": 2,
+    "native_releases": 2,
+    "final_charge": 0,
+    "files_written": 0
+  },
+  "remaining_cost": "Each changed frame still copies or appends the complete native prefix and performs one fill. Its physical memory and latency cost has not been measured.",
+  "jvm": {
+    "dev.notecore.canvas.prototype.BrushPathPlanTest": {
+      "passed": 7,
+      "result_sha256": "8d2e2e0407e6a048e6e62d77fae6d2dc40a2cf95c8ddc71731bd7694d1d5dc41"
+    },
+    "dev.notecore.canvas.prototype.InputScalarReplayTest": {
+      "passed": 5,
+      "result_sha256": "0ad2db3d4cc6626c1aed7ca695a8ddce8845b36a9416702a809f60b30a9a7da2"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscGeometryPocTest": {
+      "passed": 7,
+      "result_sha256": "7919c9939c4a8c20adcc806bad1e46c87db360a4e0b4024ddca30d75574ff9d7"
+    },
+    "dev.notecore.document.ControlledMixedToolSessionTest": {
+      "passed": 4,
+      "result_sha256": "8ed576b8f44ef56cdac73b9d019a5b13bc7c77168ceef29850672dcdf0b7d0e6"
+    },
+    "dev.notecore.document.SelectPenKindTest": {
+      "passed": 6,
+      "result_sha256": "594afe7aaf406f0312eca19c5a6a391915ac29efe98d5b7ec7b1ca183d60abc4"
+    }
+  },
+  "apple": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "passed": 1,
+    "framework_sha256": "5081de9d655f9949362a7f6e38fd043b0f19852421d6fa789e0e874bc5ad9138"
+  },
+  "android": {
+    "api": 36,
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "passed": 1,
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "520ffaefbcaf4e29a5a13c3aea6f481f1aae1174c898c94b5eaa5e1275d56c1d",
+      "androidTest/debug/android-app-debug-androidTest.apk": "46b4eaa56d0614825895142beed550fb001a38358ff09360795ec4e15ef60fb6"
+    }
+  },
+  "source_sha256": {
+    "android-app/src/androidTest/java/dev/notecore/app/MixedPressureToolChecks.kt": "db87162337b3800094ed381094e579ed78c18e9e4dcf6bbec36f21f58e23c979",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "82a84af7b9ebd6b964f67edf69ff1ee751d4fd798b6cbaa029f7a209c537c172",
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "e6bbcd4b637606a5ce094e4d605b0f4561d505ed21faeb459b81de0f719ab117",
+    "android-app/src/main/java/dev/notecore/app/NativeBrushRenderer.kt": "b2fcef40e2c1159bc02761d3ff00a8d7d44db8e6d28542c64911e115c481b32f",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "aaacd1ea47a60b7c587689d13e1b8ae2b17474e9d59a0d97fac0a3ad1f18786e",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "fdfa720cee24400dda0cae20d5b7abb7bd5a5f5197c28463cfe85edbdeaba64b",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ControlledMixedToolSession.kt": "d42b7b6ccf5ada62fe4e254518cf72368d83472b4b554fb3a3446dbce79f1776",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/ControlledMixedToolSessionTest.kt": "ae4d6a869d23908dacf6c3d40e60a2f043b7b5034f053e12579e4b9c582b3a03",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ControlledPressureInk.kt": "a3d1e949604474baf558219fa44fb43d646f3c8d6152801f4e7b3e979ff7ba53"
+  },
+  "raw_log_sha256": {
+    "ios-build.log": "b7494b020010396e5f9aec38140f522cb145f56dfa53a30ad73ed6ec072df546",
+    "ios-tests.log": "8e6a97386d3721ff8a32420a66b8c7fdf5fe6fc9deb0abfa47e76918ec22aec4",
+    "android-presentation.log": "9ac6a4d565358e85831e0a0bf17cab10c6e5e1405b742ee4782dcf0ee7df61fd"
+  }
+}

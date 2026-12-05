@@ -7,6 +7,8 @@ import kotlin.native.HiddenFromObjC
 @OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
 object ControlledPressureInk {
+    fun sealedSegmentCount(points: Int): Int = maxOf(0, (points - 1) / SweptDiscGeometryPoc.SEGMENT_EDGES)
+
     /** Keep the input's identity and derived geometry only. The replay session owns all raw points. */
     class Active {
         private var owner: String? = null
@@ -20,7 +22,7 @@ object ControlledPressureInk {
             if (count !in 1..maxPoints) { clear(); return null }
             if (key != owner || count < pointCount) clear()
             if (owner == key && count == pointCount) return plans
-            val reused = plans.orEmpty().take(maxOf(0, (pointCount - 1) / SweptDiscGeometryPoc.SEGMENT_EDGES))
+            val reused = plans.orEmpty().take(sealedSegmentCount(pointCount))
             val next = reused.toMutableList()
             for (segment in reused.size until SweptDiscGeometryPoc.segmentCount(count)) {
                 val accepted = input.pressurePresentation(maxPoints, segment) ?: run { clear(); return null }

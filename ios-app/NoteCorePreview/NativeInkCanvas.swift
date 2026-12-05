@@ -71,21 +71,62 @@ struct NativeInkCanvas: UIViewRepresentable {
 final class NativeBrushRenderer {
     private let path: CGPath
     private let color: CGColor
+
+    final class ActivePressurePath {
+        private var prefix = CGMutablePath()
+        private var sealed: [BrushPathPlan] = []
+        private var frame: [BrushPathPlan]?
+        private var renderer: NativeBrushRenderer?
+        private(set) var tailConversions = 0
+        var sealedConversions: Int { sealed.count }
+        var hasFrame: Bool { frame != nil }
+
+        func update(_ plans: [BrushPathPlan]?, sealedCount: Int) -> NativeBrushRenderer? {
+            guard let plans else { clear(); return nil }
+            if let frame, frame.count == plans.count, plans.indices.allSatisfy({ frame[$0] === plans[$0] }) {
+                return renderer
+            }
+            let source = plans[0].argb
+            if sealed.count > sealedCount || sealed.indices.contains(where: { sealed[$0] !== plans[$0] }) { clear() }
+            for segment in sealed.count..<sealedCount {
+                NativeBrushRenderer.append(plans[segment], to: prefix, source: source)
+                sealed.append(plans[segment])
+            }
+            let combined = CGMutablePath()
+            combined.addPath(prefix)
+            for segment in sealed.count..<plans.count {
+                NativeBrushRenderer.append(plans[segment], to: combined, source: source)
+                tailConversions += 1
+            }
+            renderer = NativeBrushRenderer(outline: combined, source: source)
+            frame = plans
+            return renderer
+        }
+
+        func clear() {
+            prefix = CGMutablePath(); sealed.removeAll(); frame = nil; renderer = nil; tailConversions = 0
+        }
+    }
+
     convenience init(plan: BrushPathPlan) { self.init(plans: [plan]) }
-    init(plans: [BrushPathPlan]) {
+    convenience init(plans: [BrushPathPlan]) {
         let source = plans[0].argb
         let outline = CGMutablePath()
-        for plan in plans {
-            precondition(plan.fillRule == .nonZero && plan.blendMode == .sourceOver && plan.argb == source)
-            for contour in 0..<Int(plan.contourCount) {
-                let start = plan.contourStart(contour: Int32(contour)), end = plan.contourEnd(contour: Int32(contour))
-                outline.move(to: CGPoint(x: plan.x(vertex: start), y: plan.y(vertex: start)))
-                for vertex in Int(start + 1)..<Int(end) {
-                    outline.addLine(to: CGPoint(x: plan.x(vertex: Int32(vertex)), y: plan.y(vertex: Int32(vertex))))
-                }
-                outline.closeSubpath()
+        for plan in plans { Self.append(plan, to: outline, source: source) }
+        self.init(outline: outline, source: source)
+    }
+    private static func append(_ plan: BrushPathPlan, to outline: CGMutablePath, source: Int32) {
+        precondition(plan.fillRule == .nonZero && plan.blendMode == .sourceOver && plan.argb == source)
+        for contour in 0..<Int(plan.contourCount) {
+            let start = plan.contourStart(contour: Int32(contour)), end = plan.contourEnd(contour: Int32(contour))
+            outline.move(to: CGPoint(x: plan.x(vertex: start), y: plan.y(vertex: start)))
+            for vertex in Int(start + 1)..<Int(end) {
+                outline.addLine(to: CGPoint(x: plan.x(vertex: Int32(vertex)), y: plan.y(vertex: Int32(vertex))))
             }
+            outline.closeSubpath()
         }
+    }
+    private init(outline: CGMutablePath, source: Int32) {
         path = outline.copy()!
         let argb = UInt32(bitPattern: source)
         color = UIColor(red: CGFloat((argb >> 16) & 255) / 255, green: CGFloat((argb >> 8) & 255) / 255,
@@ -132,12 +173,11 @@ final class InkUIView: UIView {
     var hasInk: Bool { active != nil && ownsInput }
     private var path: UIBezierPath?
     private let pressurePreview = ControlledActivePressurePreview()
-    private var pressureFrame: ControlledPressureFrame?
-    private var pressureRenderer: NativeBrushRenderer?
+    private let pressurePath = NativeBrushRenderer.ActivePressurePath()
+    var pressurePathConversions: (sealed: Int, tail: Int) { (pressurePath.sealedConversions, pressurePath.tailConversions) }
     private func clearPressurePreview() {
         pressurePreview.clear()
-        pressureFrame = nil
-        pressureRenderer = nil
+        pressurePath.clear()
     }
     private struct CachedStroke {
         let path: UIBezierPath
@@ -204,7 +244,7 @@ final class InkUIView: UIView {
         if window == nil { renderModel?.detachInk(surface: surfaceIdentity) }
     }
     override func draw(_ rect: CGRect) {
-        if pressureFrame != nil && !ownsInput { clearPressurePreview() }
+        if pressurePath.hasFrame && !ownsInput { clearPressurePreview() }
         guard let c = UIGraphicsGetCurrentContext(), scale > 0 else { return }
         c.saveGState(); c.translateBy(x: offsetX, y: offsetY); c.scaleBy(x: scale, y: scale)
         let page = note.currentPage
@@ -282,11 +322,7 @@ final class InkUIView: UIView {
         if ownsInput, let path = path {
             if penKind == .pressure {
                 let frame = pressurePreview.update(note: note)
-                if frame !== pressureFrame {
-                    pressureFrame = frame
-                    pressureRenderer = frame.map { NativeBrushRenderer(plans: $0.plans) }
-                }
-                pressureRenderer?.draw(in: c)
+                pressurePath.update(frame?.plans, sealedCount: Int(frame?.sealedSegmentCount ?? 0))?.draw(in: c)
             } else {
                 inkColor(BrushDisplayRules.shared.displayArgb(brush: BrushSpec(kind: penKind, algorithmVersion: 1, width: penWidth, argb: penColor))).setStroke(); path.lineWidth = penWidth; path.stroke()
             }

@@ -97,6 +97,7 @@ class ControlledMixedToolSessionTest {
             assertTrue(note.appendStroke(i / 2.0, 150.0, pressure(i), i.toLong()))
             if (i !in listOf(128, 129, 256, 257, 512, 513, 1022)) continue
             val frame = assertNotNull(preview.update(note))
+            assertEquals(i / 128, frame.sealedSegmentCount)
             assertSame(frame, preview.update(note))
             previous?.let {
                 val sealed = (previousPoints - 1) / 128

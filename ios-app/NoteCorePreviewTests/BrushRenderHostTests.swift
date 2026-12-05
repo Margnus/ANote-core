@@ -1014,7 +1014,12 @@ extension BrushRenderHostTests {
                 time: Int64(sample + 1), pressure: 0)
         }
         _ = viewImage(view)
+        XCTAssertEqual(view.pressurePathConversions.sealed, 1)
+        XCTAssertEqual(view.pressurePathConversions.tail, 0)
         view.moveInkForTesting(to: CGPoint(x: 80, y: 100), time: 130, pressure: 1)
+        _ = viewImage(view)
+        XCTAssertEqual(view.pressurePathConversions.sealed, 1)
+        XCTAssertEqual(view.pressurePathConversions.tail, 1)
         view.moveInkForTesting(to: CGPoint(x: 150, y: 100), time: 131, pressure: 1)
         func assertPressurePixels(_ image: CGImage) throws {
             for (x, y) in [(50, 100), (65, 100), (130, 105)] {
@@ -1025,8 +1030,15 @@ extension BrushRenderHostTests {
             XCTAssertEqual(try pixel(image, 50, 105), [255, 255, 255, 255])
         }
         try assertPressurePixels(viewImage(view))
+        XCTAssertEqual(view.pressurePathConversions.sealed, 1)
+        XCTAssertEqual(view.pressurePathConversions.tail, 2)
+        try assertPressurePixels(viewImage(view))
+        XCTAssertEqual(view.pressurePathConversions.sealed, 1)
+        XCTAssertEqual(view.pressurePathConversions.tail, 2)
         XCTAssertTrue(note.snapshot() === root)
         view.endInkForTesting(at: CGPoint(x: 170, y: 100), time: 132, pressure: 1)
+        XCTAssertEqual(view.pressurePathConversions.sealed, 0)
+        XCTAssertEqual(view.pressurePathConversions.tail, 0)
         XCTAssertEqual(note.changeVersion, 2)
         let stroke = note.stroke(index: 0)
         XCTAssertEqual(stroke.brush.kind, .pressure)
@@ -1045,7 +1057,7 @@ extension BrushRenderHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually { model.ownerRetirementStatus.workerStopped }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
-        print("NOTECORE_PRESSURE_PRESENTATION revision=2 samples=132 publications=2 files=0 seam=single_alpha")
+        print("NOTECORE_PRESSURE_PRESENTATION revision=2 samples=132 publications=2 files=0 seam=single_alpha native_sealed=1 native_tail=2")
     }
 
     @MainActor func testControlledMixedPressureToolsThroughOriginalPreviewModel() async throws {
