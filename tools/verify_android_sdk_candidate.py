@@ -43,6 +43,16 @@ def remove_tree(path):
     shutil.rmtree(path, onerror=onerror)
 
 
+def image_identity(image):
+    properties = dict(line.split('=', 1) for line in (image / 'source.properties').read_text(
+        encoding='utf-8').splitlines() if '=' in line and not line.lstrip().startswith('#'))
+    api = properties['AndroidVersion.ApiLevel'].strip()
+    abi = properties['SystemImage.Abi'].strip()
+    assert api.isascii() and api.isdecimal() and int(api) >= 26, ('Unsupported emulator API', api)
+    arch = {'x86_64': 'x86_64', 'arm64-v8a': 'arm64'}[abi]
+    return api, abi, arch
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--image', type=Path)
@@ -221,15 +231,13 @@ def main():
         serial = f'emulator-{args.port}'
         assert not any(line.split()[:1] == [serial] for line in run(adb, 'devices').splitlines())
         name = 'NoteCoreCandidate-' + uuid.uuid4().hex
-        image_api = next(part for part in image.parts if part.startswith('android-'))
+        image_api, image_abi, image_arch = image_identity(image)
         avds = output / 'avd'
         avd = avds / (name + '.avd')
         avd.mkdir(parents=True)
-        (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd}\ntarget={image_api}\n', encoding='utf-8')
-        abi = 'x86_64' if 'x86_64' in image.parts else 'arm64'
+        (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-{image_api}\n', encoding='utf-8')
         config = {'AvdId': name, 'avd.ini.displayname': name,
-                  'abi.type': 'x86_64' if abi == 'x86_64' else 'arm64-v8a',
-                  'hw.cpu.arch': abi, 'hw.cpu.ncore': '4', 'hw.ramSize': '2048',
+                  'abi.type': image_abi, 'hw.cpu.arch': image_arch, 'hw.cpu.ncore': '4', 'hw.ramSize': '2048',
                   'image.sysdir.1': str(image) + '/', 'tag.id': 'default',
                   'tag.display': 'Default Android System Image', 'disk.dataPartition.size': '2147483648',
                   'hw.lcd.width': '1080', 'hw.lcd.height': '1920', 'hw.lcd.density': '420'}
@@ -252,10 +260,12 @@ def main():
                     time.sleep(2)
                 else:
                     raise RuntimeError('isolated emulator did not boot')
+                assert device('shell', 'getprop', 'ro.kernel.qemu.avd_name') == name
                 runtime = {key: device('shell', *command) for key, command in {
                     'api': ('getprop', 'ro.build.version.sdk'), 'fingerprint': ('getprop', 'ro.build.fingerprint'),
                     'abi': ('getprop', 'ro.product.cpu.abi'), 'selinux': ('getenforce',), 'kernel': ('uname', '-r'),
                 }.items()}
+                assert (runtime['api'], runtime['abi']) == (image_api, image_abi), runtime
                 remote = '/data/local/tmp/' + name
                 device('shell', 'mkdir', remote)
                 for path in (dex, pending, confirmed):
@@ -336,7 +346,9 @@ def main():
         'physical_device_verified': False,
         'production_sqlite_authorized': False,
     }
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+    with args.report.open('w', encoding='utf-8', newline='\n') as stream:
+        json.dump(report, stream, ensure_ascii=False, indent=2)
+        stream.write('\n')
     print(json.dumps({key: value for key, value in report.items()
                       if key not in ('source_sha256', 'artifact_sha256', 'raw_sha256')}, ensure_ascii=False))
 

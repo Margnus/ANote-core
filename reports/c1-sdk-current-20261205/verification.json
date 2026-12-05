@@ -1,0 +1,66 @@
+{
+  "status": "sdk_revalidation_passed",
+  "sdk_candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+  "apple_closure": {
+    "iosArm64": {
+      "declared_types": 168,
+      "selected_types": 58,
+      "structural_methods": 31,
+      "structural_properties": 35,
+      "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+      "support_profile": {
+        "sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+        "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+        "selected_signatures_matched": true
+      }
+    },
+    "iosSimulatorArm64": {
+      "declared_types": 168,
+      "selected_types": 58,
+      "structural_methods": 31,
+      "structural_properties": 35,
+      "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+      "support_profile": {
+        "sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+        "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+        "selected_signatures_matched": true
+      }
+    }
+  },
+  "selected_runtime_outcomes_match": true,
+  "ios_17_0_runtime_available": false,
+  "ios_17_0_execution_verified": false,
+  "ios_17_0_local_attempt": {
+    "xcode": [
+      "Xcode 27.2",
+      "Build version 27B52"
+    ],
+    "argv": [
+      "xcodebuild",
+      "-downloadPlatform",
+      "iOS",
+      "-buildVersion",
+      "17.0",
+      "-exportPath",
+      "<local-build-folder>"
+    ],
+    "exit_code": 70,
+    "output": [
+      "Finding content...",
+      "iOS 17.0 is not available for download."
+    ],
+    "log_sha256": "7d344726ba7498cd00cfc80b1d8983f02a8fdfa4ec058ad65f85ace9264917e5"
+  },
+  "physical_device_verified": false,
+  "production_sdk_frozen": false,
+  "build_logs_sha256": {
+    "c1-candidate-android-20261205-gradle.log": "b5c220d0993e12024057057aebc8f907abc4977b801c0843ef75e4e8c2b35456",
+    "c1-candidate-apple-20261205-gradle.log": "aea74113d4cee27a207bd4d6b6a2c6c90f98a2fd8bedd91d887e124d739e2363"
+  },
+  "report_sha256": {
+    "android.json": "4f8d0ad57a6bb5493661c94aa196e8bd6ae341476fcd9e5848b50044d1a1ae80",
+    "apple-build-pin.json": "31c4d7691625ae1c9a598a5838e51e212604540df9e8a60a0e0a8235cc6ab980",
+    "apple.json": "3295d14d6d51eddbc72562265594338a903b147537264605b743a60092063ba1",
+    "objc-support.json": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf"
+  }
+}

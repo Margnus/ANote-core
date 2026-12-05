@@ -1,0 +1,19 @@
+{
+  "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+  "apple": {
+    "targets": {
+      "iosArm64": {
+        "framework_sha256": "49ea7bffcda686b99fc077ee2233d0f51e58fd76e593cd5246f5901beda8843f",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      },
+      "iosSimulatorArm64": {
+        "framework_sha256": "344494ba7eaa4799ee4dea7c44c78cfe50d50c06b25224457892ffc54bed35ef",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      }
+    },
+    "fixture_sha256": {
+      "reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/prepare.ncp": "c423570f4ddd500c5465b03c963af2d9851a6bbb2e71e656efeb53f5d620afc5",
+      "reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/confirmed-final.ncp": "0d063cf9a0d29051f55fa3f439898c04d6b8542243949ebe599f0d73eb897b7e"
+    }
+  }
+}
