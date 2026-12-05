@@ -94,18 +94,21 @@ class StrokeSamples private constructor(
 
         fun finish(): StrokeSamples = snapshot().also { discard() }
 
-        fun snapshot(): StrokeSamples {
-            check(open && size > 0)
-            val xs = DoubleArray(size); val ys = DoubleArray(size)
-            val pressures = FloatArray(size); val times = LongArray(size)
+        fun snapshot(start: Int = 0, end: Int = size): StrokeSamples {
+            check(open && start >= 0 && start < end && end <= size)
+            val length = end - start
+            val xs = DoubleArray(length); val ys = DoubleArray(length)
+            val pressures = FloatArray(length); val times = LongArray(length)
             var copied = 0
-            for (chunk in chunks) {
-                val count = minOf(chunk.capacity, size - copied)
-                chunk.xs.copyInto(xs, copied, 0, count); chunk.ys.copyInto(ys, copied, 0, count)
-                chunk.pressures.copyInto(pressures, copied, 0, count); chunk.times.copyInto(times, copied, 0, count)
+            while (copied < length) {
+                val source = start + copied
+                val chunk = chunks[source / CHUNK_POINTS]
+                val offset = source % CHUNK_POINTS
+                val count = minOf(chunk.capacity - offset, length - copied)
+                chunk.xs.copyInto(xs, copied, offset, offset + count); chunk.ys.copyInto(ys, copied, offset, offset + count)
+                chunk.pressures.copyInto(pressures, copied, offset, offset + count); chunk.times.copyInto(times, copied, offset, offset + count)
                 copied += count
             }
-            check(copied == size)
             // Privately created arrays transfer here without copyOf's second full copy.
             return StrokeSamples(xs, ys, pressures, times)
         }

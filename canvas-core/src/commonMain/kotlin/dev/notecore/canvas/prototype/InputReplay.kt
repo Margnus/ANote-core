@@ -138,10 +138,12 @@ class InputReplaySession(private val maxRealSamples: Int = 100_000) {
     /** Discards only an unfinished stroke. Completed outputs belong to the caller and survive closure. */
     fun close() { active?.samples?.discard(); active = null; closed = true }
 
-    internal fun pressurePresentation(maxPoints: Int): CompletedInput? {
+    internal fun pressurePresentation(maxPoints: Int, segment: Int): CompletedInput? {
         val stroke = active ?: return null
         if (stroke.target.brush.kind != BrushKind.PRESSURE || stroke.samples.size > maxPoints) return null
-        return CompletedInput(stroke.target, stroke.samples.snapshot())
+        val start = segment * SweptDiscGeometryPoc.SEGMENT_EDGES
+        val end = minOf(stroke.samples.size, start + SweptDiscGeometryPoc.SEGMENT_EDGES + 1)
+        return CompletedInput(stroke.target, stroke.samples.snapshot(start, end))
     }
 
     companion object {

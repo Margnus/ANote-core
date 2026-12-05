@@ -56,6 +56,14 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     private var cachedVersion = -1L
     private val paths = mutableListOf<RenderStroke>()
     private var active: Path? = null
+    private val pressurePreview = ControlledActivePressurePreview()
+    private var pressureFrame: ControlledPressureFrame? = null
+    private var pressureRenderer: NativeBrushRenderer? = null
+    private fun clearPressurePreview() {
+        pressurePreview.clear()
+        pressureFrame = null
+        pressureRenderer = null
+    }
     private var activePointer = -1
     private var inputOperation: String? = null
     private val ownsInput: Boolean get() = inputOperation != null && inputOperation == notebook.activeInputOperationId
@@ -125,6 +133,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     private var targetObserved = false
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (pressureFrame != null && !ownsInput) clearPressurePreview()
         observedCanvasHardware = canvas.isHardwareAccelerated
         // Diagnostic only: inspect the actual destination, not View.isHardwareAccelerated.
         // No document identity/content; the renderer remains the complete canonical Path.
@@ -144,8 +153,8 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 for (s in 0 until notebook.strokeCount) {
                     val stroke = notebook.stroke(s); val samples = stroke.samples; val n = samples.size
                     if (stroke.brush.kind == BrushKind.PRESSURE) {
-                        val plan = ControlledMixedToolSession.committedPressurePlan(stroke)
-                        paths.add(RenderStroke.Pressure(plan?.let { NativeBrushRenderer.prepare(it) }))
+                        val plans = ControlledMixedToolSession.committedPressurePlans(stroke)
+                        paths.add(RenderStroke.Pressure(plans?.let { NativeBrushRenderer.prepare(it) }))
                         continue
                     }
                     val path = Path(); val x = samples.x(0).toFloat(); val sy = samples.y(0).toFloat()
@@ -172,9 +181,12 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         canvas.clipRect(0f,0f,notebook.currentPage.width.toFloat(),notebook.currentPage.height.toFloat())
         active?.takeIf { ownsInput }?.let {
             if (penKind == BrushKind.PRESSURE) {
-                ControlledMixedToolSession.activePressurePlan(notebook)?.let { plan ->
-                    NativeBrushRenderer.prepare(plan).draw(canvas)
+                val frame = pressurePreview.update(notebook)
+                if (frame !== pressureFrame) {
+                    pressureFrame = frame
+                    pressureRenderer = frame?.let { NativeBrushRenderer.prepare(it.plans) }
                 }
+                pressureRenderer?.draw(canvas)
             } else {
                 ink.style = Paint.Style.STROKE; ink.color = BrushDisplayRules.displayArgb(BrushSpec(penKind, 1, penWidth, penColor)); ink.strokeWidth = penWidth.toFloat()
                 if (moved) canvas.drawPath(it, ink) else { ink.style = Paint.Style.FILL; canvas.drawCircle(startX, startY, penWidth.toFloat() / 2, ink) }
@@ -306,6 +318,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 if (event.getPointerId(index) == activePointer && active != null) {
                     val batch = realBatch(event, index, input, PointerPhase.UP) ?: return true
                     val result = admit(batch, PointerPhase.UP) ?: return true
+                    clearPressurePreview()
                     active = null; inputOperation = null; activePointer = -1; activeStylus = false
                     suppressSequence = event.pointerCount > 1
                     when (result.disposition) {
@@ -430,6 +443,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         return bounds
     }
     fun cancelInk() {
+        clearPressurePreview()
         if (ownsInput) notebook.cancelStroke()
         clearToolGesture()
         active = null; inputOperation = null; activePointer = -1; activeStylus = false; navigating = false; navIds = emptyList()

@@ -71,19 +71,23 @@ struct NativeInkCanvas: UIViewRepresentable {
 final class NativeBrushRenderer {
     private let path: CGPath
     private let color: CGColor
-    init(plan: BrushPathPlan) {
-        precondition(plan.fillRule == .nonZero && plan.blendMode == .sourceOver)
+    convenience init(plan: BrushPathPlan) { self.init(plans: [plan]) }
+    init(plans: [BrushPathPlan]) {
+        let source = plans[0].argb
         let outline = CGMutablePath()
-        for contour in 0..<Int(plan.contourCount) {
-            let start = plan.contourStart(contour: Int32(contour)), end = plan.contourEnd(contour: Int32(contour))
-            outline.move(to: CGPoint(x: plan.x(vertex: start), y: plan.y(vertex: start)))
-            for vertex in Int(start + 1)..<Int(end) {
-                outline.addLine(to: CGPoint(x: plan.x(vertex: Int32(vertex)), y: plan.y(vertex: Int32(vertex))))
+        for plan in plans {
+            precondition(plan.fillRule == .nonZero && plan.blendMode == .sourceOver && plan.argb == source)
+            for contour in 0..<Int(plan.contourCount) {
+                let start = plan.contourStart(contour: Int32(contour)), end = plan.contourEnd(contour: Int32(contour))
+                outline.move(to: CGPoint(x: plan.x(vertex: start), y: plan.y(vertex: start)))
+                for vertex in Int(start + 1)..<Int(end) {
+                    outline.addLine(to: CGPoint(x: plan.x(vertex: Int32(vertex)), y: plan.y(vertex: Int32(vertex))))
+                }
+                outline.closeSubpath()
             }
-            outline.closeSubpath()
         }
         path = outline.copy()!
-        let argb = UInt32(bitPattern: plan.argb)
+        let argb = UInt32(bitPattern: source)
         color = UIColor(red: CGFloat((argb >> 16) & 255) / 255, green: CGFloat((argb >> 8) & 255) / 255,
                         blue: CGFloat(argb & 255) / 255, alpha: CGFloat(argb >> 24) / 255).cgColor
     }
@@ -127,6 +131,14 @@ final class InkUIView: UIView {
     private var ownsInput: Bool { inputOperation != nil && inputOperation == note.activeInputOperationId }
     var hasInk: Bool { active != nil && ownsInput }
     private var path: UIBezierPath?
+    private let pressurePreview = ControlledActivePressurePreview()
+    private var pressureFrame: ControlledPressureFrame?
+    private var pressureRenderer: NativeBrushRenderer?
+    private func clearPressurePreview() {
+        pressurePreview.clear()
+        pressureFrame = nil
+        pressureRenderer = nil
+    }
     private struct CachedStroke {
         let path: UIBezierPath
         let color: UIColor
@@ -192,6 +204,7 @@ final class InkUIView: UIView {
         if window == nil { renderModel?.detachInk(surface: surfaceIdentity) }
     }
     override func draw(_ rect: CGRect) {
+        if pressureFrame != nil && !ownsInput { clearPressurePreview() }
         guard let c = UIGraphicsGetCurrentContext(), scale > 0 else { return }
         c.saveGState(); c.translateBy(x: offsetX, y: offsetY); c.scaleBy(x: scale, y: scale)
         let page = note.currentPage
@@ -240,8 +253,8 @@ final class InkUIView: UIView {
                     note.forEachVisibleObject { [self] object in
                         if let stroke = object as? StrokeObject {
                             if stroke.brush.kind == .pressure {
-                                if let plan = ControlledMixedToolSession.shared.committedPressurePlan(stroke: stroke) {
-                                    cached.append(.pressure(NativeBrushRenderer(plan: plan)))
+                                if let plans = ControlledMixedToolSession.shared.committedPressurePlans(stroke: stroke) {
+                                    cached.append(.pressure(NativeBrushRenderer(plans: plans)))
                                 }
                             } else { cached.append(cacheStroke(stroke)) }
                         } else { cached.append(.mixed(object)) }
@@ -268,9 +281,12 @@ final class InkUIView: UIView {
         }
         if ownsInput, let path = path {
             if penKind == .pressure {
-                if let plan = ControlledMixedToolSession.shared.activePressurePlan(note: note) {
-                    NativeBrushRenderer(plan: plan).draw(in: c)
+                let frame = pressurePreview.update(note: note)
+                if frame !== pressureFrame {
+                    pressureFrame = frame
+                    pressureRenderer = frame.map { NativeBrushRenderer(plans: $0.plans) }
                 }
+                pressureRenderer?.draw(in: c)
             } else {
                 inkColor(BrushDisplayRules.shared.displayArgb(brush: BrushSpec(kind: penKind, algorithmVersion: 1, width: penWidth, argb: penColor))).setStroke(); path.lineWidth = penWidth; path.stroke()
             }
@@ -467,6 +483,7 @@ final class InkUIView: UIView {
     private func endInk(_ samples: [RealSample], suppressFollowingTouches: Bool) {
         let result = offerReal(samples, phase: .up)
         guard result.admitted else { rejectInput(previewFailureMessage(result.failure)); return }
+        clearPressurePreview()
         self.active = nil; inputOperation = nil; path = nil; suppressSequence = suppressFollowingTouches
         switch result.disposition {
         case .committed: changed()
@@ -544,6 +561,7 @@ final class InkUIView: UIView {
         return result
     }
     func cancelInk() {
+        clearPressurePreview()
         if ownsInput { note.cancelStroke() }
         clearToolGesture()
         active = nil; inputOperation = nil; path = nil; navigating = false; navTouches = []; suppressSequence = false; setNeedsDisplay()

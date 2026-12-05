@@ -155,7 +155,7 @@ class ViewportInstrumentation : Instrumentation() {
             host = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             if (mixedPressurePresentationOnly) {
                 MixedPressureToolChecks.verifyPresentation(this, host)
-                result.putString("mixed_pressure_presentation", "revision=2 samples=5 publications=2 files=0")
+                result.putString("mixed_pressure_presentation", "revision=2 samples=132 publications=2 files=0 seam=single_alpha")
                 finish(Activity.RESULT_OK, result); return
             }
             if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly || mixedS2SqliteOnly || mixedS2RetireOnly || mixedS2HighlighterOnly) {

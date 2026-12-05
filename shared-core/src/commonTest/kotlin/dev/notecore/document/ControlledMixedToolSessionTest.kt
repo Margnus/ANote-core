@@ -73,16 +73,61 @@ class ControlledMixedToolSessionTest {
         assertTrue(note.selectPen(-16777216, 16.0, BrushKind.PRESSURE))
         assertTrue(note.beginStroke(110.0, 100.0, 0f, 1))
         assertTrue(note.appendStroke(130.0, 100.0, 1f, 2))
-        val first = assertNotNull(ControlledMixedToolSession.activePressurePlan(note))
-        val second = assertNotNull(ControlledMixedToolSession.activePressurePlan(note))
-        assertEquals(first.vertexCount, second.vertexCount)
+        val preview = ControlledActivePressurePreview()
+        val first = assertNotNull(preview.update(note))
+        assertSame(first, preview.update(note))
         assertSame(root, note.snapshot())
         assertTrue(note.endStroke(150.0, 100.0, .5f, 3))
-        assertNull(ControlledMixedToolSession.activePressurePlan(note))
+        assertNull(preview.update(note))
         val stroke = note.stroke(2)
         assertEquals(listOf(0f, 1f, .5f), (0 until stroke.samples.size).map(stroke.samples::pressure))
-        assertNotNull(ControlledMixedToolSession.committedPressurePlan(stroke))
+        assertNotNull(ControlledMixedToolSession.committedPressurePlans(stroke))
         assertFailsWith<IllegalArgumentException> { note.captureRecovery() }
+    }
+
+    @Test fun longPressurePreviewReusesSealedSegmentsAndMatchesCommitAcrossArenaChunks() {
+        val note = ControlledMixedToolSession.open(root, "pressure-long", {})
+        val preview = ControlledActivePressurePreview()
+        assertTrue(note.selectPen(0x80000000.toInt(), 16.0, BrushKind.PRESSURE))
+        assertTrue(note.beginStroke(0.0, 150.0, 0f, 0))
+        fun pressure(i: Int) = (i % 17) / 16f
+        var previous: ControlledPressureFrame? = null
+        var previousPoints = 0
+        for (i in 1..1022) {
+            assertTrue(note.appendStroke(i / 2.0, 150.0, pressure(i), i.toLong()))
+            if (i !in listOf(128, 129, 256, 257, 512, 513, 1022)) continue
+            val frame = assertNotNull(preview.update(note))
+            assertSame(frame, preview.update(note))
+            previous?.let {
+                val sealed = (previousPoints - 1) / 128
+                for (segment in 0 until sealed) assertSame(it.plans[segment], frame.plans[segment])
+            }
+            previous = frame
+            previousPoints = i + 1
+        }
+        assertSame(root, note.snapshot())
+        val active = assertNotNull(previous)
+        assertEquals(8, active.plans.size)
+        // Duplicate terminal sample makes the centreline and pressure identical at the retained prefix.
+        assertTrue(note.endStroke(1022 / 2.0, 150.0, pressure(1022), 1023))
+        val stroke = note.stroke(2)
+        assertEquals(1024, stroke.samples.size)
+        for (i in 0..1022) assertEquals(pressure(i), stroke.samples.pressure(i))
+        val committed = assertNotNull(ControlledMixedToolSession.committedPressurePlans(stroke))
+        assertEquals(active.plans.size, committed.size)
+        for (segment in 0..6) {
+            val before = active.plans[segment]; val after = committed[segment]
+            assertEquals(before.vertexCount, after.vertexCount)
+            for (vertex in 0 until before.vertexCount) {
+                assertEquals(before.x(vertex), after.x(vertex)); assertEquals(before.y(vertex), after.y(vertex))
+            }
+        }
+        assertNull(preview.update(note))
+        assertTrue(note.beginStroke(12.0, 130.0, 0f, 0))
+        assertNotSame(active.plans[0], assertNotNull(preview.update(note)).plans.single())
+        note.cancelStroke()
+        assertNull(preview.update(note))
+        println("C1 pressure tail: 1024 committed samples, 8 segments, 7 sealed plans preserved")
     }
 
     private fun box(top: Double, bottom: Double) =

@@ -39,15 +39,20 @@ internal object MixedPressureToolChecks {
             } while (SystemClock.uptimeMillis() < deadline)
             error("Pressure presentation did not settle")
         }
-        fun pressurePixels(bitmap: Bitmap, x: Int, y: Int): Boolean =
-            bitmap.getPixel(x + 50, y + 100) == Color.BLACK &&
+        fun pressurePixels(bitmap: Bitmap, x: Int, y: Int, highPressure: Boolean = true): Boolean {
+            fun halfDark(px: Int, py: Int): Boolean {
+                val color = bitmap.getPixel(x + px, y + py)
+                return Color.red(color) in 125..130 && Color.green(color) in 125..130 && Color.blue(color) in 125..130
+            }
+            return halfDark(50, 100) && halfDark(65, 100) &&
                 bitmap.getPixel(x + 50, y + 105) == Color.WHITE &&
-                bitmap.getPixel(x + 130, y + 105) == Color.BLACK
-        fun fallback() {
+                (if (highPressure) halfDark(130, 105) else bitmap.getPixel(x + 130, y + 105) == Color.WHITE)
+        }
+        fun fallback(highPressure: Boolean = true) {
             val image = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
             try {
                 view.draw(Canvas(image))
-                check(pressurePixels(image, 0, 0)) { "Incorrect active or fallback pressure pixels" }
+                check(pressurePixels(image, 0, 0, highPressure)) { "Incorrect active or fallback pressure pixels" }
             } finally { image.recycle() }
         }
         try {
@@ -63,7 +68,7 @@ internal object MixedPressureToolChecks {
                     override fun draw(obj: SceneObject, canvas: Canvas, remainingScratchBytes: Long, maxWork: Long): Long = 1
                 })
                 view = InkCanvasView(host, note, {}, { error(it) })
-                view.penKind = BrushKind.PRESSURE; view.penWidth = 16.0; view.penColor = Color.BLACK
+                view.penKind = BrushKind.PRESSURE; view.penWidth = 16.0; view.penColor = 0x80000000.toInt()
                 val parent = FrameLayout(host)
                 parent.addView(InkSurfaceHost(view, store), FrameLayout.LayoutParams(200, 200))
                 host.setContentView(parent)
@@ -80,16 +85,17 @@ internal object MixedPressureToolChecks {
                     try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
                 }
                 touch(MotionEvent.ACTION_DOWN, 30f, 0f, 0)
-                touch(MotionEvent.ACTION_MOVE, 65f, 0f, 1)
-                touch(MotionEvent.ACTION_MOVE, 80f, 1f, 2)
-                touch(MotionEvent.ACTION_MOVE, 150f, 1f, 3)
+                for (sample in 1..128) touch(MotionEvent.ACTION_MOVE, 30f + sample * 35f / 128, 0f, sample.toLong())
+                fallback(highPressure = false) // Present the first sealed segment before adding the tail.
+                touch(MotionEvent.ACTION_MOVE, 80f, 1f, 129)
+                touch(MotionEvent.ACTION_MOVE, 150f, 1f, 130)
                 check(note.snapshot() === root && note.hasActiveStroke)
                 fallback()
-                touch(MotionEvent.ACTION_UP, 170f, 1f, 4)
+                touch(MotionEvent.ACTION_UP, 170f, 1f, 131)
                 check(note.changeVersion == 2L && !note.hasActiveStroke)
                 val stroke = note.stroke(0)
                 check(stroke.brush.kind == BrushKind.PRESSURE)
-                check((0 until stroke.samples.size).map(stroke.samples::pressure) == listOf(0f, 0f, 1f, 1f, 1f))
+                check((0 until stroke.samples.size).map(stroke.samples::pressure) == List(129) { 0f } + List(3) { 1f })
                 fallback()
             }
             waitFor { store.inkFramePublications == 2 }

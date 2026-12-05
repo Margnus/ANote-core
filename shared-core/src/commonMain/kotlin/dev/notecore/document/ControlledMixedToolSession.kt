@@ -23,8 +23,24 @@ object ControlledMixedToolSession {
         return note
     }
 
-    fun activePressurePlan(note: PagedPreviewNotebook): BrushPathPlan? =
-        note.activePressureInput()?.let { ControlledPressureInk.active(it, CONTROLLED_PRESSURE_POINT_LIMIT) }
+    fun committedPressurePlans(stroke: StrokeObject): List<BrushPathPlan>? = ControlledPressureInk.committed(stroke)
+}
 
-    fun committedPressurePlan(stroke: StrokeObject): BrushPathPlan? = ControlledPressureInk.committed(stroke)
+class ControlledPressureFrame internal constructor(val plans: List<BrushPathPlan>)
+
+/** View-owned cache. Excluded with the controlled host bridge from the SDK candidate. */
+class ControlledActivePressurePreview {
+    private val active = ControlledPressureInk.Active()
+    private var frame: ControlledPressureFrame? = null
+
+    fun update(note: PagedPreviewNotebook): ControlledPressureFrame? {
+        val key = note.activeInputOperationId
+        val replay = note.activePressureInput()
+        if (key == null || replay == null) { clear(); return null }
+        val plans = active.update(key, replay, CONTROLLED_PRESSURE_POINT_LIMIT)
+        if (frame?.plans !== plans) frame = plans?.let(::ControlledPressureFrame)
+        return frame
+    }
+
+    fun clear() { active.clear(); frame = null }
 }

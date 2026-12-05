@@ -1,0 +1,91 @@
+{
+  "status": "passed",
+  "scope": "Controlled pressure geometry reuse and a 132-sample translucent stroke in both original hosts. Android injects MotionEvents and inspects SurfaceControl pixels, Apple injects real scalars and checks the original provider in a bitmap context. No physical performance, full S2, native edge AA or minimum-OS claim.",
+  "decision": "Reuse sealed pressure contour plans and prepare one native winding fill per changed sample count. Active and committed fallback share segmentation and immutable canonical input.",
+  "shared_fixture": {
+    "committed_samples": 1024,
+    "segments": 8,
+    "sealed_plan_identities_retained": 7,
+    "sealed_vertices_match_commit": true,
+    "same_count_frame_identity_retained": true,
+    "retired_or_new_stroke_invalidates_cache": true,
+    "samples_per_rebuilt_segment_at_most": 129
+  },
+  "both_hosts": {
+    "accepted_samples": 132,
+    "alpha": 128,
+    "seam_pixel": [
+      65,
+      100
+    ],
+    "seam_expected_rgb_range": [
+      125,
+      130
+    ],
+    "stages": [
+      "active",
+      "committed fallback",
+      "staged native frame"
+    ],
+    "presentations": 2,
+    "releases": 2,
+    "files_written": 0
+  },
+  "remaining_cost": "Each new sample count still assembles a complete native path from the cached and new contours. Device heap and tail latency remain unmeasured.",
+  "jvm": {
+    "dev.notecore.canvas.prototype.BrushPathPlanTest": {
+      "passed": 7,
+      "result_sha256": "72888126aca785da20fa07e5a0d65f3a01f1298c1704e87b256326fc7870da29"
+    },
+    "dev.notecore.canvas.prototype.InputScalarReplayTest": {
+      "passed": 5,
+      "result_sha256": "5c82e69129e6e4ed25c6b9ff6f1cec41fab42410dc799279d07f1eedc53bed1e"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscGeometryPocTest": {
+      "passed": 7,
+      "result_sha256": "8c20285c673e7300f846da942c6bb03946acf656a75e5237a556505ccd1d8092"
+    },
+    "dev.notecore.document.ControlledMixedToolSessionTest": {
+      "passed": 4,
+      "result_sha256": "7b835f017c792759909dcae1e1925881fb39eba25c01e4e77867e150f454612b"
+    },
+    "dev.notecore.document.SelectPenKindTest": {
+      "passed": 6,
+      "result_sha256": "6c5311c7375b0d66da8e2eba4d95f42f2dc38a8e33e6ba19a817f7447fbd7e9c"
+    }
+  },
+  "apple": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "passed": 1,
+    "framework_sha256": "b59b46efc17d0e7ccc5a204233c2e8411e6dd27a8ebf8b5b9a2d64b583aaed6e"
+  },
+  "android": {
+    "api": 36,
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "passed": 1,
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "1b3a14c575233e318bd448262d792cb610cb56d6ca7d2a26954bc836970d21b6",
+      "androidTest/debug/android-app-debug-androidTest.apk": "7c44418d1def94bc2b90f374d9aaab343442262cb795057cda46354c727ccc32"
+    }
+  },
+  "source_sha256": {
+    "android-app/src/androidTest/java/dev/notecore/app/MixedPressureToolChecks.kt": "1557be2e846b26c53c200da13f384bb93dbf832a1395c5d02b3f9e2ee7393966",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "571f06d28c812ccf5093129ce1b6f1783e492c64980aa946b665637001b6117f",
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "dac73255a829272f8c13eda287fe9c390286c95543951ad69dbc50927fcf630e",
+    "android-app/src/main/java/dev/notecore/app/NativeBrushRenderer.kt": "11bef39eaac28e4e3bfc2518c115b439b627f4a8827927c2fe0e10dde8e639ba",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "a4ce443d4608d2e388bf1c45e8c07177feb6e8c6597a3b60e8accd9c81a3c312",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "5f1cd90e85c3102e8badf759c88f78beee16147f211210439d64f8159be197eb",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ControlledMixedToolSession.kt": "6ff2daca9bc9feb6483e8c1742c01dbf67d193968e19232cbca131f33b687880",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/ControlledMixedToolSessionTest.kt": "74d551bf735d9bfc430393408fb1e531952f3d1cf07391fe1f6d586d5fb276c2",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ControlledPressureInk.kt": "dc23dd8ce8d14d310b4e3addd711b86c498dc5a0827d13444a0ac999e59f4693",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscGeometryPoc.kt": "69973c3937dc12d57a6ccb3f8baded2e3ad6ef4c00be6752bd47e05754266636",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/InputReplay.kt": "1f2ff7aabf2944115c69d88152d9d9112a9dd0e911f8bc57d237d213656f9976",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Stroke.kt": "7c9c95843d37250cf44eea7ba8abdeda5f5403fdcc68cfdfb76db91664992c82"
+  },
+  "raw_log_sha256": {
+    "ios-build.log": "c95c9f8fda9174e8b24ff615d6a11a8d144b64420902d56b2b295a021dd3c70f",
+    "ios-tests.log": "9a36d98f7eb035ca2b7f610bfc3d45402e8812b2d83a648265191ca97d440df8",
+    "android-presentation.log": "89a234b267ebb2bf7f45479613cea943b731a106cd41c12e0e7b464b9d06fe7b"
+  }
+}

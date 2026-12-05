@@ -26,7 +26,8 @@ internal object SweptDiscGeometryPoc {
     // Adjacent segments share one sample, so each connecting bridge is emitted exactly once.
     const val SEGMENT_EDGES = 128
 
-    fun segmentCount(samples: StrokeSamples): Int = maxOf(1, (samples.size - 2) / SEGMENT_EDGES + 1)
+    fun segmentCount(samples: StrokeSamples): Int = segmentCount(samples.size)
+    fun segmentCount(points: Int): Int = maxOf(1, (points - 2) / SEGMENT_EDGES + 1)
 
     /**
      * Reads a bounded range of the original immutable samples. A completed segment's tessellation

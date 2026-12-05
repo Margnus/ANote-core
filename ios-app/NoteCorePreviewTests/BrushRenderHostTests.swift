@@ -1004,26 +1004,34 @@ extension BrushRenderHostTests {
         let view = InkUIView(note: note)
         view.renderModel = model; view.contentScaleFactor = 1
         view.frame = CGRect(x: 0, y: 0, width: 200, height: 200); view.layoutIfNeeded()
-        view.penKind = .pressure; view.penWidth = 16; view.penColor = Int32(bitPattern: 0xff000000)
+        view.penKind = .pressure; view.penWidth = 16; view.penColor = Int32(bitPattern: 0x80000000)
         view.failed = { XCTFail($0) }
         _ = viewImage(view)
         try await eventually { model.inkFramePublications == 1 }
         XCTAssertTrue(view.beginInkForTesting(at: CGPoint(x: 30, y: 100), time: 1, pressure: 0))
-        view.moveInkForTesting(to: CGPoint(x: 65, y: 100), time: 2, pressure: 0)
-        view.moveInkForTesting(to: CGPoint(x: 80, y: 100), time: 3, pressure: 1)
-        view.moveInkForTesting(to: CGPoint(x: 150, y: 100), time: 4, pressure: 1)
+        for sample in 1...128 {
+            view.moveInkForTesting(to: CGPoint(x: 30 + Double(sample) * 35 / 128, y: 100),
+                time: Int64(sample + 1), pressure: 0)
+        }
+        _ = viewImage(view)
+        view.moveInkForTesting(to: CGPoint(x: 80, y: 100), time: 130, pressure: 1)
+        view.moveInkForTesting(to: CGPoint(x: 150, y: 100), time: 131, pressure: 1)
         func assertPressurePixels(_ image: CGImage) throws {
-            XCTAssertEqual(try pixel(image, 50, 100), [0, 0, 0, 255])
+            for (x, y) in [(50, 100), (65, 100), (130, 105)] {
+                let channels = try pixel(image, x, y)
+                XCTAssertTrue(channels.prefix(3).allSatisfy { (125...130).contains($0) }, "\(x),\(y): \(channels)")
+                XCTAssertEqual(channels[3], 255)
+            }
             XCTAssertEqual(try pixel(image, 50, 105), [255, 255, 255, 255])
-            XCTAssertEqual(try pixel(image, 130, 105), [0, 0, 0, 255])
         }
         try assertPressurePixels(viewImage(view))
         XCTAssertTrue(note.snapshot() === root)
-        view.endInkForTesting(at: CGPoint(x: 170, y: 100), time: 5, pressure: 1)
+        view.endInkForTesting(at: CGPoint(x: 170, y: 100), time: 132, pressure: 1)
         XCTAssertEqual(note.changeVersion, 2)
         let stroke = note.stroke(index: 0)
         XCTAssertEqual(stroke.brush.kind, .pressure)
-        XCTAssertEqual((0..<stroke.samples.size).map { stroke.samples.pressure(index: $0) }, [0, 0, 1, 1, 1])
+        XCTAssertEqual((0..<stroke.samples.size).map { stroke.samples.pressure(index: $0) },
+            Array(repeating: Float(0), count: 129) + Array(repeating: Float(1), count: 3))
         view.renderModel = nil // Draw only the same committed ink through the fallback.
         try assertPressurePixels(viewImage(view))
         view.renderModel = model
@@ -1037,7 +1045,7 @@ extension BrushRenderHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually { model.ownerRetirementStatus.workerStopped }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
-        print("NOTECORE_PRESSURE_PRESENTATION revision=2 samples=5 publications=2 files=0")
+        print("NOTECORE_PRESSURE_PRESENTATION revision=2 samples=132 publications=2 files=0 seam=single_alpha")
     }
 
     @MainActor func testControlledMixedPressureToolsThroughOriginalPreviewModel() async throws {
