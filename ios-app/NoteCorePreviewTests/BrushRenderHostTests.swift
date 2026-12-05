@@ -1479,6 +1479,10 @@ extension BrushRenderHostTests {
         try await verifyMixedS2ThroughOriginalPreviewModel()
     }
 
+    @MainActor func testMixedS2HighlighterThroughOriginalPreviewModel() async throws {
+        try await verifyMixedS2ThroughOriginalPreviewModel(highlighter: true)
+    }
+
     @MainActor func testMixedS2SQLiteThroughOriginalPreviewModel() async throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -1498,6 +1502,7 @@ extension BrushRenderHostTests {
     }
 
     @MainActor private func verifyMixedS2ThroughOriginalPreviewModel(body: URL? = nil, originals: [String: URL]? = nil,
+        highlighter: Bool = false,
         whileProviderHeld: () throws -> Void = {}) async throws {
         let (root, artwork, imageCount, imageBytes, sha) = try readMixedS2Fixture(bodyURL: body, originalURLs: originals)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-mixed-" + UUID().uuidString)
@@ -1517,6 +1522,7 @@ extension BrushRenderHostTests {
         view.failed = { XCTFail($0) }
         view.penColor = Int32(bitPattern: 0xff00e000)
         view.penWidth = 14
+        view.penKind = highlighter ? .highlighter : .monoline
         view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
         window.rootViewController = controller
         controller.view.addSubview(view)
@@ -1541,23 +1547,48 @@ extension BrushRenderHostTests {
             let y = Int(view.viewport.offsetY + point.y * view.viewport.scale)
             return try pixel(XCTUnwrap(image.cgImage), x, y)
         }
-        let start = CGPoint(x: 140, y: 180), end = CGPoint(x: 265, y: 180)
-        let middle = CGPoint(x: 200, y: 180), green = [0, 224, 0, 255]
         try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
+        func inScene(_ x: Double, _ y: Double) -> CGPoint {
+            CGPoint(x: (x - view.viewport.offsetX) / view.viewport.scale,
+                    y: (y - view.viewport.offsetY) / view.viewport.scale)
+        }
+        let start = highlighter ? inScene(480, 354.5) : CGPoint(x: 140, y: 180)
+        let end = highlighter ? inScene(545, 354.5) : CGPoint(x: 265, y: 180)
+        let middle = highlighter ? inScene(512.5, 354.5) : CGPoint(x: 200, y: 180)
+        let probes = [inScene(510.5, 354.5), inScene(514.5, 354.5)]
+        let green = [0, 224, 0, 255]
+        func blended(_ background: [Int]) -> [Int] {
+            zip(background, green).map { ($0 * 128 + $1 * 127 + 127) / 255 }
+        }
+        func agrees(_ actual: [[Int]], _ expected: [[Int]]) -> Bool {
+            zip(actual, expected).allSatisfy { zip($0, $1).allSatisfy { abs($0 - $1) <= 6 } }
+        }
         let initialWork = model.lastInkPageWork
         XCTAssertEqual(initialWork, 97_152_944)
         XCTAssertNotEqual(try renderedPixel(start), green)
+        let background = highlighter ? try probes.map(renderedPixel) : []
         XCTAssertTrue(view.beginInkForTesting(at: start, time: 1))
         XCTAssertTrue(note.hasActiveStroke)
         XCTAssertNil(model.finishMixedMemory(note))
         XCTAssertEqual(note.changeVersion, 1)
-        view.moveInkForTesting(to: middle, time: 2)
-        XCTAssertEqual(try renderedPixel(CGPoint(x: 170, y: 180)), green)
-        view.endInkForTesting(at: end, time: 3)
+        var active: [[Int]] = []
+        if highlighter {
+            view.moveInkForTesting(to: end, time: 2)
+            view.moveInkForTesting(to: inScene(488, 354.5), time: 3)
+            active = try probes.map(renderedPixel)
+            let once = background.map(blended)
+            XCTAssertTrue(agrees(active, once), "Active highlighter: \(active) expected \(once)")
+            XCTAssertFalse(agrees(active, once.map(blended)))
+        } else {
+            view.moveInkForTesting(to: middle, time: 2)
+            XCTAssertEqual(try renderedPixel(CGPoint(x: 170, y: 180)), green)
+        }
+        view.endInkForTesting(at: end, time: highlighter ? 4 : 3)
         XCTAssertFalse(note.hasActiveStroke)
         XCTAssertEqual(note.changeVersion, 2)
         XCTAssertEqual(model.revision, 2)
         XCTAssertEqual(note.totalStrokeCount, 10_001)
+        XCTAssertEqual(note.stroke(index: 10_000).brush.kind, highlighter ? .highlighter : .monoline)
         let after = note.snapshot()
         func mixedObjects(in scene: SceneSnapshot) -> [SceneObject] {
             var mixed = [SceneObject]()
@@ -1576,7 +1607,16 @@ extension BrushRenderHostTests {
         try await eventually(timeout: 60) { model.inkFramePublications == 2 && model.inkFrameDraws > initialDraws }
         let updatedWork = model.lastInkPageWork
         XCTAssertGreaterThan(updatedWork, initialWork)
-        XCTAssertEqual(try renderedPixel(middle), green)
+        if highlighter {
+            let committed = try probes.map(renderedPixel)
+            XCTAssertTrue(agrees(committed, active), "Committed highlighter: \(committed) active \(active)")
+            let pixels: [String: Any] = ["sampleXs": [510, 514], "alpha": 127, "retrace": true,
+                                         "backgroundRgba": background, "activeRgba": active, "committedRgba": committed]
+            let data = try JSONSerialization.data(withJSONObject: pixels, options: [.sortedKeys])
+            print("NOTECORE_APPLE_HIGHLIGHTER " + String(decoding: data, as: UTF8.self))
+        } else {
+            XCTAssertEqual(try renderedPixel(middle), green)
+        }
 
         let editedDraws = model.inkFrameDraws
         view.frame.size = CGSize(width: 960, height: 720)
@@ -1584,7 +1624,13 @@ extension BrushRenderHostTests {
         try await eventually(timeout: 60) { model.inkFramePublications == 3 && model.inkFrameDraws > editedDraws }
         let resizedWork = model.lastInkPageWork
         XCTAssertLessThan(resizedWork, updatedWork)
-        XCTAssertEqual(try renderedPixel(middle), green)
+        let resized = try renderedPixel(middle)
+        if highlighter {
+            XCTAssertGreaterThan(resized[1], resized[0] + 55)
+            XCTAssertLessThan(resized[0], 165)
+        } else {
+            XCTAssertEqual(resized, green)
+        }
         var held: CGDataProvider?
         try model.retainInkSourceForTesting { held = $0 }
         XCTAssertNotNil(held)

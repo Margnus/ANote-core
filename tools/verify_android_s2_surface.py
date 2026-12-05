@@ -127,6 +127,12 @@ def verify(args, work):
         assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3 and receipt['revision'] == 2
         report['scope'] = ('Original NoteStore retired while a resized buffer was queued on an attached ViewRoot. '
                            'Checks actual buffer release and returns the edited in-memory canonical root.')
+    if args.case == 'mixed_s2_highlighter':
+        assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3
+        assert receipt['highlighter']['alpha'] == 127 and receipt['highlighter']['sampleXs'] == [510, 514]
+        assert receipt['highlighter']['retrace'] and receipt['resizedCommittedPixel']
+        report['scope'] = ('Original Android host, complete S2 and a retraced translucent stroke across a tile boundary. '
+                           'Compares observed active and committed window pixels against a single-opacity blend.')
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
@@ -136,7 +142,7 @@ def verify(args, work):
                            'original NoteStore and InkSurfaceHost through controlled mixed-memory admission. '
                            'Resource collector eligibility verified before and after lease release.')
         report['seed_db_sha256'] = hashlib.sha256(body.read_bytes()).hexdigest()
-    if sqlite_handoff or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach'):
+    if sqlite_handoff or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach', 'mixed_s2_highlighter'):
         report['apk_sha256'] = {name: hashlib.sha256((ROOT / 'android-app/build/outputs/apk' / name).read_bytes()).hexdigest()
                                 for name in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')}
         tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
@@ -147,6 +153,9 @@ def verify(args, work):
         if sqlite_handoff:
             inputs += (tests / 'MixedS2SnapshotHandoff.kt', ROOT / 'tools/sqlite_checkpoint_fixture.py',
                        ROOT / 'tools/sqlite_s2_segments.py')
+        if args.case == 'mixed_s2_highlighter':
+            common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
+            inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt')
         report['source_sha256'] = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                                    for path in inputs}
         report['raw_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -160,7 +169,7 @@ if __name__ == '__main__':
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store',
-                                           'mixed_s2_connected_retirement'),
+                                           'mixed_s2_connected_retirement', 'mixed_s2_highlighter'),
                         default='mixed_s2_surface')
     parser.add_argument('--port', type=int, default=5584)
     args = parser.parse_args()

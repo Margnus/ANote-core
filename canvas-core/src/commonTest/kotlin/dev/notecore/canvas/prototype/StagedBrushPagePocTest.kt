@@ -8,7 +8,8 @@ class StagedBrushPagePocTest {
     private val grid = BrushFrameGridPoc(PointD(-2.0, -3.0), 67, 39, samplesPerAxis = 2)
     private fun scene(): SceneSnapshot = SceneSnapshot.restored(frame.sceneId, 1, List(300) { i ->
         val x = (i % 17) * 4.0; val y = (i / 17) * 2.0
-        StrokeObject(ObjectId("s-$i"), 1, layer, BrushSpec(BrushKind.MONOLINE, 1, 2.0 + i % 3,
+        val kind = if (i % 5 == 0) BrushKind.HIGHLIGHTER else BrushKind.MONOLINE
+        StrokeObject(ObjectId("s-$i"), 1, layer, BrushSpec(kind, 1, 2.0 + i % 3,
             if (i % 2 == 0) 0x804422aa.toInt() else 0xccee8855.toInt()),
             StrokeSamples.copyOf(doubleArrayOf(x, x + 1, x - 2), doubleArrayOf(y, y + 3, y + 5),
                 floatArrayOf(.4f, .8f, .5f), longArrayOf(1, 2, 3)),

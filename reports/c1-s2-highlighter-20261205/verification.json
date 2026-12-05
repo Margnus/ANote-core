@@ -1,0 +1,204 @@
+{
+  "status": "passed",
+  "scope": "Highlighter v1 center pixels on both sides of a 32 px staged tile seam, including retrace, commit, resize and original native-host release. Simulator and synthetic input only.",
+  "apple_negative_control": {
+    "base": "e8b2173ea91c6cb8397b6b5a24dd49cb25209b66",
+    "native_publications": 1,
+    "observation": "Activity and fallback pixels matched the single-alpha blend. The staged owner rejected the edited highlighter page, leaving work at the initial revision and preventing native update and resize publications.",
+    "commands_sha256": "f267739541967a0d4c5b88545aaf5aa2b1f1edf12d3dbe4fbb84c72b0d8d46ae"
+  },
+  "jvm_tests": {
+    "BrushDisplayRulesTest": 3,
+    "BrushRenderOwnerPocTest": 14,
+    "StagedBrushPagePocTest": 4,
+    "SweptDiscRenderOwnerTest": 1
+  },
+  "android": {
+    "status": "passed",
+    "api": 36,
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "viewport": [
+      1024,
+      768
+    ],
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "beforeStrokes": 10000,
+    "afterStrokes": 10001,
+    "mixedObjects": 100,
+    "revision": 2,
+    "windowPublications": 3,
+    "releaseCallbacks": 3,
+    "resizedViewport": "960x720",
+    "resizedCommittedPixel": true,
+    "windowConnectedAtQueuedRetirement": false,
+    "connectedRemovalStayedQueued": false,
+    "windowDetachedAfterBufferQueued": false,
+    "activeOverlayPixel": true,
+    "legacyCaptureRejected": true,
+    "filesWritten": 0,
+    "highlighter": {
+      "alpha": 127,
+      "retrace": true,
+      "sampleXs": [
+        510,
+        514
+      ],
+      "backgroundRgb": [
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          255,
+          255
+        ]
+      ],
+      "activeRgb": [
+        [
+          255,
+          145,
+          128
+        ],
+        [
+          255,
+          145,
+          128
+        ]
+      ],
+      "committedRgb": [
+        [
+          255,
+          145,
+          128
+        ],
+        [
+          255,
+          145,
+          128
+        ]
+      ]
+    },
+    "scope": "Original Android host, complete S2 and a retraced translucent stroke across a tile boundary. Compares observed active and committed window pixels against a single-opacity blend.",
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "a2dc3769d6ad0abbd3284ad45f1a892cadac231608f6a87804adaf11ba22561e",
+      "androidTest/debug/android-app-debug-androidTest.apk": "10c1886e8d583c7373b8bcf350feb30cfe74254cae42ab8b690de75cccf483a3"
+    },
+    "source_sha256": {
+      "tools/verify_android_s2_surface.py": "e247dfaa0c80ee463afa05f6a4b048b15ae0da2dfabb7d2f2e0838a923603df7",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "79d822eac7a59e36730e9c2a324ffbdd1cfc441fcd67ab59ee2ecd74b1991b95",
+      "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "c623c5ddc6b092d8b7ba22b4dce750bfe961d4c234b9940fabc712502c55c075",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "61de8e5e8915da7482da1f79b38d425d17790826e12690b7f8e6824e9276fa97",
+      "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+      "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "403eeba62a9507ede688a7c9d0b17944ef6c32e45c9424664eb07dc2ac0030e9",
+      "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "4593a754678abe4ac66e9ee9f9305da2e643e958c4bec759ec713666739e0fbf",
+      "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "e3792b3b17afb0c4900f6bcc3a20eb9ed718ec1484b6ea8b858dc656e459f600",
+      "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "a86552fdc32212dfa7904d46d3d81e4488b4ea5b8226313969cff60d64e81538"
+    },
+    "raw_sha256": {
+      "commands.log": "4793b0abf88de5246f570c7cd8244babd94ec1e833379b7b42e2ccb83a1e8db1",
+      "emulator.log": "eb8b44afa0df89744bc506759343103e57bd3232501f5feca6946252422a5149"
+    },
+    "published_work_units": [
+      97152944,
+      97163274,
+      91645201
+    ]
+  },
+  "apple": {
+    "status": "passed",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "viewports": [
+      [
+        1024,
+        768
+      ],
+      [
+        1024,
+        768
+      ],
+      [
+        960,
+        720
+      ]
+    ],
+    "scope": "Controlled memory notebook through the original PreviewModel, UIKit canvas and tracked provider. Synthetic canvas pen samples, no file writes. Physical-device metrics and minimum iOS are pending.",
+    "framework_sha256": "5ed3f1a1ff3a5402d85a8b5fc376d9aeda978f0b6bb797b9f7122133a7c61e77",
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2HighlighterThroughOriginalPreviewModel",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "originals": 16,
+    "mixed": 100,
+    "strokes": 10001,
+    "revision": 2,
+    "publications": 3,
+    "initialWork": 97152944,
+    "updatedWork": 97161200,
+    "resizedWork": 91644343,
+    "windowDraws": 4,
+    "charge": 0,
+    "files": 0,
+    "provider_settlements": 3,
+    "active_overlay_pixel": true,
+    "resized_committed_pixel": true,
+    "legacy_export_unavailable": true,
+    "highlighter": {
+      "activeRgba": [
+        [
+          127,
+          240,
+          127,
+          255
+        ],
+        [
+          127,
+          240,
+          127,
+          255
+        ]
+      ],
+      "alpha": 127,
+      "backgroundRgba": [
+        [
+          255,
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          255,
+          255,
+          255
+        ]
+      ],
+      "committedRgba": [
+        [
+          126,
+          240,
+          126,
+          255
+        ],
+        [
+          126,
+          240,
+          126,
+          255
+        ]
+      ],
+      "retrace": true,
+      "sampleXs": [
+        510,
+        514
+      ]
+    },
+    "commands_sha256": "dc5c2f528078a8f62ef0625fc4c8f63f6771512a9e525bf1193547f113363271",
+    "source_sha256": {
+      "tools/verify_apple_s2_window.py": "c30653999edc3fe9160cb24e32e443bebb77b9532d158edb8609e4c1862a06c2",
+      "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "d14b5e00657beb470f4e0cd8d12f13af0e2230821a52fd5868634caea08db3d3",
+      "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "e3792b3b17afb0c4900f6bcc3a20eb9ed718ec1484b6ea8b858dc656e459f600",
+      "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "a86552fdc32212dfa7904d46d3d81e4488b4ea5b8226313969cff60d64e81538"
+    }
+  }
+}

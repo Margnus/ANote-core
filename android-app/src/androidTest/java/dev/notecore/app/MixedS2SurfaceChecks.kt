@@ -262,7 +262,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     fun verifySqliteStore(): String =
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
 
-    fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false,
+    fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false, highlighter: Boolean = false,
                     body: File = File(directory, "body")): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
@@ -283,6 +283,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         var removalStayedQueued = false
         var allowRetirementSettlement = false
         var retirementRequested: StoreRetirementRequest? = null
+        val penKind = if (highlighter) BrushKind.HIGHLIGHTER else BrushKind.MONOLINE
+        val pen = 0xffff2200.toInt()
         onMain {
             store = NoteStore.isolated(activity, isolated, afterInkBufferSubmitted = {
                 if ((detachAfterSchedule || retireAfterSchedule) && store.inkFramePublications == 2 && !finishRequested) {
@@ -309,9 +311,10 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             check(runCatching { note.captureRecovery() }.exceptionOrNull() is IllegalArgumentException)
             val parent = FrameLayout(activity)
             view = InkCanvasView(activity, note, {}, { error(it) })
-            check(note.selectPen(0xffff2200.toInt(), 16.0, BrushKind.MONOLINE))
-            view.penColor = 0xffff2200.toInt()
+            check(note.selectPen(pen, 16.0, penKind))
+            view.penColor = pen
             view.penWidth = 16.0
+            view.penKind = penKind
             surfaceHost = InkSurfaceHost(view, store)
             parent.addView(surfaceHost, FrameLayout.LayoutParams(width, height))
             activity.setContentView(parent)
@@ -323,33 +326,82 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             }
             val location = IntArray(2)
             val down = SystemClock.uptimeMillis()
-            fun touch(phase: Int, y: Float) {
-                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), phase, 500f, y, 0)
+            fun touch(phase: Int, y: Float, x: Float = 500f) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), phase, x, y, 0)
                 try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
             }
+            fun samplePixels(points: List<Pair<Int, Int>>): List<Int> {
+                val bitmap = checkNotNull(test.uiAutomation.takeScreenshot())
+                try { return points.map { (x, y) -> bitmap.getPixel(location[0] + x, location[1] + y) } }
+                finally { bitmap.recycle() }
+            }
+            val samples = if (highlighter) listOf(510 to 354, 514 to 354) else listOf(500 to 354)
+            fun channels(pixel: Int) = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+            fun agrees(first: List<Int>, second: List<Int>) = first.zip(second).all { (a, b) ->
+                channels(a).zip(channels(b)).all { (x, y) -> kotlin.math.abs(x - y) <= 6 }
+            }
+            fun once(color: Int): Int {
+                val blend = channels(color).zip(channels(pen)).map { (background, foreground) ->
+                    (background * 128 + foreground * 127 + 127) / 255
+                }
+                return Color.rgb(blend[0], blend[1], blend[2])
+            }
+            onMain { view.getLocationOnScreen(location) }
+            val original = if (highlighter) samplePixels(samples) else emptyList()
             onMain {
-                view.getLocationOnScreen(location)
-                touch(MotionEvent.ACTION_DOWN, 345f)
-                touch(MotionEvent.ACTION_MOVE, 365f)
+                if (highlighter) {
+                    touch(MotionEvent.ACTION_DOWN, 354f, 480f)
+                    touch(MotionEvent.ACTION_MOVE, 354f, 545f)
+                    touch(MotionEvent.ACTION_MOVE, 354f, 488f)
+                } else {
+                    touch(MotionEvent.ACTION_DOWN, 345f)
+                    touch(MotionEvent.ACTION_MOVE, 365f)
+                }
                 check(note.hasActiveStroke && note.snapshot() === root)
             }
             SystemClock.sleep(180)
-            val screenshot = checkNotNull(test.uiAutomation.takeScreenshot())
-            try {
-                val color = screenshot.getPixel(location[0] + 500, location[1] + 354)
+            if (highlighter) {
+                eventually("Active highlighter did not release the static SurfaceControl frame") {
+                    note.hasActiveStroke && view.needsUnifiedInkComposition && !store.inkOwnerRetained
+                }
+            }
+            var active = samplePixels(samples)
+            if (highlighter) {
+                val expected = original.map(::once)
+                val deadline = SystemClock.uptimeMillis() + 10_000
+                while (!agrees(active, expected) && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(100)
+                    active = samplePixels(samples)
+                }
+                check(agrees(active, expected) && !agrees(active, original.map { once(once(it)) })) {
+                    "Retraced active highlighter must blend once across both tiles: " +
+                        "actual=${active.map(::channels)}, once=${expected.map(::channels)}"
+                }
+            } else {
+                val color = active.single()
                 check(Color.red(color) >= 224 && Color.green(color) < 80 && Color.blue(color) < 80) {
                     "Missing active overlay pixel: ${Integer.toHexString(color)}"
                 }
-            } finally { screenshot.recycle() }
+            }
             onMain {
                 check(store.inkFramePublications == 1 && note.hasActiveStroke)
-                touch(MotionEvent.ACTION_UP, 370f)
+                if (highlighter) touch(MotionEvent.ACTION_UP, 354f, 545f) else touch(MotionEvent.ACTION_UP, 370f)
                 check(!note.hasActiveStroke && !note.hasPendingStroke && note.changeVersion == 2L)
                 check(note.totalStrokeCount == 10001 && note.strokeCount == 10001)
+                check(note.stroke(10000).brush.kind == penKind)
                 val current = note.snapshot().scene
                 check(artwork.keys.all { current.findObject(it) === scene.findObject(it) })
             }
             eventually("NoteStore did not republish edit revision") { store.inkFramePublications == 2 }
+            val committed = if (highlighter) {
+                SystemClock.sleep(250)
+                samplePixels(samples).also { pixels ->
+                    check(agrees(active, pixels)) {
+                        "Highlighter presentation changed at commit: active=${active.map(::channels)}, " +
+                            "committed=${pixels.map(::channels)}"
+                    }
+                }
+            } else emptyList()
             onMain { surfaceHost.layoutParams = FrameLayout.LayoutParams(960, 720) }
             eventually("NoteStore did not publish the resized viewport") {
                 view.width == 960 && view.height == 720 && store.inkFramePublications == 3
@@ -380,7 +432,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 onMain {
                     check(note.changeVersion == 2L && note.totalStrokeCount == 10001)
                     val stroke = note.stroke(10000)
-                    val center = view.viewport.toView(stroke.samples.x(1), stroke.samples.y(1))
+                    val x = if (highlighter) (stroke.samples.x(0) + stroke.samples.x(1)) / 2 else stroke.samples.x(1)
+                    val center = view.viewport.toView(x, stroke.samples.y(1))
                     view.getLocationOnScreen(resized)
                     resized[0] += center.x.toInt()
                     resized[1] += center.y.toInt()
@@ -389,7 +442,9 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 val resizedImage = checkNotNull(test.uiAutomation.takeScreenshot())
                 try {
                     val ink = resizedImage.getPixel(resized[0], resized[1])
-                    check(Color.red(ink) > 180 && Color.green(ink) < 120 && Color.blue(ink) < 120) {
+                    val visible = if (highlighter) Color.red(ink) > Color.green(ink) + 50 && Color.blue(ink) < 161
+                        else Color.red(ink) > 180 && Color.green(ink) < 120 && Color.blue(ink) < 120
+                    check(visible) {
                         "Resized window did not show committed ink: ${Integer.toHexString(ink)}"
                     }
                 } finally { resizedImage.recycle() }
@@ -412,7 +467,14 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 .put("windowConnectedAtQueuedRetirement", connectedAtRetirement)
                 .put("connectedRemovalStayedQueued", removalStayedQueued)
                 .put("windowDetachedAfterBufferQueued", detachAfterSchedule).put("activeOverlayPixel", true)
-                .put("legacyCaptureRejected", true).put("filesWritten", 0).toString()
+                .put("legacyCaptureRejected", true).put("filesWritten", 0).apply {
+                    if (highlighter) put("highlighter", JSONObject()
+                        .put("alpha", 127).put("retrace", true)
+                        .put("sampleXs", org.json.JSONArray(samples.map { it.first }))
+                        .put("backgroundRgb", org.json.JSONArray(original.map(::channels)))
+                        .put("activeRgb", org.json.JSONArray(active.map(::channels)))
+                        .put("committedRgb", org.json.JSONArray(committed.map(::channels))))
+                }.toString()
         } finally {
             onMain {
                 allowRetirementSettlement = true

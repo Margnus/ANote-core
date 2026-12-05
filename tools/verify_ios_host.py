@@ -109,6 +109,8 @@ EXPECTED = {
 S2_WINDOW_CASES = {
     'testMixedS2ThroughOriginalPreviewModel()',
     'testMixedS2ThroughOriginalProviderAndUIKitWindow()',
+    'testMixedS2SQLiteThroughOriginalPreviewModel()',
+    'testMixedS2HighlighterThroughOriginalPreviewModel()',
 }
 
 

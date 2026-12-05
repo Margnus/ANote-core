@@ -21,6 +21,7 @@ TESTS = {
     'provider': ('testMixedS2ThroughOriginalProviderAndUIKitWindow', 'NOTECORE_APPLE_MIXED_S2'),
     'owner': ('testMixedS2ThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
     'sqlite-owner': ('testMixedS2SQLiteThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
+    'highlighter': ('testMixedS2HighlighterThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
 }
 INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
 
@@ -135,6 +136,16 @@ def verify(args, work):
                                                     ROOT / 'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
                                                     ROOT / 'tools/sqlite_checkpoint_fixture.py',
                                                     ROOT / 'tools/sqlite_s2_segments.py')})
+    if args.case == 'highlighter':
+        pixels, = re.findall(r'^NOTECORE_APPLE_HIGHLIGHTER (.+)$', completed, re.MULTILINE)
+        observation = json.loads(pixels)
+        assert observation['alpha'] == 127 and observation['retrace'] and observation['sampleXs'] == [510, 514]
+        common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
+        inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
+                  common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt')
+        evidence.update(highlighter=observation, commands_sha256=sha256(log.read_bytes()).hexdigest(),
+                        source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
+                                       for path in inputs})
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 

@@ -182,7 +182,9 @@ internal class BrushRenderOwnerPoc(
                 points += obj.samples.size
                 if (obj.layerId == layer) {
                     selected++
-                    if (obj.brush.kind != BrushKind.MONOLINE || obj.brush.algorithmVersion != 1) invalidBrush = true
+                    val supportedKind = obj.brush.kind == BrushKind.MONOLINE ||
+                        (staged && obj.brush.kind == BrushKind.HIGHLIGHTER)
+                    if (!supportedKind || obj.brush.algorithmVersion != 1) invalidBrush = true
                 }
             } else {
                 val charge = mixedRaster?.retainedObjectBytes(obj)
