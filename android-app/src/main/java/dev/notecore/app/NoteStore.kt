@@ -99,8 +99,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         if (note?.isMixedMemoryPreview == true) return StoreRetirementRequest.SAVE_REJECTED
         if (note != null && !save(note.capture()) { _, _ -> }) return StoreRetirementRequest.SAVE_REJECTED
         ownerRetiring = true; retirementObserver = onRetired
-        if (note != null) releaseActive(note, lostEndpoint = true) else retireInk(lostEndpoint = true)
-        inkView.clear()
+        if (note != null) releaseActive(note) else retireInk()
         advanceOwnerRetirement()
         return StoreRetirementRequest.STARTED
     }
@@ -123,6 +122,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         if (!ownerStopRequested) { ownerStopRequested = true; executor.stopAccepting() }
         if (!executor.status().isDrained) return
         ownerRetired = true
+        inkView.clear()
         catalogSnapshot = emptyList()
         val observer = retirementObserver; retirementObserver = null
         if (observer != null) notifyUi { observer(ownerRetirementStatus()) }
@@ -289,7 +289,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         previewEditorAdmissionFailure(opened.recovery, previewBudget())?.let { return EditorAdoption(null, it) }
         return EditorAdoption(if (prepareEditorDocument(opened.recovery.documentId)) adopt(opened) else null)
     }
-    internal fun releaseActive(note: PagedPreviewNotebook, lostEndpoint: Boolean = false): Boolean {
+    internal fun releaseActive(note: PagedPreviewNotebook): Boolean {
         executor.checkOwnerThread(); check(activeNotebook === note)
         if (editors.isNotEmpty() || note.hasActiveStroke || note.isMixedMemoryPreview) return false
         if (note.hasPendingStroke) {
@@ -303,7 +303,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             if (!durable && !admitted) return false
             check(note.retire())
         }
-        retireInk(lostEndpoint); activeNotebook = null; activeSavedRoot.clear(); activeSavedPending.clear()
+        retireInk(); activeNotebook = null; activeSavedRoot.clear(); activeSavedPending.clear()
         return true
     }
     // One app-owner capture while the external picker runs. No timeout/Activity destruction release.
@@ -402,8 +402,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
         // A lost presentation endpoint must retire on this same owner, including late worker results.
         // Keep the old pool/image charged until their original receipts drain; never create a replacement here.
-        if (inkView.get() == null) {
-            if (!inkRetiring) retireInk(lostEndpoint = true)
+        if (inkView.get()?.isAttachedToWindow != true) {
+            if (!inkRetiring) retireInk()
             else inkImage?.closeWithoutView() // Upgrade a prior known on-draw removal on this same image.
         }
         renderer.settleAfterDrain { request, ack ->
@@ -506,15 +506,18 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         executor.checkOwnerThread()
         if (inkView.get() === view) retireInk()
     }
-    private fun retireInk(lostEndpoint: Boolean = false) {
+    private fun retireInk() {
         executor.checkOwnerThread()
         inkShown = false; inkKey = null; inkPending = null; inkAdmissionRejected = false
+        val view = inkView.get()?.takeIf { it.isAttachedToWindow }
         inkImage?.let { image ->
-            if (lostEndpoint) image.closeWithoutView() else image.close()
+            // An attached ViewRoot may still have the original buffer queued for its next draw.
+            // Remove on that same queue; immediate removal could run before the buffer arrives.
+            if (view != null) image.close() else image.closeWithoutView()
             observeInkRelease(image)
         }
         inkRenderer?.let { it.close(); inkRetiring = true }
-        inkView.get()?.invalidate()
+        view?.invalidate()
         requestPump()
     }
     internal fun reconcileInkRelease(): Boolean {

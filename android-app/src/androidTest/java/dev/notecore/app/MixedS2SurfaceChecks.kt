@@ -118,8 +118,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         failure?.let { throw it }
     }
 
-    private fun eventually(message: String, condition: () -> Boolean) {
-        val expires = SystemClock.uptimeMillis() + 60_000L
+    private fun eventually(message: String, timeoutMillis: Long = 60_000L, condition: () -> Boolean) {
+        val expires = SystemClock.uptimeMillis() + timeoutMillis
         do {
             var done = false
             onMain { done = condition() }
@@ -262,7 +262,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     fun verifySqliteStore(): String =
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
 
-    fun verifyStore(detachAfterSchedule: Boolean = false, body: File = File(directory, "body")): String {
+    fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false,
+                    body: File = File(directory, "body")): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val scene = load(images, artwork, body)
@@ -278,14 +279,31 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         lateinit var surfaceHost: InkSurfaceHost
         var handedBack: DocumentRoot? = null
         var finishRequested = false
+        var connectedAtRetirement = false
+        var removalStayedQueued = false
+        var allowRetirementSettlement = false
+        var retirementRequested: StoreRetirementRequest? = null
         onMain {
             store = NoteStore.isolated(activity, isolated, afterInkBufferSubmitted = {
-                if (detachAfterSchedule && store.inkFramePublications == 2 && !finishRequested) {
+                if ((detachAfterSchedule || retireAfterSchedule) && store.inkFramePublications == 2 && !finishRequested) {
                     finishRequested = true
-                    // Above the current frame's handoff, request actual Activity Window teardown.
-                    Handler(Looper.getMainLooper()).postAtFrontOfQueue { activity.finish() }
+                    Handler(Looper.getMainLooper()).postAtFrontOfQueue {
+                        if (detachAfterSchedule) {
+                            activity.finish()
+                        } else {
+                            connectedAtRetirement = view.isAttachedToWindow && view.rootSurfaceControl != null
+                            handedBack = store.finishMixedMemory(note)
+                            retirementRequested = store.beginOwnerRetirement()
+                            val image = NoteStore::class.java.getDeclaredField("inkImage")
+                                .apply { isAccessible = true }.get(store)
+                            removalStayedQueued = image?.let {
+                                it.javaClass.getDeclaredField("removalQueuedOnDraw")
+                                    .apply { isAccessible = true }.getBoolean(it)
+                            } == true
+                        }
+                    }
                 }
-            })
+            }, maySettleInkRelease = { !retireAfterSchedule || !finishRequested || allowRetirementSettlement })
             note = store.adoptMixedMemory(root, raster)
             check(note.strokeCount == 10000 && note.totalStrokeCount == 10000)
             check(runCatching { note.captureRecovery() }.exceptionOrNull() is IllegalArgumentException)
@@ -341,6 +359,22 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     finishRequested && !view.isAttachedToWindow && view.rootSurfaceControl == null
                 }
                 eventually("Detached window did not release its scheduled buffer") { !store.inkOwnerRetained }
+            } else if (retireAfterSchedule) {
+                eventually("Connected retirement was not requested") { retirementRequested != null }
+                onMain {
+                    check(connectedAtRetirement && removalStayedQueued && store.inkChargedBytes > 0) {
+                        "Attached ViewRoot retirement overtook the queued buffer or released without settlement"
+                    }
+                    allowRetirementSettlement = true
+                }
+                eventually("Connected retirement did not return its queued frame", 15_000) {
+                    retirementRequested == StoreRetirementRequest.STARTED && !store.inkOwnerRetained
+                }
+                onMain {
+                    check(connectedAtRetirement && view.isAttachedToWindow && view.rootSurfaceControl != null)
+                    check(store.activeDocumentId == null && handedBack?.revision == 2L)
+                    check(handedBack?.scene?.objectCount == 10101)
+                }
             } else {
                 val resized = IntArray(2)
                 onMain {
@@ -360,23 +394,28 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     }
                 } finally { resizedImage.recycle() }
             }
-            onMain {
-                handedBack = checkNotNull(store.finishMixedMemory(note))
-                check(store.activeDocumentId == null && handedBack?.revision == 2L)
+            if (!retireAfterSchedule) {
+                onMain {
+                    handedBack = checkNotNull(store.finishMixedMemory(note))
+                    check(store.activeDocumentId == null && handedBack?.revision == 2L)
+                }
+                eventually("Resized frame release did not drain") { !store.inkOwnerRetained }
+                onMain { check(store.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
             }
-            eventually("Resized frame release did not drain") { !store.inkOwnerRetained }
-            onMain { check(store.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
             eventually("Store did not settle") { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
             check(drawn.size == 100 && store.inkReleaseCallbacks == 3 && store.inkChargedBytes == 0L)
             check(isolated.listFiles().orEmpty().isEmpty())
             return JSONObject().put("checkpointSha256", fixtureSha).put("beforeStrokes", 10000)
                 .put("afterStrokes", 10001).put("mixedObjects", drawn.size).put("revision", handedBack?.revision)
                 .put("windowPublications", store.inkFramePublications).put("releaseCallbacks", store.inkReleaseCallbacks)
-                .put("resizedViewport", "960x720").put("resizedCommittedPixel", !detachAfterSchedule)
+                .put("resizedViewport", "960x720").put("resizedCommittedPixel", !detachAfterSchedule && !retireAfterSchedule)
+                .put("windowConnectedAtQueuedRetirement", connectedAtRetirement)
+                .put("connectedRemovalStayedQueued", removalStayedQueued)
                 .put("windowDetachedAfterBufferQueued", detachAfterSchedule).put("activeOverlayPixel", true)
                 .put("legacyCaptureRejected", true).put("filesWritten", 0).toString()
         } finally {
             onMain {
+                allowRetirementSettlement = true
                 if (handedBack == null) {
                     note.cancelStroke()
                     store.finishMixedMemory(note)

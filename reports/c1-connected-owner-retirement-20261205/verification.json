@@ -1,0 +1,171 @@
+{
+  "status": "passed",
+  "scope": "Android API 36 original host and JVM owner loss; no physical GPU or durability verification",
+  "negative_control": {
+    "base": "cd54e13d1a5424415edbfac1a48815165e457507",
+    "reason": "Attached ViewRoot retirement overtook the queued buffer or released without settlement",
+    "commands_sha256": "95e21fb211280e5f689965556745fa381b5d4c52f1c1eee4bf9f89d65ca2c272",
+    "apk_sha256": {
+      "android-app/build/outputs/apk/debug/android-app-debug.apk": "d7a921063a19e0a12ddf6e0c2fb804673a72389fd142168ecbe0c81205bb934b",
+      "android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk": "62cf430afa43657033bfe496ca0cffc028cbddf1ed799c1f53a72c0ad0d165b8"
+    }
+  },
+  "connected": {
+    "status": "passed",
+    "api": 36,
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "viewport": [
+      1024,
+      768
+    ],
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "beforeStrokes": 10000,
+    "afterStrokes": 10001,
+    "mixedObjects": 100,
+    "revision": 2,
+    "windowPublications": 3,
+    "releaseCallbacks": 3,
+    "resizedViewport": "960x720",
+    "resizedCommittedPixel": false,
+    "windowConnectedAtQueuedRetirement": true,
+    "connectedRemovalStayedQueued": true,
+    "windowDetachedAfterBufferQueued": false,
+    "activeOverlayPixel": true,
+    "legacyCaptureRejected": true,
+    "filesWritten": 0,
+    "scope": "Original NoteStore retired while a resized buffer was queued on an attached ViewRoot. Checks actual buffer release and returns the edited in-memory canonical root.",
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "db5334fdcf7ce05fcb2f1ab1a58eb0e0eb0488c218ee48dd6d949ecce8cba444",
+      "androidTest/debug/android-app-debug-androidTest.apk": "a810102ae63807a04e5b5fbd7502fcc2d35792c986c410c92ecb3f2f93be1c61"
+    },
+    "source_sha256": {
+      "tools/verify_android_s2_surface.py": "85a90b72d5e6dd230aaaa8dfacdcf16decf88714cf59a60555c8e06ef7bf52a2",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "fef23544a032644b5d4f947b9b60f201325c6d102db3b00e4162dbcf560a726d",
+      "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "00375c619939036f04cd6929e1fe8a0308428fdd605bcb3ed693f9249a396ab1",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "61de8e5e8915da7482da1f79b38d425d17790826e12690b7f8e6824e9276fa97",
+      "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+      "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "403eeba62a9507ede688a7c9d0b17944ef6c32e45c9424664eb07dc2ac0030e9"
+    },
+    "raw_sha256": {
+      "commands.log": "b535f289444ad42b88ed065493e44d9da1d3a7a4af1fd461c22c3f8830a76989",
+      "emulator.log": "dd31a066759a037af2bae6cbba2dd6c6b8411005298a6daf23778a6e0e75ebd5"
+    }
+  },
+  "detached": {
+    "status": "passed",
+    "api": 36,
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "viewport": [
+      1024,
+      768
+    ],
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "beforeStrokes": 10000,
+    "afterStrokes": 10001,
+    "mixedObjects": 100,
+    "revision": 2,
+    "windowPublications": 3,
+    "releaseCallbacks": 3,
+    "resizedViewport": "960x720",
+    "resizedCommittedPixel": false,
+    "windowConnectedAtQueuedRetirement": false,
+    "connectedRemovalStayedQueued": false,
+    "windowDetachedAfterBufferQueued": true,
+    "activeOverlayPixel": true,
+    "legacyCaptureRejected": true,
+    "filesWritten": 0,
+    "scope": "Full typed S2 through the original Android host. Activity Window teardown requested after the resized buffer is queued. Scope excludes physical GPU delays and disk writes.",
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "db5334fdcf7ce05fcb2f1ab1a58eb0e0eb0488c218ee48dd6d949ecce8cba444",
+      "androidTest/debug/android-app-debug-androidTest.apk": "a810102ae63807a04e5b5fbd7502fcc2d35792c986c410c92ecb3f2f93be1c61"
+    },
+    "source_sha256": {
+      "tools/verify_android_s2_surface.py": "85a90b72d5e6dd230aaaa8dfacdcf16decf88714cf59a60555c8e06ef7bf52a2",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "fef23544a032644b5d4f947b9b60f201325c6d102db3b00e4162dbcf560a726d",
+      "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "00375c619939036f04cd6929e1fe8a0308428fdd605bcb3ed693f9249a396ab1",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "61de8e5e8915da7482da1f79b38d425d17790826e12690b7f8e6824e9276fa97",
+      "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+      "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "403eeba62a9507ede688a7c9d0b17944ef6c32e45c9424664eb07dc2ac0030e9"
+    },
+    "raw_sha256": {
+      "commands.log": "51b6d845e1c44563a6e2cd3c10faeb994c0ffaf8cf3ff0bf91bcd9185757ccb9",
+      "emulator.log": "d0f086e4de040c7985563ffe68375e0c6a6cd8fa095f2d8d318a4ea7fe404370"
+    }
+  },
+  "current_jvm_owner_loss": {
+    "status": "observed-unsupported-owner-loss",
+    "observations": {
+      "owner_terminated": true,
+      "main_terminated": true,
+      "worker_alive": true,
+      "worker_daemon": false,
+      "entries": 2,
+      "charged_bytes": 16,
+      "retained_input_result_identity": true,
+      "computations": 2,
+      "deliveries": 0,
+      "survivor_calls_rejected": 5,
+      "production_state_mutated_by_probe": false
+    },
+    "child_pid": 4444,
+    "child_alive_after_owner_and_main_exit": true,
+    "cleanup": "Parent terminated the entire isolated child process, not a production ACK/release.",
+    "child_returncode": 143,
+    "compile_argv": [
+      "/Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java",
+      "-cp",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar",
+      "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+      "-no-stdlib",
+      "-no-reflect",
+      "-jvm-target",
+      "17",
+      "-classpath",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar",
+      "-d",
+      "/Users/lixiaofan/StudioProjects/notecore/build/c1-current-owner-thread-loss-20261205/probe.jar",
+      "/Users/lixiaofan/StudioProjects/notecore/canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/OwnedWork.kt",
+      "/Users/lixiaofan/StudioProjects/notecore/canvas-core/src/jvmAndAndroidMain/kotlin/dev/notecore/canvas/prototype/BoundedOwnerExecutor.kt",
+      "/Users/lixiaofan/StudioProjects/notecore/tools/probes/OwnerThreadLoss.kt"
+    ],
+    "child_argv": [
+      "/Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java",
+      "-cp",
+      "/Users/lixiaofan/StudioProjects/notecore/build/c1-current-owner-thread-loss-20261205/probe.jar:/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar",
+      "dev.notecore.probes.OwnerThreadLossKt",
+      "/Users/lixiaofan/StudioProjects/notecore/build/c1-current-owner-thread-loss-work-20261205/observation.json"
+    ],
+    "source_sha256": {
+      "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/OwnedWork.kt": "17ba896afb42c3a6843bd637009412dca40cd08e9c82022f18fe4a17fbe16213",
+      "canvas-core/src/jvmAndAndroidMain/kotlin/dev/notecore/canvas/prototype/BoundedOwnerExecutor.kt": "dfe46a1f78b3f73b2037c681a87149e0a9b859fc7d9063d7c112f206216b5ae2",
+      "tools/probes/OwnerThreadLoss.kt": "13b01d398b44fa3bf2c9af611f90ac45be64f521eead5daecc426e71367cfdd5",
+      "tools/verify_owner_thread_loss.py": "448b05643b2c0b3fdbcf27e28f2e49fd20504a78470a9581cf77c7efab23bb85"
+    },
+    "compiler_sha256": {
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar": "9588fa696ac5507af764fd5660df6894185e12704ec1bc3f5cb772af4987f295",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar": "2b1519b427b514d1536c1b425674b03fe914af637924028e9959c6625442df51",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar": "3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar": "91c0673c22e44b054ae0314d323860ebe1f3aff3f0ebc74fff82c4733dde09be",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar": "9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5",
+      "/Users/lixiaofan/StudioProjects/notecore/.gradle-user-home/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478"
+    },
+    "java_version": "openjdk version \"17.0.14\" 2025-01-21\nOpenJDK Runtime Environment JBR-17.0.14+1-1367.22-nomod (build 17.0.14+1-b1367.22)\nOpenJDK 64-Bit Server VM JBR-17.0.14+1-1367.22-nomod (build 17.0.14+1-b1367.22, mixed mode, sharing)\n",
+    "scope": "Original JVM executor compiled unchanged. Real creator thread and main thread terminated; two accepted immutable inputs/results retained, surviving-thread methods refused, original non-daemon worker alive. Read-only private-field reflection is diagnostic, not a supported recovery port. No Android main-thread death, Swift queue loss, native resource, persisted recovery, takeover implementation or C1 approval.",
+    "evidence_sha256": {
+      "build/c1-current-owner-thread-loss-20261205/child.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "build/c1-current-owner-thread-loss-20261205/child.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "build/c1-current-owner-thread-loss-20261205/compile.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "build/c1-current-owner-thread-loss-20261205/compile.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "build/c1-current-owner-thread-loss-20261205/observation.json": "578f83e4d15013fd281e6155bfb5327f07fd432b46db8d001003efc56fe9ce6a",
+      "build/c1-current-owner-thread-loss-20261205/probe.jar": "01db5f5a929ef0982ef6fd998863a498829dba8b5f4db046d94f0cd5444072bb"
+    }
+  },
+  "android_unit_tests": {
+    "tests": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "architecture": "passed"
+}
