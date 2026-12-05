@@ -1,0 +1,95 @@
+{
+  "status": "passed",
+  "scope": "Read-only isolated stroke hits for one indexed layer of the captured canonical root. Mixed non-ink geometry is present as inert proxies. Gesture points are already in scene space. No App selection, command delivery, cold-build timing, physical heap or latency claim.",
+  "decision": "Keep fixed scene-space tessellation and atomic query budgets as the isolated page-hit candidate. Verify original owner command delivery and post-edit index updates before adopting the App path.",
+  "dense_page": {
+    "strokes": 10000,
+    "non_ink_objects": 100,
+    "indexed_samples": 1000000,
+    "candidates_per_gesture": 3,
+    "source_samples_for_gesture_catalogs": 300,
+    "both_gestures_ordered_ids": [
+      "stroke-0",
+      "stroke-1",
+      "stroke-2"
+    ],
+    "one_less_index_samples_refused": true
+  },
+  "viewport": {
+    "max_scene_deviation_target": 0.015625,
+    "same_gesture_under_two_viewport_tokens": true,
+    "coarse_viewport_contour_negative_control_missed": true,
+    "same_stamp_different_root_refused": true,
+    "stale_session_refused": true
+  },
+  "budget": {
+    "ordered_hits": 2,
+    "exact_work": 2067,
+    "exact_logical_working_bytes": 1396,
+    "one_less_refused": true,
+    "limits_exercised": [
+      "catalog samples",
+      "hit results",
+      "work",
+      "index candidate count",
+      "logical working bytes",
+      "index node tests"
+    ],
+    "no_partial_result_or_content_mutation": true,
+    "fresh_retry_matches": true
+  },
+  "jvm": {
+    "dev.notecore.canvas.prototype.ChunkedBrushPocTest": {
+      "passed": 9,
+      "result_sha256": "5792ece2e332383f9ae5153cf654c401fb2fe2efe03925bac5f0efb2f4b2f163"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscHitPocTest": {
+      "passed": 7,
+      "result_sha256": "8ee0c08ad1e0012af64057fdc4b00098e65f3174504f390e783d23cada0552d8"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscTileUnionTest": {
+      "passed": 5,
+      "result_sha256": "0c393ee8301ee00f1be87af1c493bdc6abef8970a349137b6c8f19f2019f7c91"
+    },
+    "dev.notecore.document.EraserRulesTest": {
+      "passed": 15,
+      "result_sha256": "9d3155b0b6e01c645b9ee6e2eac6d69282d26ac990bd326676df5afedaf37e04"
+    },
+    "dev.notecore.document.LassoRulesTest": {
+      "passed": 18,
+      "result_sha256": "bcfea0ad9553935e3c0840e747c3657f6e732ca600848cf79b0afdcf06cdee74"
+    },
+    "dev.notecore.document.SelectPenKindTest": {
+      "passed": 6,
+      "result_sha256": "05910242ce1e3d70e2f3804d68b5dfffe33386e80132c46898929f64981d4107"
+    }
+  },
+  "apple": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "passed": 28,
+    "test_binary_sha256": "c322fdf9c46857b8de1632aafe335a814d5b3c84887c1320c99cd51fa03354b0"
+  },
+  "android": {
+    "api": 32,
+    "fingerprint": "google/sdk_gphone64_arm64/emulator64_arm64:12/SE1B.240122.005/11418786:userdebug/dev-keys",
+    "passed": 56,
+    "ignored": 0,
+    "test_apk_sha256": "cdc609ad262d809b7bdccc1c28d5790004d860c3b9ce8d3daaae181072586a0a"
+  },
+  "source_sha256": {
+    "canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/CoreBrushInstrumentation.kt": "7ecd970b655aa9bba49fb5d474c26ac019e38fdf0a639a04e42b9c7bcffbab97",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPocTest.kt": "3513db62036d40124e7c5fefb5a421bfcadea2c15fae31353607bfb10a395b20",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "18461bb47aa67d613eba188c078990a9f63731f026add2aa95aae227a9ed68c5",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPoc.kt": "84658d9657b1ad3e255d339f604340dd75e03409ff07d7744333a86689146070",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscGeometryPoc.kt": "eeb9d3eaa2d8e6d679535a1fe18288255d9cb0699fa980331a583bb88049e1cb",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushPathPlan.kt": "58893de61e0924fb3903b5243ea3ce14ce1be7e3c7fdd478602f69e476bf8ddd",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SpatialIndexPoc.kt": "78314c019511e2e917fca7c3c6d121284d60c9f00593a46d88b47fd992c74b4b",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Scene.kt": "013b1f95d35c70189520c4f4b24bc1120f38f81d481910613ef2fd53607b8203",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Stroke.kt": "52177a6f2ad7c40df8c4819139021c841799c2fb47214b36ee0ece37d88e0547"
+  },
+  "raw_log_sha256": {
+    "apple-native.log": "f6b3baffc75f0abf306149c663efdaf71d648d3ce4f300d0625a720016c18311",
+    "android-art.log": "46cc25887a5a8c7d2b199787a7a91e5cfabdcdbed802539ff3e155aec20f3f88"
+  }
+}

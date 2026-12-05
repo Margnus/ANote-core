@@ -4,6 +4,7 @@ import kotlin.test.*
 
 class SweptDiscHitPocTest {
     private val frame = FrameToken(SceneId("pressure-hits"), 7, 1, 1, 1, 1)
+    private val layer = LayerId("ink")
 
     private fun catalog(xs: DoubleArray, pressures: FloatArray, transform: Affine2D = Affine2D()): ChunkedBrushPoc {
         val stroke = StrokeObject(ObjectId("pressure"), 1, LayerId("ink"), BrushSpec(BrushKind.PRESSURE, 1, 8.0, -1),
@@ -77,5 +78,87 @@ class SweptDiscHitPocTest {
         assertEquals(SweptDiscHitPoc.Rejected("content-frame-mismatch"), long.hitSwept(frame.copy(sceneRevision = 8), gesture))
         assertEquals(SweptDiscHitPoc.Rejected("invalid-gesture"), long.hitSwept(frame, eraser(0.0, 0.0, Double.NaN)))
         println("C1 pressure hit: long samples=$count chunks=${long.chunkCount} candidates=${result.candidateChunks} work=${result.chargedWork} bytes=$bytes")
+    }
+
+    @Test fun pageHitUsesFixedScenePrecisionAcrossViewportChangesAndRejectsStaleIdentity() {
+        val dot = pressureStroke("point", 0.0)
+        val scene = SceneSnapshot.restored(frame.sceneId, frame.sceneRevision, listOf(dot))
+        val page = assertIs<SweptDiscPageBuildPoc.Ready>(SweptDiscPageHitPoc.build(scene, frame.sessionGeneration, layer)).page
+        // Between the inscribed 16-sided chord and the true full-pressure disc.
+        val angle = kotlin.math.PI / 16
+        val gesture = eraser(3.97 * kotlin.math.cos(angle), 3.97 * kotlin.math.sin(angle), 1e-6)
+        val catalog = assertIs<ChunkedBrushBuild.Ready>(ChunkedBrushPoc.build(frame, dot)).catalog
+        assertFalse(assertIs<SweptDiscHitPoc.Complete>(catalog.hitSwept(frame, gesture, pixelSize = 16.0)).hit)
+        val expected = assertIs<SweptDiscPageQueryPoc.Ready>(page.query(scene, frame, gesture))
+        assertEquals(listOf(dot.id), expected.ids)
+        val afterZoom = frame.copy(viewportVersion = 8, requestSequence = 11)
+        assertEquals(expected, page.query(scene, afterZoom, gesture))
+        val sameStamp = SceneSnapshot.restored(scene.id, scene.revision, listOf(dot))
+        assertEquals(SweptDiscPageQueryPoc.Rejected("stale-content"), page.query(sameStamp, frame, gesture))
+        assertEquals(SweptDiscPageQueryPoc.Rejected("stale-content"), page.query(scene, frame.copy(sessionGeneration = 2), gesture))
+    }
+
+    @Test fun pageBudgetRejectsTheWholeGestureAfterAnEarlierObjectHit() {
+        val first = pressureStroke("z-first", 0.0)
+        val second = pressureStroke("a-second", 12.0)
+        val otherLayer = first.copy(id = ObjectId("other"), layerId = LayerId("other"))
+        val scene = SceneSnapshot.restored(frame.sceneId, frame.sceneRevision, listOf(first, otherLayer, second))
+        val page = assertIs<SweptDiscPageBuildPoc.Ready>(SweptDiscPageHitPoc.build(scene, frame.sessionGeneration, layer)).page
+        val gesture = rectangle(-5.0, -5.0, 17.0, 5.0)
+        val base = SweptDiscPageHitBudgetPoc()
+        val complete = assertIs<SweptDiscPageQueryPoc.Ready>(page.query(scene, frame, gesture, base))
+        assertEquals(listOf(first.id, second.id), complete.ids)
+        assertEquals(2, complete.candidates)
+        assertEquals(2, complete.catalogSamples)
+        val geometry = assertIs<SweptDiscBuild.Ready>(
+            SweptDiscGeometryPoc.build(first.samples, first.brush, Affine2D(a = 8.0, d = 8.0))).geometry
+        val bytes = 2 * 8L + 16L + 72L + 4L + geometry.logicalByteCharge
+        assertEquals(complete, page.query(scene, frame, gesture, base.copy(catalogSamples = 2, hits = 2,
+            work = complete.chargedWork, candidates = 2, workingBytes = bytes)))
+        for (budget in listOf(base.copy(catalogSamples = 1), base.copy(hits = 1), base.copy(work = complete.chargedWork - 1),
+            base.copy(candidates = 1), base.copy(workingBytes = bytes - 1), base.copy(indexNodeTests = 0))) {
+            assertIs<SweptDiscPageQueryPoc.Rejected>(page.query(scene, frame, gesture, budget))
+        }
+        assertSame(first, scene.find(first.id))
+        assertSame(second, scene.find(second.id))
+        assertEquals(complete, page.query(scene, frame, gesture))
+        println("C1 pressure page: exact work=${complete.chargedWork} bytes=$bytes orderedHits=${complete.ids.size}")
+    }
+
+    @Test fun denseMixedPagePrunesTheGestureWithoutRebuildingEveryStroke() {
+        val strokeCount = 10_000
+        val objects = buildList {
+            repeat(strokeCount) { i ->
+                val stroke = pressureStroke("stroke-$i", (i % 100) * 30.0, (i / 100) * 20.0, 100)
+                add(stroke)
+                if (i % 100 == 0) add(TestArtwork(ObjectId("art-$i"), layer))
+            }
+        }
+        val scene = SceneSnapshot.restoredObjects(frame.sceneId, frame.sceneRevision, objects)
+        assertEquals(SweptDiscPageBuildPoc.Rejected("page-hit-source-budget"),
+            SweptDiscPageHitPoc.build(scene, frame.sessionGeneration, layer, 999_999))
+        val page = assertIs<SweptDiscPageBuildPoc.Ready>(SweptDiscPageHitPoc.build(scene, frame.sessionGeneration, layer, 1_000_000)).page
+        val path = SweptDiscGesturePoc.Eraser(listOf(PointD(2.0, 0.0), PointD(65.0, 0.0)), 0.5)
+        val hit = assertIs<SweptDiscPageQueryPoc.Ready>(page.query(scene, frame, path))
+        val selected = assertIs<SweptDiscPageQueryPoc.Ready>(page.query(scene, frame, rectangle(2.0, -.5, 65.0, .5)))
+        assertEquals(listOf("stroke-0", "stroke-1", "stroke-2"), hit.ids.map { it.value })
+        assertEquals(hit.ids, selected.ids)
+        assertEquals(3, hit.candidates)
+        assertEquals(300, hit.catalogSamples)
+        assertEquals(hit.catalogSamples, selected.catalogSamples)
+        assertEquals(10_100, scene.objectCount)
+        println("C1 pressure page: strokes=$strokeCount mixed=100 indexedSamples=1000000 candidates=${hit.candidates} catalogSamples=${hit.catalogSamples}")
+    }
+
+    private fun pressureStroke(id: String, x: Double, y: Double = 0.0, count: Int = 1) =
+        StrokeObject(ObjectId(id), 1, layer, BrushSpec(BrushKind.PRESSURE, 1, 8.0, -1),
+            StrokeSamples.copyOf(DoubleArray(count) { it / 10.0 }, DoubleArray(count),
+                FloatArray(count) { if (count == 1 || it % 3 == 0) 1f else 0f }, LongArray(count) { it.toLong() }),
+            Affine2D(tx = x, ty = y))
+
+    private class TestArtwork(override val id: ObjectId, override val layerId: LayerId) : SceneObject {
+        override val objectRevision = 1L
+        override val transform = Affine2D()
+        override fun bounds() = BoundsD(0.0, -5.0, 100.0, 5.0)
     }
 }
