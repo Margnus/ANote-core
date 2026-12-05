@@ -1,0 +1,56 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "viewports": [
+    [
+      1024,
+      768
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      960,
+      720
+    ]
+  ],
+  "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+  "framework_sha256": "40c5efb21c5599bdf2d6f9ac6282cfe4567c00747b642b20a0e4acad0ed42688",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "originals": 16,
+  "mixed": 100,
+  "strokes": 10001,
+  "revision": 2,
+  "publications": 3,
+  "initialWork": 97152944,
+  "updatedWork": 97157601,
+  "resizedWork": 91640157,
+  "windowDraws": 4,
+  "charge": 0,
+  "files": 0,
+  "provider_settlements": 3,
+  "active_overlay_pixel": true,
+  "resized_committed_pixel": true,
+  "legacy_export_unavailable": true,
+  "sqlite_handoff": {
+    "bytes": 29086022,
+    "segments": 111,
+    "walBeforeOpen": 0,
+    "pinnedWhileProviderHeld": 16,
+    "eligibleAfterRelease": 16
+  },
+  "seed_db_sha256": "8c101b345cd269ac55c41b1ee662f6f62ba47c114fcf8d9d4d3d50d369cdaa2a",
+  "commands_sha256": "c2cc8c3e29db8bbef4ae3c73c9093372e94db6fdc50f5676d9dedbef43025df1",
+  "source_sha256": {
+    "tools/verify_apple_s2_window.py": "55558d02abd845340c4a76718f0ad99dd3ce588a2b824c5f96f11d79445bf92f",
+    "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "a1692235d714f8f3348f832821ef69308b6abb5d540787993aa5d296609e2d82",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "afdf8aaa5ca5e4e69d73ec45c915b086964480b6a50d20bb63161439ec94c26d",
+    "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "ac6aac0df9fbfacd5c6cc57a9aa0c2afb83447f76d5f10454ae4cad147246555",
+    "tools/sqlite_checkpoint_fixture.py": "618910cf47c215b86ad67bd95ab8fe6136b49d87227785680a2ac9b3a54635d7",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+  }
+}

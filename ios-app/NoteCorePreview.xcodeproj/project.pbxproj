@@ -473,6 +473,8 @@
 				<string>000000000000000000000040</string>
 				<string>000000000000000000000043</string>
 				<string>000000000000000000000052</string>
+				<string>000000000000000000000090</string>
+				<string>000000000000000000000092</string>
 				<string>00000000000000000000006B</string>
 			</array>
 			<key>sourceTree</key>
@@ -501,6 +503,8 @@
 			<array>
 				<string>000000000000000000000031</string>
 				<string>000000000000000000000053</string>
+				<string>000000000000000000000091</string>
+				<string>000000000000000000000093</string>
 			</array>
 			<key>runOnlyForDeploymentPostprocessing</key>
 			<integer>0</integer>
@@ -745,6 +749,42 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>000000000000000000000052</string>
+		</dict>
+		<key>000000000000000000000090</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>MixedS2SnapshotHandoff.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>000000000000000000000091</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>000000000000000000000090</string>
+		</dict>
+		<key>000000000000000000000092</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>../tools/probes/SqliteProbeSupport.swift</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+		</dict>
+		<key>000000000000000000000093</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>000000000000000000000092</string>
 		</dict>
 		<key>000000000000000000000060</key>
 		<dict>

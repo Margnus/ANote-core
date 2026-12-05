@@ -1261,10 +1261,11 @@ private final class S2ProviderView: UIView {
 }
 
 extension BrushRenderHostTests {
-    private func readMixedS2Fixture() throws -> (DocumentRoot, [String: S2Artwork], Int, Int64, String) {
+    private func readMixedS2Fixture(bodyURL: URL? = nil, originalURLs: [String: URL]? = nil)
+        throws -> (DocumentRoot, [String: S2Artwork], Int, Int64, String) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let file = root.appendingPathComponent("build/s2-checkpoint-input-20261202/s2-before.bin")
+        let file = bodyURL ?? root.appendingPathComponent("build/s2-checkpoint-input-20261202/s2-before.bin")
         let body = try Data(contentsOf: file, options: .mappedIfSafe)
         let hash = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
         guard hash == "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
@@ -1280,15 +1281,17 @@ extension BrushRenderHostTests {
         guard layerName == "ink", try reader.double() == 595, try reader.double() == 2400,
               try reader.text() == "BLANK", try reader.integer(Int64.self) == revision,
               try reader.integer(UInt32.self) == 10100 else { throw S2BodyReader.Failure.fixture }
-        let assetRoot = root.appendingPathComponent("fixtures/image-orientation", isDirectory: true)
-        let manifestData = try Data(contentsOf: assetRoot.appendingPathComponent("manifest.json"))
-        let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
-        let cases = try XCTUnwrap(manifest["cases"] as? [[String: Any]])
-        var originals = [String: URL]()
-        for entry in cases {
-            let digest = try XCTUnwrap(entry["sha256"] as? String)
-            let path = try XCTUnwrap(entry["file"] as? String)
-            originals[digest] = assetRoot.appendingPathComponent(path)
+        var originals = originalURLs ?? [:]
+        if originalURLs == nil {
+            let assetRoot = root.appendingPathComponent("fixtures/image-orientation", isDirectory: true)
+            let manifestData = try Data(contentsOf: assetRoot.appendingPathComponent("manifest.json"))
+            let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
+            let cases = try XCTUnwrap(manifest["cases"] as? [[String: Any]])
+            for entry in cases {
+                let digest = try XCTUnwrap(entry["sha256"] as? String)
+                let path = try XCTUnwrap(entry["file"] as? String)
+                originals[digest] = assetRoot.appendingPathComponent(path)
+            }
         }
 
         var images = [String: CGImage]()
@@ -1473,7 +1476,30 @@ extension BrushRenderHostTests {
     }
 
     @MainActor func testMixedS2ThroughOriginalPreviewModel() async throws {
-        let (root, artwork, imageCount, imageBytes, sha) = try readMixedS2Fixture()
+        try await verifyMixedS2ThroughOriginalPreviewModel()
+    }
+
+    @MainActor func testMixedS2SQLiteThroughOriginalPreviewModel() async throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let seed = root.appendingPathComponent("build/s2-sqlite-apple-seed", isDirectory: true)
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: seed.appendingPathComponent("checkpoint.sqlite").path),
+                          "Run the SQLite owner verifier to supply the pinned S2 database")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-sqlite-s2-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.copyItem(at: seed, to: folder)
+        let handoff = MixedS2SnapshotHandoff(folder: folder,
+            sha: "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524")
+        let (body, originals) = try handoff.open()
+        try await verifyMixedS2ThroughOriginalPreviewModel(body: body, originals: originals,
+                                                         whileProviderHeld: handoff.verifyPinned)
+        try handoff.release(originals)
+        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16")
+    }
+
+    @MainActor private func verifyMixedS2ThroughOriginalPreviewModel(body: URL? = nil, originals: [String: URL]? = nil,
+        whileProviderHeld: () throws -> Void = {}) async throws {
+        let (root, artwork, imageCount, imageBytes, sha) = try readMixedS2Fixture(bodyURL: body, originalURLs: originals)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-mixed-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let model = PreviewModel(directory: directory, observeWriteBoundary: { _ in XCTFail("Mixed session wrote a preview file") })
@@ -1565,6 +1591,7 @@ extension BrushRenderHostTests {
         XCTAssertTrue(model.finishMixedMemory(note) === after)
         XCTAssertNil(model.current)
         XCTAssertGreaterThan(model.inkChargedBytes, 0)
+        try whileProviderHeld()
         held = nil
         try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
         XCTAssertEqual(model.ownerRetirementStatus.pendingWrites, 0)

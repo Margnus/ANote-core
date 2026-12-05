@@ -1,28 +1,50 @@
 """Run the pinned mixed checkpoint through the existing Apple provider in a UIKit window."""
 import argparse
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import uuid
 
 from mobile_sqlite_s2_fixture import pinned_bodies
-from verify_sqlite_s2_checkpoint import ROOT
+from sqlite_checkpoint_fixture import commit, open_store
+from sqlite_s2_segments import SegmentedCheckpoint
+from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
 SIMCTL = ('xcrun', 'simctl')
 TESTS = {
     'provider': ('testMixedS2ThroughOriginalProviderAndUIKitWindow', 'NOTECORE_APPLE_MIXED_S2'),
     'owner': ('testMixedS2ThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
+    'sqlite-owner': ('testMixedS2SQLiteThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
 }
+INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
+
+
+@contextmanager
+def sqlite_seed():
+    folder = ROOT / 'build/s2-sqlite-apple-seed'
+    folder.mkdir()
+    try:
+        with open_store(folder, initialize=True, segmented=True) as db:
+            checkpoint = SegmentedCheckpoint.from_file(DOC, 1, INPUT / 's2-before.bin')
+            receipt = commit(db, 's2-1', None, checkpoint, folder=folder,
+                             resources=tuple(payload for payload, _ in assets().values()))
+            assert (receipt.status, receipt.revision) == ('COMMITTED', 1)
+            assert db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone() == (0, 0, 0)
+        yield folder / 'checkpoint.sqlite'
+    finally:
+        shutil.rmtree(folder)
 
 
 def verify(args, work):
     method, marker = TESTS[args.case]
     test = 'NoteCorePreviewTests/BrushRenderHostTests/' + method
-    expected = pinned_bodies(ROOT / 'build/s2-checkpoint-input-20261202')['before']
+    expected = pinned_bodies(INPUT)['before']
     framework = ROOT / 'shared-core/build/bin/iosSimulatorArm64/releaseFramework'
     binary = framework / 'NoteCanvasPrototype.framework/NoteCanvasPrototype'
     assert binary.is_file()
@@ -47,16 +69,26 @@ def verify(args, work):
     uuid.UUID(device)
     try:
         run(*SIMCTL, 'bootstatus', device, '-b', timeout=180)
-        completed = run(*command, '-destination', 'id=' + device, '-parallel-testing-enabled', 'NO',
-                        '-only-testing:' + test, '-resultBundlePath', args.output / 'MixedS2.xcresult',
-                        'test-without-building', timeout=240)
+        with (sqlite_seed() if args.case == 'sqlite-owner' else nullcontext()) as seed:
+            completed = run(*command, '-destination', 'id=' + device, '-parallel-testing-enabled', 'NO',
+                            '-only-testing:' + test, '-resultBundlePath', args.output / 'MixedS2.xcresult',
+                            'test-without-building', timeout=240)
+            if seed:
+                sqlite_record, = re.findall(r'^NOTECORE_APPLE_SQLITE_OWNER (.+)$', completed, re.MULTILINE)
+                sqlite_fields = {name: int(value) for name, value in
+                                 (item.split('=', 1) for item in sqlite_record.split())}
+                assert sqlite_fields == {'bytes': expected['bytes'], 'segments': expected['segments'],
+                                         'walBeforeOpen': 0, 'pinnedWhileProviderHeld': 16,
+                                         'eligibleAfterRelease': 16}
+                assert ' skipped' not in re.search(r'Executed 1 test.*', completed)[0]
+                seed_sha = sha256(seed.read_bytes()).hexdigest()
         record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
         fields = dict(item.split('=', 1) for item in record.split())
         assert 'Executed 1 test, with 0 failures' in completed
         assert fields['sha'] == expected['sha256']
         expected_fields = {'mixed': 100, 'originals': 16, 'charge': 0}
         extra_evidence = {}
-        if args.case == 'owner':
+        if args.case != 'provider':
             expected_fields.update(strokes=10001, revision=2, publications=3, initialWork=97152944, files=0)
             assert 0 < int(fields['resizedWork']) < int(fields['updatedWork']) <= 100_000_000
             assert int(fields['windowDraws']) >= 3
@@ -77,7 +109,7 @@ def verify(args, work):
         finally:
             run(*SIMCTL, 'delete', device)
 
-    if args.case == 'owner':
+    if args.case != 'provider':
         viewports = [[1024, 768], [1024, 768], [960, 720]]
         scope = ('Controlled memory notebook through the original PreviewModel, UIKit canvas and tracked provider. '
                  'Synthetic canvas pen samples, no file writes. Physical-device metrics and minimum iOS are pending.')
@@ -90,6 +122,19 @@ def verify(args, work):
                 'viewports': viewports, 'scope': scope, 'framework_sha256': sha256(binary.read_bytes()).hexdigest(),
                 'test': test, 'checkpoint_sha256': fields.pop('sha'),
                 **{key: int(value) for key, value in fields.items()}, **extra_evidence}
+    if args.case == 'sqlite-owner':
+        tests = ROOT / 'ios-app/NoteCorePreviewTests'
+        evidence.update(scope='SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. '
+                              'Resource eligibility verified while the last Core Graphics provider was held and after release.',
+                        sqlite_handoff=sqlite_fields, seed_db_sha256=seed_sha,
+                        commands_sha256=sha256(log.read_bytes()).hexdigest(),
+                        source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
+                                       for path in (Path(__file__).resolve(), tests / 'MixedS2SnapshotHandoff.swift',
+                                                    tests / 'BrushRenderHostTests.swift',
+                                                    ROOT / 'tools/probes/SqliteProbeSupport.swift',
+                                                    ROOT / 'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
+                                                    ROOT / 'tools/sqlite_checkpoint_fixture.py',
+                                                    ROOT / 'tools/sqlite_s2_segments.py')})
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 

@@ -1,0 +1,155 @@
+import CryptoKit
+import Foundation
+import SQLite3
+
+/// The wrapper owns only test copies. PreviewModel consumes the staged root through its existing test seam.
+struct MixedS2SnapshotHandoff {
+    private let document = "s2-mixed-budget"
+    private let chunkBytes = 256 * 1024
+    private let folder: URL
+    private let owner = UUID().uuidString
+    private let expectedSha: String
+
+    init(folder: URL, sha: String) {
+        self.folder = folder
+        expectedSha = sha
+    }
+
+    private var database: URL { folder.appendingPathComponent("checkpoint.sqlite") }
+
+    private struct Head: Equatable {
+        let revision: Int
+        let descriptor: Data
+        let manifest: [String]
+    }
+
+    private func connect<T>(_ read: (DB) throws -> T) throws -> T {
+        try require(FileManager.default.fileExists(atPath: database.path))
+        let db = try DB(database.path)
+        defer { db.close() }
+        try db.exec("PRAGMA foreign_keys=ON")
+        try require(db.number("PRAGMA foreign_keys") == 1 && db.number("PRAGMA synchronous") == 2
+                    && db.query("PRAGMA journal_mode") == "wal")
+        return try read(db)
+    }
+
+    private func write<T>(_ db: DB, _ action: () throws -> T) throws -> T {
+        try db.exec("BEGIN IMMEDIATE")
+        do {
+            let value = try action()
+            try db.exec("COMMIT")
+            return value
+        } catch {
+            if sqlite3_get_autocommit(db.handle) == 0 { try db.exec("ROLLBACK") }
+            throw error
+        }
+    }
+
+    private func sha(_ bytes: Data) -> String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func head(_ db: DB) throws -> Head {
+        let revision = try db.number("SELECT revision FROM document")
+        let keys = [document, String(revision)]
+        guard let body = try db.boundedBlob("SELECT checkpoint FROM document WHERE id=? AND revision=?", keys, limit: 48),
+              body.count == 48,
+              try db.query("SELECT lower(hex(checkpoint_sha256)) FROM operation WHERE document_id=? AND revision=?", keys) == sha(body),
+              let manifest = try db.query("""
+                  SELECT group_concat(sha256,',') FROM (SELECT r.sha256 FROM operation o
+                      JOIN operation_resource x ON x.operation_id=o.id JOIN resource r ON r.sha256=x.sha256
+                      WHERE o.document_id=? AND o.revision=? ORDER BY r.sha256)
+                  """, keys)?.components(separatedBy: ","),
+              manifest.count == 16, manifest.allSatisfy({ $0.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil })
+        else { throw ProbeFailure.invariant }
+        return Head(revision: revision, descriptor: body, manifest: manifest)
+    }
+
+    private func stage(_ body: URL) throws -> Head {
+        try connect { db in
+            try db.exec("BEGIN")
+            let pinned = try head(db)
+            let size = pinned.descriptor[8..<16].reduce(0) { ($0 << 8) | Int($1) }
+            let expected = pinned.descriptor.suffix(32)
+            try require(pinned.revision == 1 && pinned.descriptor.prefix(8) == Data("S2CHUN1\0".utf8)
+                        && size == 29_086_022 && db.number("SELECT count(*) FROM checkpoint_segment") == 111)
+            try require(FileManager.default.createFile(atPath: body.path, contents: nil,
+                                                     attributes: [.posixPermissions: 0o600]))
+            let output = try FileHandle(forWritingTo: body)
+            defer { try? output.close() }
+            var digest = SHA256()
+            for (ordinal, offset) in stride(from: 0, to: size, by: chunkBytes).enumerated() {
+                let count = min(size - offset, chunkBytes)
+                guard let part = try db.boundedBlob("""
+                    SELECT payload FROM checkpoint_segment WHERE document_id=? AND ordinal=?
+                      AND typeof(payload)='blob' AND length(payload)=CAST(? AS INTEGER)
+                    """, [document, String(ordinal), String(count)], limit: count), part.count == count
+                else { throw ProbeFailure.invariant }
+                try output.write(contentsOf: part)
+                digest.update(data: part)
+            }
+            try require(Data(digest.finalize()) == expected
+                        && expected.map { String(format: "%02x", $0) }.joined() == expectedSha)
+            try db.exec("COMMIT")
+            return pinned
+        }
+    }
+
+    private func eligible(_ db: DB) throws -> Int {
+        try db.number("""
+            SELECT count(*) FROM resource r
+            WHERE NOT EXISTS(SELECT 1 FROM operation_resource o WHERE o.sha256=r.sha256)
+              AND NOT EXISTS(SELECT 1 FROM import_task_resource t WHERE t.sha256=r.sha256)
+              AND NOT EXISTS(SELECT 1 FROM fixture_reader p WHERE p.sha256=r.sha256)
+            """)
+    }
+
+    func verifyPinned() throws {
+        try connect { db in
+            try require(db.number("SELECT count(*) FROM document") == 0 && eligible(db) == 0
+                        && db.number("SELECT count(*) FROM fixture_reader") == 16)
+        }
+    }
+
+    func open() throws -> (URL, [String: URL]) {
+        let body = folder.appendingPathComponent("verified-s2.part")
+        let prepared = try stage(body)
+        try connect { db in
+            try write(db) {
+                try require(head(db) == prepared)
+                try db.exec("CREATE TABLE fixture_reader(owner TEXT, sha256 TEXT REFERENCES resource(sha256), PRIMARY KEY(owner,sha256))")
+                for digest in prepared.manifest {
+                    try db.exec("INSERT INTO fixture_reader VALUES(?,?)", [owner, digest])
+                }
+            }
+        }
+        // The disposable catalog has one document and no history retention.
+        try connect { db in
+            try write(db) {
+                try db.exec("DELETE FROM operation_resource")
+                try db.exec("DELETE FROM operation")
+                try db.exec("DELETE FROM checkpoint_segment")
+                try db.exec("DELETE FROM document")
+                try require(eligible(db) == 0)
+            }
+            try db.exec("PRAGMA wal_checkpoint(TRUNCATE)")
+            let wal = database.path + "-wal"
+            try require((FileManager.default.attributesOfItem(atPath: wal)[.size] as? NSNumber)?.intValue == 0)
+        }
+        let originalFolder = folder.appendingPathComponent("resources")
+        return (body, Dictionary(uniqueKeysWithValues: prepared.manifest.map {
+            ($0, originalFolder.appendingPathComponent($0))
+        }))
+    }
+
+    func release(_ originals: [String: URL]) throws {
+        try connect { db in
+            try write(db) {
+                try require(eligible(db) == 0)
+                try db.exec("DELETE FROM fixture_reader WHERE owner=?", [owner])
+                try require(sqlite3_changes(db.handle) == 16 && eligible(db) == 16)
+                for (digest, url) in originals { try require(sha(Data(contentsOf: url)) == digest) }
+            }
+        }
+    }
+}
