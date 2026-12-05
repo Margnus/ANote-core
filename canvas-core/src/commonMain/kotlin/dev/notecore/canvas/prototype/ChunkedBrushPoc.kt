@@ -125,6 +125,51 @@ internal class ChunkedBrushPoc private constructor(
     }
     fun queryChunks(bounds: BoundsD): SpatialQuery = index.query(bounds)
 
+    /** Query is read-only. Budget refusal never becomes a miss or returns a partial selection. */
+    fun hitSwept(frame: FrameToken, gesture: SweptDiscGesturePoc, pixelSize: Double = 1.0,
+                 maxWork: Long = 4_000_000, maxWorkingBytes: Long = 1024 * 1024): SweptDiscHitPoc {
+        require(maxWork > 0 && maxWorkingBytes in 0..64L * 1024 * 1024)
+        fun reject(reason: String) = SweptDiscHitPoc.Rejected(reason)
+        if (frame.sceneId != captured.sceneId || frame.sceneRevision != captured.sceneRevision) return reject("content-frame-mismatch")
+        if (segmentsPerChunk != SweptDiscGeometryPoc.SEGMENT_EDGES) return reject("segment-layout")
+        if (pixelSize !in 0.0001..1_000_000.0) return reject("pixel-size")
+        if (gesture.points.size.toLong() > maxWork) return reject("hit-work-budget")
+        val query = queryChunks(gesture.boundsOrNull() ?: return reject("invalid-gesture"))
+        var work = gesture.points.size.toLong() + query.entryTests + query.nodeTests
+        if (work > maxWork) return reject("hit-work-budget")
+        val selectionBytes = query.ids.size * 4L
+        if (selectionBytes > maxWorkingBytes) return reject("hit-working-budget")
+        if (query.ids.isEmpty()) return SweptDiscHitPoc.Complete(false, work, 0)
+        val t = stroke.transform
+        val a = t.a / pixelSize; val b = t.b / pixelSize; val c = t.c / pixelSize; val d = t.d / pixelSize
+        if (!a.isFinite() || !b.isFinite() || !c.isFinite() || !d.isFinite()) return reject("target-range")
+        val pixelTransform = Affine2D(a, b, c, d)
+        // Charge the full segment before checking any contour. The second gesture-edge pass
+        // covers lasso containment; the constant covers geometry and projection scans.
+        val workPerVertex = 2L * gesture.edgeCount + 8
+        for (id in query.ids.sorted()) {
+            val vertices = minOf(400_000L, (maxWork - work) / workPerVertex)
+            if (vertices < 3) return reject("hit-work-budget")
+            val budget = BrushGeometryBudget(maxVertices = vertices.toInt(), logicalBytes = maxWorkingBytes - selectionBytes)
+            val geometry = when (val built = SweptDiscGeometryPoc.buildSegment(stroke.samples, id, stroke.brush, pixelTransform,
+                budget = budget)) {
+                is SweptDiscBuild.Ready -> built.geometry
+                is SweptDiscBuild.Rejected -> return reject(when (built.reason) {
+                    BrushGeometryRejection.VERTEX_CAPACITY -> "hit-work-budget"
+                    BrushGeometryRejection.BYTE_CAPACITY -> "hit-working-budget"
+                    else -> built.reason.name
+                })
+            }
+            work += geometry.vertexCount * workPerVertex
+            val plan = when (val prepared = BrushPathPlanner.prepare(geometry, t, BrushPathPrecision.FLOAT64)) {
+                is BrushPathPlanResult.Ready -> prepared.plan
+                is BrushPathPlanResult.Rejected -> return reject(prepared.reason.name)
+            }
+            if (plan.intersects(gesture)) return SweptDiscHitPoc.Complete(true, work, query.ids.size)
+        }
+        return SweptDiscHitPoc.Complete(false, work, query.ids.size)
+    }
+
     fun render(frame: FrameToken, grid: BrushTileGridPoc, sceneTolerance: Double = 0.05,
         maxWorkingBytes: Long = 1024 * 1024, maxCandidateChunks: Int = 128, maxEdgeTests: Long = 20_000_000,
         cancelled: () -> Boolean = { false },

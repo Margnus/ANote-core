@@ -80,6 +80,7 @@ kotlin {
                 "**/SubmissionQueue.kt",
                 "**/Presentation.kt",
                 "**/ChunkedBrushPoc.kt",
+                "**/SweptDiscHitPoc.kt",
                 "**/StagedBrushPagePoc.kt",
                 "**/WeightedLruCache.kt",
             )

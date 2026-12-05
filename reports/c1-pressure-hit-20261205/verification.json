@@ -1,0 +1,88 @@
+{
+  "status": "passed",
+  "scope": "Read-only single-stroke hit query over an already-built isolated candidate catalog. Uses streamable polygon contours at the raster query resolution. No file, SDK export, App editing, multi-object budget or physical performance acceptance.",
+  "decision": "Adopt the bounded shared contour query as the next isolated candidate. Keep maximum-width estimates for broad phase only in this candidate. Formal hit precision independent of viewport, page-wide work and original host command delivery remain pending.",
+  "checks": {
+    "low_pressure_false_positives_corrected": [
+      "eraser",
+      "lasso"
+    ],
+    "boundary_policy": "closed contour contact; open eraser path and closed even-odd lasso",
+    "nonuniform_reflection_eraser_radius": "scene units",
+    "pressure_bridge_reflected_shear_pixel_centers": 384,
+    "painted_and_hit": 106,
+    "coverage_mismatches": 0,
+    "stale_content_refused": true,
+    "invalid_gesture_refused": true
+  },
+  "long_stroke": {
+    "source_samples": 100000,
+    "catalog_chunks": 782,
+    "geometry_candidate_chunks": 1,
+    "charged_work": 25798,
+    "logical_working_bytes": 42508,
+    "exact_limits_accept": true,
+    "one_less_work_and_bytes_refuse": true,
+    "scope": "Query only, catalog input/retention and process heap excluded."
+  },
+  "jvm": {
+    "dev.notecore.canvas.prototype.ChunkedBrushPocTest": {
+      "passed": 9,
+      "result_sha256": "d2ef8a804dea935f4aabc2db8cbf39deb449d03c3ecb2ff89e49186a7ecd82d8"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscHitPocTest": {
+      "passed": 4,
+      "result_sha256": "4667bb1911e969ce48e462365af7c94927b2054e575c16df4d05c27b8c51083d"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscTileUnionTest": {
+      "passed": 5,
+      "result_sha256": "1c01e6b35748d0d0faee63165dbe0d6be73ccdbcdd1abb77b559576d6458b8f8"
+    },
+    "dev.notecore.document.EraserRulesTest": {
+      "passed": 15,
+      "result_sha256": "277f8437d8821820d15cbf251e3bafe958ed6b8ae29a594a5b90209d609a0ed2"
+    },
+    "dev.notecore.document.LassoRulesTest": {
+      "passed": 18,
+      "result_sha256": "6e1e72d7d32a75f38fabbfacfa7deed8dae570905d90989e7f9e5f356616dd0f"
+    },
+    "dev.notecore.document.SelectPenKindTest": {
+      "passed": 6,
+      "result_sha256": "075e0461fbcc70b462d6530f274148a9f2272d0dd9311bb24d2043129ea1626d"
+    }
+  },
+  "apple": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "passed": 25,
+    "test_binary_sha256": "adc70dbe979e74d35e627421199336ae95cd13c5632c2fe47a7827c6c6c2c521"
+  },
+  "android": {
+    "api": 32,
+    "fingerprint": "google/sdk_gphone64_arm64/emulator64_arm64:12/SE1B.240122.005/11418786:userdebug/dev-keys",
+    "passed": 53,
+    "ignored": 0,
+    "test_apk_sha256": "86484d62693d50b8a6cc7f6686b6c422b2f4a8d58a586806657cde102c7d28a4"
+  },
+  "sdk_jvm": {
+    "candidate_jar_sha256": "6e8d594c6221f3b6d0946302ece9713f6d3d6ee67784f27ab5c80d2d3a1a4095",
+    "brush_path_planner_present": true,
+    "isolated_hit_symbols_absent": true
+  },
+  "source_sha256": {
+    "canvas-core/build.gradle.kts": "ef880ebaf9b685d22e6c912d33bce86fb9bac774a484e7ec387eb37b0aa4b74d",
+    "canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/CoreBrushInstrumentation.kt": "e9b3569a38cffce52b73c412d64bf523f3bafca42d02daba9effb0d9ce7ed552",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPocTest.kt": "7e608ca0f2dcfc00ff022f52630c33b9edba41cf5a760c76f3afe227ee10d3c2",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "18461bb47aa67d613eba188c078990a9f63731f026add2aa95aae227a9ed68c5",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPoc.kt": "e8913463dadbc8c338a81f93d260a4cb2591331b94d403d397382b570b5a9bf5",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscGeometryPoc.kt": "eeb9d3eaa2d8e6d679535a1fe18288255d9cb0699fa980331a583bb88049e1cb",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushPathPlan.kt": "58893de61e0924fb3903b5243ea3ce14ce1be7e3c7fdd478602f69e476bf8ddd",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/PolylineGeometry.kt": "81750c09e2cb7c05aff9f2c029d0a7dcbfc03a434b76107adb5d2a61e1b6dbe8",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SpatialIndexPoc.kt": "78314c019511e2e917fca7c3c6d121284d60c9f00593a46d88b47fd992c74b4b"
+  },
+  "raw_log_sha256": {
+    "apple-native.log": "e5c54dc684746a04a0ad194c2d377b936efca86704bb8e0aa6cf7c3e102c8358",
+    "android-art.log": "8dd77595ee7571029747638957d596a07553f983f14e1c1f7dba62af68394c46",
+    "sdk-jvm.log": "1bd2d1445a19648f5f6f5b268ad1a4b637633080db15dc0f7e7cde2ebaabd2f7"
+  }
+}
