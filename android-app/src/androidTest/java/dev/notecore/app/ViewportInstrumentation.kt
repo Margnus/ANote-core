@@ -59,6 +59,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedS2RetireOnly = false
     private var mixedS2HighlighterOnly = false
     private var mixedPressureToolsOnly = false
+    private var mixedPressurePresentationOnly = false
     override fun onCreate(arguments: Bundle?) {
         budgetOverlapOnly = arguments?.getString("notecore_case") == "budget_overlap"
         atomicCutAction = arguments?.getString("notecore_atomic_cut")
@@ -77,6 +78,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2RetireOnly = arguments?.getString("notecore_case") == "mixed_s2_connected_retirement"
         mixedS2HighlighterOnly = arguments?.getString("notecore_case") == "mixed_s2_highlighter"
         mixedPressureToolsOnly = arguments?.getString("notecore_case") == "mixed_pressure_tools"
+        mixedPressurePresentationOnly = arguments?.getString("notecore_case") == "mixed_pressure_presentation"
         pdfGeometryOnly = arguments?.getString("notecore_case") in listOf("pdf_geometry", "pdf_user_unit", "pdf_inherited")
         if (arguments?.getString("notecore_case") == "pdf_user_unit") { pdfFixture = "user-unit-2.pdf"; pdfUserUnit = 2.0 }
         if (arguments?.getString("notecore_case") == "pdf_inherited") pdfFixture = "inherited-geometry.pdf"
@@ -151,6 +153,11 @@ class ViewportInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, result); return
             }
             host = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (mixedPressurePresentationOnly) {
+                MixedPressureToolChecks.verifyPresentation(this, host)
+                result.putString("mixed_pressure_presentation", "revision=2 samples=5 publications=2 files=0")
+                finish(Activity.RESULT_OK, result); return
+            }
             if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly || mixedS2SqliteOnly || mixedS2RetireOnly || mixedS2HighlighterOnly) {
                 val checks = MixedS2SurfaceChecks(this, host)
                 result.putString("mixed_s2", when {

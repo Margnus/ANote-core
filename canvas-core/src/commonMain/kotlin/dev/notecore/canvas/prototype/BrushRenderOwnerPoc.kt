@@ -183,7 +183,8 @@ internal class BrushRenderOwnerPoc(
                 if (obj.layerId == layer) {
                     selected++
                     val supportedKind = obj.brush.kind == BrushKind.MONOLINE ||
-                        (staged && obj.brush.kind == BrushKind.HIGHLIGHTER)
+                        (staged && obj.brush.kind == BrushKind.HIGHLIGHTER) ||
+                        (mixedRaster != null && obj.brush.kind == BrushKind.PRESSURE)
                     if (!supportedKind || obj.brush.algorithmVersion != 1) invalidBrush = true
                 }
             } else {

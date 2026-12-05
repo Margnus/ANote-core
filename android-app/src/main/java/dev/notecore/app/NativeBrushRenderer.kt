@@ -7,7 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import dev.notecore.canvas.prototype.*
 
-/** Standalone candidate-2 backend. The current algorithm-1 App/codec do not call this yet. */
+/** Native consumer of an admitted brush contour plan. */
 class NativeBrushRenderer private constructor(private val path: Path, private val paint: Paint) {
     /** The plan is already in current Canvas-local target pixels; do not reapply its object/viewport matrix. */
     fun draw(canvas: Canvas) { canvas.drawPath(path, paint) }

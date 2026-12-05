@@ -985,6 +985,61 @@ private final class MixedNativeTile: NSObject {
 }
 
 extension BrushRenderHostTests {
+    @MainActor func testControlledPressureInputMatchesActiveFallbackAndProvider() async throws {
+        let layer = LayerId(value: "ink")
+        let text = try MixedPreviewObjects.shared.singleStyleText(id: ObjectId(value: "text"), layer: layer,
+            revision: 1, transform: Affine2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0),
+            text: "Mixed", width: 16, height: 16, points: 12, argb: -1, bold: false)
+        let scene = SceneSnapshot.companion.restoredObjects(id: SceneId(value: "pressure-presentation"), revision: 1, objects: [text])
+        let root = DocumentRoot.companion.compose(title: "Pressure", scene: scene, pages: [
+            PageDescriptor(id: PageId(value: "page"), layerId: layer, width: 200, height: 200, paper: .blank, contentRevision: 1)
+        ])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-pressure-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = PreviewModel(directory: directory, observeWriteBoundary: { _ in XCTFail("Controlled session wrote a file") })
+        let raster = AppleMixedInkRaster(retainedBytes: 0, objectBytes: { _ in KotlinLong(value: 512) },
+            draw: { _, _, _, _, _, _, _, _, _ in KotlinLong(value: 1) })
+        let note = try model.adoptMixedMemory(root, ink: AppleMixedMemoryInk(raster: raster, contains: { _ in true }, drawFallback: { _, _ in }))
+        let view = InkUIView(note: note)
+        view.renderModel = model; view.contentScaleFactor = 1
+        view.frame = CGRect(x: 0, y: 0, width: 200, height: 200); view.layoutIfNeeded()
+        view.penKind = .pressure; view.penWidth = 16; view.penColor = Int32(bitPattern: 0xff000000)
+        view.failed = { XCTFail($0) }
+        _ = viewImage(view)
+        try await eventually { model.inkFramePublications == 1 }
+        XCTAssertTrue(view.beginInkForTesting(at: CGPoint(x: 30, y: 100), time: 1, pressure: 0))
+        view.moveInkForTesting(to: CGPoint(x: 65, y: 100), time: 2, pressure: 0)
+        view.moveInkForTesting(to: CGPoint(x: 80, y: 100), time: 3, pressure: 1)
+        view.moveInkForTesting(to: CGPoint(x: 150, y: 100), time: 4, pressure: 1)
+        func assertPressurePixels(_ image: CGImage) throws {
+            XCTAssertEqual(try pixel(image, 50, 100), [0, 0, 0, 255])
+            XCTAssertEqual(try pixel(image, 50, 105), [255, 255, 255, 255])
+            XCTAssertEqual(try pixel(image, 130, 105), [0, 0, 0, 255])
+        }
+        try assertPressurePixels(viewImage(view))
+        XCTAssertTrue(note.snapshot() === root)
+        view.endInkForTesting(at: CGPoint(x: 170, y: 100), time: 5, pressure: 1)
+        XCTAssertEqual(note.changeVersion, 2)
+        let stroke = note.stroke(index: 0)
+        XCTAssertEqual(stroke.brush.kind, .pressure)
+        XCTAssertEqual((0..<stroke.samples.size).map { stroke.samples.pressure(index: $0) }, [0, 0, 1, 1, 1])
+        view.renderModel = nil // Draw only the same committed ink through the fallback.
+        try assertPressurePixels(viewImage(view))
+        view.renderModel = model
+        _ = viewImage(view)
+        try await eventually { model.inkFramePublications == 2 }
+        let draws = model.inkFrameDraws
+        try assertPressurePixels(viewImage(view))
+        XCTAssertGreaterThan(model.inkFrameDraws, draws)
+        XCTAssertTrue(model.finishMixedMemory(note)?.scene.findObject(id: text.id) === text)
+        try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually { model.ownerRetirementStatus.workerStopped }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+        print("NOTECORE_PRESSURE_PRESENTATION revision=2 samples=5 publications=2 files=0")
+    }
+
     @MainActor func testControlledMixedPressureToolsThroughOriginalPreviewModel() async throws {
         let layer = LayerId(value: "ink")
         let identity = Affine2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)

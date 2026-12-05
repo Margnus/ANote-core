@@ -81,6 +81,7 @@ kotlin {
                 "**/Presentation.kt",
                 "**/ChunkedBrushPoc.kt",
                 "**/SweptDiscHitPoc.kt",
+                "**/ControlledPressureInk.kt",
                 "**/StagedBrushPagePoc.kt",
                 "**/WeightedLruCache.kt",
             )

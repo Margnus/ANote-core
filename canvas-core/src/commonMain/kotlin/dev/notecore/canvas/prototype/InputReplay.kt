@@ -138,6 +138,12 @@ class InputReplaySession(private val maxRealSamples: Int = 100_000) {
     /** Discards only an unfinished stroke. Completed outputs belong to the caller and survive closure. */
     fun close() { active?.samples?.discard(); active = null; closed = true }
 
+    internal fun pressurePresentation(maxPoints: Int): CompletedInput? {
+        val stroke = active ?: return null
+        if (stroke.target.brush.kind != BrushKind.PRESSURE || stroke.samples.size > maxPoints) return null
+        return CompletedInput(stroke.target, stroke.samples.snapshot())
+    }
+
     companion object {
         /** Arena plus immutable completion payload and declared overhead, not measured heap. */
         fun reservationBytes(maxRealSamples: Int): Long = StrokeSamples.Builder.reservationBytes(maxRealSamples)

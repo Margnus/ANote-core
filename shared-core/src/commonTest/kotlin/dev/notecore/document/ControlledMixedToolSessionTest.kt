@@ -68,6 +68,23 @@ class ControlledMixedToolSessionTest {
         note.cancelStroke()
     }
 
+    @Test fun controlledPressurePlanReadsTheAcceptedPrefixAndLeavesSamplesForCommit() {
+        val note = ControlledMixedToolSession.open(root, "pressure-render", {})
+        assertTrue(note.selectPen(-16777216, 16.0, BrushKind.PRESSURE))
+        assertTrue(note.beginStroke(110.0, 100.0, 0f, 1))
+        assertTrue(note.appendStroke(130.0, 100.0, 1f, 2))
+        val first = assertNotNull(ControlledMixedToolSession.activePressurePlan(note))
+        val second = assertNotNull(ControlledMixedToolSession.activePressurePlan(note))
+        assertEquals(first.vertexCount, second.vertexCount)
+        assertSame(root, note.snapshot())
+        assertTrue(note.endStroke(150.0, 100.0, .5f, 3))
+        assertNull(ControlledMixedToolSession.activePressurePlan(note))
+        val stroke = note.stroke(2)
+        assertEquals(listOf(0f, 1f, .5f), (0 until stroke.samples.size).map(stroke.samples::pressure))
+        assertNotNull(ControlledMixedToolSession.committedPressurePlan(stroke))
+        assertFailsWith<IllegalArgumentException> { note.captureRecovery() }
+    }
+
     private fun box(top: Double, bottom: Double) =
         listOf(PointD(35.0, top), PointD(85.0, top), PointD(85.0, bottom), PointD(35.0, bottom))
 

@@ -6,6 +6,7 @@ import kotlin.jvm.JvmSynthetic
 import kotlin.native.HiddenFromObjC
 
 internal data class MixedStrokeHitResult(val ids: List<ObjectId>, val failure: PreviewFailureKind?)
+internal const val CONTROLLED_PRESSURE_POINT_LIMIT = 1024
 
 /** UI-owner preview session. Exactly one authority; selected-page projection is a read-only cache. */
 class PagedPreviewNotebook private constructor(initial: DocumentRoot, private val sessionNonce: String,
@@ -37,6 +38,7 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     private var penKind = BrushKind.MONOLINE
     private var lassoSelection: List<ObjectId> = emptyList()
     private var mixedStrokeHitQuery: ((SceneSnapshot, LayerId, List<PointD>, Double?) -> MixedStrokeHitResult)? = null
+    private var controlledPressure = false
     /** Presentation-only lasso selection; invalidated by page switches and history traversal. */
     val selectedStrokeIds: List<ObjectId> get() { ownerCheck(); return lassoSelection.toList() }
     private var error = ""
@@ -210,10 +212,17 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
         }
     }
 
-    internal fun installMixedStrokeHitQuery(query: (SceneSnapshot, LayerId, List<PointD>, Double?) -> MixedStrokeHitResult) {
+    internal fun installMixedStrokeHitQuery(pressure: Boolean = false,
+        query: (SceneSnapshot, LayerId, List<PointD>, Double?) -> MixedStrokeHitResult) {
         ownerCheck()
         check(mixedMemory && !retired && mixedStrokeHitQuery == null)
         mixedStrokeHitQuery = query
+        controlledPressure = pressure
+    }
+
+    internal fun activePressureInput(): InputReplaySession? {
+        ownerCheck()
+        return if (controlledPressure && !retired) input else null
     }
 
     private fun applyMixedStrokeHits(root: DocumentRoot, path: List<PointD>, eraserRadius: Double?): Boolean {
@@ -401,8 +410,10 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
         ownerCheck()
         if (retired) return fail("此会话已关闭，请重新打开笔记", PreviewFailureKind.CLOSED)
         if (!width.isFinite() || width !in 0.5..16.0) return fail("笔宽无效", PreviewFailureKind.INVALID_ARGUMENT)
-        // Algorithm version 1 keeps the original stroke data; PRESSURE opens only with version 2 geometry.
-        if (kind == BrushKind.PRESSURE) return fail("压感笔将在后续版本提供", PreviewFailureKind.UNSUPPORTED_BRUSH)
+        // The draft pressure profile is confined to the original in-memory host.
+        if (kind == BrushKind.PRESSURE && !controlledPressure)
+            return fail("压感笔将在后续版本提供", PreviewFailureKind.UNSUPPORTED_BRUSH)
+        if (kind != penKind) preparedStroke = null
         color = argb; this.width = width; this.penKind = kind; clearError(); return true
     }
     val inputBatchLimit: Int get() = PREVIEW_INPUT_BATCH_LIMIT
@@ -515,7 +526,8 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
         fun noCapacity() = NewStrokePlan.Refused(rejectRealBatch(PreviewFailureKind.CAPACITY, InputRejection.CAPACITY))
         fun exhausted() = NewStrokePlan.Refused(rejectRealBatch(PreviewFailureKind.IDENTITY_EXHAUSTED))
         val remaining = documentPointLimit - totalPoints(root)
-        val maximum = minOf(PagedPreviewCodec.MAX_STROKE_POINTS, remaining)
+        val maximum = minOf(if (penKind == BrushKind.PRESSURE) CONTROLLED_PRESSURE_POINT_LIMIT
+            else PagedPreviewCodec.MAX_STROKE_POINTS, remaining)
         if (root.scene.objectCount >= inputObjectLimit || count > maximum) return noCapacity()
         val (operation, opSequence) = nextIdentity("op") ?: return exhausted()
         val (objectValue, objectSequence) = nextIdentity("ink", opSequence) ?: return exhausted()

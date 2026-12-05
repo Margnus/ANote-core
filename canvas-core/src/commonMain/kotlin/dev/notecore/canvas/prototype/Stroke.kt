@@ -92,7 +92,9 @@ class StrokeSamples private constructor(
             }
         }
 
-        fun finish(): StrokeSamples {
+        fun finish(): StrokeSamples = snapshot().also { discard() }
+
+        fun snapshot(): StrokeSamples {
             check(open && size > 0)
             val xs = DoubleArray(size); val ys = DoubleArray(size)
             val pressures = FloatArray(size); val times = LongArray(size)
@@ -105,7 +107,7 @@ class StrokeSamples private constructor(
             }
             check(copied == size)
             // Privately created arrays transfer here without copyOf's second full copy.
-            return StrokeSamples(xs, ys, pressures, times).also { discard() }
+            return StrokeSamples(xs, ys, pressures, times)
         }
 
         fun discard() { chunks.clear(); size = 0; allocated = 0; open = false }

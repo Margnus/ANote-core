@@ -67,7 +67,7 @@ struct NativeInkCanvas: UIViewRepresentable {
     }
 }
 
-/// Standalone candidate-2 backend; the algorithm-1 App does not enable this renderer yet.
+/// Native consumer of an admitted brush contour plan.
 final class NativeBrushRenderer {
     private let path: CGPath
     private let color: CGColor
@@ -136,6 +136,7 @@ final class InkUIView: UIView {
     }
     private enum CachedObject {
         case stroke(CachedStroke)
+        case pressure(NativeBrushRenderer)
         case mixed(SceneObject)
     }
     private var cached: [CachedObject] = []
@@ -237,8 +238,13 @@ final class InkUIView: UIView {
                 if note.isMixedMemoryPreview {
                     cached.removeAll(keepingCapacity: true)
                     note.forEachVisibleObject { [self] object in
-                        if let stroke = object as? StrokeObject { cached.append(cacheStroke(stroke)) }
-                        else { cached.append(.mixed(object)) }
+                        if let stroke = object as? StrokeObject {
+                            if stroke.brush.kind == .pressure {
+                                if let plan = ControlledMixedToolSession.shared.committedPressurePlan(stroke: stroke) {
+                                    cached.append(.pressure(NativeBrushRenderer(plan: plan)))
+                                }
+                            } else { cached.append(cacheStroke(stroke)) }
+                        } else { cached.append(.mixed(object)) }
                     }
                 } else {
                     cached = (0..<note.strokeCount).map { cacheStroke(note.stroke(index: $0)) }
@@ -249,6 +255,7 @@ final class InkUIView: UIView {
             for object in cached {
                 guard case .stroke(let stroke) = object else {
                     if case .mixed(let mixed) = object { renderModel?.drawMixedFallback(mixed, in: c, note: note) }
+                    if case .pressure(let renderer) = object { renderer.draw(in: c) }
                     continue
                 }
                 c.saveGState(); c.concatenate(stroke.transform)
@@ -259,7 +266,15 @@ final class InkUIView: UIView {
                 c.restoreGState()
             }
         }
-        if ownsInput, let path = path { inkColor(BrushDisplayRules.shared.displayArgb(brush: BrushSpec(kind: penKind, algorithmVersion: 1, width: penWidth, argb: penColor))).setStroke(); path.lineWidth = penWidth; path.stroke() }
+        if ownsInput, let path = path {
+            if penKind == .pressure {
+                if let plan = ControlledMixedToolSession.shared.activePressurePlan(note: note) {
+                    NativeBrushRenderer(plan: plan).draw(in: c)
+                }
+            } else {
+                inkColor(BrushDisplayRules.shared.displayArgb(brush: BrushSpec(kind: penKind, algorithmVersion: 1, width: penWidth, argb: penColor))).setStroke(); path.lineWidth = penWidth; path.stroke()
+            }
+        }
         if let eraserPath = eraserPath {
             UIColor(white: 0.53, alpha: 0.4).setStroke()
             eraserPath.lineWidth = eraserRadius * 2; eraserPath.lineCapStyle = .round; eraserPath.lineJoinStyle = .round
@@ -461,14 +476,14 @@ final class InkUIView: UIView {
         setNeedsDisplay()
     }
     #if DEBUG
-    func beginInkForTesting(at point: CGPoint, time: Int64) -> Bool {
-        beginInk([RealSample(point: point, pressure: 1, time: time)], first: point)
+    func beginInkForTesting(at point: CGPoint, time: Int64, pressure: Float = 1) -> Bool {
+        beginInk([RealSample(point: point, pressure: pressure, time: time)], first: point)
     }
-    func moveInkForTesting(to point: CGPoint, time: Int64) {
-        moveInk([RealSample(point: point, pressure: 1, time: time)])
+    func moveInkForTesting(to point: CGPoint, time: Int64, pressure: Float = 1) {
+        moveInk([RealSample(point: point, pressure: pressure, time: time)])
     }
-    func endInkForTesting(at point: CGPoint, time: Int64) {
-        endInk([RealSample(point: point, pressure: 1, time: time)], suppressFollowingTouches: false)
+    func endInkForTesting(at point: CGPoint, time: Int64, pressure: Float = 1) {
+        endInk([RealSample(point: point, pressure: pressure, time: time)], suppressFollowingTouches: false)
     }
     #endif
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {

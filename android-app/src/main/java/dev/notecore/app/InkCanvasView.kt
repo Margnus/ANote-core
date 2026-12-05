@@ -46,7 +46,11 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val paper = Paint().apply { color = Color.WHITE }
     private val guide = Paint().apply { color = 0xffeaf0f5.toInt(); strokeWidth = 1f }
-    private data class RenderStroke(val path: Path, val color: Int, val width: Float, val x: Float, val y: Float, val dot: Boolean, val matrix: Matrix)
+    private sealed interface RenderStroke {
+        data class Line(val path: Path, val color: Int, val width: Float, val x: Float, val y: Float,
+                        val dot: Boolean, val matrix: Matrix) : RenderStroke
+        data class Pressure(val renderer: NativeBrushRenderer?) : RenderStroke
+    }
     private var cachedPage: PageId? = null
     private var configuredPage: PageId? = null
     private var cachedVersion = -1L
@@ -107,6 +111,8 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     init { setBackgroundColor(Color.TRANSPARENT); isFocusable = true; contentDescription = "手写画布，0笔" }
 
     private fun drawCachedStroke(canvas: Canvas, stroke: RenderStroke) {
+        if (stroke is RenderStroke.Pressure) { stroke.renderer?.draw(canvas); return }
+        stroke as RenderStroke.Line
         canvas.save(); canvas.concat(stroke.matrix)
         ink.color = stroke.color; ink.strokeWidth = stroke.width; ink.style = Paint.Style.STROKE
         if (stroke.dot) { ink.style = Paint.Style.FILL; canvas.drawCircle(stroke.x, stroke.y, stroke.width / 2, ink) }
@@ -137,13 +143,18 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 paths.clear()
                 for (s in 0 until notebook.strokeCount) {
                     val stroke = notebook.stroke(s); val samples = stroke.samples; val n = samples.size
+                    if (stroke.brush.kind == BrushKind.PRESSURE) {
+                        val plan = ControlledMixedToolSession.committedPressurePlan(stroke)
+                        paths.add(RenderStroke.Pressure(plan?.let { NativeBrushRenderer.prepare(it) }))
+                        continue
+                    }
                     val path = Path(); val x = samples.x(0).toFloat(); val sy = samples.y(0).toFloat()
                     path.moveTo(x, sy)
                     for (p in 1 until n) path.lineTo(samples.x(p).toFloat(), samples.y(p).toFloat())
                     val m = stroke.transform
                     val matrix = Matrix().apply { setValues(floatArrayOf(m.a.toFloat(), m.c.toFloat(), m.tx.toFloat(),
                         m.b.toFloat(), m.d.toFloat(), m.ty.toFloat(), 0f, 0f, 1f)) }
-                    paths.add(RenderStroke(path, BrushDisplayRules.displayArgb(stroke.brush), stroke.brush.width.toFloat(), x, sy,
+                    paths.add(RenderStroke.Line(path, BrushDisplayRules.displayArgb(stroke.brush), stroke.brush.width.toFloat(), x, sy,
                         n == 1 || (0 until n).all { samples.x(it).toFloat() == x && samples.y(it).toFloat() == sy }, matrix))
                 }
                 cachedVersion = notebook.changeVersion; cachedPage = page.id
@@ -160,8 +171,14 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         }
         canvas.clipRect(0f,0f,notebook.currentPage.width.toFloat(),notebook.currentPage.height.toFloat())
         active?.takeIf { ownsInput }?.let {
-            ink.style = Paint.Style.STROKE; ink.color = BrushDisplayRules.displayArgb(BrushSpec(penKind, 1, penWidth, penColor)); ink.strokeWidth = penWidth.toFloat()
-            if (moved) canvas.drawPath(it, ink) else { ink.style = Paint.Style.FILL; canvas.drawCircle(startX, startY, penWidth.toFloat() / 2, ink) }
+            if (penKind == BrushKind.PRESSURE) {
+                ControlledMixedToolSession.activePressurePlan(notebook)?.let { plan ->
+                    NativeBrushRenderer.prepare(plan).draw(canvas)
+                }
+            } else {
+                ink.style = Paint.Style.STROKE; ink.color = BrushDisplayRules.displayArgb(BrushSpec(penKind, 1, penWidth, penColor)); ink.strokeWidth = penWidth.toFloat()
+                if (moved) canvas.drawPath(it, ink) else { ink.style = Paint.Style.FILL; canvas.drawCircle(startX, startY, penWidth.toFloat() / 2, ink) }
+            }
         }
         eraserPath?.let { eraserPaint.strokeWidth = (eraserRadius * 2).toFloat(); canvas.drawPath(it, eraserPaint) }
         lassoPath?.let { canvas.drawPath(it, lassoPaint) }
