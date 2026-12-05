@@ -1,6 +1,30 @@
 package dev.notecore.canvas.prototype
 
 import kotlin.math.abs
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
+
+/** Kotlin-only bridge for the original controlled mixed preview. Excluded from the SDK candidate. */
+@OptIn(ExperimentalObjCRefinement::class)
+@HiddenFromObjC
+object ControlledMixedStrokeHits {
+    data class Result(val ids: List<ObjectId>, val rejection: String? = null)
+
+    fun query(scene: SceneSnapshot, layer: LayerId, points: List<PointD>, eraserRadius: Double?): Result {
+        val gesture = if (eraserRadius == null) SweptDiscGesturePoc.Lasso(points)
+            else SweptDiscGesturePoc.Eraser(points, eraserRadius)
+        if (gesture.boundsOrNull() == null) return Result(emptyList(), "invalid-gesture")
+        val page = when (val built = SweptDiscPageHitPoc.build(scene, 0, layer)) {
+            is SweptDiscPageBuildPoc.Ready -> built.page
+            is SweptDiscPageBuildPoc.Rejected -> return Result(emptyList(), built.reason)
+        }
+        val frame = FrameToken(scene.id, scene.revision, 0, 0, 0, 0)
+        return when (val hit = page.query(scene, frame, gesture)) {
+            is SweptDiscPageQueryPoc.Ready -> Result(hit.ids)
+            is SweptDiscPageQueryPoc.Rejected -> Result(emptyList(), hit.reason)
+        }
+    }
+}
 
 internal sealed interface SweptDiscGesturePoc {
     val points: List<PointD>

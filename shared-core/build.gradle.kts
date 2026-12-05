@@ -64,6 +64,7 @@ kotlin {
             getByName("commonMain").kotlin.exclude(
                 "**/PreviewSaveLedger.kt",
                 "**/PreviewStreamReader.kt",
+                "**/ControlledMixedToolSession.kt",
                 "dev/notecore/document/PreviewAppRecoveryPreflight.kt",
                 "dev/notecore/library/**",
             )

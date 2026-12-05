@@ -1,0 +1,92 @@
+{
+  "status": "passed",
+  "scope": "Controlled in-memory document adopted through original Android NoteStore and Apple PreviewModel. Preseeded pressure strokes and one text object. Document tool methods called on the original owner thread without attaching a canvas. No pressure pen enablement, native pressure rendering, legacy file write, physical device or incremental-index cost claim.",
+  "decision": "Use shared page hits in the controlled mixed session, and deliver effects through the original PreparedCanvas and undo/redo authority. Until the warm index and device path are verified, build from the current immutable scene on each isolated gesture.",
+  "host_checks": {
+    "low_pressure_blank_eraser_missed": true,
+    "low_pressure_blank_lasso_missed": true,
+    "selection_ids": [
+      "z-first",
+      "a-second"
+    ],
+    "transformed_revision": 2,
+    "post_move_old_position_missed": true,
+    "move_undo_revision": 3,
+    "delete_revision": 4,
+    "delete_undo_revision": 5,
+    "restored_canonical_order": [
+      "z-first",
+      "text",
+      "a-second"
+    ],
+    "redo_handoff_revision": 6,
+    "original_text_identity_preserved": true,
+    "files_written": 0,
+    "worker_retired": true
+  },
+  "jvm_guards": [
+    "reentrant root replacement rejects prior hits",
+    "capacity result discards returned partial IDs",
+    "live input remains accepted on gesture refusal",
+    "undo retains immutable sample identity",
+    "legacy capture is rejected"
+  ],
+  "jvm": {
+    "dev.notecore.document.ControlledMixedToolSessionTest": {
+      "passed": 2,
+      "result_sha256": "acd9417b7a61823a4ae1ce2e884ac7022751589173e6807dfdba77620fbd3c3d"
+    },
+    "dev.notecore.document.EraserRulesTest": {
+      "passed": 15,
+      "result_sha256": "5f7f6f3efed513cbba9b196a97dfcbfdcc5cdd8c8fad7a308fcdd8c0528f3a71"
+    },
+    "dev.notecore.document.LassoRulesTest": {
+      "passed": 18,
+      "result_sha256": "7c1cc65fb796adbbb649953ed4a28f6afc17e1c7ec2e8e903de56a0b0c764473"
+    },
+    "dev.notecore.document.PagedPreviewNotebookTest": {
+      "passed": 1,
+      "result_sha256": "3105c6a6fe9f2706db30e8bf751f2918b3f2b1786dfcaecde5d5c4f7647176e5"
+    },
+    "dev.notecore.document.SelectPenKindTest": {
+      "passed": 6,
+      "result_sha256": "78a21614c53aa1dabc47fd16b36776b2bb136b626b64e388f9348ac41bd3e51a"
+    }
+  },
+  "apple": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "passed": 1,
+    "regular_host_discovery_count": 91,
+    "framework_sha256": "d9c908117f57416c4863b57c06e99e16f0b32face4b24157375b260834b3135c"
+  },
+  "android": {
+    "api": 32,
+    "fingerprint": "google/sdk_gphone64_arm64/emulator64_arm64:12/SE1B.240122.005/11418786:userdebug/dev-keys",
+    "passed": 1,
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "80b5029efdd6f12bf88e53cba0fc64563221b827c25caa31ec7ba6741a26c6ee",
+      "androidTest/debug/android-app-debug-androidTest.apk": "301ee5a966a37eaba616dac89ebf3fbf50ca213fe6f389fcf8c77b36b070c7ce"
+    }
+  },
+  "sdk_jvm_original_bridge_absent": true,
+  "source_sha256": {
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "193cfd74eb0ce64344681141ab632ac7d9eb8848867a04b562aaa5fedae74b94",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedPressureToolChecks.kt": "4e9f432c0f7f9eb54c3f33de9e5fc0ba1bb543a7adeeaf7bde60043b88527ced",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "1f7e581580a24e76bb52b71b3f0f1699c66d57d163db9b8338330ecb40e5c32d",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPoc.kt": "2a73226add0136b82a0213b4106bf701fbd8d278e92aad632fe99702846c0002",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "45e23f45e2bf12c2f509a2ab191fc2f08cafdead8c048f13df2f942fcda262f0",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "b792c03577b1e05a4f8c3863ec6e5cf0c4f22d6f6cd0a08f2bc3fa083c27259a",
+    "shared-core/build.gradle.kts": "517b84865e68c4878408caa0464bed3550ccb35904f2eef3657b856809a8be21",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/PagedPreviewNotebook.kt": "5900caa730c38973f85239ba465dd7aea55455556a55f4e5a13a9de75fbb9cf3",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ControlledMixedToolSession.kt": "4a910acf2e65a2095fc516c5bae94e801d4bccf2e0bb66d3420bfacc5c39c599",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/ControlledMixedToolSessionTest.kt": "783c491110e5b5f31cb74452a488af785a02707854e1f21d6df6c5741fc5307c",
+    "tools/verify_ios_host.py": "80c4ea9d5e81796357cf59b8ed275999ee9719e6432ae18d1e6b3994f349957c"
+  },
+  "raw_log_sha256": {
+    "ios-build.log": "56737d1b3f5fed7f933654c486b05ae84442fe0aa1350a0a46ccb9088b85eaf1",
+    "ios-tests.log": "c818604edc9cf995a9ed136dbfbbd19bfbbefedf62eaf17e23b36f27ec0e35f0",
+    "android-tools.log": "fb6d1496098ebb3b06a62af311b5d094bb867eb2e4e74606ac5b83ab2fbc4412",
+    "sdk-jvm.log": "a4282fa471f007aa76eb197fb02fa1e2cc10205802b45e28ef124038c5ae25c7"
+  }
+}

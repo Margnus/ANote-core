@@ -168,7 +168,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         root.scene.forEachSceneObject { obj ->
             if (obj !is StrokeObject) require((raster.retainedObjectBytes(obj) ?: 0) > 0)
         }
-        val note = PagedPreviewNotebook.openMixedMemoryPreview(root, UUID.randomUUID().toString(), executor::checkOwnerThread)
+        val note = ControlledMixedToolSession.open(root, UUID.randomUUID().toString(), executor::checkOwnerThread)
         activeNotebook = note
         mixedMemoryRaster = raster
         return note

@@ -5,6 +5,8 @@ import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.jvm.JvmSynthetic
 import kotlin.native.HiddenFromObjC
 
+internal data class MixedStrokeHitResult(val ids: List<ObjectId>, val failure: PreviewFailureKind?)
+
 /** UI-owner preview session. Exactly one authority; selected-page projection is a read-only cache. */
 class PagedPreviewNotebook private constructor(initial: DocumentRoot, private val sessionNonce: String,
     budget: DocumentBudget, private val ownerCheck: () -> Unit, private val mixedMemory: Boolean,
@@ -34,6 +36,7 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     private var width = 2.5
     private var penKind = BrushKind.MONOLINE
     private var lassoSelection: List<ObjectId> = emptyList()
+    private var mixedStrokeHitQuery: ((SceneSnapshot, LayerId, List<PointD>, Double?) -> MixedStrokeHitResult)? = null
     /** Presentation-only lasso selection; invalidated by page switches and history traversal. */
     val selectedStrokeIds: List<ObjectId> get() { ownerCheck(); return lassoSelection.toList() }
     private var error = ""
@@ -206,10 +209,38 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
             }, PreviewFailureKind.DOCUMENT_REJECTED, result.reason)
         }
     }
+
+    internal fun installMixedStrokeHitQuery(query: (SceneSnapshot, LayerId, List<PointD>, Double?) -> MixedStrokeHitResult) {
+        ownerCheck()
+        check(mixedMemory && !retired && mixedStrokeHitQuery == null)
+        mixedStrokeHitQuery = query
+    }
+
+    private fun applyMixedStrokeHits(root: DocumentRoot, path: List<PointD>, eraserRadius: Double?): Boolean {
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        val page = currentPage
+        val result = checkNotNull(mixedStrokeHitQuery)(root.scene, page.layerId, path, eraserRadius)
+        if (retired || root !== this.root() || selected != page.id || input != null || pending != null ||
+            (eraserRadius != null && readOnly)) return fail("操作已过期，请重试", PreviewFailureKind.DOCUMENT_REJECTED)
+        result.failure?.let {
+            return fail(when (it) {
+                PreviewFailureKind.INVALID_ARGUMENT -> "手势路径无效"
+                PreviewFailureKind.CAPACITY -> "当前预览已达到编辑容量，请保留笔记并导出备份"
+                else -> "操作未完成，原内容仍保留，请重试"
+            }, it)
+        }
+        if (eraserRadius == null) {
+            lassoSelection = result.ids
+            return true
+        }
+        if (result.ids.isEmpty()) return true
+        return commitStrokeDeletion(root, result.ids)
+    }
     /** Lasso selection is presentation-only: no command, no revision change, no history entry. */
     fun lassoSelect(polygon: List<PointD>): Boolean {
         if (!prepareEdit(contentChange = false)) return false
         val root = root()
+        if (mixedStrokeHitQuery != null) return applyMixedStrokeHits(root, polygon, null)
         val result = LassoRules.select(root, root.id, root.revision, selected, polygon, LASSO_PAIR_TEST_BUDGET)
         val plan = result.plan
         if (plan == null) {
@@ -272,6 +303,7 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     fun eraseStrokes(path: List<PointD>, radius: Double): Boolean {
         if (!prepareEdit()) return false
         val root = root()
+        if (mixedStrokeHitQuery != null) return applyMixedStrokeHits(root, path, radius)
         val result = EraserRules.plan(root, root.id, root.revision, selected, path, radius, ERASER_PAIR_TEST_BUDGET)
         val plan = result.plan
         if (plan == null) {
@@ -283,7 +315,11 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
                 else -> fail("操作未完成，原内容仍保留，请重试", PreviewFailureKind.DOCUMENT_REJECTED)
             }
         }
-        val changes = plan.objectIds().map { ObjectChange(root.scene.find(it)!!, null) }
+        return commitStrokeDeletion(root, plan.objectIds())
+    }
+
+    private fun commitStrokeDeletion(root: DocumentRoot, ids: List<ObjectId>): Boolean {
+        val changes = ids.map { ObjectChange(root.scene.find(it)!!, null) }
         val op = operation() ?: return false
         val prepared = SceneReducer.prepareChanges(root.scene, op, changes)
         if (prepared !is PrepareResult.Prepared) return fail("操作未完成，原内容仍保留，请重试", PreviewFailureKind.DOCUMENT_REJECTED)

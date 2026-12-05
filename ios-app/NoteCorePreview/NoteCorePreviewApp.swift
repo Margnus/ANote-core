@@ -386,7 +386,7 @@ final class PreviewModel: ObservableObject {
             if !(object is StrokeObject) && !ink.contains(object) { hasMissingArtwork = true }
         }
         guard !hasMissingArtwork else { throw CocoaError(.fileReadCorruptFile) }
-        let notebook = try PagedPreviewNotebook.companion.openMixedMemoryPreview(initial: root, sessionNonce: UUID().uuidString,
+        let notebook = try ControlledMixedToolSession.shared.open(initial: root, sessionNonce: UUID().uuidString,
             ownerCheck: { precondition(Thread.isMainThread) })
         mixedMemoryInk = ink
         installNotebook(notebook, root: root, persisted: false, recovery: nil)

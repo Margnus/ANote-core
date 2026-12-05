@@ -985,6 +985,67 @@ private final class MixedNativeTile: NSObject {
 }
 
 extension BrushRenderHostTests {
+    @MainActor func testControlledMixedPressureToolsThroughOriginalPreviewModel() async throws {
+        let layer = LayerId(value: "ink")
+        let identity = Affine2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
+        func pressure(_ id: String, _ x: Double) -> StrokeObject {
+            let xs = KotlinDoubleArray(size: 1), ys = KotlinDoubleArray(size: 1)
+            xs.set(index: 0, value: x); ys.set(index: 0, value: 100)
+            let samples = StrokeSamples.companion.doCopyOf(xs: xs, ys: ys,
+                pressures: KotlinFloatArray(size: 1), timesMicros: KotlinLongArray(size: 1))
+            return StrokeObject(id: ObjectId(value: id), objectRevision: 1, layerId: layer,
+                brush: BrushSpec(kind: .pressure, algorithmVersion: 1, width: 8, argb: -1),
+                samples: samples, transform: identity)
+        }
+        let first = pressure("z-first", 40), second = pressure("a-second", 80)
+        let text = try MixedPreviewObjects.shared.singleStyleText(id: ObjectId(value: "text"), layer: layer,
+            revision: 1, transform: identity, text: "Mixed", width: 90, height: 120, points: 12, argb: -1, bold: false)
+        let scene = SceneSnapshot.companion.restoredObjects(id: SceneId(value: "pressure-tools"), revision: 1,
+            objects: [first, text, second])
+        let root = DocumentRoot.companion.compose(title: "Mixed", scene: scene, pages: [
+            PageDescriptor(id: PageId(value: "page"), layerId: layer, width: 595, height: 842, paper: .blank, contentRevision: 1)
+        ])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-pressure-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = PreviewModel(directory: directory, observeWriteBoundary: { _ in XCTFail("Controlled tool session attempted a write") })
+        let raster = AppleMixedInkRaster(retainedBytes: 0, objectBytes: { object in KotlinLong(value: object.id == text.id ? 512 : 0) },
+            draw: { _, _, _, _, _, _, _, _, _ in XCTFail("No canvas was attached"); return KotlinLong(value: -1) })
+        let note = try model.adoptMixedMemory(root, ink: AppleMixedMemoryInk(raster: raster,
+            contains: { $0.id == text.id }, drawFallback: { _, _ in XCTFail("No canvas was attached") }))
+        func box(_ top: Double, _ bottom: Double) -> [PointD] {
+            [PointD(x: 35, y: top), PointD(x: 85, y: top), PointD(x: 85, y: bottom), PointD(x: 35, y: bottom)]
+        }
+        XCTAssertTrue(note.eraseStrokes(path: [PointD(x: 40, y: 103.5)], radius: 0.5))
+        XCTAssertTrue(note.snapshot() === root)
+        XCTAssertTrue(note.lassoSelect(polygon: box(103, 104)))
+        XCTAssertTrue(note.selectedStrokeIds.isEmpty)
+        XCTAssertTrue(note.lassoSelect(polygon: box(99, 101)))
+        XCTAssertEqual(note.selectedStrokeIds.map(\.value), ["z-first", "a-second"])
+        XCTAssertTrue(note.transformSelection(dx: 0, dy: 10, scaleFactor: 1, anchor: PointD(x: 0, y: 0)))
+        XCTAssertEqual(note.changeVersion, 2)
+        XCTAssertTrue(note.lassoSelect(polygon: box(99, 101)))
+        XCTAssertTrue(note.selectedStrokeIds.isEmpty)
+        XCTAssertTrue(note.undo())
+        XCTAssertEqual(note.changeVersion, 3)
+        XCTAssertTrue(note.eraseStrokes(path: [PointD(x: 35, y: 100), PointD(x: 85, y: 100)], radius: 0.5))
+        XCTAssertEqual(note.changeVersion, 4)
+        XCTAssertEqual(note.snapshot().scene.sceneObjects().map { $0.id.value }, ["text"])
+        XCTAssertTrue(note.undo())
+        XCTAssertEqual(note.changeVersion, 5)
+        XCTAssertFalse(note.canUndo)
+        XCTAssertEqual(note.snapshot().scene.sceneObjects().map { $0.id.value }, ["z-first", "text", "a-second"])
+        XCTAssertTrue(note.redo())
+        let final = try XCTUnwrap(model.finishMixedMemory(note))
+        XCTAssertEqual(final.revision, 6)
+        XCTAssertEqual(final.scene.sceneObjects().map { $0.id.value }, ["text"])
+        XCTAssertTrue(final.scene.findObject(id: text.id) === text)
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually { model.ownerRetirementStatus.workerStopped }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+        print("NOTECORE_MIXED_PRESSURE_TOOLS revision=6 ordered_hits=2 files=0")
+    }
+
     @MainActor func testNativeMixedTileDependenciesAndProviderRetirement() async throws {
         let rect = CGRect(x: 0, y: 0, width: MixedNativeTile.width, height: MixedNativeTile.height)
         let slotImage: NSString = "image", slotText: NSString = "text"
