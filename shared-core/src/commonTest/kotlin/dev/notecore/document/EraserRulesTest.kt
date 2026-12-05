@@ -59,6 +59,20 @@ class EraserRulesTest {
             assertNotNull(result.plan).objectIds())
     }
 
+    @Test fun existingHitRulesUseFullWidthEvenOnTheUnpaintedSideOfALowPressureStroke() {
+        val stroke = StrokeObject(ObjectId("low-pressure"), 1, pageA.layerId, BrushSpec(BrushKind.PRESSURE, 1, 8.0, -1),
+            StrokeSamples.copyOf(doubleArrayOf(100.0, 200.0), doubleArrayOf(100.0, 100.0),
+                floatArrayOf(0f, 0f), longArrayOf(0, 1)))
+        val root = root(listOf(stroke))
+        // The swept-disc draft radius here is 1. Both probes start at least 2 units from its outline.
+        val erase = plan(root, path(150.0 to 103.5), radius = 0.5)
+        val polygon = path(149.0 to 103.0, 151.0 to 103.0, 151.0 to 104.0, 149.0 to 104.0)
+        val lasso = LassoRules.select(root, root.id, root.revision, pageA.id, polygon, 10)
+        assertEquals(listOf(stroke.id), assertNotNull(erase.plan).objectIds())
+        assertEquals(listOf(stroke.id), assertNotNull(lasso.plan).objectIds())
+        assertSame(stroke, root.scene.findObject(stroke.id))
+    }
+
     @Test fun singlePointStrokeAndSinglePointPath() {
         val root = root(listOf(ink("dot", pageA.layerId, xs = doubleArrayOf(100.0), ys = doubleArrayOf(100.0))))
         assertNotNull(plan(root, path(104.0 to 100.0)).plan)

@@ -114,4 +114,53 @@ class SweptDiscTileUnionTest {
         assertEquals(BrushTileBuild.Cancelled, catalog.renderSwept(frame, grid, cancelled = { true }))
         println("Swept union: candidates=${full.candidateChunks} vertices=${full.generatedVertices} edgeTests=${full.edgeTests} peakLogicalBytes=${full.peakWorkingLogicalBytes}")
     }
+
+    @Test fun varyingPressureMatchesAnalyticCoverageAwayFromTheEdgeAcrossBothPartitions() {
+        val seam = SweptDiscGeometryPoc.SEGMENT_EDGES
+        val size = seam * 2 + 1
+        val samples = StrokeSamples.copyOf(
+            DoubleArray(size) { (it - seam) * .18 },
+            DoubleArray(size) { kotlin.math.abs(it - seam) * .06 },
+            FloatArray(size) { if (it <= seam) (it % 17) / 32f else 1f - (it % 19) / 32f },
+            LongArray(size) { it.toLong() })
+        val brush = BrushSpec(BrushKind.PRESSURE, 1, 8.0, -1)
+        val wide = BrushTileGridPoc(PointD(0.0, 0.0), 64, 32, samplesPerAxis = 2)
+        val tileWidth = StagedBrushPagePoc.TILE
+        var checked = 0
+        var edgeDeficits = 0
+        for (transform in listOf(Affine2D(tx = 32.0, ty = 16.0),
+            Affine2D(a = -1.0, b = .18, c = .35, d = 1.25, tx = 32.0, ty = 16.0))) {
+            val stroke = StrokeObject(ObjectId("pressure-seam"), 1, LayerId("ink"), brush, samples, transform)
+            val catalog = assertIs<ChunkedBrushBuild.Ready>(ChunkedBrushPoc.build(frame, stroke)).catalog
+            val oracle = assertIs<BrushEnvelopeBuild.Ready>(BrushEnvelopePoc.build(samples, brush, transform)).envelope
+            // These transforms have inverse operator norm below 2. Reducing even the
+            // minimum local radius by 0.25 moves the interior clear of the 0.125 px error band.
+            val inverse = assertNotNull(transform.inverseOrNull())
+            assertTrue(inverse.a * inverse.a + inverse.b * inverse.b + inverse.c * inverse.c + inverse.d * inverse.d < 4.0)
+            val interior = assertIs<BrushEnvelopeBuild.Ready>(
+                BrushEnvelopePoc.build(samples, brush.copy(width = 6.0), transform)).envelope
+            val cold = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, wide)).tile
+            for (left in 0 until wide.width step tileWidth) {
+                val grid = wide.copy(origin = PointD(left.toDouble(), 0.0), width = tileWidth)
+                val staged = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, grid, projectSegment = true,
+                    reuseCrossingRows = true, sweepMonotoneRows = true)).tile
+                for (y in 0 until grid.height) for (x in 0 until grid.width) {
+                    val bits = staged.coverageBits(x, y)
+                    assertEquals(cold.coverageBits(left + x, y), bits, "$transform x=${left + x} y=$y")
+                    for (sy in 0..1) for (sx in 0..1) {
+                        val point = PointD(left + x + (sx + .5) / 2, y + (sy + .5) / 2)
+                        val visible = bits and (1 shl (sy * 2 + sx)) != 0
+                        if (visible) assertTrue(oracle.containsScene(point), "Overdraw at $point under $transform")
+                        if (!visible && oracle.containsScene(point)) {
+                            assertFalse(interior.containsScene(point), "Interior coverage missing at $point under $transform")
+                            edgeDeficits++
+                        }
+                        checked++
+                    }
+                }
+            }
+        }
+        assertTrue(edgeDeficits > 0)
+        println("C1 pressure AA: analytic probes=$checked conservative edge deficits=$edgeDeficits")
+    }
 }

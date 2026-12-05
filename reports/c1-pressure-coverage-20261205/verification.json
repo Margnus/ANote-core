@@ -1,0 +1,81 @@
+{
+  "status": "passed",
+  "scope": "Isolated software raster and document hit contracts using synthetic input. No App pressure admission, physical touch, native edge AA, or minimum-OS verification.",
+  "coverage": {
+    "input_samples": 257,
+    "samples_per_axis": 2,
+    "tile_width": 32,
+    "transforms": [
+      "translation",
+      "reflection and shear"
+    ],
+    "probes_per_runtime": 16384,
+    "cold_partition_mismatches": 0,
+    "observed_overshoot": 0,
+    "conservative_edge_deficits": 33,
+    "nominal_tessellation_tolerance_px": 0.125,
+    "deficit_check": "Analytic envelope at width 8 and conservative inner envelope at width 6. The observed deficits are outside the inner envelope. This check does not measure exact pixel distance to the outer contour."
+  },
+  "hit_counterexample": {
+    "stroke_radius": 1,
+    "eraser_radius": 0.5,
+    "eraser_center_gap_to_axis": 3.5,
+    "lasso_minimum_gap_to_axis": 3,
+    "legacy_eraser_hit": true,
+    "legacy_lasso_hit": true,
+    "canonical_root_mutated": false
+  },
+  "decision": "Keep swept-disc coverage as the isolated pressure candidate. Reject maximum-width hits as the formal pressure contract. Existing preview pressure admission remains closed.",
+  "jvm": {
+    "dev.notecore.canvas.prototype.SweptDiscGeometryPocTest": {
+      "passed": 7,
+      "result_sha256": "1c19629d7393897cbf7f543bfe0c00b6b9f3ff2a36d38f629589427f1e1e9e6c"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscTileUnionTest": {
+      "passed": 5,
+      "result_sha256": "f69b8e3fef0d85b2a3b4db9773e3ed3067db75874107721add47d7d9f58cc7d1"
+    },
+    "dev.notecore.document.EraserRulesTest": {
+      "passed": 15,
+      "result_sha256": "93ce8a92a9be6f06cb3f93542451efee19707bcde08518ad1844857d789af593"
+    },
+    "dev.notecore.document.LassoRulesTest": {
+      "passed": 18,
+      "result_sha256": "1d53c87a3c78276e193c3b4ebbd1ff58e9ead8568897faa6e5c20b9b724f09f8"
+    }
+  },
+  "ios": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "canvas_passed": 26,
+    "document_passed": 39,
+    "canvas_binary_sha256": "40db91731ec96e7680473bd7b0f6c8e090d0f360db305beb01b23c63a7f5cc03",
+    "document_binary_sha256": "5a06ac11c567b6ce16088be454e284c85036b1618762f5119e0ad88869654758"
+  },
+  "android": {
+    "api": 32,
+    "fingerprint": "google/sdk_gphone64_arm64/emulator64_arm64:12/SE1B.240122.005/11418786:userdebug/dev-keys",
+    "passed": 49,
+    "ignored": 0,
+    "test_apk_sha256": "03c94294cc0343a6b8ad1bb1dd36d2ab2922d9ac09335b503f8942eb3e545c81",
+    "first_attempt": "49 cases ran without case failures, but the instrumentation count assertion was stale. Rebuilt after matching the selected test count and reran on a clean AVD."
+  },
+  "source_sha256": {
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "52092ba9ab811f42272542480cfe3dc7594f6cfe4b7c67f3f13747d1dc8dded6",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushEnvelopePoc.kt": "8b38795244071a157822a577be9cc4f4af6e7942f3be00c70725922f5aefc889",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscGeometryPoc.kt": "eeb9d3eaa2d8e6d679535a1fe18288255d9cb0699fa980331a583bb88049e1cb",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "a86552fdc32212dfa7904d46d3d81e4488b4ea5b8226313969cff60d64e81538",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "e3792b3b17afb0c4900f6bcc3a20eb9ed718ec1484b6ea8b858dc656e459f600",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/SweptDiscTileUnionTest.kt": "33e32431c523f5170d714c5a31750ea77f4f8366403565d8104c20a4fdf5bb41",
+    "canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/CoreBrushInstrumentation.kt": "5086dfd44836d4dec8f8324389aa8694cd8de6eedd448abef5d2bc13af6fa83e",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/EraserRulesTest.kt": "9f648ddd707f1742fd468da82bbddfcfdc9032d0833efd8fb80c3ecfa22739fb",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/EraserRules.kt": "ae1c5f9c1d8eb2e1291705eab3a307de00e2507df20e7dbdd5b445cf4a4fbfeb",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/LassoRules.kt": "b42ea9e1d0b5c2af378991dfd3999d98a52d0ef3684862a629cb63de95bf9225"
+  },
+  "raw_log_sha256": {
+    "canvas-native.log": "608869998969caf49de448657b8dcbd08429e9aba73b31fc6d971af8b2d7df19",
+    "shared-native.log": "d0568e17b9a9759da97b3c2f543849f3f96e9a41eefc7fb479297609126538d9",
+    "android-final-art.log": "a35f05eeefe8cf6352f72540dd4350b4bd7eb155c7513dcc719a4052ec364c17",
+    "android-art.log": "023321eb12dc68bf58fdc73ceda61b97a5042f7884e717a508bd5bf220eaa8dc"
+  }
+}
