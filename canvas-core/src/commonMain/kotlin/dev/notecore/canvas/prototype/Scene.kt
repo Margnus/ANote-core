@@ -2,6 +2,8 @@ package dev.notecore.canvas.prototype
 
 /** A small immutable reference snapshot. Map copying is not the planned production store. */
 class SceneSnapshot private constructor(val id: SceneId, val revision: Long, private val entries: Map<ObjectId, SceneObject>, trusted: Unit) {
+    // Derived indexes may retain this binding without retaining the canonical objects.
+    internal val cacheIdentity = Any()
     internal constructor(id: SceneId, revision: Long, objects: Map<ObjectId, SceneObject>) : this(id, revision, objects.toMap(), Unit)
     val objectCount: Int get() = entries.size
     fun findObject(id: ObjectId): SceneObject? = entries[id]

@@ -603,6 +603,7 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     fun retire(): Boolean {
         ownerCheck()
         if (pending != null) return fail("仍有笔迹未提交，请保留当前页面并重试", PreviewFailureKind.PENDING_STROKE)
+        mixedStrokeHitQuery = null
         cancelStroke(); clearProjection(); memory.retireEditingState(); retired = true; return true
     }
     /** Host may transfer responsibility only after this exact checkpoint's atomic IO receipt.

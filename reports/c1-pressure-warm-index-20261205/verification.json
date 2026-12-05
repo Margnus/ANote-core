@@ -1,0 +1,88 @@
+{
+  "status": "passed",
+  "scope": "Derived bounds index reuse in the controlled mixed document session, with separate JVM, Kotlin/Native and ART fixtures. These are sample visits for page bounds, not latency or heap measurements. Current revision preparation still scans object metadata. Exact narrow-phase catalogs are still built for selected candidates.",
+  "decision": "Retain the per-session page index and update it via the existing bounded STR overlay on consecutive content changes. Repacks reuse checked bounds. Scope remains the controlled pressure hit candidate.",
+  "dense_revision_sequence": {
+    "strokes": 10000,
+    "initial_samples": 1000000,
+    "object_order_checked": true,
+    "revisions": [
+      "cold",
+      "move_one_stroke",
+      "delete_one_stroke",
+      "restore_with_changed_draw_order"
+    ],
+    "bounds_samples_visited": [
+      1000000,
+      100,
+      0,
+      100
+    ],
+    "overlay_entries": [
+      0,
+      1,
+      1,
+      2
+    ],
+    "cold_results_matched_at_each_revision": true,
+    "same_root_reuses_index_identity": true
+  },
+  "fences": {
+    "same_stamp_different_root_rebuilt": true,
+    "257_stroke_edit_repacks": true,
+    "retains_prior_scene_or_samples": false,
+    "clears_session_reference_on_retirement": true
+  },
+  "jvm": {
+    "dev.notecore.canvas.prototype.IncrementalSpatialIndexPocTest": {
+      "passed": 13,
+      "result_sha256": "e6f776c92ecc9509c82e1bc426aac2493b862f1c6d5bb09a7ca73d59333f880d"
+    },
+    "dev.notecore.canvas.prototype.SweptDiscHitPocTest": {
+      "passed": 9,
+      "result_sha256": "86429eb03cb8f72a3498dbd3f4f0f55d8c964bbefb048f4b1fad35bdee3bb4e9"
+    },
+    "dev.notecore.document.ControlledMixedToolSessionTest": {
+      "passed": 2,
+      "result_sha256": "17322440610fa2301e61804e699eac43b7ce2e2edaf9ef1f721677f65d10452f"
+    },
+    "dev.notecore.document.EraserRulesTest": {
+      "passed": 15,
+      "result_sha256": "f7e592286d06150e335243a12e8a6b48c963de5824a3ff124d659953b7fb9418"
+    },
+    "dev.notecore.document.LassoRulesTest": {
+      "passed": 18,
+      "result_sha256": "db9151ff9c4f895b15080add183b490fedc0584889391930bded50da72c83cb6"
+    }
+  },
+  "apple": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "canvas_passed": 22,
+    "document_passed": 35,
+    "canvas_test_sha256": "c3f77a15380ccc58dae51f4650830e0a70037c963d0aac01535ae3575de12e72",
+    "document_test_sha256": "52ef4cc46c67ec26f942c6ddc64b47d65809146aee3381243021a40404d8a126"
+  },
+  "android": {
+    "api": 32,
+    "fingerprint": "google/sdk_gphone64_arm64/emulator64_arm64:12/SE1B.240122.005/11418786:userdebug/dev-keys",
+    "passed": 58,
+    "ignored": 0,
+    "test_apk_sha256": "0d755499a3aacc9d65c4ef3027bd4d7b7f27f9d8d07c804d49b165b0f452ff00"
+  },
+  "source_sha256": {
+    "canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/CoreBrushInstrumentation.kt": "682a004da38f2fe10c64901aecc435435d8743576295a18da7664bfa594a4296",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPocTest.kt": "97e4f210b520bbe779e3818def6ddab7698777f4cd9098bd89c4a92502a0e450",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ControlledMixedToolSession.kt": "043287df620235417729cc0a44501f81380e24cd7fc07ce30f3afb6b549b1d74",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/PagedPreviewNotebook.kt": "493d2a2c7252dd769421fe26307a04e124bd042ca23b7d5e991bf1c92eef609f",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Scene.kt": "d094af29aa043b7af249cb7c24d190af38ba2325e7f880f198ac5050438d77c9",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPoc.kt": "473977c5e0b9327ce0bd837f35a276d6e4d9f5bc51f20ae8417a108140512ddd",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/IncrementalSpatialIndexPoc.kt": "219e1e4cc3270f1633c5dbb7d814df967d4dbc5d6c9f86050dfeb034d45882c3",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SpatialIndexPoc.kt": "78314c019511e2e917fca7c3c6d121284d60c9f00593a46d88b47fd992c74b4b"
+  },
+  "raw_log_sha256": {
+    "canvas-native.log": "8721c90a93a6ce2df4c63c33918539a61b3ec0875c2af4f7a57cb38c674ed46a",
+    "shared-native.log": "eab332db7ca1c563e87bff54dc928b3b6392d980fb854fc2e5f8e3d8b4ea3149",
+    "android-art.log": "8fc07d0b092c41a1b0491c5f0416313d1a1b2dbab474bdafa5000a1b00e95163"
+  }
+}

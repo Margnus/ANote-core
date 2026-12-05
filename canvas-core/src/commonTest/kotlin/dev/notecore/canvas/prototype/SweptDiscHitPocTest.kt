@@ -150,6 +150,55 @@ class SweptDiscHitPocTest {
         println("C1 pressure page: strokes=$strokeCount mixed=100 indexedSamples=1000000 candidates=${hit.candidates} catalogSamples=${hit.catalogSamples}")
     }
 
+    @Test fun warmIndexMatchesColdAcrossDenseMoveDeleteUndoAndCurrentOrder() {
+        val count = 10_000
+        val strokes = List(count) { i -> pressureStroke("s-$i", (i % 100) * 30.0, (i / 100) * 20.0, 100) }
+        val original = strokes.toMutableList<SceneObject>().also { it.add(1, TestArtwork(ObjectId("art"), layer)) }
+        fun root(revision: Long, objects: List<SceneObject>) = SceneSnapshot.restoredObjects(frame.sceneId, revision, objects)
+        val first = root(1, original)
+        val moved = strokes[1].copy(objectRevision = 2, transform = Affine2D(tx = 30.0, ty = 10.0))
+        val movedObjects = original.map { if (it.id == moved.id) moved else it }
+        val second = root(2, movedObjects)
+        val third = root(3, movedObjects.filterNot { it.id == moved.id })
+        // Undo can restore a member before an earlier stable handle. Results follow canonical order.
+        val restored = root(4, listOf(moved) + movedObjects.filterNot { it.id == moved.id })
+        val query = ControlledMixedStrokeHits()
+        val box = rectangle(-5.0, -5.0, 35.0, 15.0).points
+        val costs = mutableListOf<Int>()
+        val overlays = mutableListOf<Int>()
+        for (scene in listOf(first, second, third, restored)) {
+            val actual = query.query(scene, layer, box, null)
+            val cached = assertNotNull(query.indexedPage)
+            assertEquals(ControlledMixedStrokeHits().query(scene, layer, box, null), actual)
+            assertEquals(actual, query.query(scene, layer, box, null))
+            assertSame(cached, query.indexedPage)
+            costs.add(cached.boundsSamplesVisited)
+            overlays.add(cached.overlayCount)
+        }
+        assertEquals(listOf(1_000_000, 100, 0, 100), costs)
+        assertEquals(listOf(0, 1, 1, 2), overlays)
+        assertEquals(listOf(moved.id, strokes[0].id), query.query(restored, layer, box, null).ids)
+        val sameStamp = root(4, movedObjects)
+        assertEquals(listOf(strokes[0].id, moved.id), query.query(sameStamp, layer, box, null).ids)
+        assertEquals(1_000_000, query.indexedPage?.boundsSamplesVisited)
+        println("C1 pressure warm: bounds samples=$costs overlays=$overlays sameRevisionReuse=true")
+    }
+
+    @Test fun largeEditRepacksAndSameStampReplacementIsNeverMistakenForTheCachedRoot() {
+        val strokes = List(257) { i -> pressureStroke("s-$i", i * 20.0) }
+        val original = SceneSnapshot.restored(frame.sceneId, 1, strokes)
+        val moved = SceneSnapshot.restored(frame.sceneId, 2, strokes.map { it.copy(transform = it.transform.copy(ty = 40.0)) })
+        val query = ControlledMixedStrokeHits()
+        val box = rectangle(-5.0, -5.0, 5.0, 5.0).points
+        assertEquals(listOf(strokes[0].id), query.query(original, layer, box, null).ids)
+        assertTrue(query.query(moved, layer, box, null).ids.isEmpty())
+        assertEquals(257, query.indexedPage?.boundsSamplesVisited)
+        assertEquals(0, query.indexedPage?.overlayCount)
+        val repacked = query.indexedPage
+        assertEquals(listOf(strokes[0].id), query.query(SceneSnapshot.restored(frame.sceneId, 2, strokes), layer, box, null).ids)
+        assertNotSame(repacked, query.indexedPage)
+    }
+
     private fun pressureStroke(id: String, x: Double, y: Double = 0.0, count: Int = 1) =
         StrokeObject(ObjectId(id), 1, layer, BrushSpec(BrushKind.PRESSURE, 1, 8.0, -1),
             StrokeSamples.copyOf(DoubleArray(count) { it / 10.0 }, DoubleArray(count),

@@ -7,17 +7,24 @@ import kotlin.native.HiddenFromObjC
 /** Kotlin-only bridge for the original controlled mixed preview. Excluded from the SDK candidate. */
 @OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
-object ControlledMixedStrokeHits {
+class ControlledMixedStrokeHits {
     data class Result(val ids: List<ObjectId>, val rejection: String? = null)
+    internal var indexedPage: SweptDiscPageHitPoc? = null
+        private set
 
     fun query(scene: SceneSnapshot, layer: LayerId, points: List<PointD>, eraserRadius: Double?): Result {
         val gesture = if (eraserRadius == null) SweptDiscGesturePoc.Lasso(points)
             else SweptDiscGesturePoc.Eraser(points, eraserRadius)
         if (gesture.boundsOrNull() == null) return Result(emptyList(), "invalid-gesture")
-        val page = when (val built = SweptDiscPageHitPoc.build(scene, 0, layer)) {
+        val current = indexedPage
+        val build = if (current?.matches(scene, layer) == true) SweptDiscPageBuildPoc.Ready(current)
+            else if (current?.canAdvance(scene, layer) == true) current.advance(scene)
+            else SweptDiscPageHitPoc.build(scene, 0, layer)
+        val page = when (val built = build) {
             is SweptDiscPageBuildPoc.Ready -> built.page
             is SweptDiscPageBuildPoc.Rejected -> return Result(emptyList(), built.reason)
         }
+        indexedPage = page
         val frame = FrameToken(scene.id, scene.revision, 0, 0, 0, 0)
         return when (val hit = page.query(scene, frame, gesture)) {
             is SweptDiscPageQueryPoc.Ready -> Result(hit.ids)
@@ -81,28 +88,48 @@ internal sealed interface SweptDiscPageQueryPoc {
  * Results preserve scene order. A later object can veto the entire gesture.
  */
 internal class SweptDiscPageHitPoc private constructor(
-    private val scene: SceneSnapshot,
-    private val sessionGeneration: Long,
-    private val ids: List<ObjectId>,
-    private val index: PackedRTreePoc,
+    private val sceneIdentity: Any,
+    private val layer: LayerId,
+    private val rows: Map<ObjectId, Row>,
+    private val nextHandle: Int,
+    private val index: IncrementalSpatialIndexPoc,
+    private val maxSourceSamples: Int,
+    internal val boundsSamplesVisited: Int,
 ) {
+    private data class Row(val entry: SpatialEntry, val order: Int, val sampleIdentity: Any,
+                           val brush: BrushSpec, val transform: Affine2D)
+    private val idsByHandle = rows.entries.associateBy { it.value.entry.id }
+    private val stamp get() = index.stamp
+    internal val overlayCount get() = index.overlayCount
+
+    fun matches(scene: SceneSnapshot, layer: LayerId): Boolean = scene.cacheIdentity === sceneIdentity && layer == this.layer
+
+    fun canAdvance(scene: SceneSnapshot, layer: LayerId): Boolean =
+        layer == this.layer && scene.id == stamp.sceneId && stamp.revision != Long.MAX_VALUE && scene.revision == stamp.revision + 1
+
+    fun advance(scene: SceneSnapshot): SweptDiscPageBuildPoc =
+        if (canAdvance(scene, layer)) prepare(scene, stamp.sessionGeneration, layer, maxSourceSamples, this)
+        else SweptDiscPageBuildPoc.Rejected("stale-content")
+
     fun query(current: SceneSnapshot, frame: FrameToken, gesture: SweptDiscGesturePoc,
               budget: SweptDiscPageHitBudgetPoc = SweptDiscPageHitBudgetPoc()): SweptDiscPageQueryPoc {
         fun reject(reason: String) = SweptDiscPageQueryPoc.Rejected(reason)
-        if (current !== scene || frame.sceneId != scene.id || frame.sceneRevision != scene.revision ||
-            frame.sessionGeneration != sessionGeneration) return reject("stale-content")
+        if (!matches(current, layer) || frame.sceneId != stamp.sceneId || frame.sceneRevision != stamp.revision ||
+            frame.sessionGeneration != stamp.sessionGeneration) return reject("stale-content")
         if (gesture.points.size.toLong() > budget.work) return reject("page-hit-work-budget")
         val bounds = gesture.boundsOrNull() ?: return reject("invalid-gesture")
-        val broad = index.queryWithin(bounds, budget.indexEntryTests, budget.indexNodeTests,
-            minOf(budget.candidates.toLong(), budget.workingBytes / CANDIDATE_BYTES).toInt())
-            ?: return reject("page-hit-index-budget")
+        val broad = when (val result = index.query(stamp, bounds, budget.indexEntryTests, budget.indexNodeTests,
+            minOf(budget.candidates.toLong(), budget.workingBytes / CANDIDATE_BYTES).toInt())) {
+            is SpatialIndexQueryPoc.Ready -> result.query
+            is SpatialIndexQueryPoc.Rejected -> return reject("page-hit-index-budget")
+        }
         var work = gesture.points.size.toLong() + broad.entryTests + broad.nodeTests
         if (work > budget.work) return reject("page-hit-work-budget")
         val candidateBytes = broad.ids.size * CANDIDATE_BYTES
         var samples = 0
         val hits = mutableListOf<ObjectId>()
-        for (handle in broad.ids.sorted()) {
-            val stroke = checkNotNull(scene.find(ids[handle]))
+        for (handle in broad.ids.sortedBy { idsByHandle.getValue(it).value.order }) {
+            val stroke = checkNotNull(current.find(idsByHandle.getValue(handle).key))
             if (stroke.samples.size > budget.catalogSamples - samples) return reject("page-hit-catalog-budget")
             samples += stroke.samples.size
             val catalogBytes = SweptDiscGeometryPoc.segmentCount(stroke.samples) * 72L
@@ -138,12 +165,19 @@ internal class SweptDiscPageHitPoc private constructor(
         private const val HIT_BYTES = 16L
 
         fun build(scene: SceneSnapshot, sessionGeneration: Long, layer: LayerId,
-                  maxSourceSamples: Int = 1_020_000): SweptDiscPageBuildPoc {
+                  maxSourceSamples: Int = 1_020_000): SweptDiscPageBuildPoc =
+            prepare(scene, sessionGeneration, layer, maxSourceSamples, null)
+
+        private fun prepare(scene: SceneSnapshot, sessionGeneration: Long, layer: LayerId, maxSourceSamples: Int,
+                            previous: SweptDiscPageHitPoc?): SweptDiscPageBuildPoc {
             require(sessionGeneration >= 0 && maxSourceSamples in 0..1_020_000)
             if (scene.objectCount > 10_132) return SweptDiscPageBuildPoc.Rejected("page-hit-object-budget")
-            val entries = mutableListOf<SpatialEntry>()
-            val ids = mutableListOf<ObjectId>()
+            val rows = linkedMapOf<ObjectId, Row>()
+            var handle = previous?.nextHandle ?: 0
+            // Leave room for every possible new member before incrementing the handle.
+            if (handle > Int.MAX_VALUE - scene.objectCount) return build(scene, sessionGeneration, layer, maxSourceSamples)
             var samples = 0
+            var boundsSamples = 0
             var failure: String? = null
             scene.forEachSceneObject { obj ->
                 if (failure != null || obj !is StrokeObject || obj.layerId != layer) return@forEachSceneObject
@@ -152,12 +186,35 @@ internal class SweptDiscPageHitPoc private constructor(
                     failure = "page-hit-source-budget"
                 else {
                     samples += obj.samples.size
-                    entries.add(SpatialEntry(ids.size, obj.bounds()))
-                    ids.add(obj.id)
+                    val old = previous?.rows?.get(obj.id)
+                    val order = rows.size
+                    rows[obj.id] = if (old != null && old.sampleIdentity === obj.samples.cacheIdentity &&
+                        old.brush == obj.brush && old.transform == obj.transform) {
+                        if (old.order == order) old else old.copy(order = order)
+                    } else {
+                        boundsSamples += obj.samples.size
+                        Row(SpatialEntry(old?.entry?.id ?: handle++, obj.bounds()), order,
+                            obj.samples.cacheIdentity, obj.brush, obj.transform)
+                    }
                 }
             }
             failure?.let { return SweptDiscPageBuildPoc.Rejected(it) }
-            return SweptDiscPageBuildPoc.Ready(SweptDiscPageHitPoc(scene, sessionGeneration, ids, PackedRTreePoc(entries)))
+            val stamp = SpatialContentStampPoc(scene.id, scene.revision, sessionGeneration)
+            val changes = if (previous == null) emptyList() else buildList {
+                for ((id, old) in previous.rows) if (id !in rows) add(SpatialChangePoc(old.entry, null))
+                for ((id, row) in rows) {
+                    val old = previous.rows[id]?.entry
+                    if (old != row.entry) add(SpatialChangePoc(old, row.entry))
+                }
+            }
+            val updated = if (previous == null) null else when (val result = previous.index.advance(previous.stamp, stamp, changes)) {
+                is SpatialIndexUpdatePoc.Ready -> result.index
+                is SpatialIndexUpdatePoc.Rejected, SpatialIndexUpdatePoc.Cancelled -> null
+            }
+            // A large edit or full overlay repacks the checked bounds already computed above.
+            val index = updated ?: IncrementalSpatialIndexPoc.create(stamp, rows.values.map { it.entry }, maxObjects = 10_132)
+            return SweptDiscPageBuildPoc.Ready(SweptDiscPageHitPoc(scene.cacheIdentity, layer, rows, handle, index,
+                maxSourceSamples, boundsSamples))
         }
     }
 }
