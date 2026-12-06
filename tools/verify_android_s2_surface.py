@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import tempfile
@@ -95,7 +96,7 @@ def verify(args, work):
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
                                 timeout=160)
             finally:
-                device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
+                render_log = device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
             assert 'INSTRUMENTATION_RESULT: mixed_s2_status=passed' in result, result
             line, = [row for row in result.splitlines() if row.startswith('INSTRUMENTATION_RESULT: mixed_s2=')]
             receipt = json.loads(line.split('=', 1)[1])
@@ -133,6 +134,18 @@ def verify(args, work):
         assert receipt['highlighter']['retrace'] and receipt['resizedCommittedPixel']
         report['scope'] = ('Original Android host, complete S2 and a retraced translucent stroke across a tile boundary. '
                            'Compares observed active and committed window pixels against a single-opacity blend.')
+    if args.case == 'mixed_s2_pressure':
+        assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3
+        pressure = receipt['pressure']
+        assert pressure['sampleCount'] == 132
+        assert pressure['probes'] == [[490, 354], [490, 356], [535, 356], [535, 354]]
+        assert 0 <= pressure['maxEdgeChannelDelta'] <= 16
+        assert receipt['resizedCommittedPixel']
+        work_units = [int(value) for value in re.findall(r'staged-frame-result ack=PUBLISHED slices=\d+ work=(\d+)', render_log)]
+        initial, committed, resized = work_units
+        assert initial == 97_152_944 and initial < committed <= 100_000_000 and 0 < resized < committed
+        report['published_work_units'] = dict(zip(('initial', 'committed', 'resized'), work_units))
+        report['scope'] = 'Original Android host, complete S2 and a 132-sample pressure edit followed by native resize and release.'
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
@@ -142,7 +155,7 @@ def verify(args, work):
                            'original NoteStore and InkSurfaceHost through controlled mixed-memory admission. '
                            'Resource collector eligibility verified before and after lease release.')
         report['seed_db_sha256'] = hashlib.sha256(body.read_bytes()).hexdigest()
-    if sqlite_handoff or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach', 'mixed_s2_highlighter'):
+    if sqlite_handoff or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach', 'mixed_s2_highlighter', 'mixed_s2_pressure'):
         report['apk_sha256'] = {name: hashlib.sha256((ROOT / 'android-app/build/outputs/apk' / name).read_bytes()).hexdigest()
                                 for name in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')}
         tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
@@ -153,7 +166,7 @@ def verify(args, work):
         if sqlite_handoff:
             inputs += (tests / 'MixedS2SnapshotHandoff.kt', ROOT / 'tools/sqlite_checkpoint_fixture.py',
                        ROOT / 'tools/sqlite_s2_segments.py')
-        if args.case == 'mixed_s2_highlighter':
+        if args.case in ('mixed_s2_highlighter', 'mixed_s2_pressure'):
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
             inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt')
         report['source_sha256'] = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -169,7 +182,7 @@ if __name__ == '__main__':
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store',
-                                           'mixed_s2_connected_retirement', 'mixed_s2_highlighter'),
+                                           'mixed_s2_connected_retirement', 'mixed_s2_highlighter', 'mixed_s2_pressure'),
                         default='mixed_s2_surface')
     parser.add_argument('--port', type=int, default=5584)
     args = parser.parse_args()

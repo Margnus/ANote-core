@@ -1615,6 +1615,10 @@ extension BrushRenderHostTests {
         try await verifyMixedS2ThroughOriginalPreviewModel()
     }
 
+    @MainActor func testMixedS2PressureThroughOriginalPreviewModel() async throws {
+        try await verifyMixedS2ThroughOriginalPreviewModel(pressure: true)
+    }
+
     @MainActor func testMixedS2HighlighterThroughOriginalPreviewModel() async throws {
         try await verifyMixedS2ThroughOriginalPreviewModel(highlighter: true)
     }
@@ -1638,7 +1642,7 @@ extension BrushRenderHostTests {
     }
 
     @MainActor private func verifyMixedS2ThroughOriginalPreviewModel(body: URL? = nil, originals: [String: URL]? = nil,
-        highlighter: Bool = false,
+        highlighter: Bool = false, pressure: Bool = false,
         whileProviderHeld: () throws -> Void = {}) async throws {
         let (root, artwork, imageCount, imageBytes, sha) = try readMixedS2Fixture(bodyURL: body, originalURLs: originals)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-mixed-" + UUID().uuidString)
@@ -1657,8 +1661,8 @@ extension BrushRenderHostTests {
         view.changed = { model.changed() }
         view.failed = { XCTFail($0) }
         view.penColor = Int32(bitPattern: 0xff00e000)
-        view.penWidth = 14
-        view.penKind = highlighter ? .highlighter : .monoline
+        view.penWidth = pressure ? 16 : 14
+        view.penKind = pressure ? .pressure : (highlighter ? .highlighter : .monoline)
         view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
         window.rootViewController = controller
         controller.view.addSubview(view)
@@ -1688,10 +1692,11 @@ extension BrushRenderHostTests {
             CGPoint(x: (x - view.viewport.offsetX) / view.viewport.scale,
                     y: (y - view.viewport.offsetY) / view.viewport.scale)
         }
-        let start = highlighter ? inScene(480, 354.5) : CGPoint(x: 140, y: 180)
-        let end = highlighter ? inScene(545, 354.5) : CGPoint(x: 265, y: 180)
-        let middle = highlighter ? inScene(512.5, 354.5) : CGPoint(x: 200, y: 180)
-        let probes = [inScene(510.5, 354.5), inScene(514.5, 354.5)]
+        let start = (pressure || highlighter) ? inScene(480, 354.5) : CGPoint(x: 140, y: 180)
+        let end = (pressure || highlighter) ? inScene(545, 354.5) : CGPoint(x: 265, y: 180)
+        let middle = pressure ? inScene(535.5, 354.5) : (highlighter ? inScene(512.5, 354.5) : CGPoint(x: 200, y: 180))
+        let probes = pressure ? [inScene(490.5, 354.5), inScene(490.5, 356.5), inScene(535.5, 356.5), middle]
+            : [inScene(510.5, 354.5), inScene(514.5, 354.5)]
         let green = [0, 224, 0, 255]
         func blended(_ background: [Int]) -> [Int] {
             zip(background, green).map { ($0 * 128 + $1 * 127 + 127) / 255 }
@@ -1702,13 +1707,24 @@ extension BrushRenderHostTests {
         let initialWork = model.lastInkPageWork
         XCTAssertEqual(initialWork, 97_152_944)
         XCTAssertNotEqual(try renderedPixel(start), green)
-        let background = highlighter ? try probes.map(renderedPixel) : []
-        XCTAssertTrue(view.beginInkForTesting(at: start, time: 1))
+        let background = (pressure || highlighter) ? try probes.map(renderedPixel) : []
+        XCTAssertTrue(view.beginInkForTesting(at: start, time: 1, pressure: pressure ? 0 : 1))
         XCTAssertTrue(note.hasActiveStroke)
         XCTAssertNil(model.finishMixedMemory(note))
         XCTAssertEqual(note.changeVersion, 1)
         var active: [[Int]] = []
-        if highlighter {
+        if pressure {
+            for i in 1...128 {
+                view.moveInkForTesting(to: inScene(480 + 25 * Double(i) / 128, 354.5), time: Int64(i + 1), pressure: 0)
+            }
+            view.moveInkForTesting(to: inScene(520, 354.5), time: 130, pressure: 1)
+            view.moveInkForTesting(to: inScene(540, 354.5), time: 131, pressure: 1)
+            active = try probes.map(renderedPixel)
+            XCTAssertTrue(agrees([active[1], active[3]], [background[1], green]), "Active pressure pixels: \(active)")
+            for index in [0, 2] {
+                XCTAssertGreaterThanOrEqual(background[index][0] - active[index][0], 150)
+            }
+        } else if highlighter {
             view.moveInkForTesting(to: end, time: 2)
             view.moveInkForTesting(to: inScene(488, 354.5), time: 3)
             active = try probes.map(renderedPixel)
@@ -1719,12 +1735,17 @@ extension BrushRenderHostTests {
             view.moveInkForTesting(to: middle, time: 2)
             XCTAssertEqual(try renderedPixel(CGPoint(x: 170, y: 180)), green)
         }
-        view.endInkForTesting(at: end, time: highlighter ? 4 : 3)
+        view.endInkForTesting(at: end, time: pressure ? 132 : (highlighter ? 4 : 3))
         XCTAssertFalse(note.hasActiveStroke)
         XCTAssertEqual(note.changeVersion, 2)
         XCTAssertEqual(model.revision, 2)
         XCTAssertEqual(note.totalStrokeCount, 10_001)
-        XCTAssertEqual(note.stroke(index: 10_000).brush.kind, highlighter ? .highlighter : .monoline)
+        let stroke = note.stroke(index: 10_000)
+        XCTAssertEqual(stroke.brush.kind, view.penKind)
+        if pressure {
+            XCTAssertEqual((0..<stroke.samples.size).map { stroke.samples.pressure(index: $0) },
+                Array(repeating: Float(0), count: 129) + Array(repeating: Float(1), count: 3))
+        }
         let after = note.snapshot()
         func mixedObjects(in scene: SceneSnapshot) -> [SceneObject] {
             var mixed = [SceneObject]()
@@ -1743,7 +1764,19 @@ extension BrushRenderHostTests {
         try await eventually(timeout: 60) { model.inkFramePublications == 2 && model.inkFrameDraws > initialDraws }
         let updatedWork = model.lastInkPageWork
         XCTAssertGreaterThan(updatedWork, initialWork)
-        if highlighter {
+        if pressure {
+            let committed = try probes.map(renderedPixel)
+            XCTAssertTrue(agrees([committed[1], committed[3]], [background[1], green]))
+            let edgeDelta = [0, 2].flatMap { index in
+                zip(committed[index], active[index]).map { abs($0 - $1) }
+            }.max() ?? 0
+            XCTAssertLessThanOrEqual(edgeDelta, 16, "Committed pressure: \(committed) active \(active)")
+            let points: [String: Any] = ["sampleCount": 132, "probes": [[490, 354], [490, 356], [535, 356], [535, 354]],
+                "backgroundRgba": background, "activeRgba": active, "committedRgba": committed,
+                "maxEdgeChannelDelta": edgeDelta]
+            print("NOTECORE_APPLE_S2_PRESSURE " + String(decoding: try JSONSerialization.data(withJSONObject: points,
+                options: [.sortedKeys]), as: UTF8.self))
+        } else if highlighter {
             let committed = try probes.map(renderedPixel)
             XCTAssertTrue(agrees(committed, active), "Committed highlighter: \(committed) active \(active)")
             let pixels: [String: Any] = ["sampleXs": [510, 514], "alpha": 127, "retrace": true,

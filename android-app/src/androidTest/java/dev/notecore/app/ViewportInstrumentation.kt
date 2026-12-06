@@ -58,6 +58,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedS2SqliteOnly = false
     private var mixedS2RetireOnly = false
     private var mixedS2HighlighterOnly = false
+    private var mixedS2PressureOnly = false
     private var mixedPressureToolsOnly = false
     private var mixedPressurePresentationOnly = false
     override fun onCreate(arguments: Bundle?) {
@@ -77,6 +78,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2SqliteOnly = arguments?.getString("notecore_case") == "mixed_s2_sqlite_store"
         mixedS2RetireOnly = arguments?.getString("notecore_case") == "mixed_s2_connected_retirement"
         mixedS2HighlighterOnly = arguments?.getString("notecore_case") == "mixed_s2_highlighter"
+        mixedS2PressureOnly = arguments?.getString("notecore_case") == "mixed_s2_pressure"
         mixedPressureToolsOnly = arguments?.getString("notecore_case") == "mixed_pressure_tools"
         mixedPressurePresentationOnly = arguments?.getString("notecore_case") == "mixed_pressure_presentation"
         pdfGeometryOnly = arguments?.getString("notecore_case") in listOf("pdf_geometry", "pdf_user_unit", "pdf_inherited")
@@ -159,13 +161,13 @@ class ViewportInstrumentation : Instrumentation() {
                     "revision=2 samples=132 publications=2 files=0 seam=single_alpha native_sealed=1 native_tail=2")
                 finish(Activity.RESULT_OK, result); return
             }
-            if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly || mixedS2SqliteOnly || mixedS2RetireOnly || mixedS2HighlighterOnly) {
+            if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly || mixedS2SqliteOnly || mixedS2RetireOnly || mixedS2HighlighterOnly || mixedS2PressureOnly) {
                 val checks = MixedS2SurfaceChecks(this, host)
                 result.putString("mixed_s2", when {
                     mixedS2Only -> checks.verify()
                     mixedS2SqliteOnly -> checks.verifySqliteStore()
                     else -> checks.verifyStore(detachAfterSchedule = mixedS2DetachOnly,
-                        retireAfterSchedule = mixedS2RetireOnly, highlighter = mixedS2HighlighterOnly)
+                        retireAfterSchedule = mixedS2RetireOnly, highlighter = mixedS2HighlighterOnly, pressure = mixedS2PressureOnly)
                 })
                 result.putString("mixed_s2_status", "passed")
                 finish(Activity.RESULT_OK, result); return

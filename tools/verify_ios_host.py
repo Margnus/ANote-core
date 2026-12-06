@@ -113,6 +113,7 @@ S2_WINDOW_CASES = {
     'testMixedS2ThroughOriginalProviderAndUIKitWindow()',
     'testMixedS2SQLiteThroughOriginalPreviewModel()',
     'testMixedS2HighlighterThroughOriginalPreviewModel()',
+    'testMixedS2PressureThroughOriginalPreviewModel()',
 }
 
 

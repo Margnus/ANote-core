@@ -22,6 +22,7 @@ TESTS = {
     'owner': ('testMixedS2ThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
     'sqlite-owner': ('testMixedS2SQLiteThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
     'highlighter': ('testMixedS2HighlighterThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
+    'pressure': ('testMixedS2PressureThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
 }
 INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
 
@@ -146,6 +147,13 @@ def verify(args, work):
         evidence.update(highlighter=observation, commands_sha256=sha256(log.read_bytes()).hexdigest(),
                         source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
                                        for path in inputs})
+    if args.case == 'pressure':
+        pixels, = re.findall(r'^NOTECORE_APPLE_S2_PRESSURE (.+)$', completed, re.MULTILINE)
+        observation = json.loads(pixels)
+        assert observation['sampleCount'] == 132
+        assert observation['probes'] == [[490, 354], [490, 356], [535, 356], [535, 354]]
+        assert 0 <= observation['maxEdgeChannelDelta'] <= 16
+        evidence.update(pressure=observation, commands_sha256=sha256(log.read_bytes()).hexdigest())
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 

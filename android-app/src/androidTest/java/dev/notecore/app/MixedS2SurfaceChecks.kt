@@ -263,7 +263,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
 
     fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false, highlighter: Boolean = false,
-                    body: File = File(directory, "body")): String {
+                    body: File = File(directory, "body"), pressure: Boolean = false): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val scene = load(images, artwork, body)
@@ -283,7 +283,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         var removalStayedQueued = false
         var allowRetirementSettlement = false
         var retirementRequested: StoreRetirementRequest? = null
-        val penKind = if (highlighter) BrushKind.HIGHLIGHTER else BrushKind.MONOLINE
+        val penKind = when { pressure -> BrushKind.PRESSURE; highlighter -> BrushKind.HIGHLIGHTER; else -> BrushKind.MONOLINE }
         val pen = 0xffff2200.toInt()
         onMain {
             store = NoteStore.isolated(activity, isolated, afterInkBufferSubmitted = {
@@ -330,12 +330,25 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), phase, x, y, 0)
                 try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
             }
+            fun stylus(phase: Int, x: Float, force: Float, ordinal: Long) {
+                val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+                val position = MotionEvent.PointerCoords().apply {
+                    this.x = x; y = 354.5f; this.pressure = force; size = 1f
+                }
+                val event = MotionEvent.obtain(down, down + ordinal, phase, 1, arrayOf(pointer), arrayOf(position),
+                    0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+                try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
+            }
             fun samplePixels(points: List<Pair<Int, Int>>): List<Int> {
                 val bitmap = checkNotNull(test.uiAutomation.takeScreenshot())
                 try { return points.map { (x, y) -> bitmap.getPixel(location[0] + x, location[1] + y) } }
                 finally { bitmap.recycle() }
             }
-            val samples = if (highlighter) listOf(510 to 354, 514 to 354) else listOf(500 to 354)
+            val samples = when {
+                pressure -> listOf(490 to 354, 490 to 356, 535 to 356, 535 to 354)
+                highlighter -> listOf(510 to 354, 514 to 354)
+                else -> listOf(500 to 354)
+            }
             fun channels(pixel: Int) = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
             fun agrees(first: List<Int>, second: List<Int>) = first.zip(second).all { (a, b) ->
                 channels(a).zip(channels(b)).all { (x, y) -> kotlin.math.abs(x - y) <= 6 }
@@ -347,9 +360,14 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 return Color.rgb(blend[0], blend[1], blend[2])
             }
             onMain { view.getLocationOnScreen(location) }
-            val original = if (highlighter) samplePixels(samples) else emptyList()
+            val original = if (highlighter || pressure) samplePixels(samples) else emptyList()
             onMain {
-                if (highlighter) {
+                if (pressure) {
+                    stylus(MotionEvent.ACTION_DOWN, 480f, 0f, 0)
+                    for (i in 1..128) stylus(MotionEvent.ACTION_MOVE, 480f + 25f * i / 128, 0f, i.toLong())
+                    stylus(MotionEvent.ACTION_MOVE, 520f, 1f, 129)
+                    stylus(MotionEvent.ACTION_MOVE, 540f, 1f, 130)
+                } else if (highlighter) {
                     touch(MotionEvent.ACTION_DOWN, 354f, 480f)
                     touch(MotionEvent.ACTION_MOVE, 354f, 545f)
                     touch(MotionEvent.ACTION_MOVE, 354f, 488f)
@@ -366,7 +384,16 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 }
             }
             var active = samplePixels(samples)
-            if (highlighter) {
+            if (pressure) {
+                fun pressureVisible(pixels: List<Int>) = agrees(listOf(pixels[1], pixels[3]), listOf(original[1], pen)) &&
+                    listOf(0, 2).all { Color.blue(original[it]) - Color.blue(pixels[it]) >= 150 }
+                val deadline = SystemClock.uptimeMillis() + 10_000
+                while (!pressureVisible(active) && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(100)
+                    active = samplePixels(samples)
+                }
+                check(pressureVisible(active)) { "Unexpected active pressure pixels: ${active.map(::channels)}" }
+            } else if (highlighter) {
                 val expected = original.map(::once)
                 val deadline = SystemClock.uptimeMillis() + 10_000
                 while (!agrees(active, expected) && SystemClock.uptimeMillis() < deadline) {
@@ -374,7 +401,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     active = samplePixels(samples)
                 }
                 check(agrees(active, expected) && !agrees(active, original.map { once(once(it)) })) {
-                    "Retraced active highlighter must blend once across both tiles: " +
+                    "Unexpected active brush pixels: " +
                         "actual=${active.map(::channels)}, once=${expected.map(::channels)}"
                 }
             } else {
@@ -385,19 +412,29 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             }
             onMain {
                 check(store.inkFramePublications == 1 && note.hasActiveStroke)
-                if (highlighter) touch(MotionEvent.ACTION_UP, 354f, 545f) else touch(MotionEvent.ACTION_UP, 370f)
+                if (pressure) stylus(MotionEvent.ACTION_UP, 545f, 1f, 131)
+                else if (highlighter) touch(MotionEvent.ACTION_UP, 354f, 545f) else touch(MotionEvent.ACTION_UP, 370f)
                 check(!note.hasActiveStroke && !note.hasPendingStroke && note.changeVersion == 2L)
                 check(note.totalStrokeCount == 10001 && note.strokeCount == 10001)
-                check(note.stroke(10000).brush.kind == penKind)
+                val stroke = note.stroke(10000)
+                check(stroke.brush.kind == penKind)
+                if (pressure) check((0 until stroke.samples.size).map(stroke.samples::pressure) == List(129) { 0f } + List(3) { 1f })
                 val current = note.snapshot().scene
                 check(artwork.keys.all { current.findObject(it) === scene.findObject(it) })
             }
             eventually("NoteStore did not republish edit revision") { store.inkFramePublications == 2 }
-            val committed = if (highlighter) {
+            var pressureEdgeDelta = 0
+            val committed = if (highlighter || pressure) {
                 SystemClock.sleep(250)
                 samplePixels(samples).also { pixels ->
-                    check(agrees(active, pixels)) {
-                        "Highlighter presentation changed at commit: active=${active.map(::channels)}, " +
+                    val stable = if (pressure) {
+                        pressureEdgeDelta = listOf(0, 2).maxOf { index ->
+                            channels(active[index]).zip(channels(pixels[index])).maxOf { (a, b) -> kotlin.math.abs(a - b) }
+                        }
+                        agrees(listOf(pixels[1], pixels[3]), listOf(original[1], pen)) && pressureEdgeDelta <= 16
+                    } else agrees(active, pixels)
+                    check(stable) {
+                        "Brush presentation changed at commit: active=${active.map(::channels)}, " +
                             "committed=${pixels.map(::channels)}"
                     }
                 }
@@ -432,7 +469,11 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 onMain {
                     check(note.changeVersion == 2L && note.totalStrokeCount == 10001)
                     val stroke = note.stroke(10000)
-                    val x = if (highlighter) (stroke.samples.x(0) + stroke.samples.x(1)) / 2 else stroke.samples.x(1)
+                    val x = when {
+                        pressure -> stroke.samples.x(130)
+                        highlighter -> (stroke.samples.x(0) + stroke.samples.x(1)) / 2
+                        else -> stroke.samples.x(1)
+                    }
                     val center = view.viewport.toView(x, stroke.samples.y(1))
                     view.getLocationOnScreen(resized)
                     resized[0] += center.x.toInt()
@@ -468,6 +509,13 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 .put("connectedRemovalStayedQueued", removalStayedQueued)
                 .put("windowDetachedAfterBufferQueued", detachAfterSchedule).put("activeOverlayPixel", true)
                 .put("legacyCaptureRejected", true).put("filesWritten", 0).apply {
+                    if (pressure) put("pressure", JSONObject()
+                        .put("sampleCount", 132)
+                        .put("probes", org.json.JSONArray(samples.map { listOf(it.first, it.second) }))
+                        .put("backgroundRgb", org.json.JSONArray(original.map(::channels)))
+                        .put("activeRgb", org.json.JSONArray(active.map(::channels)))
+                        .put("committedRgb", org.json.JSONArray(committed.map(::channels)))
+                        .put("maxEdgeChannelDelta", pressureEdgeDelta))
                     if (highlighter) put("highlighter", JSONObject()
                         .put("alpha", 127).put("retrace", true)
                         .put("sampleXs", org.json.JSONArray(samples.map { it.first }))
