@@ -1,0 +1,96 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "viewports": [
+    [
+      1024,
+      768
+    ]
+  ],
+  "scope": "Original PreviewModel dense pressure fallback on an iPad Pro 11-inch (M4) simulator. One reflected and sheared affine stroke over a white page, measured at the centers of 64 canvas columns and two adjacent rows per column.",
+  "framework_sha256": "34518c629cb8321f663e49aeac7b484188ae817e5dfc78d022de2ef5e2e4240d",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsThinPressureInReducedSampling",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "stages": [
+    {
+      "ack": "PUBLISHED",
+      "slices": 16973,
+      "work": 94417273,
+      "reason": "none"
+    }
+  ],
+  "profile": {
+    "width": 16,
+    "originals": 16,
+    "strokes": 10002,
+    "mixed": 100,
+    "publications": 1,
+    "resized": 0,
+    "thinColumns": 64,
+    "affineColumns": 64,
+    "charge": 0,
+    "files": 0
+  },
+  "provider_settlements": 1,
+  "primary_budget_failure_work": [
+    99998525
+  ],
+  "affine_window": {
+    "minGreen": 213,
+    "maxGreen": 216,
+    "minNeighbor": 238,
+    "minContrast": 23
+  },
+  "affine_provider": {
+    "covered_columns": 64,
+    "blank_adjacent_pixels": 128
+  },
+  "affine_capture_comparison": {
+    "direct": {
+      "scale": 1.0,
+      "minGreen": 191,
+      "maxGreen": 191,
+      "minNeighbor": 255,
+      "minContrast": 64
+    },
+    "layer": {
+      "scale": 1.0,
+      "minGreen": 191,
+      "maxGreen": 191,
+      "minNeighbor": 255,
+      "minContrast": 64
+    },
+    "system": {
+      "scale": 2.0,
+      "minGreen": 207,
+      "maxGreen": 215,
+      "minNeighbor": 239,
+      "minContrast": 28
+    }
+  },
+  "simulator_screenshot_sha256": "f3c2edbfa09632da0a26a5b638b753f39bba18393761ac8d29c31cd188e9ae39",
+  "source_sha256": {
+    "tools/verify_apple_s2_window.py": "bdf96a18f18393cf5db42f42d4907221c42a5beb263943724233a9927e5a622b",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "c1c62e8de4161ba7b92ff605bf80dd679bdc2e52df61e09af515da3e84817883",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "fddfd12bd6e3d4474519473690583989f2d6a2f7d61a878fe22a94049762e061",
+    "ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift": "889361b8cc432d44fd359df43afaf92db3f0b74c1752953e8cec44ab86898af5"
+  },
+  "commands_sha256": "abd8b5e0df8ee45471d0e3648abdaf67c493dc2366f93cd7dc8960070b347108",
+  "prior_cross_platform_evidence": {
+    "path": "../c1-affine-pressure-window-20261206/verification.json",
+    "sha256": "20e3e847fc246e7d50d316c4758e6f180dc45ae9a9ac899b33b4c6fac963f6e2"
+  },
+  "capture_methods": {
+    "direct": "InkUIView.draw in a 1x bitmap",
+    "layer": "CALayer.render(in:) in a 1x bitmap",
+    "affine_window": "UIView.drawHierarchy in a 1x bitmap",
+    "system": "simctl io screenshot at native 2x scale, sampled at the mapped canvas centers"
+  },
+  "conclusion": "The provider and 1x direct and layer draws preserve blank adjacent pixels. UIKit hierarchy capture and actual simulated screen output both tint adjacent samples. The difference is measured at window presentation for this case. The contributing interpolation or compositing operation was not isolated.",
+  "pending": [
+    "physical stylus and native edge coverage",
+    "physical heap and fence metrics",
+    "iOS 17.0 execution"
+  ]
+}

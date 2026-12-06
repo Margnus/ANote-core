@@ -1,5 +1,6 @@
 """Run the pinned mixed checkpoint through the existing Apple provider in a UIKit window."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 import json
@@ -9,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 
 from mobile_sqlite_s2_fixture import pinned_bodies
@@ -62,6 +64,16 @@ def pressure_page(completed, marker, expected, width):
         observation, = re.findall(r'^NOTECORE_APPLE_AFFINE_WINDOW (.+)$', completed, re.MULTILINE)
         evidence['affine_window'] = {key: int(value) for key, value in (item.split('=') for item in observation.split())}
         evidence['affine_provider'] = {'covered_columns': 64, 'blank_adjacent_pixels': 128}
+        captures = {}
+        for row in re.findall(r'^NOTECORE_APPLE_AFFINE_CAPTURE (.+)$', completed, re.MULTILINE):
+            fields = dict(item.split('=', 1) for item in row.split())
+            kind = fields.pop('kind')
+            assert kind not in captures
+            captures[kind] = {key: float(value) if key == 'scale' else int(value) for key, value in fields.items()}
+        assert set(captures) == {'direct', 'layer', 'system'}
+        expected_1x = {'scale': 1.0, 'minGreen': 191, 'maxGreen': 191, 'minNeighbor': 255, 'minContrast': 64}
+        assert captures['direct'] == captures['layer'] == expected_1x
+        evidence['affine_capture_comparison'] = captures
     return evidence
 
 
@@ -117,12 +129,30 @@ def verify(args, work):
     run(*command, '-destination', 'generic/platform=iOS Simulator', 'build-for-testing', timeout=180)
     device = run(*SIMCTL, 'create', 'NoteCore-MixedS2-' + uuid.uuid4().hex, args.device_type, args.runtime)
     uuid.UUID(device)
+    test_command = (*command, '-destination', 'id=' + device, '-parallel-testing-enabled', 'NO',
+                    '-only-testing:' + test, '-resultBundlePath', args.output / 'MixedS2.xcresult',
+                    'test-without-building')
     try:
         run(*SIMCTL, 'bootstatus', device, '-b', timeout=180)
         with (sqlite_seed() if args.case == 'sqlite-owner' else nullcontext()) as seed:
-            completed = run(*command, '-destination', 'id=' + device, '-parallel-testing-enabled', 'NO',
-                            '-only-testing:' + test, '-resultBundlePath', args.output / 'MixedS2.xcresult',
-                            'test-without-building', timeout=240)
+            if pressure_page_width == 16:
+                capture_dir = ROOT / 'build/c1-affine-screen-sampling'
+                capture_dir.mkdir()
+                try:
+                    with ThreadPoolExecutor(max_workers=1) as executor:
+                        test_result = executor.submit(run, *test_command, timeout=240)
+                        while not test_result.done() and not (capture_dir / 'ready').is_file():
+                            time.sleep(0.1)
+                        if (capture_dir / 'ready').is_file():
+                            pending = capture_dir / 'pending.png'
+                            run(*SIMCTL, 'io', device, 'screenshot', '--type=png', pending, timeout=15)
+                            screen_sha = sha256(pending.read_bytes()).hexdigest()
+                            pending.rename(capture_dir / 'screen.png')
+                        completed = test_result.result()
+                finally:
+                    shutil.rmtree(capture_dir)
+            else:
+                completed = run(*test_command, timeout=240)
             if seed:
                 sqlite_record, = re.findall(r'^NOTECORE_APPLE_SQLITE_OWNER (.+)$', completed, re.MULTILINE)
                 sqlite_fields = {name: int(value) for name, value in
@@ -136,6 +166,13 @@ def verify(args, work):
         if is_pressure_page:
             fields = {'sha': expected['sha256']}
             extra_evidence = pressure_page(completed, marker, expected, pressure_page_width)
+            if pressure_page_width == 16:
+                inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
+                          ROOT / 'ios-app/NoteCorePreview/NativeInkCanvas.swift',
+                          ROOT / 'ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift')
+                extra_evidence.update(simulator_screenshot_sha256=screen_sha,
+                                      source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
+                                                     for path in inputs})
         else:
             record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
             fields = dict(item.split('=', 1) for item in record.split())

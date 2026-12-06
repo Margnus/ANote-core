@@ -1738,6 +1738,34 @@ extension BrushRenderHostTests {
             return false
         }
 
+        func measureAffineCapture(_ name: String, image: UIImage, scale: CGFloat, origin: CGPoint = .zero) throws {
+            let cgImage = try XCTUnwrap(image.cgImage)
+            let snapshot = try XCTUnwrap(CGContext(data: nil, width: cgImage.width, height: cgImage.height,
+                bitsPerComponent: 8, bytesPerRow: cgImage.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+            snapshot.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+            let bytes = try XCTUnwrap(snapshot.data).assumingMemoryBound(to: UInt8.self)
+            func green(_ x: Int, _ y: Int) throws -> Int {
+                let column = Int((origin.x + CGFloat(x) + 0.5) * scale)
+                let row = Int((origin.y + CGFloat(y) + 0.5) * scale)
+                guard (0..<cgImage.width).contains(column), (0..<cgImage.height).contains(row) else {
+                    throw S2BodyReader.Failure.fixture
+                }
+                return Int(bytes[(row * cgImage.width + column) * 4 + 1])
+            }
+            var greens = [Int](), neighbors = [Int](), contrasts = [Int]()
+            for x in 480..<544 {
+                let y = 390 + (x - 480) / 2
+                let line = try green(x, y), edge = try min(green(x, y - 1), green(x, y + 1))
+                greens.append(line); neighbors.append(edge); contrasts.append(edge - line)
+            }
+            let minGreen = try XCTUnwrap(greens.min()), maxGreen = try XCTUnwrap(greens.max())
+            let minNeighbor = try XCTUnwrap(neighbors.min()), minContrast = try XCTUnwrap(contrasts.min())
+            XCTAssertGreaterThanOrEqual(minContrast, 10, name)
+            print("NOTECORE_APPLE_AFFINE_CAPTURE kind=\(name) scale=\(scale) minGreen=\(minGreen) " +
+                  "maxGreen=\(maxGreen) minNeighbor=\(minNeighbor) minContrast=\(minContrast)")
+        }
+
         let wide = brushWidth == 8
         try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
         if thin {
@@ -1760,6 +1788,27 @@ extension BrushRenderHostTests {
             print("NOTECORE_APPLE_AFFINE_PROVIDER columns=64 blankAdjacent=128")
         }
         XCTAssertTrue(try hasVisibleInk(), "Committed ink missing from initial native window")
+        if thin {
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.preferredRange = .standard
+            let capture = UIGraphicsImageRenderer(size: view.bounds.size, format: format)
+            let direct = capture.image { _ in view.draw(view.bounds) }
+            try measureAffineCapture("direct", image: direct, scale: 1)
+            let backing = capture.image { view.layer.render(in: $0.cgContext) }
+            try measureAffineCapture("layer", image: backing, scale: 1)
+            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+            let captureDirectory = root.appendingPathComponent("build/c1-affine-screen-sampling")
+            if FileManager.default.fileExists(atPath: captureDirectory.path) {
+                // Keep the test window live while the host captures the simulator display.
+                let screenshot = captureDirectory.appendingPathComponent("screen.png")
+                try Data().write(to: captureDirectory.appendingPathComponent("ready"), options: .atomic)
+                try await eventually(timeout: 30) { FileManager.default.fileExists(atPath: screenshot.path) }
+                let deviceImage = try XCTUnwrap(UIImage(contentsOfFile: screenshot.path))
+                let screenScale = deviceImage.size.width * deviceImage.scale / window.screen.bounds.width
+                let origin = view.convert(CGPoint.zero, to: window.screen.coordinateSpace)
+                try measureAffineCapture("system", image: deviceImage, scale: screenScale, origin: origin)
+            }
+        }
         if wide {
             let initialDraws = model.inkFrameDraws
             view.frame.size = CGSize(width: 960, height: 720)
