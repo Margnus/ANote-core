@@ -96,7 +96,14 @@ object S2MixedStagedRender {
                 } else obj
             }
             check(index == 10_000 && pressureStrokes == 100 * percent)
-            val scene = SceneSnapshot.restoredObjects(fixture.root.scene.id, fixture.root.revision, objects)
+            val thin = pressureWidth == 16.0
+            val pageObjects = if (thin) {
+                val samples = StrokeSamples.copyOf(doubleArrayOf(480.0, 544.0).map { grid.origin.x + it * grid.pixelSize }.toDoubleArray(),
+                    DoubleArray(2) { grid.origin.y + 354.25 * grid.pixelSize }, FloatArray(2), longArrayOf(0, 1))
+                objects + StrokeObject(ObjectId("s2-thin-pressure"), 1, layer,
+                    BrushSpec(BrushKind.PRESSURE, 1, 1.5, 0xffff00ff.toInt()), samples)
+            } else objects
+            val scene = SceneSnapshot.restoredObjects(fixture.root.scene.id, fixture.root.revision, pageObjects)
             val frame = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
             val owner = BrushRenderOwnerPoc(frame, layer, 48L * 1024 * 1024, 64L * 1024 * 1024)
             fun execute(limit: Long, target: BrushPixelGridPoc = grid, retry: Boolean = false): BrushRenderJobPoc {
@@ -132,6 +139,11 @@ object S2MixedStagedRender {
                 return try { ByteArray(grid.width * grid.height * 4) { reader.byteAt(it).toByte() }.sha() }
                 finally { owner.returnReader(reader) }
             }
+            fun strip(source: BrushRenderJobPoc): List<List<Int>> {
+                val reader = checkNotNull(owner.borrow(source))
+                return try { (480 until 544).map { x -> (0..3).map { reader.byteAt((354 * grid.width + x) * 4 + it) } } }
+                finally { owner.returnReader(reader) }
+            }
             val rgba = digest()
             if (percent == 100) {
                 val denied = execute(job.pageWork - 1)
@@ -140,15 +152,18 @@ object S2MixedStagedRender {
             val retryResult = if (percent == 100) {
                 val exact = execute(MEASUREMENT_WORK_LIMIT, retry = true)
                 check(exact.pageFailure == null && exact.primaryBudgetFailureWork == 0L && digest(exact) == rgba)
+                val exactStrip = if (thin) strip(exact) else emptyList()
                 val capped = execute(HOST_WORK_LIMIT, retry = true)
                 val cappedRgba = if (capped.pageFailure == null) digest(capped) else null
+                val cappedStrip = if (thin && cappedRgba != null) strip(capped) else emptyList()
                 val lowered = exact.pageWork > HOST_WORK_LIMIT
                 val current = if (lowered) {
                     val oneSample = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
                     val cold = execute(MEASUREMENT_WORK_LIMIT, oneSample)
                     check(cold.pageFailure == null)
-                    check((capped.pageFailure == null) == (cold.pageWork <= HOST_WORK_LIMIT))
-                    if (cappedRgba != null) check(capped.pageWork == cold.pageWork && cappedRgba == digest(cold))
+                    check(thin && cappedRgba != null && capped.pageWork in (cold.pageWork + 1)..HOST_WORK_LIMIT)
+                    check(cappedStrip == exactStrip && cappedStrip.all { it == listOf(128, 0, 128, 128) })
+                    check(strip(cold).all { it == listOf(0, 0, 0, 0) } && cappedRgba != digest(cold))
                     cold
                 } else {
                     check(cappedRgba == rgba && capped.pageWork == exact.pageWork)
@@ -159,7 +174,7 @@ object S2MixedStagedRender {
                 val denied = execute(1L, retry = true)
                 check(denied.pageFailure == "page-work-budget" && denied.primaryBudgetFailureWork > 0)
                 check(digest(current) == currentRgba)
-                """, "exact_pressure_spans": {"work":${exact.pageWork},"rgba_sha256":"$rgba","matches_previous":true,"capped_work":${capped.pageWork},"published":${cappedRgba != null},"lowered_sampling":$lowered,"failed_retries_preserve_previous_frame":true}"""
+                """, "exact_pressure_spans": {"work":${exact.pageWork},"rgba_sha256":"$rgba","matches_previous":true,"capped_work":${capped.pageWork},"published":${cappedRgba != null},"lowered_sampling":$lowered,"thin_columns_preserved":${cappedStrip.size},"failed_retries_preserve_previous_frame":true}"""
             } else ""
             owner.close()
             check(owner.isDrained && owner.chargedBytes == 0L)

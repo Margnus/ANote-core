@@ -50,7 +50,8 @@ internal class BrushRenderJobPoc internal constructor(
                 // lower-sampling attempt. No intermediate result can reach the owner or UI.
                 primaryBudgetFailureWork = stage.work
                 val reduced = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
-                pageStage = StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, reduced, workingBytes, maxEdgeTests, pageRaster)
+                pageStage = StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, reduced, workingBytes,
+                    maxEdgeTests, pageRaster, pressureSpans = true, preserveThinPressure = true)
                 return BrushRenderComputationPoc.continuing(id)
             }
             pageFailure = step.failure

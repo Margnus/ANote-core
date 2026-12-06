@@ -16,7 +16,8 @@ from sqlite_checkpoint_fixture import commit, open_store
 from sqlite_s2_segments import SegmentedCheckpoint
 from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
-PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8}
+PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8,
+                       'mixed_s2_pressure_page_thin_fallback': 16}
 
 
 def verify(args, work):
@@ -96,7 +97,7 @@ def verify(args, work):
             for digest, (payload, _) in originals.items():
                 stage(digest, payload)
             try:
-                observation_timeout = {None: 160, 4: 300, 8: 420}[pressure_page_width]
+                observation_timeout = {None: 160, 4: 300, 8: 420, 16: 420}[pressure_page_width]
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
                                 timeout=observation_timeout)
             finally:
@@ -156,23 +157,26 @@ def verify(args, work):
         report['scope'] = 'Original Android host, complete S2 and a 132-sample pressure edit followed by native resize and release.'
     if pressure_page_width:
         wide = pressure_page_width == 8
+        thin = pressure_page_width == 16
         assert receipt == {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
                            'publications': 2 if wide else 1, 'releases': 2 if wide else 1, 'resizedCommittedPixel': wide,
-                           'rootPreserved': True, 'filesWritten': 0}
+                           'thinColumns': 64 if thin else 0, 'rootPreserved': True, 'filesWritten': 0}
         stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
         expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)
         assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
         assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
-        assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
+        if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
         if wide: assert int(stages[1][2]) < int(stages[0][2])
         reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', render_log)]
-        assert not reduced_work
+        if thin: assert len(reduced_work) == 1 and 0 < reduced_work[0] <= 100_000_000
+        else: assert not reduced_work
         report['primary_budget_failure_work'] = reduced_work
         expected_dimensions = [('1024', '768'), ('960', '720')] if wide else [('1024', '768')]
         assert re.findall(r'frame-scheduled w=(\d+) h=(\d+)', render_log) == expected_dimensions
         report['stages'] = [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
                             for ack, slices, work, reason in stages]
-        report['scope'] = 'Original Android host: complete pressure pages published at 2x2 sampling.'
+        report['scope'] = ('Original Android host: complete wide pressure page with a thin 2x2 strip amid reduced sampling.'
+                           if thin else 'Original Android host: complete pressure pages published at 2x2 sampling.')
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16

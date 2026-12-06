@@ -1502,6 +1502,22 @@ extension BrushRenderHostTests {
         guard reader.offset == body.count, images.count == 16,
               artwork.count == 100 else { throw S2BodyReader.Failure.fixture }
         let bytes = images.values.reduce(Int64(0)) { $0 + Int64($1.bytesPerRow * $1.height) }
+        if pressureWidth == 16 {
+            let viewport = PreviewViewport()
+            viewport.configurePage(width: 595, height: 2400)
+            viewport.resize(width: 1024, height: 768)
+            let x = KotlinDoubleArray(size: 2), y = KotlinDoubleArray(size: 2)
+            let times = KotlinLongArray(size: 2)
+            for index: Int32 in 0..<2 {
+                let point = viewport.toScene(x: 480 + 64 * Double(index), y: 354.25)
+                x.set(index: index, value: point.x); y.set(index: index, value: point.y)
+                times.set(index: index, value: Int64(index))
+            }
+            let samples = StrokeSamples.companion.doCopyOf(xs: x, ys: y, pressures: KotlinFloatArray(size: 2), timesMicros: times)
+            objects.append(StrokeObject(id: ObjectId(value: "s2-thin-pressure"), objectRevision: 1, layerId: layer,
+                brush: BrushSpec(kind: .pressure, algorithmVersion: 1, width: 1.5, argb: Int32(bitPattern: 0xffff00ff)),
+                samples: samples, transform: Affine2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)))
+        }
         let scene = SceneSnapshot.companion.restoredObjects(id: document, revision: revision, objects: objects)
         let page = PageDescriptor(id: PageId(value: "s2-page"), layerId: layer, width: 595, height: 2400,
                                   paper: .blank, contentRevision: revision)
@@ -1629,6 +1645,10 @@ extension BrushRenderHostTests {
         try await verifyMixedS2PressurePage(brushWidth: 8)
     }
 
+    @MainActor func testMixedS2KeepsThinPressureInReducedSampling() async throws {
+        try await verifyMixedS2PressurePage(brushWidth: 16)
+    }
+
     @MainActor private func verifyMixedS2PressurePage(brushWidth: Double) async throws {
         let (root, artwork, originalCount, imageBytes, sha) = try readMixedS2Fixture(pressureWidth: brushWidth)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-pressure-pages-" + UUID().uuidString)
@@ -1638,7 +1658,8 @@ extension BrushRenderHostTests {
             observeWriteBoundary: { _ in XCTFail("Dense pressure preview wrote to storage") })
         var drawn = Set<String>()
         let note = try model.adoptMixedMemory(root, ink: makeMixedInk(artwork, imageBytes: imageBytes) { drawn.insert($0) })
-        XCTAssertEqual(note.strokeCount, 10_000)
+        let thin = brushWidth == 16
+        XCTAssertEqual(note.strokeCount, thin ? 10_001 : 10_000)
         XCTAssertEqual(note.stroke(index: 9999).brush.width, brushWidth)
         let windowScene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive })
@@ -1668,6 +1689,20 @@ extension BrushRenderHostTests {
                 XCTAssertTrue(view.drawHierarchy(in: view.bounds, afterScreenUpdates: true))
             }
             let cgImage = try XCTUnwrap(image.cgImage)
+            if thin {
+                let snapshot = try XCTUnwrap(CGContext(data: nil, width: cgImage.width, height: cgImage.height,
+                    bitsPerComponent: 8, bytesPerRow: cgImage.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                snapshot.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+                let bytes = try XCTUnwrap(snapshot.data).assumingMemoryBound(to: UInt8.self)
+                for x in 480..<544 {
+                    let pixel = bytes.advanced(by: (354 * cgImage.width + x) * 4)
+                    if pixel[0] < 240 || pixel[2] < 240 || pixel[1] > 205 {
+                        XCTFail("Thin pressure pixel at \(x),354: \((0..<4).map { pixel[$0] })")
+                        return false
+                    }
+                }
+            }
             for y in Int(v.offsetY + 900 * v.scale)...Int(v.offsetY + 1040 * v.scale) {
                 for x in Int(v.offsetX + 2 * v.scale)...Int(v.offsetX + 14 * v.scale) {
                     let rgba = try pixel(cgImage, x, y)
@@ -1698,7 +1733,7 @@ extension BrushRenderHostTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
         print("NOTECORE_APPLE_S2_PRESSURE_PAGE sha=\(sha) width=\(Int(brushWidth)) originals=\(originalCount) " +
               "strokes=\(note.totalStrokeCount) mixed=\(drawn.count) publications=\(model.inkFramePublications) " +
-              "resized=\(wide ? 1 : 0) charge=\(model.inkChargedBytes) files=0")
+              "resized=\(wide ? 1 : 0) thinColumns=\(thin ? 64 : 0) charge=\(model.inkChargedBytes) files=0")
     }
 
     @MainActor func testMixedS2HighlighterThroughOriginalPreviewModel() async throws {

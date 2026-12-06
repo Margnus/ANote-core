@@ -25,26 +25,31 @@ TESTS = {
     'pressure': ('testMixedS2PressureThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
     'pressure-page-narrow': ('testMixedS2NarrowPressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-wide': ('testMixedS2WidePressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
+    'pressure-page-thin-fallback': ('testMixedS2KeepsThinPressureInReducedSampling', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
 }
 INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
+PRESSURE_PAGE_WIDTHS = {'pressure-page-narrow': 4, 'pressure-page-wide': 8, 'pressure-page-thin-fallback': 16}
 
 
-def pressure_page(completed, marker, expected, wide):
+def pressure_page(completed, marker, expected, width):
     row, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
     fields = dict(item.split('=', 1) for item in row.split())
     assert fields.pop('sha') == expected['sha256']
     record = {key: int(value) for key, value in fields.items()}
+    wide, thin = width == 8, width == 16
     frame_count = 2 if wide else 1
-    assert record == {'width': 8 if wide else 4, 'originals': 16, 'strokes': 10000,
-                      'mixed': 100, 'publications': frame_count, 'resized': int(wide), 'charge': 0, 'files': 0}
+    assert record == {'width': width, 'originals': 16, 'strokes': 10001 if thin else 10000,
+                      'mixed': 100, 'publications': frame_count, 'resized': int(wide),
+                      'thinColumns': 64 if thin else 0, 'charge': 0, 'files': 0}
     stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
     expected_stages = [('PUBLISHED', 'none')] * frame_count
     assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
     assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
-    assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
+    if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
     if wide: assert int(stages[1][2]) < int(stages[0][2])
     reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', completed)]
-    assert not reduced_work
+    if thin: assert len(reduced_work) == 1 and 0 < reduced_work[0] <= 100_000_000
+    else: assert not reduced_work
     presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
     assert presented == ([('1024', '768'), ('960', '720')] if wide else [('1024', '768')])
     assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == frame_count
@@ -72,7 +77,8 @@ def sqlite_seed():
 
 def verify(args, work):
     method, marker = TESTS[args.case]
-    is_pressure_page = args.case in ('pressure-page-narrow', 'pressure-page-wide')
+    pressure_page_width = PRESSURE_PAGE_WIDTHS.get(args.case)
+    is_pressure_page = pressure_page_width is not None
     test = 'NoteCorePreviewTests/BrushRenderHostTests/' + method
     expected = pinned_bodies(INPUT)['before']
     framework = ROOT / 'shared-core/build/bin/iosSimulatorArm64/releaseFramework'
@@ -123,7 +129,7 @@ def verify(args, work):
         assert 'Executed 1 test, with 0 failures' in completed
         if is_pressure_page:
             fields = {'sha': expected['sha256']}
-            extra_evidence = pressure_page(completed, marker, expected, args.case == 'pressure-page-wide')
+            extra_evidence = pressure_page(completed, marker, expected, pressure_page_width)
         else:
             record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
             fields = dict(item.split('=', 1) for item in record.split())

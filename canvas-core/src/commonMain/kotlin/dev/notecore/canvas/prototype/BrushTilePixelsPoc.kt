@@ -35,6 +35,7 @@ internal class BrushTilePixelsPoc private constructor(
         /** Worker-local complete-region composition. No partial buffer can escape on failure. */
         internal class Composition(private val frame: FrameToken, private val layer: LayerId,
             private val grid: BrushPixelGridPoc, prefix: BrushTilePixelsPoc? = null,
+            private val preserveThinPressure: Boolean = false,
         ) {
             // The caller must confirm that this exact canonical prefix is still valid.
             // Resume from the bytes to preserve per-contributor source-over rounding.
@@ -49,7 +50,9 @@ internal class BrushTilePixelsPoc private constructor(
                 check(mask.frame == frame && mask.ownerLayer == layer)
                 check(destX >= 0 && destY >= 0 && destX + mask.grid.width <= grid.width && destY + mask.grid.height <= grid.height)
                 check(mask.grid.origin == PointD(grid.origin.x + destX * grid.pixelSize, grid.origin.y + destY * grid.pixelSize) &&
-                    mask.grid.pixelSize == grid.pixelSize && mask.grid.samplesPerAxis == grid.samplesPerAxis)
+                    mask.grid.pixelSize == grid.pixelSize)
+                check(mask.grid.samplesPerAxis == grid.samplesPerAxis ||
+                    (preserveThinPressure && grid.samplesPerAxis == 1 && mask.grid.samplesPerAxis == 2))
                 val covered = mask.coverageRectangle
                 for (y in covered.top until covered.bottom) {
                     if (cancelled()) return false

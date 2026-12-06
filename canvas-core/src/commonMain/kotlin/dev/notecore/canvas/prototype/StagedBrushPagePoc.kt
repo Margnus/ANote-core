@@ -1,5 +1,8 @@
 package dev.notecore.canvas.prototype
 
+import kotlin.math.abs
+import kotlin.math.sqrt
+
 /** The host supplies an immutable resource set, charged once while retained by a page job.
  * Implementations must own no mutable UI objects. Each raster call writes into the exact tile
  * buffer without retaining it, respects the given scratch/work limits and reports consumed work.
@@ -21,9 +24,11 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
     private val layer: LayerId, private val grid: BrushPixelGridPoc, private val workingBytes: Long,
     private val maxWork: Long, private val mixedRaster: MixedPageRasterPoc? = null,
     private val pressureSpans: Boolean = false,
+    private val preserveThinPressure: Boolean = false,
 ) {
     private var output: BrushTilePixelsPoc.Companion.Composition? = null
     private var objects: List<SceneObject> = emptyList()
+    private var thinStrokes: BooleanArray? = null
     private var index: PackedRTreePoc? = null
     private var tile: BrushTileGridPoc? = null
     private var candidates: List<Int> = emptyList()
@@ -35,6 +40,24 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
     private var terminal = false
     data class Step(val more: Boolean, val pixels: BrushTilePixelsPoc? = null, val failure: String? = null)
 
+    private fun needsFullSampling(stroke: StrokeObject, cancelled: () -> Boolean): Boolean {
+        work++ // One width/transform classification per pressure stroke.
+        val inverse = stroke.transform.inverseOrNull() ?: return true
+        val row = maxOf(abs(inverse.a) + abs(inverse.c), abs(inverse.b) + abs(inverse.d))
+        val column = maxOf(abs(inverse.a) + abs(inverse.b), abs(inverse.c) + abs(inverse.d))
+        // sqrt(||A^-1||_1 ||A^-1||_inf) bounds the inverse spectral norm. Reserve 1.75
+        // pixels of diameter for a center-lattice gap and the swept contour's edge deviation.
+        val widthThreshold = 1.75 * grid.pixelSize * sqrt(row) * sqrt(column) / stroke.brush.width
+        if (!widthThreshold.isFinite() || widthThreshold >= 1.0) return true
+        if (widthThreshold < 0.25) return false
+        for (index in 0 until stroke.samples.size) {
+            if (index % 256 == 0 && (cancelled() || work >= maxWork)) return true
+            work++
+            if (0.25 + 0.75 * stroke.samples.pressure(index) <= widthThreshold) return true
+        }
+        return false
+    }
+
     fun advance(cancelled: () -> Boolean): Step {
         check(!terminal); slices++
         fun fail(reason: String): Step { terminal = true; clear(); return Step(false, failure = reason) }
@@ -42,10 +65,14 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         if (output == null) {
             val selected = mutableListOf<SceneObject>()
             val entries = mutableListOf<SpatialEntry>()
+            val thin = if (preserveThinPressure) BooleanArray(scene.objectCount) else null
             work = grid.width * grid.height * 4L + scene.objectCount
             scene.forEachSceneObject { obj ->
                 if (cancelled()) return@forEachSceneObject
                 if (obj.layerId == layer) {
+                    if (thin != null && obj is StrokeObject && obj.brush.kind == BrushKind.PRESSURE) {
+                        thin[selected.size] = needsFullSampling(obj, cancelled)
+                    }
                     entries.add(SpatialEntry(selected.size, obj.bounds()))
                     selected.add(obj)
                 }
@@ -53,8 +80,8 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
             }
             if (cancelled()) return fail("cancelled")
             if (work > maxWork) return fail("page-work-budget")
-            objects = selected; index = PackedRTreePoc(entries)
-            output = BrushTilePixelsPoc.Companion.Composition(frame, layer, grid)
+            objects = selected; index = PackedRTreePoc(entries); thinStrokes = thin
+            output = BrushTilePixelsPoc.Companion.Composition(frame, layer, grid, preserveThinPressure = preserveThinPressure)
             return Step(true)
         }
         if (tile == null) {
@@ -67,7 +94,8 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         }
         val current = checkNotNull(tile)
         if (candidate < candidates.size) {
-            val obj = objects[candidates[candidate]]
+            val index = candidates[candidate]
+            val obj = objects[index]
             val channels = current.width * current.height * 4L
             val available = minOf(MAX_SLICE_WORK, maxWork - work)
             if (available <= 0) return fail("page-work-budget")
@@ -81,7 +109,8 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                     is ChunkedBrushBuild.Rejected -> return fail(built.reason)
                     ChunkedBrushBuild.Cancelled -> return fail("cancelled")
                 }
-                when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
+                val strokeGrid = if (thinStrokes?.get(index) == true) current.copy(samplesPerAxis = 2) else current
+                when (val rendered = catalog.renderSwept(frame, strokeGrid, maxWorkingBytes = renderBytes,
                     maxEdgeTests = available, projectSegment = true, reuseCrossingRows = true,
                     sweepMonotoneRows = mixedRaster != null, pressureSpans = pressureSpans, cancelled = cancelled)) {
                     is BrushTileBuild.Ready -> {
@@ -120,7 +149,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
         terminal = true; clear()
         return Step(false, pixels)
     }
-    private fun clear() { output = null; objects = emptyList(); index = null; tile = null; candidates = emptyList() }
+    private fun clear() { output = null; objects = emptyList(); index = null; tile = null; candidates = emptyList(); thinStrokes = null }
     companion object {
         const val TILE = 32
         const val MAX_SLICE_WORK = 20_000_000L

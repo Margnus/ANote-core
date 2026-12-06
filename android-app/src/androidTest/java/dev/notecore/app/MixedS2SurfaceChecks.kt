@@ -266,7 +266,18 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     fun verifyPressurePage(brushWidth: Double): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
-        val scene = load(images, artwork, pressureWidth = brushWidth)
+        val seed = load(images, artwork, pressureWidth = brushWidth)
+        val thin = brushWidth == 16.0
+        val scene = if (thin) {
+            val viewport = PreviewViewport().apply { configurePage(595.0, 2400.0); resize(1024.0, 768.0) }
+            val start = viewport.toScene(480.0, 354.25)
+            val end = viewport.toScene(544.0, 354.25)
+            val samples = StrokeSamples.copyOf(doubleArrayOf(start.x, end.x), doubleArrayOf(start.y, end.y),
+                FloatArray(2), longArrayOf(0, 1))
+            val mark = StrokeObject(ObjectId("s2-thin-pressure"), 1, layer,
+                BrushSpec(BrushKind.PRESSURE, 1, 1.5, 0xffff00ff.toInt()), samples)
+            SceneSnapshot.restoredObjects(seed.id, seed.revision, seed.sceneObjects() + mark)
+        } else seed
         val page = PageDescriptor(PageId("s2-page"), layer, 595.0, 2400.0, contentRevision = 1)
         val root = DocumentRoot.compose("S2 with images and text", scene, listOf(page))
         val drawn = ConcurrentHashMap.newKeySet<ObjectId>()
@@ -280,7 +291,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             store = NoteStore.isolated(activity, isolated, beforeInkCompute = { started.set(true) },
                 observeWriteBoundary = { error("Dense pressure preview wrote to storage") })
             note = store.adoptMixedMemory(root, raster(images, drawn, artwork))
-            check(note.strokeCount == 10000 && note.stroke(9999).brush.width == brushWidth)
+            check(note.strokeCount == if (thin) 10001 else 10000)
+            check(note.stroke(9999).brush.width == brushWidth)
             view = InkCanvasView(activity, note, {}, { error(it) })
             surface = InkSurfaceHost(view, store)
             val parent = FrameLayout(activity)
@@ -304,10 +316,15 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 val image = test.uiAutomation.takeScreenshot()
                 if (image != null) {
                     try {
-                        if ((probes[2]..probes[3]).any { y -> (probes[0]..probes[1]).any { x ->
+                        val denseInk = (probes[2]..probes[3]).any { y -> (probes[0]..probes[1]).any { x ->
                             val pixel = image.getPixel(x, y)
                             Color.blue(pixel) - Color.red(pixel) >= 40 && Color.red(pixel) < 170
-                        } }) return true
+                        } }
+                        val thinInk = !thin || (480 until 544).all { x ->
+                            val pixel = image.getPixel(location[0] + x, location[1] + 354)
+                            Color.red(pixel) >= 240 && Color.blue(pixel) >= 240 && Color.green(pixel) in 113..143
+                        }
+                        if (denseInk && thinInk) return true
                     } finally { image.recycle() }
                 }
                 SystemClock.sleep(200)
@@ -317,7 +334,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         val wide = brushWidth == 8.0
         var handedBack = false
         try {
-            val publicationTimeout = if (wide) 240_000L else 120_000L
+            val publicationTimeout = if (wide || thin) 240_000L else 120_000L
             eventually("Pressure page did not publish to SurfaceControl", timeoutMillis = publicationTimeout) {
                 store.inkFramePublications == 1 && store.inkFrameDraws > 0 && view.width == width
             }
@@ -343,6 +360,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             check(isolated.listFiles().orEmpty().isEmpty())
             return JSONObject().put("checkpointSha256", fixtureSha).put("width", brushWidth)
                 .put("publications", frameCount).put("releases", frameCount).put("resizedCommittedPixel", wide)
+                .put("thinColumns", if (thin) 64 else 0)
                 .put("rootPreserved", true).put("filesWritten", 0).toString()
         } finally {
             onMain {

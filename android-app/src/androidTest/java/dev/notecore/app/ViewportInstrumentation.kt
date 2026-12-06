@@ -83,6 +83,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2PressurePageWidth = when (arguments?.getString("notecore_case")) {
             "mixed_s2_pressure_page_narrow" -> 4.0
             "mixed_s2_pressure_page_wide" -> 8.0
+            "mixed_s2_pressure_page_thin_fallback" -> 16.0
             else -> null
         }
         mixedPressureToolsOnly = arguments?.getString("notecore_case") == "mixed_pressure_tools"

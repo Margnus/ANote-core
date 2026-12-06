@@ -1,0 +1,176 @@
+{
+  "status": "passed",
+  "scope": "Controlled dense pressure page on the original Android and iOS simulator hosts, plus a JVM RGBA comparison. The width-16 S2 fixture adds a thin two-sample stroke after the original objects.",
+  "fixture": {
+    "wide_strokes": 10000,
+    "thin_strokes": 1,
+    "pressure_samples": 1000002,
+    "original_artwork": 100,
+    "thin_width": 1.5,
+    "thin_pressure": 0,
+    "viewport_pixels": [
+      1024,
+      768
+    ],
+    "thin_probe": {
+      "x_inclusive": [
+        480,
+        543
+      ],
+      "y": 354,
+      "columns": 64
+    }
+  },
+  "policy": {
+    "width_threshold_pixels": 1.75,
+    "max_work_per_attempt": 100000000,
+    "max_attempts": 2
+  },
+  "jvm": {
+    "tests": 850,
+    "wide_profile": {
+      "pressure_percent": 100,
+      "pressure_strokes": 10000,
+      "pressure_width": 16.0,
+      "work": 165591300,
+      "slices": 16971,
+      "peak_logical_reservation": 39141142,
+      "host_failure": "raster-work-budget",
+      "host_slices": 9938,
+      "rgba_sha256": "0fb91599cb406f3e28e6ab3bb896d47edb7322cc1cb893f12bacb70911dc54ff",
+      "exact_pressure_spans": {
+        "work": 151824625,
+        "rgba_sha256": "0fb91599cb406f3e28e6ab3bb896d47edb7322cc1cb893f12bacb70911dc54ff",
+        "matches_previous": true,
+        "capped_work": 94405389,
+        "published": true,
+        "lowered_sampling": true,
+        "thin_columns_preserved": 64,
+        "failed_retries_preserve_previous_frame": true
+      }
+    },
+    "thin_strip_matches_cold_2x2": true,
+    "thin_strip_absent_in_plain_1x1": true,
+    "rgba_base_with_full_sampling": [
+      128,
+      0,
+      128,
+      128
+    ]
+  },
+  "native": {
+    "android": {
+      "status": "passed",
+      "api": 36,
+      "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+      "viewport": [
+        1024,
+        768
+      ],
+      "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "width": 16,
+      "publications": 1,
+      "releases": 1,
+      "resizedCommittedPixel": false,
+      "thinColumns": 64,
+      "rootPreserved": true,
+      "filesWritten": 0,
+      "scope": "Original Android host: complete wide pressure page with a thin 2x2 strip amid reduced sampling.",
+      "primary_budget_failure_work": [
+        99998870
+      ],
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 16971,
+          "work": 94405389,
+          "reason": "null"
+        }
+      ],
+      "apk_sha256": {
+        "debug/android-app-debug.apk": "89706a5a64fb8e8674543aa1f9891dd1ca43cd39f8f5f6a9e31cfa6f4bd1b445",
+        "androidTest/debug/android-app-debug-androidTest.apk": "e2c88bd37a25a2e71eb949dc7bf01b49f1f6163e8c1c83d6e6bd59efd50974a6"
+      },
+      "source_sha256": {
+        "tools/verify_android_s2_surface.py": "608729b4a6802a64d241868d445e7f416c3dfd867106daa4357b2cde7549cbdf",
+        "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "54bacae290975f7860e3339535708db7325e14427134987db5d3aeb9b81ebede",
+        "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "e7d530b7b12a7c7e265b1793d1c43788e15ab6d44b2a86eb527a68983082478b",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "193cfd74eb0ce64344681141ab632ac7d9eb8848867a04b562aaa5fedae74b94",
+        "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+        "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "6b502beebb9a1b1e31d5f9136a1d6769d5f7ecd3eee6e088c4ae29107b0e5868",
+        "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "a0f65f053cc125535c1f521bbc9fc39d296d1b8a33ebe3ac62e79291296ea4ac",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "5d183199645672647c53d8643ea63b64486674ec45ad7c5e3df11449082a7b24",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41"
+      },
+      "raw_sha256": {
+        "commands.log": "1d9992f1f1d97d26531fe1310a8368c2fbb192557f3dfc3689c4f62e5251c9db",
+        "emulator.log": "29022e1efc8e5f2c44ce624f685122f384d5fc4a7a23230e412b701a2e83cfd4"
+      }
+    },
+    "apple": {
+      "status": "passed",
+      "runtime": "27.0",
+      "runtime_build": "24A434",
+      "viewports": [
+        [
+          1024,
+          768
+        ]
+      ],
+      "scope": "Original PreviewModel dense pressure page in the controlled in-memory host.",
+      "framework_sha256": "34518c629cb8321f663e49aeac7b484188ae817e5dfc78d022de2ef5e2e4240d",
+      "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsThinPressureInReducedSampling",
+      "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 16971,
+          "work": 94405389,
+          "reason": "none"
+        }
+      ],
+      "profile": {
+        "width": 16,
+        "originals": 16,
+        "strokes": 10001,
+        "mixed": 100,
+        "publications": 1,
+        "resized": 0,
+        "thinColumns": 64,
+        "charge": 0,
+        "files": 0
+      },
+      "provider_settlements": 1,
+      "primary_budget_failure_work": [
+        99998870
+      ],
+      "commands_sha256": "293115d25d6fb32a6b21955a09963dcd72448b496a5dc74ca2f684b196824ef3"
+    }
+  },
+  "initial_apple_window_probe": {
+    "status": "failed",
+    "published_work": 94405389,
+    "commands_sha256": "49c33712f34ec7651de2673b9c33c23a952b07da76bbdd5292c53bf005ea01b8"
+  },
+  "source_sha256": {
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "5d183199645672647c53d8643ea63b64486674ec45ad7c5e3df11449082a7b24",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "9a2657a8082a48e2b791fdf1765084dd1e49262124b4da0640b38dbc25f89d1a",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41",
+    "tools/probes/S2MixedStagedRender.kt": "86bf7c30db60d70f701ae7a0093d86b89f9c61e8b91ef6dfbdb27eea7f94873e",
+    "tools/verify_android_s2_surface.py": "608729b4a6802a64d241868d445e7f416c3dfd867106daa4357b2cde7549cbdf",
+    "tools/verify_apple_s2_window.py": "f2a6fe1fc0b36e6366b909d7b5d0b820b2b6bf46c6c2fff141443ab47be034a0",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "54bacae290975f7860e3339535708db7325e14427134987db5d3aeb9b81ebede",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "e7d530b7b12a7c7e265b1793d1c43788e15ab6d44b2a86eb527a68983082478b",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "24a3e48351e4b4749cdd074e422c53b4b776339427bbc251f743255e2d2b2c9e"
+  },
+  "raw_sha256": {
+    "s2-pressure-matrix.log": "eef3dd6e2b4e6b04a0326ac8417a6ae86d19b3bd895f26b9123b4d96862de130",
+    "tests.log": "7618cac8f315dc41164b4bb952c16d7d282225bff798d091c7068f2991b705f5"
+  },
+  "remaining": [
+    "mixed fallback edge quality under arbitrary transforms and real samples",
+    "physical heap, stylus, latency and fences",
+    "iOS 17.0 runtime",
+    "C1 joint review"
+  ]
+}
