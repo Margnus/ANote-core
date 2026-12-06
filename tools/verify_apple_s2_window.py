@@ -23,8 +23,30 @@ TESTS = {
     'sqlite-owner': ('testMixedS2SQLiteThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
     'highlighter': ('testMixedS2HighlighterThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
     'pressure': ('testMixedS2PressureThroughOriginalPreviewModel', 'NOTECORE_APPLE_MIXED_OWNER'),
+    'pressure-page-narrow': ('testMixedS2NarrowPressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
+    'pressure-page-wide': ('testMixedS2WidePressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
 }
 INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
+
+
+def pressure_page(completed, marker, expected, wide):
+    row, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
+    fields = dict(item.split('=', 1) for item in row.split())
+    assert fields.pop('sha') == expected['sha256']
+    record = {key: int(value) for key, value in fields.items()}
+    assert record == {'width': 8 if wide else 4, 'originals': 16, 'strokes': 10000,
+                      'mixed': 100, 'publications': 1, 'fallback': int(wide), 'charge': 0, 'files': 0}
+    stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
+    expected_stages = [('PUBLISHED', 'none')]
+    if wide: expected_stages.insert(0, ('FAILED', 'raster-work-budget'))
+    assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
+    assert 0 < int(stages[-1][2]) <= 100_000_000 if wide else int(stages[0][2]) == 72_708_921
+    presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
+    assert presented == ([('960', '720')] if wide else [('1024', '768')])
+    assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == 1
+    assert len(re.findall(r'NOTECORE_RENDER owner-drained charged=0', completed)) == 1
+    return {'stages': [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
+                       for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': 1}
 
 
 @contextmanager
@@ -45,6 +67,7 @@ def sqlite_seed():
 
 def verify(args, work):
     method, marker = TESTS[args.case]
+    is_pressure_page = args.case in ('pressure-page-narrow', 'pressure-page-wide')
     test = 'NoteCorePreviewTests/BrushRenderHostTests/' + method
     expected = pinned_bodies(INPUT)['before']
     framework = ROOT / 'shared-core/build/bin/iosSimulatorArm64/releaseFramework'
@@ -54,7 +77,15 @@ def verify(args, work):
 
     def run(*command, codes=(0,), timeout=60):
         argv = list(map(str, command))
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            with log.open('a', encoding='utf-8') as stream:
+                stream.write(f'timeout after {timeout}s {shlex.join(argv)}\n')
+                for output in (error.stdout, error.stderr):
+                    if output:
+                        stream.write(output.decode(errors='replace'))
+            raise
         with log.open('a', encoding='utf-8') as stream:
             stream.write(f'{result.returncode} {shlex.join(argv)}\n{result.stdout}{result.stderr}')
         if result.returncode not in codes:
@@ -84,13 +115,17 @@ def verify(args, work):
                                          'eligibleAfterRelease': 16}
                 assert ' skipped' not in re.search(r'Executed 1 test.*', completed)[0]
                 seed_sha = sha256(seed.read_bytes()).hexdigest()
-        record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
-        fields = dict(item.split('=', 1) for item in record.split())
         assert 'Executed 1 test, with 0 failures' in completed
+        if is_pressure_page:
+            fields = {'sha': expected['sha256']}
+            extra_evidence = pressure_page(completed, marker, expected, args.case == 'pressure-page-wide')
+        else:
+            record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
+            fields = dict(item.split('=', 1) for item in record.split())
+            extra_evidence = {}
         assert fields['sha'] == expected['sha256']
-        expected_fields = {'mixed': 100, 'originals': 16, 'charge': 0}
-        extra_evidence = {}
-        if args.case != 'provider':
+        expected_fields = {} if is_pressure_page else {'mixed': 100, 'originals': 16, 'charge': 0}
+        if args.case != 'provider' and not is_pressure_page:
             expected_fields.update(strokes=10001, revision=2, publications=3, initialWork=97152944, files=0)
             assert 0 < int(fields['resizedWork']) < int(fields['updatedWork']) <= 100_000_000
             assert int(fields['windowDraws']) >= 3
@@ -100,7 +135,7 @@ def verify(args, work):
             assert len(settled) == 3 and settled[-1] == '0'
             extra_evidence = {'provider_settlements': len(settled), 'active_overlay_pixel': True,
                               'resized_committed_pixel': True, 'legacy_export_unavailable': True}
-        else:
+        elif args.case == 'provider':
             expected_fields.update(work=97152944, slices=12116, releases=1)
             assert int(fields['colors']) > 12 and int(fields['windowDraws']) > 0
         for key, value in expected_fields.items():
@@ -111,7 +146,12 @@ def verify(args, work):
         finally:
             run(*SIMCTL, 'delete', device)
 
-    if args.case != 'provider':
+    if is_pressure_page:
+        viewports = [[1024, 768]]
+        if args.case == 'pressure-page-wide': viewports.append([960, 720])
+        scope = 'Original PreviewModel dense pressure page in the controlled in-memory host.'
+        extra_evidence['commands_sha256'] = sha256(log.read_bytes()).hexdigest()
+    elif args.case != 'provider':
         viewports = [[1024, 768], [1024, 768], [960, 720]]
         scope = ('Controlled memory notebook through the original PreviewModel, UIKit canvas and tracked provider. '
                  'Synthetic canvas pen samples, no file writes. Physical-device metrics and minimum iOS are pending.')

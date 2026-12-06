@@ -46,7 +46,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     }
 
     private fun load(images: MutableMap<String, Bitmap>, artwork: MutableMap<ObjectId, Artwork>? = null,
-                     body: File = File(directory, "body")): SceneSnapshot {
+                     body: File = File(directory, "body"), pressureWidth: Double? = null): SceneSnapshot {
         val hash = sha()
         return DataInputStream(DigestInputStream(body.inputStream().buffered(), hash)).use { input ->
             with(input) {
@@ -64,7 +64,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     val pose = Affine2D(readDouble(), readDouble(), readDouble(), readDouble(), readDouble(), readDouble())
                     when (type) {
                         1 -> {
-                            val brush = BrushSpec(BrushKind.valueOf(text()), readInt(), readDouble(), readInt())
+                            val seedBrush = BrushSpec(BrushKind.valueOf(text()), readInt(), readDouble(), readInt())
+                            val brush = pressureWidth?.let { seedBrush.copy(kind = BrushKind.PRESSURE, width = it) } ?: seedBrush
                             check(readInt() == 100)
                             val x = DoubleArray(100); val y = DoubleArray(100)
                             val p = FloatArray(100); val t = LongArray(100)
@@ -261,6 +262,97 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
 
     fun verifySqliteStore(): String =
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
+
+    fun verifyPressurePage(brushWidth: Double): String {
+        val images = mutableMapOf<String, Bitmap>()
+        val artwork = mutableMapOf<ObjectId, Artwork>()
+        val scene = load(images, artwork, pressureWidth = brushWidth)
+        val page = PageDescriptor(PageId("s2-page"), layer, 595.0, 2400.0, contentRevision = 1)
+        val root = DocumentRoot.compose("S2 with images and text", scene, listOf(page))
+        val drawn = ConcurrentHashMap.newKeySet<ObjectId>()
+        val isolated = File(activity.cacheDir, "mixed-s2-pressure-" + UUID.randomUUID())
+        val started = java.util.concurrent.atomic.AtomicBoolean()
+        lateinit var store: NoteStore
+        lateinit var note: PagedPreviewNotebook
+        lateinit var view: InkCanvasView
+        lateinit var surface: InkSurfaceHost
+        onMain {
+            store = NoteStore.isolated(activity, isolated, beforeInkCompute = { started.set(true) },
+                observeWriteBoundary = { error("Dense pressure preview wrote to storage") })
+            note = store.adoptMixedMemory(root, raster(images, drawn, artwork))
+            check(note.strokeCount == 10000 && note.stroke(9999).brush.width == brushWidth)
+            view = InkCanvasView(activity, note, {}, { error(it) })
+            surface = InkSurfaceHost(view, store)
+            val parent = FrameLayout(activity)
+            parent.addView(surface, FrameLayout.LayoutParams(width, height))
+            activity.setContentView(parent)
+            view.refreshPage()
+        }
+        fun visibleInk(): Boolean {
+            val location = IntArray(2)
+            val probes = IntArray(4)
+            onMain {
+                view.getLocationOnScreen(location)
+                val v = view.viewport
+                probes[0] = (v.offsetX + 2 * v.scale).toInt() + location[0]
+                probes[1] = (v.offsetX + 14 * v.scale).toInt() + location[0]
+                probes[2] = (v.offsetY + 900 * v.scale).toInt() + location[1]
+                probes[3] = (v.offsetY + 1040 * v.scale).toInt() + location[1]
+            }
+            val deadline = SystemClock.uptimeMillis() + 20_000L
+            do {
+                val image = test.uiAutomation.takeScreenshot()
+                if (image != null) {
+                    try {
+                        if ((probes[2]..probes[3]).any { y -> (probes[0]..probes[1]).any { x ->
+                            val pixel = image.getPixel(x, y)
+                            Color.blue(pixel) - Color.red(pixel) >= 40 && Color.red(pixel) < 170
+                        } }) return true
+                    } finally { image.recycle() }
+                }
+                SystemClock.sleep(200)
+            } while (SystemClock.uptimeMillis() < deadline)
+            return false
+        }
+        val wide = brushWidth == 8.0
+        var handedBack = false
+        try {
+            if (wide) {
+                eventually("Wide render did not settle to the complete Path fallback", timeoutMillis = 120_000) {
+                    started.get() && store.inkOwnerRetained && store.inkChargedBytes == 0L &&
+                        store.inkFramePublications == 0 && view.observedCanvasHardware == true && drawn.size == 100
+                }
+                check(visibleInk()) { "Wide committed ink missing from fallback window" }
+                onMain { surface.layoutParams = FrameLayout.LayoutParams(960, 720) }
+            }
+            val targetWidth = if (wide) 960 else width
+            eventually("Pressure page did not publish to SurfaceControl", timeoutMillis = 120_000) {
+                store.inkFramePublications == 1 && store.inkFrameDraws > 0 && view.width == targetWidth
+            }
+            check(visibleInk()) { "Committed ink missing from native window" }
+            onMain {
+                check(note.snapshot() === root && store.finishMixedMemory(note) === root)
+                handedBack = true
+            }
+            eventually("Pressure page did not release its native buffer") { !store.inkOwnerRetained }
+            onMain { check(store.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
+            eventually("Pressure store did not retire") { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
+            check(store.inkReleaseCallbacks == 1 && store.inkChargedBytes == 0L && drawn.size == 100)
+            check(started.get())
+            check(isolated.listFiles().orEmpty().isEmpty())
+            return JSONObject().put("checkpointSha256", fixtureSha).put("width", brushWidth)
+                .put("publications", 1).put("releases", 1).put("fallbackVisible", wide)
+                .put("rootPreserved", true).put("filesWritten", 0).toString()
+        } finally {
+            onMain {
+                if (!handedBack) {
+                    store.finishMixedMemory(note)
+                    store.beginOwnerRetirement()
+                }
+                activity.setContentView(FrameLayout(activity))
+            }
+        }
+    }
 
     fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false, highlighter: Boolean = false,
                     body: File = File(directory, "body"), pressure: Boolean = false): String {

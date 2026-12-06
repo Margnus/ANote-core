@@ -16,6 +16,8 @@ from sqlite_checkpoint_fixture import commit, open_store
 from sqlite_s2_segments import SegmentedCheckpoint
 from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
+PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8}
+
 
 def verify(args, work):
     sdk = Path(os.environ['ANDROID_HOME'])
@@ -28,6 +30,7 @@ def verify(args, work):
     originals = assets()
     body = args.input / 's2-before.bin'
     sqlite_handoff = args.case == 'mixed_s2_sqlite_store'
+    pressure_page_width = PRESSURE_PAGE_CASES.get(args.case)
     if sqlite_handoff:
         seed = work / 'seed'
         seed.mkdir()
@@ -94,9 +97,13 @@ def verify(args, work):
                 stage(digest, payload)
             try:
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
-                                timeout=160)
+                                timeout=300 if pressure_page_width else 160)
             finally:
                 render_log = device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
+            if pressure_page_width and 'INSTRUMENTATION_RESULT: mixed_s2_status=passed' not in result:
+                device('shell', 'dumpsys', 'activity', 'exit-info', package, timeout=30)
+                device('logcat', '-d', '-b', 'crash', timeout=20)
+                device('logcat', '-d', '-s', 'ActivityManager', 'lmkd', 'lowmemorykiller', 'libc', timeout=20)
             assert 'INSTRUMENTATION_RESULT: mixed_s2_status=passed' in result, result
             line, = [row for row in result.splitlines() if row.startswith('INSTRUMENTATION_RESULT: mixed_s2=')]
             receipt = json.loads(line.split('=', 1)[1])
@@ -146,6 +153,21 @@ def verify(args, work):
         assert initial == 97_152_944 and initial < committed <= 100_000_000 and 0 < resized < committed
         report['published_work_units'] = dict(zip(('initial', 'committed', 'resized'), work_units))
         report['scope'] = 'Original Android host, complete S2 and a 132-sample pressure edit followed by native resize and release.'
+    if pressure_page_width:
+        wide = pressure_page_width == 8
+        assert receipt == {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
+                           'publications': 1, 'releases': 1, 'fallbackVisible': wide,
+                           'rootPreserved': True, 'filesWritten': 0}
+        stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
+        expected_stages = [('PUBLISHED', 'null')]
+        if wide: expected_stages.insert(0, ('FAILED', 'raster-work-budget'))
+        assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
+        assert 0 < int(stages[-1][2]) <= 100_000_000 if wide else int(stages[0][2]) == 72_708_921
+        expected_dimensions = [('960', '720')] if wide else [('1024', '768')]
+        assert re.findall(r'frame-scheduled w=(\d+) h=(\d+)', render_log) == expected_dimensions
+        report['stages'] = [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
+                            for ack, slices, work, reason in stages]
+        report['scope'] = 'Original Android host: native pressure publication, wide canonical Path fallback and resize recovery.'
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
@@ -155,7 +177,8 @@ def verify(args, work):
                            'original NoteStore and InkSurfaceHost through controlled mixed-memory admission. '
                            'Resource collector eligibility verified before and after lease release.')
         report['seed_db_sha256'] = hashlib.sha256(body.read_bytes()).hexdigest()
-    if sqlite_handoff or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach', 'mixed_s2_highlighter', 'mixed_s2_pressure'):
+    if sqlite_handoff or pressure_page_width or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach',
+                                                             'mixed_s2_highlighter', 'mixed_s2_pressure'):
         report['apk_sha256'] = {name: hashlib.sha256((ROOT / 'android-app/build/outputs/apk' / name).read_bytes()).hexdigest()
                                 for name in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')}
         tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
@@ -166,7 +189,7 @@ def verify(args, work):
         if sqlite_handoff:
             inputs += (tests / 'MixedS2SnapshotHandoff.kt', ROOT / 'tools/sqlite_checkpoint_fixture.py',
                        ROOT / 'tools/sqlite_s2_segments.py')
-        if args.case in ('mixed_s2_highlighter', 'mixed_s2_pressure'):
+        if pressure_page_width or args.case in ('mixed_s2_highlighter', 'mixed_s2_pressure'):
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
             inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt')
         report['source_sha256'] = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -182,7 +205,8 @@ if __name__ == '__main__':
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store',
-                                           'mixed_s2_connected_retirement', 'mixed_s2_highlighter', 'mixed_s2_pressure'),
+                                           'mixed_s2_connected_retirement', 'mixed_s2_highlighter', 'mixed_s2_pressure',
+                                           *PRESSURE_PAGE_CASES),
                         default='mixed_s2_surface')
     parser.add_argument('--port', type=int, default=5584)
     args = parser.parse_args()

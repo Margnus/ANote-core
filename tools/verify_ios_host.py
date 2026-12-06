@@ -114,6 +114,8 @@ S2_WINDOW_CASES = {
     'testMixedS2SQLiteThroughOriginalPreviewModel()',
     'testMixedS2HighlighterThroughOriginalPreviewModel()',
     'testMixedS2PressureThroughOriginalPreviewModel()',
+    'testMixedS2NarrowPressurePageThroughOriginalPreviewModel()',
+    'testMixedS2WidePressurePageThroughOriginalPreviewModel()',
 }
 
 

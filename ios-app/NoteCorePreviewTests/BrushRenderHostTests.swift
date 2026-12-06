@@ -1397,7 +1397,7 @@ private final class S2ProviderView: UIView {
 }
 
 extension BrushRenderHostTests {
-    private func readMixedS2Fixture(bodyURL: URL? = nil, originalURLs: [String: URL]? = nil)
+    private func readMixedS2Fixture(bodyURL: URL? = nil, originalURLs: [String: URL]? = nil, pressureWidth: Double? = nil)
         throws -> (DocumentRoot, [String: S2Artwork], Int, Int64, String) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -1444,8 +1444,10 @@ extension BrushRenderHostTests {
             switch kind {
             case 1:
                 guard try reader.text() == "MONOLINE" else { throw S2BodyReader.Failure.fixture }
-                let brush = try BrushSpec(kind: .monoline, algorithmVersion: reader.integer(Int32.self),
-                                          width: reader.double(), argb: reader.integer(Int32.self))
+                let version = try reader.integer(Int32.self)
+                let seedWidth = try reader.double()
+                let brush = try BrushSpec(kind: pressureWidth == nil ? .monoline : .pressure, algorithmVersion: version,
+                                          width: pressureWidth ?? seedWidth, argb: reader.integer(Int32.self))
                 guard try reader.integer(UInt32.self) == 100 else { throw S2BodyReader.Failure.fixture }
                 let x = KotlinDoubleArray(size: 100), y = KotlinDoubleArray(size: 100)
                 let p = KotlinFloatArray(size: 100), t = KotlinLongArray(size: 100)
@@ -1617,6 +1619,87 @@ extension BrushRenderHostTests {
 
     @MainActor func testMixedS2PressureThroughOriginalPreviewModel() async throws {
         try await verifyMixedS2ThroughOriginalPreviewModel(pressure: true)
+    }
+
+    @MainActor func testMixedS2NarrowPressurePageThroughOriginalPreviewModel() async throws {
+        try await verifyMixedS2PressurePage(brushWidth: 4)
+    }
+
+    @MainActor func testMixedS2WidePressurePageThroughOriginalPreviewModel() async throws {
+        try await verifyMixedS2PressurePage(brushWidth: 8)
+    }
+
+    @MainActor private func verifyMixedS2PressurePage(brushWidth: Double) async throws {
+        let (root, artwork, originalCount, imageBytes, sha) = try readMixedS2Fixture(pressureWidth: brushWidth)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-pressure-pages-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let started = DispatchSemaphore(value: 0)
+        let model = PreviewModel(directory: directory, beforeInkCompute: { started.signal() },
+            observeWriteBoundary: { _ in XCTFail("Dense pressure preview wrote to storage") })
+        var drawn = Set<String>()
+        let note = try model.adoptMixedMemory(root, ink: makeMixedInk(artwork, imageBytes: imageBytes) { drawn.insert($0) })
+        XCTAssertEqual(note.strokeCount, 10_000)
+        XCTAssertEqual(note.stroke(index: 9999).brush.width, brushWidth)
+        let windowScene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previousWindow = windowScene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: windowScene)
+        let controller = UIViewController()
+        let view = InkUIView(note: note)
+        view.renderModel = model
+        view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        window.rootViewController = controller
+        controller.view.addSubview(view)
+        window.makeKeyAndVisible()
+        view.contentScaleFactor = 1
+        view.layoutIfNeeded(); view.setNeedsDisplay()
+        defer {
+            if model.current != nil { _ = model.finishMixedMemory(note) }
+            _ = model.beginOwnerRetirement()
+            window.isHidden = true
+            previousWindow?.makeKey()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        func hasVisibleInk() throws -> Bool {
+            let v = view.viewport
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.preferredRange = .standard
+            let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { _ in
+                XCTAssertTrue(view.drawHierarchy(in: view.bounds, afterScreenUpdates: true))
+            }
+            let cgImage = try XCTUnwrap(image.cgImage)
+            for y in Int(v.offsetY + 900 * v.scale)...Int(v.offsetY + 1040 * v.scale) {
+                for x in Int(v.offsetX + 2 * v.scale)...Int(v.offsetX + 14 * v.scale) {
+                    let rgba = try pixel(cgImage, x, y)
+                    if rgba[2] - rgba[0] >= 40 && rgba[0] < 170 { return true }
+                }
+            }
+            return false
+        }
+
+        let wide = brushWidth == 8
+        if wide {
+            var began = false
+            try await eventually(timeout: 60) {
+                if !began { began = started.wait(timeout: .now()) == .success }
+                return began && model.inkOwnerRetained && model.inkChargedBytes == 0 && model.inkFramePublications == 0
+            }
+            XCTAssertTrue(try hasVisibleInk(), "Wide committed ink missing from fallback window")
+            view.frame.size = CGSize(width: 960, height: 720)
+            view.layoutIfNeeded(); view.setNeedsDisplay()
+        }
+        try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
+        XCTAssertEqual(started.wait(timeout: .now()), .success)
+        XCTAssertEqual(started.wait(timeout: .now()), .timedOut)
+        XCTAssertTrue(try hasVisibleInk(), "Committed ink missing from native window")
+        XCTAssertTrue(note.snapshot() === root)
+        XCTAssertTrue(model.finishMixedMemory(note) === root)
+        try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
+        XCTAssertEqual(drawn.count, 100)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+        print("NOTECORE_APPLE_S2_PRESSURE_PAGE sha=\(sha) width=\(Int(brushWidth)) originals=\(originalCount) " +
+              "strokes=\(note.totalStrokeCount) mixed=\(drawn.count) publications=\(model.inkFramePublications) " +
+              "fallback=\(wide ? 1 : 0) charge=\(model.inkChargedBytes) files=0")
     }
 
     @MainActor func testMixedS2HighlighterThroughOriginalPreviewModel() async throws {
