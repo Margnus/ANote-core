@@ -58,6 +58,8 @@ def verify(args, work):
         def probe_receipt(case):
             prefix = 'NOTECORE_SQLITE '
             lines = probe(case, ';'.join((*SCHEMA, SEGMENTS)), before, after).splitlines()
+            if case == 'verify-overlap':
+                assert [line for line in lines if not line.startswith(prefix)] == ['COMMITTED', 'COMMITTED', 'REPLAYED']
             result, = [json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix)]
             assert result['old_sha256'] == before and result['new_sha256'] == after
             return result
@@ -66,6 +68,15 @@ def verify(args, work):
         assert 0 <= receipt['checkpointed_pages'] < receipt['log_pages']
         assert receipt['max_segment_bytes'] == evidence['segment_bytes']
         assert receipt['wal_bytes_after_reader_closed'] == 0 and receipt['resources'] == evidence['resources']
+        contention = receipt['writer_contention']
+        assert contention['result'] == 'SQLITE_BUSY' and contention['configured_busy_timeout_ms'] == 150
+        assert contention['failed_begin_wait_ns'] > 0 and contention['retry_begin_wait_ns'] > 0
+        assert contention['visible_sha256_after_timeout'] == before
+        assert (contention['operation_rows_after_timeout'], contention['reference_rows_after_timeout']) == (1, 16)
+        assert (contention['operation_rows_after_retry_and_replay'],
+                contention['reference_rows_after_retry_and_replay']) == (2, 32)
+        cache = receipt['overlap_page_cache_bytes']
+        assert set(cache) == {'old_reader', 'writer', 'new_reader'} and all(value > 0 for value in cache.values())
         evidence['overlapping_read'] = receipt
         staged = probe_receipt('verify-staging')
         for label, key in (('before', 'old_bytes'), ('after', 'new_bytes')):
@@ -133,9 +144,13 @@ def verify(args, work):
                                  'device_type': args.device_type, 'binary_target': 'arm64 iOS 17 simulator',
                                  'binary_sha256': sha256(binary.read_bytes()).hexdigest()},
                     raw_commands_sha256=sha256(log.read_bytes()).hexdigest(),
+                    source_sha256={name: sha256((ROOT / name).read_bytes()).hexdigest() for name in (
+                        'tools/verify_apple_sqlite_s2.py', 'tools/probes/SqliteS2Apple.swift',
+                        'tools/probes/SqliteProbeSupport.swift')},
                     scope='System SQLite3 in fresh simctl spawn processes on the simulator. '
-                          'Three separate SQLite connections verify read/write overlap in a second synthetic database. '
-                          'Original resources are prestaged. No App integration, physical device, or heap evidence.')
+                          'Distinct connections verify writer contention, retry, and old/new read snapshots. '
+                          'Page-cache counters are sampled while both readers are open. '
+                          'Original resources are prestaged. No App integration, physical device, or process heap evidence.')
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 
 

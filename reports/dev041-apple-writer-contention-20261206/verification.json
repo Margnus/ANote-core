@@ -1,0 +1,112 @@
+{
+  "status": "passed",
+  "sqlite": "3.54.0",
+  "write_connection": {
+    "journal_mode": "wal",
+    "synchronous": "FULL"
+  },
+  "segment_bytes": 262144,
+  "bodies": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "resources": 16,
+  "cuts": {
+    "initial_first_segment": "empty",
+    "replacement_first_segment": 1,
+    "replacement_before_commit": 1,
+    "replacement_after_commit": 2
+  },
+  "retry_after_commit": {
+    "result": "REPLAYED",
+    "operation_rows": 2,
+    "resource_reference_rows": 32
+  },
+  "oversized_row": {
+    "bytes": 3145728,
+    "result": "rejected at segment 1"
+  },
+  "overlapping_read": {
+    "checkpointed_pages": 0,
+    "log_pages": 7124,
+    "max_segment_bytes": 262144,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "overlap_page_cache_bytes": {
+      "new_reader": 658432,
+      "old_reader": 40448,
+      "writer": 658432
+    },
+    "resources": 16,
+    "wal_bytes_after_reader_closed": 0,
+    "writer_contention": {
+      "configured_busy_timeout_ms": 150,
+      "failed_begin_wait_ns": 197768333,
+      "operation_rows_after_retry_and_replay": 2,
+      "operation_rows_after_timeout": 1,
+      "reference_rows_after_retry_and_replay": 32,
+      "reference_rows_after_timeout": 16,
+      "result": "SQLITE_BUSY",
+      "retry_begin_wait_ns": 53333,
+      "visible_sha256_after_timeout": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    },
+    "overlap_page_cache_total_bytes": 1357312
+  },
+  "staged_read": {
+    "corrupt_stage_reclaimed": true,
+    "directory_mode": "0700",
+    "failed_stages_remaining": 0,
+    "file_mode": "0600",
+    "intercepted_write_reclaimed": true,
+    "new_bytes": 29086022,
+    "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+    "old_bytes": 29086022,
+    "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "operation_resource_rows": 32,
+    "wal_truncated_before_consume": true
+  },
+  "staging_recovery": {
+    "signal": "SIGKILL",
+    "first_segment_orphan_bytes": 262144,
+    "delivered_orphan_bytes": 29086022,
+    "reclaimed_each": 1,
+    "live_owner_refused_sweep": true,
+    "repeat_sweep_reclaimed": 0,
+    "unrelated_entries_preserved": true,
+    "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+  },
+  "environment": {
+    "runtime": "27.0",
+    "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "build": "24A434",
+    "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "binary_target": "arm64 iOS 17 simulator",
+    "binary_sha256": "90b9494a9f25428839026a1876417da4dfd7431774f8ba30d162192e1d7169ef"
+  },
+  "raw_commands_sha256": "ece43de94dea483afa6582448eee8776d26e1f18f16b95e8b23dbf62e4cf3d45",
+  "source_sha256": {
+    "tools/verify_apple_sqlite_s2.py": "f1704e318cee3101ad0acd7df26f30cf1460b9972cca1538333007970e4b8d8f",
+    "tools/probes/SqliteS2Apple.swift": "9bf75f007d0057251e6a7808928547c80b0979b293e90ac8cbe89fa0a677a077",
+    "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1"
+  },
+  "scope": "System SQLite3 in fresh simctl spawn processes on the simulator. Distinct connections verify writer contention, retry, and old/new read snapshots. Page-cache counters are sampled while both readers are open. Original resources are prestaged. No App integration, physical device, or process heap evidence.",
+  "observations_scope": {
+    "lock_timing": "One measured BEGIN IMMEDIATE attempt and its successful retry on the same writer connection. It excludes fixture preflight and commit I/O. The busy timeout budget is not an end-to-end deadline.",
+    "page_cache": "SQLITE_DBSTATUS_CACHE_USED for three connections at one point. The old reader has consumed its first segment. The new reader has verified the replacement and has not closed its transaction. This is not process heap or sustained peak.",
+    "failure_recovery": "The blocker mutates the revision inside an uncommitted transaction and rolls it back. A separate fresh reader verifies the original body and operation/resource counts after BUSY, while the blocker still owns the lock. Retry and replay keep the same operation id."
+  },
+  "pending": [
+    "physical queued save latency and heap",
+    "physical durability",
+    "iOS 17.0 execution",
+    "production owner and App persistence integration"
+  ]
+}

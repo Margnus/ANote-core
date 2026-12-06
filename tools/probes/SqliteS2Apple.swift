@@ -95,12 +95,16 @@ private func cut(_ chosen: String, _ phase: String) {
 }
 
 private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _ phase: String,
-                   _ baseDigest: String) throws {
+                   _ baseDigest: String, lockWait: ((UInt64) -> Void)? = nil) throws {
     let refs = try originals(root)
     let payload = root.appendingPathComponent(revision == 1 ? "s2-before.bin" : "s2-after.bin")
     let size = try payload.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
     try require(size > 0 && size <= maximum)
-    try db.exec("BEGIN IMMEDIATE")
+    do {
+        let start = DispatchTime.now().uptimeNanoseconds
+        defer { lockWait?(DispatchTime.now().uptimeNanoseconds - start) }
+        try db.exec("BEGIN IMMEDIATE")
+    }
     var finished = false
     defer { if !finished { try? db.exec("ROLLBACK") } }
     let operation = "s2-\(revision)"
@@ -157,6 +161,44 @@ private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _
     print("COMMITTED")
 }
 
+private func cacheBytes(_ connections: [String: DB]) throws -> [String: Int32] {
+    try connections.mapValues { db in
+        var current: Int32 = 0, highWater: Int32 = 0
+        let result = sqlite3_db_status(db.handle, SQLITE_DBSTATUS_CACHE_USED, &current, &highWater, 0)
+        try require(result == SQLITE_OK && current > 0)
+        return current
+    }
+}
+
+private func verifyContendedWrite(_ writer: DB, path: String, root: URL,
+                                  refs: [(String, Int)], baseDigest: String, nextDigest: String) throws -> [String: Any] {
+    let blocker = try DB(path)
+    try blocker.exec("BEGIN IMMEDIATE")
+    try blocker.exec("UPDATE document SET revision=99 WHERE id=?", [doc])
+    try require(sqlite3_busy_timeout(writer.handle, 150) == SQLITE_OK)
+    defer { sqlite3_busy_timeout(writer.handle, 5000) }
+
+    var waited: UInt64 = 0
+    do {
+        try write(writer, root, 2, nextDigest, "none", baseDigest) { waited = $0 }
+        throw ProbeFailure.invariant
+    } catch ProbeFailure.sqlite(let result) where result == SQLITE_BUSY {
+        try require(sqlite3_get_autocommit(writer.handle) != 0)
+    }
+
+    let fresh = try DB(path, readOnly: true)
+    try fresh.exec("BEGIN")
+    try require(try verifyHead(fresh, 1, refs) == baseDigest)
+    let operationRows = try fresh.number("SELECT count(*) FROM operation")
+    let referenceRows = try fresh.number("SELECT count(*) FROM operation_resource")
+    try require(operationRows == 1 && referenceRows == refs.count)
+    try fresh.exec("COMMIT")
+    try blocker.exec("ROLLBACK")
+    return ["result": "SQLITE_BUSY", "configured_busy_timeout_ms": 150,
+            "failed_begin_wait_ns": waited, "operation_rows_after_timeout": operationRows,
+            "reference_rows_after_timeout": referenceRows, "visible_sha256_after_timeout": baseDigest]
+}
+
 private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, nextDigest: String) throws {
     let path = root.appendingPathComponent("s2-overlap.sqlite").path
     let writer = try DB(path)
@@ -170,13 +212,22 @@ private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, next
     let refs = try originals(root)
     var freshDigest: String?
     var logPages: Int32 = -1, checkpointedPages: Int32 = -1
+    var contention: [String: Any] = [:]
+    var cacheWhilePinned: [String: Int32] = [:]
     try reader.exec("BEGIN")
     let heldDigest = try verifyHead(reader, 1, refs) { ordinal, _ in
         guard ordinal == 0 else { return }
-        try write(writer, root, 2, nextDigest, "none", baseDigest)
+        contention = try verifyContendedWrite(writer, path: path, root: root, refs: refs,
+                                              baseDigest: baseDigest, nextDigest: nextDigest)
+        var retryWait: UInt64 = 0
+        try write(writer, root, 2, nextDigest, "none", baseDigest) { retryWait = $0 }
+        contention["retry_begin_wait_ns"] = retryWait
         let fresh = try DB(path, readOnly: true)
         try fresh.exec("BEGIN")
         freshDigest = try verifyHead(fresh, 2, refs)
+        try require(try fresh.number("SELECT count(*) FROM operation") == 2)
+        try require(try fresh.number("SELECT count(*) FROM operation_resource") == 2 * refs.count)
+        cacheWhilePinned = try cacheBytes(["old_reader": reader, "writer": writer, "new_reader": fresh])
         try fresh.exec("COMMIT")
         let checkpoint = sqlite3_wal_checkpoint_v2(writer.handle, "main", SQLITE_CHECKPOINT_PASSIVE,
                                                   &logPages, &checkpointedPages)
@@ -184,13 +235,20 @@ private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, next
     }
     try require(heldDigest == baseDigest && freshDigest == nextDigest)
     try reader.exec("COMMIT")
+    try write(writer, root, 2, nextDigest, "none", baseDigest)
+    let operations = try writer.number("SELECT count(*) FROM operation")
+    let references = try writer.number("SELECT count(*) FROM operation_resource")
+    try require(operations == 2 && references == 2 * refs.count)
+    contention["operation_rows_after_retry_and_replay"] = operations
+    contention["reference_rows_after_retry_and_replay"] = references
     let truncated = sqlite3_wal_checkpoint_v2(writer.handle, "main", SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
     let wal = URL(fileURLWithPath: path + "-wal")
     let walBytes = try wal.resourceValues(forKeys: [.fileSizeKey]).fileSize
     try require(truncated == SQLITE_OK && walBytes == 0)
     try emit(["old_sha256": heldDigest, "new_sha256": nextDigest, "log_pages": logPages,
               "checkpointed_pages": checkpointedPages, "wal_bytes_after_reader_closed": 0,
-              "max_segment_bytes": segment, "resources": refs.count])
+              "max_segment_bytes": segment, "resources": refs.count, "writer_contention": contention,
+              "overlap_page_cache_bytes": cacheWhilePinned])
 }
 
 private func stageSnapshot(_ reader: DB, directory: URL, revision: Int, refs: [(String, Int)],
