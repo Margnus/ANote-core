@@ -17,6 +17,9 @@ import javax.imageio.ImageIO
 
 /** JVM fixture adapter for the same worker used by the mobile hosts. */
 object S2MixedStagedRender {
+    private const val HOST_WORK_LIMIT = 100_000_000L
+    private const val MEASUREMENT_WORK_LIMIT = 400_000_000L
+
     private fun ByteArray.sha() = MessageDigest.getInstance("SHA-256").digest(this)
         .joinToString("") { "%02x".format(it) }
 
@@ -77,8 +80,73 @@ object S2MixedStagedRender {
         }
     }
 
+    private fun measurePressure(fixture: S2MixedAuthorityProbe.Fixture, grid: BrushPixelGridPoc,
+        raster: FixtureRaster, fontHash: String,
+    ) {
+        val layer = fixture.root.page(0).layerId
+        val mixedIds = fixture.mixed.map { it.id }.toSet()
+        val profiles = listOf(25 to 4.0, 50 to 4.0, 75 to 4.0, 100 to 4.0, 100 to 8.0, 100 to 16.0)
+        val observations = profiles.map { (percent, pressureWidth) ->
+            var index = 0
+            var pressureStrokes = 0
+            val objects = fixture.order.map { obj ->
+                if (obj is StrokeObject && index++ * 37 % 100 < percent) {
+                    pressureStrokes++
+                    obj.copy(brush = obj.brush.copy(kind = BrushKind.PRESSURE, width = pressureWidth))
+                } else obj
+            }
+            check(index == 10_000 && pressureStrokes == 100 * percent)
+            val scene = SceneSnapshot.restoredObjects(fixture.root.scene.id, fixture.root.revision, objects)
+            val frame = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
+            val owner = BrushRenderOwnerPoc(frame, layer, 48L * 1024 * 1024, 64L * 1024 * 1024)
+            fun execute(limit: Long): BrushRenderJobPoc {
+                val previousCharge = owner.chargedBytes
+                val admission = owner.admitPage(scene, frame, layer, grid, 2L * 1024 * 1024,
+                    maxEdgeTests = limit, staged = true, mixedRaster = raster)
+                val job = (admission as BrushRenderAdmissionPoc.Accepted).job
+                var result: BrushRenderComputationPoc
+                do {
+                    result = job.executeSlice()
+                    check(owner.borrow(job) == null && owner.chargedBytes == previousCharge + job.peakBytes)
+                } while (result.more)
+                val failure = result.failure
+                if (failure != null) {
+                    check(failure in setOf("page-work-budget", "raster-work-budget", "page-object-raster")) { failure }
+                    check(result.pixels == null)
+                }
+                check(owner.receive(job, WorkResult.Succeeded(result)))
+                val expectedAck = if (failure == null) BrushRenderAckPoc.PUBLISHED else BrushRenderAckPoc.FAILED
+                check(owner.acknowledge(job) == expectedAck)
+                if (failure != null) check(owner.chargedBytes == previousCharge)
+                return job
+            }
+            raster.painted.clear()
+            val host = execute(HOST_WORK_LIMIT)
+            val job = if (host.pageFailure == null) host else execute(MEASUREMENT_WORK_LIMIT)
+            check(job.pageFailure == null && raster.painted == mixedIds) {
+                "Pressure $percent% at width $pressureWidth: ${job.pageFailure}"
+            }
+            check((job.pageWork <= HOST_WORK_LIMIT) == (host.pageFailure == null))
+            fun digest(): String {
+                val reader = checkNotNull(owner.borrow(job))
+                return try { ByteArray(grid.width * grid.height * 4) { reader.byteAt(it).toByte() }.sha() }
+                finally { owner.returnReader(reader) }
+            }
+            val rgba = digest()
+            if (percent == 100) {
+                val denied = execute(job.pageWork - 1)
+                check(denied.pageFailure != null && rgba == digest())
+            }
+            owner.close()
+            check(owner.isDrained && owner.chargedBytes == 0L)
+            val failure = host.pageFailure?.let { "\"$it\"" } ?: "null"
+            """{"pressure_percent":$percent,"pressure_strokes":$pressureStrokes,"pressure_width":$pressureWidth,"work":${job.pageWork},"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"host_failure":$failure,"host_slices":${host.completedPageSlices},"rgba_sha256":"$rgba"}"""
+        }
+        println("""{"status":"passed","stroke_objects":${fixture.strokes.size},"points":${fixture.strokes.sumOf { it.samples.size }},"mixed_objects":${mixedIds.size},"originals":${fixture.images.size},"viewport":[${grid.width},${grid.height}],"host_work_limit":$HOST_WORK_LIMIT,"measurement_work_limit":$MEASUREMENT_WORK_LIMIT,"full_pressure_one_below_refused_and_previous_frame_preserved":true,"fixture_font_sha256":"$fontHash","observations":[${observations.joinToString(",")}]}""")
+    }
+
     @JvmStatic fun main(args: Array<String>) {
-        require(args.size == 2 || (args.size == 3 && args.last() == "--app-viewport"))
+        require(args.size == 2 || (args.size == 3 && args.last() in setOf("--app-viewport", "--pressure-matrix")))
         val appViewport = args.size == 3
         val directory = File(args[0])
         val fontFile = File(args[1])
@@ -102,6 +170,7 @@ object S2MixedStagedRender {
             val viewport = PreviewViewport().apply { configurePage(fixture.root.page(0).width, fixture.root.page(0).height); resize(1024.0, 768.0) }
             BrushFrameGridPoc(viewport.toScene(0.0, 0.0), 1024, 768, pixelSize = 1 / viewport.scale, samplesPerAxis = 2)
         } else BrushFrameGridPoc(PointD(0.0, 0.0), 128, 512, pixelSize = 5.0, samplesPerAxis = 2)
+        if (args.last() == "--pressure-matrix") return measurePressure(fixture, grid, raster, fontHash)
         val layer = fixture.root.page(0).layerId
         val frame = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
         val total = 64L * 1024 * 1024
@@ -122,7 +191,7 @@ object S2MixedStagedRender {
             return job to result
         }
 
-        val hostWorkLimit = 100_000_000L
+        val hostWorkLimit = HOST_WORK_LIMIT
         val (job, result) = execute(hostWorkLimit)
         check(result.failure == null) { "${result.failure}: work=${job.pageWork}, slices=${job.completedPageSlices}" }
         check(raster.painted == fixture.mixed.map { it.id }.toSet()) { "Painted ${raster.painted.size} mixed objects" }

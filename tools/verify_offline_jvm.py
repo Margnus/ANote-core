@@ -22,6 +22,8 @@ def main():
     parser.add_argument('--measure-s2-mixed-authority', action='store_true')
     parser.add_argument('--measure-s2-mixed-render', type=Path, metavar='FIXTURE_FONT',
                         help='Render the full S2 fixture with an explicit local font file')
+    parser.add_argument('--measure-s2-pressure', type=Path, metavar='FIXTURE_FONT',
+                        help='Measure pressure-stroke mixes at the S2 App viewport')
     parser.add_argument('--s2-checkpoint-output', type=Path)
     parser.add_argument('--native-library', action='store_true', help='Also compile two iOS-target KLIBs; no framework or simulator execution')
     args = parser.parse_args()
@@ -104,16 +106,20 @@ def main():
             Path(checkpoint_output[0]).mkdir(parents=True, exist_ok=False)
         run([str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath(cp), 'dev.notecore.document.S2MixedAuthorityProbe',
              str(ROOT), *checkpoint_output], 's2-mixed-authority', timeout=120)
-    if args.measure_s2_mixed_render:
+    if args.measure_s2_mixed_render or args.measure_s2_pressure:
         probe_jar = build / 's2-mixed-render.jar'
         friends = [outputs[name] for name in ('canvas-main', 'shared-main', 'shared-tests')]
         run([str(java), '-Xmx1g', '-cp', classpath(compiler), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
              '-no-stdlib', '-no-reflect', '-jvm-target', '17', '-classpath', classpath(cp),
              '-Xfriend-paths=' + ','.join(map(str, friends)), '-d', str(probe_jar), str(mixed_render_probe)], 's2-render-compile')
         render = [str(java), '-Djava.awt.headless=true', '-Xmx512m', '-cp', classpath([probe_jar, *cp]),
-                  'dev.notecore.canvas.prototype.S2MixedStagedRender', str(ROOT), str(args.measure_s2_mixed_render.resolve())]
-        run(render, 's2-mixed-render', timeout=180)
-        run([*render, '--app-viewport'], 's2-mixed-render-app-viewport', timeout=180)
+                  'dev.notecore.canvas.prototype.S2MixedStagedRender', str(ROOT)]
+        if args.measure_s2_mixed_render:
+            mixed_render = [*render, str(args.measure_s2_mixed_render.resolve())]
+            run(mixed_render, 's2-mixed-render', timeout=180)
+            run([*mixed_render, '--app-viewport'], 's2-mixed-render-app-viewport', timeout=180)
+        if args.measure_s2_pressure:
+            run([*render, str(args.measure_s2_pressure.resolve()), '--pressure-matrix'], 's2-pressure-matrix', timeout=300)
     native_outputs = []
     native_version = None
     if args.native_library:

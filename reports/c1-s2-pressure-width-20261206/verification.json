@@ -1,0 +1,148 @@
+{
+  "status": "passed",
+  "scope": "JVM execution of the original shared staged owner and raster worker with Java2D artwork at the app viewport. Work counts are logical units.",
+  "decision": "Retain width 4 at the measured fixture viewport as a pressure-page candidate. Reject full pressure width 8 and 16 at the existing host cap; the measurement ceiling is diagnostic only.",
+  "fixture_variant": {
+    "change": "Replace brush kind and selected pressure stroke widths, preserving samples, transforms, object IDs, artwork and draw order.",
+    "monoline_width": 4,
+    "pressure_sample_range": [
+      0.25,
+      0.71875
+    ],
+    "pressure_selection": "(zero-based stroke index * 37) % 100 < pressure_percent"
+  },
+  "baseline": {
+    "status": "passed",
+    "stroke_objects": 10000,
+    "points": 1000000,
+    "mixed_objects_rasterized": 100,
+    "originals": 16,
+    "viewport": [
+      1024,
+      768
+    ],
+    "page_units_per_pixel": 3.125,
+    "work": 97152944,
+    "host_work_limit": 100000000,
+    "fits_host_limit": true,
+    "one_below_measured_work_refused": true,
+    "failed_retry_retained_previous_frame": true,
+    "slices": 12116,
+    "peak_logical_reservation": 39140566,
+    "rgba_sha256": "ce44c649af8c3f50a3d03be5a06c3aa1bc5b69527db04a56606e2ba771e260ad",
+    "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+    "single_publication_after_last_slice": true,
+    "reader_retirement_drained": true,
+    "scope": "JVM full canonical S2, Java2D fixture image/text adapter, existing common staged renderer and owner. Mobile host wiring, glyph parity and physical memory are unmeasured."
+  },
+  "stroke_objects": 10000,
+  "points": 1000000,
+  "mixed_objects": 100,
+  "originals": 16,
+  "viewport": [
+    1024,
+    768
+  ],
+  "host_work_limit": 100000000,
+  "measurement_work_limit": 400000000,
+  "full_pressure_one_below_refused_and_previous_frame_preserved": true,
+  "fixture_font_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+  "observations": [
+    {
+      "pressure_percent": 25,
+      "pressure_strokes": 2500,
+      "pressure_width": 4.0,
+      "work": 91053252,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "host_failure": null,
+      "host_slices": 12116,
+      "rgba_sha256": "1179fb1384ab238e8f15baa0f4bd4049e005dbe5866dcbf562242e211842accf",
+      "host_work_headroom": 8946748
+    },
+    {
+      "pressure_percent": 50,
+      "pressure_strokes": 5000,
+      "pressure_width": 4.0,
+      "work": 84930119,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "host_failure": null,
+      "host_slices": 12116,
+      "rgba_sha256": "ad1b27f654993d10bd14889cb9404d2ebaf09babab9ac5fdfb4f357c544ae570",
+      "host_work_headroom": 15069881
+    },
+    {
+      "pressure_percent": 75,
+      "pressure_strokes": 7500,
+      "pressure_width": 4.0,
+      "work": 78834229,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "host_failure": null,
+      "host_slices": 12116,
+      "rgba_sha256": "e0626db3b6e6e8c50886f5a1fa06ca60a44f3db6f1f1942c0ef007cd943a24cd",
+      "host_work_headroom": 21165771
+    },
+    {
+      "pressure_percent": 100,
+      "pressure_strokes": 10000,
+      "pressure_width": 4.0,
+      "work": 72708921,
+      "slices": 12116,
+      "peak_logical_reservation": 39140566,
+      "host_failure": null,
+      "host_slices": 12116,
+      "rgba_sha256": "e072ea3a186d89a6566fb0a293de28804afbf2fd2c7cc06bd0d094c2ebd380d6",
+      "host_work_headroom": 27291079
+    },
+    {
+      "pressure_percent": 100,
+      "pressure_strokes": 10000,
+      "pressure_width": 8.0,
+      "work": 103553414,
+      "slices": 13642,
+      "peak_logical_reservation": 39140566,
+      "host_failure": "raster-work-budget",
+      "host_slices": 13073,
+      "rgba_sha256": "e4055094d0b6afa2980cf85a27c05b01c8d116a90861ebe62a3b1be6bc8369bd",
+      "host_work_headroom": -3553414
+    },
+    {
+      "pressure_percent": 100,
+      "pressure_strokes": 10000,
+      "pressure_width": 16.0,
+      "work": 165589022,
+      "slices": 16970,
+      "peak_logical_reservation": 39140566,
+      "host_failure": "raster-work-budget",
+      "host_slices": 9938,
+      "rgba_sha256": "0033469379498b13d56eba742b782a0d2d44335454e7612843a6c08867c1e126",
+      "host_work_headroom": -65589022
+    }
+  ],
+  "jvm_tests": 849,
+  "architecture_check": "passed",
+  "source_and_fixture_sha256": {
+    ".generated-fixtures/scale/S2-ink-dense-page.bin": "22eea352e0ded47f34cabc0c8b543de0126a658377a6ea286cf60130a17c6725",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "ea88417e6b235363acffbaec595b51be78681bde03d0e1ab98f947038a99a395",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "18461bb47aa67d613eba188c078990a9f63731f026add2aa95aae227a9ed68c5",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "a86552fdc32212dfa7904d46d3d81e4488b4ea5b8226313969cff60d64e81538",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscGeometryPoc.kt": "69973c3937dc12d57a6ccb3f8baded2e3ad6ef4c00be6752bd47e05754266636",
+    "fixtures/image-orientation/manifest.json": "d174767d004dfc63ffc6ee7dbff87d6323de776d8f05d2b7b43e49407b121d50",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/document/S2MixedAuthorityProbe.kt": "740b2b1d5ba57b33dfa0b9d570a2a7e0ec53792c597443562d961b5bfdbd453a",
+    "tools/probes/S2MixedStagedRender.kt": "6640b19475b1272f009d4ed3b31ac8a22a06d62beb8b053448af737e12b68cfd",
+    "tools/verify_offline_jvm.py": "3165f8af03f960b9b95cafc45af44359b8a565c0fd157b9982a317eaefb41574"
+  },
+  "raw_sha256": {
+    "s2-mixed-render-app-viewport.log": "588544932c2bdcf914667d2673f0d9118361aac97ec540a3da390c201f141b29",
+    "s2-pressure-matrix.log": "24b4708a92185e63c0f9177ba8302f9aae8c0ef260bb2e33dcd95774366f3183",
+    "tests.log": "ac470ccd56ac5059790d386e131b186b886a700550257467064d8a9548261e6c"
+  },
+  "pending": [
+    "native-host dense-pressure success and failure",
+    "antialiasing and non-lattice pressure and positions",
+    "physical device latency and residency",
+    "iOS 17.0 execution"
+  ]
+}
