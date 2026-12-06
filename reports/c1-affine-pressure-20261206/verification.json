@@ -1,0 +1,67 @@
+{
+  "status": "passed",
+  "scope": "Common reduced-sampling page stage with protected thin pressure strokes. Synthetic affine CPU raster and canonical eraser queries, no original app window execution in this round.",
+  "fixture": {
+    "linear_transforms": [
+      "reflection with shear",
+      "rotated nonuniform scale",
+      "shear with compression"
+    ],
+    "scene_units_per_pixel": [
+      0.75,
+      1,
+      1.25
+    ],
+    "viewport_origin": [
+      -0.375,
+      -0.125
+    ],
+    "staged_tile_pixels": 32,
+    "cold_tile_pixels": 17,
+    "thin_stroke_samples": 145
+  },
+  "cases": 9,
+  "rgba_bytes_compared_per_runtime": 282852,
+  "eraser_probes_per_runtime": {
+    "hit": 9,
+    "miss": 9
+  },
+  "different_from_global_1x1_and_global_2x2_each_case": true,
+  "runtimes": {
+    "jvm": {
+      "tests": 851
+    },
+    "kotlin_native": {
+      "ios": "27.0",
+      "tests": 16,
+      "binary_sha256": "1d3f74e0088ab2da6b6dd514f18550b20bddad79ade29139e42216c84e2f0905"
+    },
+    "android_art": {
+      "api": "36",
+      "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+      "apk_sha256": "0591b9f4e097878ccc145dd1465559b7c53c0206f1cbe8bca1e590e9d7340f7a",
+      "tests": 60
+    }
+  },
+  "source_sha256": {
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/SweptDiscTileUnionTest.kt": "457c41478bfe6ccf9b84dc9f3709851b61d758ac22ced6cc2c09808fb974c3b2",
+    "canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/CoreBrushInstrumentation.kt": "3c91a0729f5e1b669f902c527af3cd45945362110915a9bb06099d116de893ac",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "9a2657a8082a48e2b791fdf1765084dd1e49262124b4da0640b38dbc25f89d1a",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/SweptDiscHitPoc.kt": "473977c5e0b9327ce0bd837f35a276d6e4d9f5bc51f20ae8417a108140512ddd",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "bc169ac7e86dca28c06360d26f24f1ceba13cd84706279ba96b81383fe3a01ee"
+  },
+  "raw_sha256": {
+    "jvm": "4de3a5d35bfa80a94b1bc31689466957cb0f11251e260a044b96f03af9e4341d",
+    "native": "3dfcab27b5d89a9c0d9dec0d0683cb5379375af25a8bff05dd83247472f7b662",
+    "art": "4a3b5af6c978f004436a7c245461881677b73ccff6310a8d37895a272593f513",
+    "art_instrumentation": "13fb4f841a06a27764eb04485984553172accad12f9b19a33e989479549d117f",
+    "build": "20a3f3921efb7585b1501c2e6e0f15cde4d1154fa0a1a57d9ffc485d230d55ec"
+  },
+  "remaining": [
+    "native-window AA under additional real input and transformations",
+    "physical stylus, heap, latency and fences",
+    "iOS 17.0 runtime",
+    "C1 joint review"
+  ]
+}

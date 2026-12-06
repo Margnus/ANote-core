@@ -183,4 +183,75 @@ class SweptDiscTileUnionTest {
             assertEquals(0, centers.coverageBits(x, 8))
         }
     }
+
+    @Test fun affinePressureFallbackMatchesMixedColdCoverageAndCanonicalHits() {
+        val thinSamples = StrokeSamples.copyOf(DoubleArray(145) { (it - 72) * .25 },
+            DoubleArray(145) { (it % 11 - 5) * .0625 },
+            FloatArray(145) { if (it < 48) 0f else (it % 13) / 16f }, LongArray(145) { it.toLong() })
+        val thick = StrokeObject(ObjectId("thick"), 1, LayerId("ink"),
+            BrushSpec(BrushKind.PRESSURE, 1, 9.0, 0x8044cc33.toInt()),
+            StrokeSamples.copyOf(doubleArrayOf(4.125, 48.125), doubleArrayOf(12.5, 42.75),
+                floatArrayOf(1f, 1f), longArrayOf(0, 1)))
+        val transforms = listOf(
+            Affine2D(a = -1.0, b = .1875, c = .375, d = .375, tx = 28.375, ty = 22.625),
+            Affine2D(a = .75, b = .75, c = -.25, d = .25, tx = 28.375, ty = 22.625),
+            Affine2D(a = 1.0, b = .125, c = .75, d = .375, tx = 28.375, ty = 22.625),
+        )
+        var compared = 0L
+        val layer = thick.layerId
+        for (transform in transforms) {
+            val thin = StrokeObject(ObjectId("thin"), 1, layer,
+                BrushSpec(BrushKind.PRESSURE, 1, 8.0, 0xaaee22bb.toInt()), thinSamples, transform)
+            val scene = SceneSnapshot.restored(frame.sceneId, frame.sceneRevision, listOf(thick, thin))
+            val hitTester = ControlledMixedStrokeHits()
+            val center = transform.map(PointD(thinSamples.x(128), thinSamples.y(128)))
+            val away = transform.map(PointD(thinSamples.x(128), thinSamples.y(128) - 20.0))
+            for (pixelSize in listOf(.75, 1.0, 1.25)) {
+                val target = BrushFrameGridPoc(PointD(-.375, -.125), 97, 81, pixelSize, samplesPerAxis = 1)
+                val stage = StagedBrushPagePoc(scene, frame, layer, target, 2L * 1024 * 1024, 10_000_000L,
+                    pressureSpans = true, preserveThinPressure = true)
+                var step: StagedBrushPagePoc.Step
+                do { step = stage.advance { false } } while (step.more)
+                val actual = assertNotNull(step.pixels, step.failure)
+                val expected = BrushTilePixelsPoc.Companion.Composition(frame, layer, target, preserveThinPressure = true)
+                val allCenters = BrushTilePixelsPoc.Companion.Composition(frame, layer, target)
+                val allFull = BrushTilePixelsPoc.Companion.Composition(frame, layer, target.copy(samplesPerAxis = 2))
+                fun draw(stroke: StrokeObject) {
+                    val catalog = assertIs<ChunkedBrushBuild.Ready>(ChunkedBrushPoc.build(frame, stroke)).catalog
+                    // Independent traversal with 17 px tiles; no mixed stage or page index.
+                    for (y in 0 until target.height step 17) for (x in 0 until target.width step 17) {
+                        val tile = BrushTileGridPoc(PointD(target.origin.x + x * pixelSize, target.origin.y + y * pixelSize),
+                            minOf(17, target.width - x), minOf(17, target.height - y), pixelSize, samplesPerAxis = 2)
+                        val full = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tile)).tile
+                        val center = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, tile.copy(samplesPerAxis = 1))).tile
+                        val rgb = stroke.brush.argb and 0xffffff
+                        assertTrue(expected.over(if (stroke === thin) full else center, rgb, { false }, x, y))
+                        assertTrue(allCenters.over(center, rgb, { false }, x, y))
+                        assertTrue(allFull.over(full, rgb, { false }, x, y))
+                    }
+                }
+                draw(thick); draw(thin)
+                val reference = expected.finish()
+                val allOne = allCenters.finish()
+                val allTwo = allFull.finish()
+                var differsFromOne = false
+                var differsFromTwo = false
+                repeat(reference.logicalBytes.toInt()) { index ->
+                    val byte = actual.byteAt(index)
+                    assertEquals(reference.byteAt(index), byte, "$transform step=$pixelSize byte=$index")
+                    differsFromOne = differsFromOne || allOne.byteAt(index) != byte
+                    differsFromTwo = differsFromTwo || allTwo.byteAt(index) != byte
+                    compared++
+                }
+                assertTrue(differsFromOne && differsFromTwo)
+                val hit = hitTester.query(scene, layer, listOf(center), eraserRadius = .0625)
+                assertNull(hit.rejection)
+                assertTrue(thin.id in hit.ids)
+                val miss = hitTester.query(scene, layer, listOf(away), eraserRadius = .0625)
+                assertNull(miss.rejection)
+                assertFalse(thin.id in miss.ids)
+            }
+        }
+        println("C1 affine pressure fallback: cases=9 rgbaBytes=$compared hitProbes=18")
+    }
 }
