@@ -6,6 +6,17 @@ class SceneSnapshot private constructor(val id: SceneId, val revision: Long, pri
     internal val cacheIdentity = Any()
     internal constructor(id: SceneId, revision: Long, objects: Map<ObjectId, SceneObject>) : this(id, revision, objects.toMap(), Unit)
     val objectCount: Int get() = entries.size
+    /** Bounds the preview host's synchronous pressure Path work on the selected layer. */
+    fun requiresStagedPressure(layer: LayerId): Boolean {
+        var points = 0L
+        for (obj in entries.values) {
+            if (obj is StrokeObject && obj.layerId == layer && obj.brush.kind == BrushKind.PRESSURE) {
+                points += obj.samples.size
+                if (points > 20_000) return true
+            }
+        }
+        return false
+    }
     fun findObject(id: ObjectId): SceneObject? = entries[id]
     fun find(id: ObjectId): StrokeObject? = when (val value = entries[id]) {
         null -> null

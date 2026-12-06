@@ -96,8 +96,9 @@ def verify(args, work):
             for digest, (payload, _) in originals.items():
                 stage(digest, payload)
             try:
+                observation_timeout = {None: 160, 4: 300, 8: 420}[pressure_page_width]
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
-                                timeout=300 if pressure_page_width else 160)
+                                timeout=observation_timeout)
             finally:
                 render_log = device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
             if pressure_page_width and 'INSTRUMENTATION_RESULT: mixed_s2_status=passed' not in result:
@@ -156,18 +157,21 @@ def verify(args, work):
     if pressure_page_width:
         wide = pressure_page_width == 8
         assert receipt == {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
-                           'publications': 1, 'releases': 1, 'fallbackVisible': wide,
+                           'publications': 2 if wide else 1, 'releases': 2 if wide else 1, 'fallbackVisible': wide,
                            'rootPreserved': True, 'filesWritten': 0}
         stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
-        expected_stages = [('PUBLISHED', 'null')]
-        if wide: expected_stages.insert(0, ('FAILED', 'raster-work-budget'))
+        expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)
         assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
-        assert 0 < int(stages[-1][2]) <= 100_000_000 if wide else int(stages[0][2]) == 72_708_921
-        expected_dimensions = [('960', '720')] if wide else [('1024', '768')]
+        assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
+        if not wide: assert int(stages[0][2]) == 72_708_921
+        reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', render_log)]
+        assert reduced_work == ([99_994_495] if wide else [])
+        report['primary_budget_failure_work'] = reduced_work
+        expected_dimensions = [('1024', '768'), ('960', '720')] if wide else [('1024', '768')]
         assert re.findall(r'frame-scheduled w=(\d+) h=(\d+)', render_log) == expected_dimensions
         report['stages'] = [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
                             for ack, slices, work, reason in stages]
-        report['scope'] = 'Original Android host: native pressure publication, wide canonical Path fallback and resize recovery.'
+        report['scope'] = 'Original Android host: native pressure publication and bounded sampling fallback.'
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16

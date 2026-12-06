@@ -1678,22 +1678,21 @@ extension BrushRenderHostTests {
         }
 
         let wide = brushWidth == 8
+        try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
+        XCTAssertTrue(try hasVisibleInk(), "Committed ink missing from initial native window")
         if wide {
-            var began = false
-            try await eventually(timeout: 60) {
-                if !began { began = started.wait(timeout: .now()) == .success }
-                return began && model.inkOwnerRetained && model.inkChargedBytes == 0 && model.inkFramePublications == 0
-            }
-            XCTAssertTrue(try hasVisibleInk(), "Wide committed ink missing from fallback window")
+            let initialDraws = model.inkFrameDraws
             view.frame.size = CGSize(width: 960, height: 720)
             view.layoutIfNeeded(); view.setNeedsDisplay()
+            try await eventually(timeout: 60) { model.inkFramePublications == 2 && model.inkFrameDraws > initialDraws }
+            XCTAssertTrue(try hasVisibleInk(), "Committed ink missing after resize")
+            XCTAssertEqual(started.wait(timeout: .now()), .success)
         }
-        try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
         XCTAssertEqual(started.wait(timeout: .now()), .success)
         XCTAssertEqual(started.wait(timeout: .now()), .timedOut)
-        XCTAssertTrue(try hasVisibleInk(), "Committed ink missing from native window")
         XCTAssertTrue(note.snapshot() === root)
         XCTAssertTrue(model.finishMixedMemory(note) === root)
+        XCTAssertTrue(note.requiresStagedPressure)
         try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
         XCTAssertEqual(drawn.count, 100)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])

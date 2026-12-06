@@ -88,7 +88,7 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
         val allowance = bytes*3 + rowUpper*height // CPU ink + composite + staging + one uploaded plane
         return when (val admitted = renderer.submitPage(scene, frame, layer,
             BrushFrameGridPoc(PointD(x,y),width,height,pixelSize), 2L*1024*1024, allowance, 100_000_000, staged = true,
-            mixedRaster = mixed?.let(::CanvasMixedPageRaster))) {
+            mixedRaster = mixed?.let(::CanvasMixedPageRaster), retryAtLowerSampling = true)) {
             is BrushRenderAdmissionPoc.Accepted -> Request(admitted.job).also { requests[admitted.job.id] = it }
             is BrushRenderAdmissionPoc.Rejected -> {
                 android.util.Log.d("NoteCoreRender", "frame-admission-rejected reason=${admitted.reason}")
@@ -99,6 +99,9 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
     fun settleAfterDrain(consume: (Request, String) -> Unit) {
         renderer.settleAfterDrain().forEach { (id, ack) ->
             val request = requests[id] ?: return@forEach
+            if (request.job.primaryBudgetFailureWork > 0) {
+                android.util.Log.d("NoteCoreRender", "staged-reduced-sampling primaryWork=${request.job.primaryBudgetFailureWork}")
+            }
             android.util.Log.d("NoteCoreRender", "staged-frame-result ack=$ack slices=${request.job.completedPageSlices} work=${request.job.pageWork} reason=${request.job.pageFailure}")
             if (ack != BrushRenderAckPoc.QUARANTINED) {
                 request.recordCompletion()

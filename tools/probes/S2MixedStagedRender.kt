@@ -99,10 +99,10 @@ object S2MixedStagedRender {
             val scene = SceneSnapshot.restoredObjects(fixture.root.scene.id, fixture.root.revision, objects)
             val frame = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
             val owner = BrushRenderOwnerPoc(frame, layer, 48L * 1024 * 1024, 64L * 1024 * 1024)
-            fun execute(limit: Long): BrushRenderJobPoc {
+            fun execute(limit: Long, target: BrushPixelGridPoc = grid, retry: Boolean = false): BrushRenderJobPoc {
                 val previousCharge = owner.chargedBytes
-                val admission = owner.admitPage(scene, frame, layer, grid, 2L * 1024 * 1024,
-                    maxEdgeTests = limit, staged = true, mixedRaster = raster)
+                val admission = owner.admitPage(scene, frame, layer, target, 2L * 1024 * 1024,
+                    maxEdgeTests = limit, staged = true, mixedRaster = raster, retryAtLowerSampling = retry)
                 val job = (admission as BrushRenderAdmissionPoc.Accepted).job
                 var result: BrushRenderComputationPoc
                 do {
@@ -127,8 +127,8 @@ object S2MixedStagedRender {
                 "Pressure $percent% at width $pressureWidth: ${job.pageFailure}"
             }
             check((job.pageWork <= HOST_WORK_LIMIT) == (host.pageFailure == null))
-            fun digest(): String {
-                val reader = checkNotNull(owner.borrow(job))
+            fun digest(source: BrushRenderJobPoc = job): String {
+                val reader = checkNotNull(owner.borrow(source))
                 return try { ByteArray(grid.width * grid.height * 4) { reader.byteAt(it).toByte() }.sha() }
                 finally { owner.returnReader(reader) }
             }
@@ -137,10 +137,22 @@ object S2MixedStagedRender {
                 val denied = execute(job.pageWork - 1)
                 check(denied.pageFailure != null && rgba == digest())
             }
+            val retryResult = if (pressureWidth == 8.0) {
+                val retry = execute(HOST_WORK_LIMIT, retry = true)
+                check(retry.pageFailure == null && retry.primaryBudgetFailureWork == host.pageWork)
+                val fallbackRgba = digest(retry)
+                val oneSample = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
+                val cold = execute(HOST_WORK_LIMIT, oneSample)
+                check(cold.pageFailure == null && cold.pageWork == retry.pageWork && digest(cold) == fallbackRgba)
+                val denied = execute(1L, retry = true)
+                check(denied.pageFailure == "page-work-budget" && denied.primaryBudgetFailureWork > 0)
+                check(digest(cold) == fallbackRgba)
+                """, "bounded_retry": {"primary_work":${retry.primaryBudgetFailureWork},"work":${retry.pageWork},"rgba_sha256":"$fallbackRgba","matches_cold_one_sample":true,"failed_retries_preserve_previous_frame":true}"""
+            } else ""
             owner.close()
             check(owner.isDrained && owner.chargedBytes == 0L)
             val failure = host.pageFailure?.let { "\"$it\"" } ?: "null"
-            """{"pressure_percent":$percent,"pressure_strokes":$pressureStrokes,"pressure_width":$pressureWidth,"work":${job.pageWork},"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"host_failure":$failure,"host_slices":${host.completedPageSlices},"rgba_sha256":"$rgba"}"""
+            """{"pressure_percent":$percent,"pressure_strokes":$pressureStrokes,"pressure_width":$pressureWidth,"work":${job.pageWork},"slices":${job.completedPageSlices},"peak_logical_reservation":${job.peakBytes},"host_failure":$failure,"host_slices":${host.completedPageSlices},"rgba_sha256":"$rgba"$retryResult}"""
         }
         println("""{"status":"passed","stroke_objects":${fixture.strokes.size},"points":${fixture.strokes.sumOf { it.samples.size }},"mixed_objects":${mixedIds.size},"originals":${fixture.images.size},"viewport":[${grid.width},${grid.height}],"host_work_limit":$HOST_WORK_LIMIT,"measurement_work_limit":$MEASUREMENT_WORK_LIMIT,"full_pressure_one_below_refused_and_previous_frame_preserved":true,"fixture_font_sha256":"$fontHash","observations":[${observations.joinToString(",")}]}""")
     }

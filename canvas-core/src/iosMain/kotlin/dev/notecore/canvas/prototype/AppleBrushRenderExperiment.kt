@@ -22,6 +22,7 @@ class AppleBrushJobExperiment internal constructor(internal val job: BrushRender
     val height: Int get() = job.grid.height
     val completedPageSlices: Int get() = job.completedPageSlices
     val pageWork: Long get() = job.pageWork
+    val primaryBudgetFailureWork: Long get() = job.primaryBudgetFailureWork
     val pageFailure: String? get() = job.pageFailure
     fun executeSlice(cancelled: () -> Boolean): AppleBrushResultExperiment? =
         try {
@@ -113,13 +114,13 @@ class AppleBrushOwnerExperiment(
 
     fun admitMixedPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
         width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
-        maxEdgeTests: Long, mixed: AppleMixedInkRaster,
+        maxEdgeTests: Long, mixed: AppleMixedInkRaster, retryAtLowerSampling: Boolean,
     ): AppleBrushJobExperiment? = admitPageWithRaster(scene, frame, layer, originX, originY, width, height,
-        pixelSize, workingBytes, nativeAllowance, maxEdgeTests, true, AppleMixedPageRaster(mixed))
+        pixelSize, workingBytes, nativeAllowance, maxEdgeTests, true, AppleMixedPageRaster(mixed), retryAtLowerSampling)
 
     private fun admitPageWithRaster(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, originX: Double, originY: Double,
         width: Int, height: Int, pixelSize: Double, workingBytes: Long, nativeAllowance: Long,
-        maxEdgeTests: Long, staged: Boolean, raster: MixedPageRasterPoc?,
+        maxEdgeTests: Long, staged: Boolean, raster: MixedPageRasterPoc?, retryAtLowerSampling: Boolean = false,
     ): AppleBrushJobExperiment? {
         check()
         if (workingBytes <= 0 || nativeAllowance < 0 || maxEdgeTests <= 0 || width !in 1..4096 || height !in 1..4096 || width.toLong() * height > 8388608 ||
@@ -130,7 +131,8 @@ class AppleBrushOwnerExperiment(
         return (owner.admitPage(scene, frame, layer,
             // The staged preview uses Android's same 2x2 profile and unchanged work cap.
             BrushFrameGridPoc(PointD(originX, originY), width, height, pixelSize, if (staged) 2 else 4),
-            workingBytes, nativeAllowance, maxEdgeTests, staged, raster) as? BrushRenderAdmissionPoc.Accepted)?.let { AppleBrushJobExperiment(it.job) }
+            workingBytes, nativeAllowance, maxEdgeTests, staged, raster, retryAtLowerSampling) as? BrushRenderAdmissionPoc.Accepted)
+            ?.let { AppleBrushJobExperiment(it.job) }
     }
     fun receive(job: AppleBrushJobExperiment, result: AppleBrushResultExperiment): Boolean = owner.receive(job.job, result.result)
     fun acknowledge(job: AppleBrushJobExperiment): String = owner.acknowledge(job.job).name

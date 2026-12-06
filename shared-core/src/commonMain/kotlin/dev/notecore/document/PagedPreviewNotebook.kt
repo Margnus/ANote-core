@@ -48,6 +48,19 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     private var projectionRevision = -1L
     private var projectionPage: PageId? = null
     private var projection: List<StrokeObject> = emptyList()
+    private var stagedPressureRevision = -1L
+    private var stagedPressurePage: PageId? = null
+    private var stagedPressure = false
+    val requiresStagedPressure: Boolean get() {
+        if (!mixedMemory) return false
+        val current = root()
+        if (stagedPressureRevision != current.revision || stagedPressurePage != selected) {
+            stagedPressure = current.scene.requiresStagedPressure(current.findPage(selected)!!.layerId)
+            stagedPressureRevision = current.revision
+            stagedPressurePage = selected
+        }
+        return stagedPressure
+    }
     /** Retained references only; the authority prepays a maximum list in its live envelope. */
     internal val retainedProjectionByteCharge: Long get() {
         ownerCheck(); return MemoryDocumentAuthority.projectionCapacityCharge(projection.size)
@@ -108,7 +121,10 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     /** Owner-only lookup. An out-of-range index is absence and does not change the session. */
     fun pageAt(index: Int): PageDescriptor? = root().pageAt(index)
     fun authorityStatus(): DocumentAuthorityStatus { ownerCheck(); return memory.status() }
-    private fun clearProjection() { projection = emptyList(); projectionRevision = -1L; projectionPage = null }
+    private fun clearProjection() {
+        projection = emptyList(); projectionRevision = -1L; projectionPage = null
+        stagedPressureRevision = -1L; stagedPressurePage = null
+    }
     private fun visible(): List<StrokeObject> {
         val root = root()
         if (retired) return project(root) // Do not reacquire a retained cache after retirement.

@@ -47,9 +47,11 @@ internal class BrushRenderExecutorPoc(
     fun submitPage(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, grid: BrushPixelGridPoc,
         workingBytes: Long = 1024 * 1024, nativeCopyAllowanceBytes: Long = 0,
         maxEdgeTests: Long = 20_000_000, staged: Boolean = false, mixedRaster: MixedPageRasterPoc? = null,
+        retryAtLowerSampling: Boolean = false,
     ): BrushRenderAdmissionPoc {
         executor.checkOwnerThread()
-        return dispatch(owner.admitPage(scene, frame, layer, grid, workingBytes, nativeCopyAllowanceBytes, maxEdgeTests, staged, mixedRaster))
+        return dispatch(owner.admitPage(scene, frame, layer, grid, workingBytes, nativeCopyAllowanceBytes,
+            maxEdgeTests, staged, mixedRaster, retryAtLowerSampling))
     }
     private fun dispatch(admission: BrushRenderAdmissionPoc): BrushRenderAdmissionPoc {
         if (admission !is BrushRenderAdmissionPoc.Accepted) return admission

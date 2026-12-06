@@ -330,7 +330,7 @@ final class PreviewModel: ObservableObject {
                 originX: key.originX, originY: key.originY, width: key.width, height: key.height, pixelSize: key.pixelSize,
                 nativeAllowance: Int64(key.width) * Int64(key.height) * 8, workingBytes: 2 * 1024 * 1024,
                 maxEdgeTests: 100000000, staged: note.isMixedMemoryPreview || root.scene.objectCount > 256,
-                mixed: mixedMemoryInk?.raster, beforeCompute: beforeInkCompute)
+                mixed: mixedMemoryInk?.raster, retryAtLowerSampling: true, beforeCompute: beforeInkCompute)
             inkRetryOnProgress = inkPending == nil
         }
         return false

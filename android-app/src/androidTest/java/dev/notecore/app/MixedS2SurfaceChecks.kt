@@ -317,31 +317,32 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         val wide = brushWidth == 8.0
         var handedBack = false
         try {
+            val publicationTimeout = if (wide) 240_000L else 120_000L
+            eventually("Pressure page did not publish to SurfaceControl", timeoutMillis = publicationTimeout) {
+                store.inkFramePublications == 1 && store.inkFrameDraws > 0 && view.width == width
+            }
+            check(visibleInk()) { "Committed ink missing from initial native window" }
             if (wide) {
-                eventually("Wide render did not settle to the complete Path fallback", timeoutMillis = 120_000) {
-                    started.get() && store.inkOwnerRetained && store.inkChargedBytes == 0L &&
-                        store.inkFramePublications == 0 && view.observedCanvasHardware == true && drawn.size == 100
-                }
-                check(visibleInk()) { "Wide committed ink missing from fallback window" }
                 onMain { surface.layoutParams = FrameLayout.LayoutParams(960, 720) }
+                eventually("Pressure page did not republish at the resized viewport", timeoutMillis = 120_000) {
+                    store.inkFramePublications == 2 && store.inkFrameDraws > 1 && view.width == 960
+                }
+                check(visibleInk()) { "Committed ink missing after resize" }
             }
-            val targetWidth = if (wide) 960 else width
-            eventually("Pressure page did not publish to SurfaceControl", timeoutMillis = 120_000) {
-                store.inkFramePublications == 1 && store.inkFrameDraws > 0 && view.width == targetWidth
-            }
-            check(visibleInk()) { "Committed ink missing from native window" }
             onMain {
                 check(note.snapshot() === root && store.finishMixedMemory(note) === root)
+                check(note.requiresStagedPressure) // The old window may draw before native retirement settles.
                 handedBack = true
             }
             eventually("Pressure page did not release its native buffer") { !store.inkOwnerRetained }
             onMain { check(store.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
             eventually("Pressure store did not retire") { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
-            check(store.inkReleaseCallbacks == 1 && store.inkChargedBytes == 0L && drawn.size == 100)
+            val frameCount = if (wide) 2 else 1
+            check(store.inkReleaseCallbacks == frameCount && store.inkChargedBytes == 0L && drawn.size == 100)
             check(started.get())
             check(isolated.listFiles().orEmpty().isEmpty())
             return JSONObject().put("checkpointSha256", fixtureSha).put("width", brushWidth)
-                .put("publications", 1).put("releases", 1).put("fallbackVisible", wide)
+                .put("publications", frameCount).put("releases", frameCount).put("fallbackVisible", wide)
                 .put("rootPreserved", true).put("filesWritten", 0).toString()
         } finally {
             onMain {

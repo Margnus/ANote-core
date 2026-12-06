@@ -1,0 +1,249 @@
+{
+  "status": "passed",
+  "scope": "Controlled in-memory S2 pressure pages through original debug simulator hosts and an independent direct one-sample JVM render.",
+  "samples_per_axis": {
+    "primary": 2,
+    "fallback": 1
+  },
+  "page_work_cap_per_attempt": 100000000,
+  "max_attempts_per_request": 2,
+  "android_initial_observation": {
+    "status": "no_frame_before_observation_timeout",
+    "observation_timeout_seconds": 120,
+    "commands_sha256": "fd9fb838c2b9d76f97b17915c75c9969c475b93bd1b09e05b0085563a875c50d"
+  },
+  "wide_initial_recorded_work_across_attempts": 162519442,
+  "synchronous_pressure_sample_cutoff": 20000,
+  "jvm": {
+    "tests": 849,
+    "wide_retry": {
+      "primary_work": 99994495,
+      "work": 62524947,
+      "rgba_sha256": "25c164de3d49cb84a3c5b543e7ecfd21ef1c45a60c310673d2ec270f59f44a47",
+      "matches_cold_one_sample": true,
+      "failed_retries_preserve_previous_frame": true
+    },
+    "report_log_sha256": "d8324de8aa8baa5fbbf837d2910e0d15545f966a957a28932a29c7a0cb9d85c8",
+    "junit_log_sha256": "155d4378a88ce8ff0a09f80dd78f0ae905a9f5a04ae48365a193b898e698f92a"
+  },
+  "profiles": {
+    "wide": {
+      "android": {
+        "status": "passed",
+        "api": 36,
+        "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+        "viewport": [
+          1024,
+          768
+        ],
+        "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "width": 8,
+        "publications": 2,
+        "releases": 2,
+        "fallbackVisible": true,
+        "rootPreserved": true,
+        "filesWritten": 0,
+        "scope": "Original Android host: native pressure publication and bounded sampling fallback.",
+        "primary_budget_failure_work": [
+          99994495
+        ],
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 62524947,
+            "reason": "null"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 12285,
+            "work": 95538540,
+            "reason": "null"
+          }
+        ],
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "74e1b37ee90f903e539a3351ee75071f51070f2a33bb0a626db4d9522c950d70",
+          "androidTest/debug/android-app-debug-androidTest.apk": "2af1b9c836e8ce6a23c330575138021543b8733dfdbfc7ed1f0166ec1ec22063"
+        },
+        "source_sha256": {
+          "tools/verify_android_s2_surface.py": "068db4d6787d9af687206d4d03277595a190bacb201c095c68ca895ff199f81a",
+          "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "e1dde0367131b53d7d9f4e574b989655e5e3a66b58e716224d53af098d89bf95",
+          "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "b08fc25d58d5070a308779e209373a98a9e7c984739d5bcf7fc93317473834c4",
+          "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "193cfd74eb0ce64344681141ab632ac7d9eb8848867a04b562aaa5fedae74b94",
+          "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+          "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "6b502beebb9a1b1e31d5f9136a1d6769d5f7ecd3eee6e088c4ae29107b0e5868",
+          "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "a0f65f053cc125535c1f521bbc9fc39d296d1b8a33ebe3ac62e79291296ea4ac",
+          "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "3d087baea91fc66eac663990f2a1c92637810d1e1ca02336386c4d2091e45de8",
+          "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "a86552fdc32212dfa7904d46d3d81e4488b4ea5b8226313969cff60d64e81538"
+        },
+        "raw_sha256": {
+          "commands.log": "e4461ca32b333e446f51c636d9c4264616a53b63395599cf1812e4d83f0d1446",
+          "emulator.log": "b6eb03a1c1922e9892263e3a19604b5dc8abe57e7d74533f9325f7f62237fc35",
+          "meminfo-snapshot.txt": "5feab063054df8faa5ab0c1d8838af9e4339a75bd1176d0541a00b3228e52cb4"
+        }
+      },
+      "apple": {
+        "status": "passed",
+        "runtime": "27.0",
+        "runtime_build": "24A434",
+        "viewports": [
+          [
+            1024,
+            768
+          ],
+          [
+            960,
+            720
+          ]
+        ],
+        "scope": "Original PreviewModel dense pressure page in the controlled in-memory host.",
+        "framework_sha256": "06d336d079cc432794b3cef895c19201a0645bab433e6d30e887b505e84dfd29",
+        "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2WidePressurePageThroughOriginalPreviewModel",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 62524947,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 12285,
+            "work": 95538540,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10000,
+          "mixed": 100,
+          "publications": 2,
+          "fallback": 1,
+          "charge": 0,
+          "files": 0
+        },
+        "provider_settlements": 2,
+        "primary_budget_failure_work": [
+          99994495
+        ],
+        "commands_sha256": "82afb5323230e2a4159e0203b2f9b4b8b82b47cd58537fd2d5de5ce062d752a6"
+      }
+    },
+    "narrow": {
+      "android": {
+        "status": "passed",
+        "api": 36,
+        "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+        "viewport": [
+          1024,
+          768
+        ],
+        "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "width": 4,
+        "publications": 1,
+        "releases": 1,
+        "fallbackVisible": false,
+        "rootPreserved": true,
+        "filesWritten": 0,
+        "scope": "Original Android host: native pressure publication and bounded sampling fallback.",
+        "primary_budget_failure_work": [],
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 12116,
+            "work": 72708921,
+            "reason": "null"
+          }
+        ],
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "74e1b37ee90f903e539a3351ee75071f51070f2a33bb0a626db4d9522c950d70",
+          "androidTest/debug/android-app-debug-androidTest.apk": "2af1b9c836e8ce6a23c330575138021543b8733dfdbfc7ed1f0166ec1ec22063"
+        },
+        "source_sha256": {
+          "tools/verify_android_s2_surface.py": "068db4d6787d9af687206d4d03277595a190bacb201c095c68ca895ff199f81a",
+          "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "e1dde0367131b53d7d9f4e574b989655e5e3a66b58e716224d53af098d89bf95",
+          "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "b08fc25d58d5070a308779e209373a98a9e7c984739d5bcf7fc93317473834c4",
+          "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "193cfd74eb0ce64344681141ab632ac7d9eb8848867a04b562aaa5fedae74b94",
+          "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+          "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "6b502beebb9a1b1e31d5f9136a1d6769d5f7ecd3eee6e088c4ae29107b0e5868",
+          "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "a0f65f053cc125535c1f521bbc9fc39d296d1b8a33ebe3ac62e79291296ea4ac",
+          "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "3d087baea91fc66eac663990f2a1c92637810d1e1ca02336386c4d2091e45de8",
+          "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "a86552fdc32212dfa7904d46d3d81e4488b4ea5b8226313969cff60d64e81538"
+        },
+        "raw_sha256": {
+          "commands.log": "6eba9ddc87575a4ab4ed4ff41622345bfd4b5f57cd2799ed394ba9c170b1d16c",
+          "emulator.log": "b8d70e6ef69f0f075dc9711a4554032d6bb01aa9bdb28985afff46616beebcd8"
+        }
+      },
+      "apple": {
+        "status": "passed",
+        "runtime": "27.0",
+        "runtime_build": "24A434",
+        "viewports": [
+          [
+            1024,
+            768
+          ]
+        ],
+        "scope": "Original PreviewModel dense pressure page in the controlled in-memory host.",
+        "framework_sha256": "06d336d079cc432794b3cef895c19201a0645bab433e6d30e887b505e84dfd29",
+        "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2NarrowPressurePageThroughOriginalPreviewModel",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 12116,
+            "work": 72708921,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 4,
+          "originals": 16,
+          "strokes": 10000,
+          "mixed": 100,
+          "publications": 1,
+          "fallback": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "provider_settlements": 1,
+        "primary_budget_failure_work": [],
+        "commands_sha256": "c794e6ccdba06f4741f9d5a4e2541befac4eb29e92c5f12b97ed63615390cdfc"
+      }
+    }
+  },
+  "android_memory_snapshot": {
+    "rss_kib": 224632,
+    "pss_kib": 97637,
+    "swap_kib": 0,
+    "scope": "One simulator process snapshot during the isolated wide run. Peak residency was not sampled.",
+    "sha256": "5feab063054df8faa5ab0c1d8838af9e4339a75bd1176d0541a00b3228e52cb4"
+  },
+  "source_sha256": {
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "a0f65f053cc125535c1f521bbc9fc39d296d1b8a33ebe3ac62e79291296ea4ac",
+    "android-app/src/main/res/values/strings.xml": "67b05d92772d411c2102bda91ddc61fe3a903d0f89536c17cc84166fb1dbd36d",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "e1dde0367131b53d7d9f4e574b989655e5e3a66b58e716224d53af098d89bf95",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "3d087baea91fc66eac663990f2a1c92637810d1e1ca02336386c4d2091e45de8",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Scene.kt": "27e99d8b53f876d3d549bc71412876cc38d9ae6388a24fb3141a81243b468ff4",
+    "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "6b502beebb9a1b1e31d5f9136a1d6769d5f7ecd3eee6e088c4ae29107b0e5868",
+    "canvas-core/src/iosMain/kotlin/dev/notecore/canvas/prototype/AppleBrushRenderExperiment.kt": "84cdca0efa2174bd07f856cc7b1e516b3ac402c23df79824aff2ef737bae7807",
+    "canvas-core/src/jvmAndAndroidMain/kotlin/dev/notecore/canvas/prototype/BrushRenderExecutorPoc.kt": "8a239269f53020a021f8f9dfc034c7d65523880ccc0d10a6bd541fb7cdcc35e2",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/PagedPreviewNotebook.kt": "c6b8183c952c85322ec863f2ebc5c15923fd7cb91d6db107f7e46d8ce6e7ac66",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "fddfd12bd6e3d4474519473690583989f2d6a2f7d61a878fe22a94049762e061",
+    "ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift": "889361b8cc432d44fd359df43afaf92db3f0b74c1752953e8cec44ab86898af5",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "ee3e643a2cbe10740bb61f1c4f3c221c2252e9335adcf813324dc8e5cbd9a31f",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "40d5e8fb3f1c66d042457d9ca363b4448d7a98d9e25ccafe7f95a9c9126e1a69",
+    "tools/probes/S2MixedStagedRender.kt": "3ee6caf3e5209ed16288e58de27f773048336ea00dee515242538a5ac8688e20",
+    "tools/verify_android_s2_surface.py": "068db4d6787d9af687206d4d03277595a190bacb201c095c68ca895ff199f81a",
+    "tools/verify_apple_s2_window.py": "10922df42fa8816a3596272bb09a6b9eb317f65ce0600eb50fee7c275f8ab142"
+  },
+  "remaining": [
+    "physical stylus, heap, fence and latency measurements",
+    "minimum iOS 17.0 runtime",
+    "edge antialiasing equivalence across quality levels",
+    "C1 review and production SQLite wiring"
+  ]
+}

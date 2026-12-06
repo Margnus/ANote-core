@@ -130,6 +130,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     internal var observedCanvasHardware: Boolean? = null
         private set
     private var targetObserved = false
+    private val pendingPagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xff52606d.toInt() }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (pressurePath.hasFrame && !ownsInput) clearPressurePreview()
@@ -142,11 +143,15 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         }
         if (scale <= 0f) return
         val staticFrame = renderStore?.drawCommittedInk(this, canvas) == true
+        val stagedPressure = notebook.requiresStagedPressure
+        if (stagedPressure && paths.isNotEmpty()) { paths.clear(); cachedVersion = -1L }
         if (!staticFrame) canvas.drawColor(0xffedf2f6.toInt())
         canvas.save(); canvas.translate(offsetX, offsetY); canvas.scale(scale, scale)
         val page = notebook.currentPage
         if (!staticFrame) {
             paintPaperInScene(canvas)
+        }
+        if (!staticFrame && !stagedPressure) {
             if (cachedVersion != notebook.changeVersion || cachedPage != page.id) {
                 paths.clear()
                 for (s in 0 until notebook.strokeCount) {
@@ -195,6 +200,10 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
             canvas.drawRect((b.left + dx).toFloat(), (b.top + dy).toFloat(), (b.right + dx).toFloat(), (b.bottom + dy).toFloat(), selectionPaint)
         }
         canvas.restore()
+        if (!staticFrame && stagedPressure) {
+            pendingPagePaint.textSize = 14 * resources.displayMetrics.scaledDensity
+            canvas.drawText(context.getString(R.string.canvas_waiting_for_frame), 16f, 32f, pendingPagePaint)
+        }
     }
     internal fun paintStaticPaper(canvas: Canvas) {
         canvas.drawColor(0xffedf2f6.toInt())

@@ -273,7 +273,9 @@ final class InkUIView: UIView {
             }
         }
         let committedFrameDrawn = renderModel?.drawCommittedInk(c, note: note, view: self) ?? false
-        if !committedFrameDrawn {
+        let stagedPressure = note.requiresStagedPressure
+        if stagedPressure && !cached.isEmpty { cached.removeAll(); cachedVersion = -1 }
+        if !committedFrameDrawn && !stagedPressure {
             if cachedVersion != note.changeVersion || cachedPage != page.id.value {
                 func cacheStroke(_ stroke: StrokeObject) -> CachedObject {
                     let samples = stroke.samples, m = stroke.transform
@@ -344,6 +346,12 @@ final class InkUIView: UIView {
             border.lineWidth = 1.5 / scale; border.setLineDash([8, 6], count: 2, phase: 0); border.stroke()
         }
         c.restoreGState()
+        if !committedFrameDrawn && stagedPressure {
+            ("页面尚未显示，可缩小视口重试" as NSString).draw(at: CGPoint(x: 16, y: 16), withAttributes: [
+                .font: UIFont.preferredFont(forTextStyle: .footnote),
+                .foregroundColor: UIColor.darkGray,
+            ])
+        }
     }
     private struct RealSample { let point: CGPoint; let pressure: Float; let time: Int64 }
     private enum RealBatch {

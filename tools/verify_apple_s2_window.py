@@ -34,19 +34,23 @@ def pressure_page(completed, marker, expected, wide):
     fields = dict(item.split('=', 1) for item in row.split())
     assert fields.pop('sha') == expected['sha256']
     record = {key: int(value) for key, value in fields.items()}
+    frame_count = 2 if wide else 1
     assert record == {'width': 8 if wide else 4, 'originals': 16, 'strokes': 10000,
-                      'mixed': 100, 'publications': 1, 'fallback': int(wide), 'charge': 0, 'files': 0}
+                      'mixed': 100, 'publications': frame_count, 'fallback': int(wide), 'charge': 0, 'files': 0}
     stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
-    expected_stages = [('PUBLISHED', 'none')]
-    if wide: expected_stages.insert(0, ('FAILED', 'raster-work-budget'))
+    expected_stages = [('PUBLISHED', 'none')] * frame_count
     assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
-    assert 0 < int(stages[-1][2]) <= 100_000_000 if wide else int(stages[0][2]) == 72_708_921
+    assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
+    if not wide: assert int(stages[0][2]) == 72_708_921
+    reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', completed)]
+    assert reduced_work == ([99_994_495] if wide else [])
     presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
-    assert presented == ([('960', '720')] if wide else [('1024', '768')])
-    assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == 1
+    assert presented == ([('1024', '768'), ('960', '720')] if wide else [('1024', '768')])
+    assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == frame_count
     assert len(re.findall(r'NOTECORE_RENDER owner-drained charged=0', completed)) == 1
     return {'stages': [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
-                       for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': 1}
+                       for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': frame_count,
+            'primary_budget_failure_work': reduced_work}
 
 
 @contextmanager

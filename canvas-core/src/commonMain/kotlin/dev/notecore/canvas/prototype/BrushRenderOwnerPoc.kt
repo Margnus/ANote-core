@@ -23,7 +23,7 @@ internal class BrushRenderJobPoc internal constructor(
     val layer: LayerId, val grid: BrushPixelGridPoc, val rgb: Int, val workingBytes: Long,
     val nativeCopyAllowanceBytes: Long, val peakBytes: Long, val maxEdgeTests: Long,
     scene: SceneSnapshot? = null, private val swept: Boolean = false, private val staged: Boolean = false,
-    mixedRaster: MixedPageRasterPoc? = null,
+    mixedRaster: MixedPageRasterPoc? = null, private val retryAtLowerSampling: Boolean = false,
 ) {
     private var input: ChunkedBrushPoc? = catalog
     private var pageInput: SceneSnapshot? = scene
@@ -31,6 +31,7 @@ internal class BrushRenderJobPoc internal constructor(
     private var pageStage: StagedBrushPagePoc? = null
     var completedPageSlices = 0; private set
     var pageWork = 0L; private set
+    var primaryBudgetFailureWork = 0L; private set
     var pageFailure: String? = null; private set
     internal fun clearUnsubmittedInput() { input = null; pageInput = null; pageStage = null; pageRaster = null }
     /** Continuations stay worker-owned. Only a terminal result may enter receive/acknowledge. */
@@ -42,6 +43,15 @@ internal class BrushRenderJobPoc internal constructor(
             val step = stage.advance(cancelled)
             completedPageSlices = stage.slices; pageWork = stage.work
             if (step.more) return BrushRenderComputationPoc.continuing(id)
+            if (retryAtLowerSampling && primaryBudgetFailureWork == 0L &&
+                (step.failure == "raster-work-budget" || step.failure == "page-work-budget")) {
+                // The failed stage cleared its private atlas. Reuse the job's reservation for exactly one
+                // lower-sampling attempt. No intermediate result can reach the owner or UI.
+                primaryBudgetFailureWork = stage.work
+                val reduced = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
+                pageStage = StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, reduced, workingBytes, maxEdgeTests, pageRaster)
+                return BrushRenderComputationPoc.continuing(id)
+            }
             pageFailure = step.failure
             clearUnsubmittedInput()
             return BrushRenderComputationPoc.completed(id, step.pixels, step.failure)
@@ -160,6 +170,7 @@ internal class BrushRenderOwnerPoc(
     fun admitPage(scene: SceneSnapshot, frame: FrameToken, expectedLayer: LayerId, grid: BrushPixelGridPoc,
         workingBytes: Long = 1024 * 1024, nativeCopyAllowanceBytes: Long = 0,
         maxEdgeTests: Long = 20_000_000, staged: Boolean = false, mixedRaster: MixedPageRasterPoc? = null,
+        retryAtLowerSampling: Boolean = false,
     ): BrushRenderAdmissionPoc {
         checkOwner(); require(workingBytes > 0 && nativeCopyAllowanceBytes >= 0 && maxEdgeTests > 0)
         require(mixedRaster == null || staged)
@@ -213,7 +224,9 @@ internal class BrushRenderOwnerPoc(
             is ReservationResult.Rejected -> return BrushRenderAdmissionPoc.Rejected("pool-${reserved.reason.name.lowercase()}")
         }
         val job = BrushRenderJobPoc(BrushRenderIdPoc(), null, frame, layer, grid, 0, workingBytes,
-            nativeCopyAllowanceBytes, peak, maxEdgeTests, scene, staged = staged, mixedRaster = mixedRaster)
+            nativeCopyAllowanceBytes, peak, maxEdgeTests, scene, staged = staged, mixedRaster = mixedRaster,
+            retryAtLowerSampling = retryAtLowerSampling && mixedRaster != null && grid.samplesPerAxis == 2 &&
+                scene.requiresStagedPressure(layer))
         pending[job.id] = Pending(job, reservation)
         return BrushRenderAdmissionPoc.Accepted(job)
     }

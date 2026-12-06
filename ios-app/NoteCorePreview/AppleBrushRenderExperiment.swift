@@ -65,6 +65,7 @@ final class AppleBrushRenderExperiment {
         maxEdgeTests: Int64 = 20000000,
         staged: Bool = false,
         mixed: AppleMixedInkRaster? = nil,
+        retryAtLowerSampling: Bool = false,
         beforeCompute: @escaping () throws -> Void = {},
         permitDelivery: @escaping () throws -> Bool = { true }
     ) throws -> AppleBrushDispatchExperiment? {
@@ -74,7 +75,7 @@ final class AppleBrushRenderExperiment {
             guard staged else { return nil }
             job = owner.admitMixedPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
                 width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
-                maxEdgeTests: maxEdgeTests, mixed: mixed)
+                maxEdgeTests: maxEdgeTests, mixed: mixed, retryAtLowerSampling: retryAtLowerSampling)
         } else {
             job = owner.admitPage(scene: scene, frame: frame, layer: layer, originX: originX, originY: originY,
                 width: width, height: height, pixelSize: pixelSize, workingBytes: workingBytes, nativeAllowance: nativeAllowance,
@@ -129,6 +130,9 @@ final class AppleBrushRenderExperiment {
             precondition(!outstanding.contains { $0.ticket === item.ticket })
             let ack = owner.acknowledge(job: item.job)
             #if DEBUG
+            if item.job.primaryBudgetFailureWork > 0 {
+                NSLog("NOTECORE_RENDER staged-reduced-sampling primaryWork=%lld", item.job.primaryBudgetFailureWork)
+            }
             if item.job.completedPageSlices > 0 {
                 NSLog("NOTECORE_RENDER staged-frame-result ack=%@ slices=%d work=%lld reason=%@ sliceComputeNs=%llu",
                     ack, item.job.completedPageSlices, item.job.pageWork, item.job.pageFailure ?? "none", item.sliceComputeNs)
