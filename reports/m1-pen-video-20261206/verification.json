@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "scope": "Synthetic optical annotations and existing capture-tool regressions.",
+  "minimum_valid_samples_per_refresh_mode": 200,
+  "target_p95_ms": {
+    "60_hz": 45,
+    "120_hz": 25
+  },
+  "checks": {
+    "tools/verify_m1_pen_video.py": {
+      "exit": 0,
+      "checks": 5
+    },
+    "tools/verify_android_m1_capture.py": {
+      "exit": 0,
+      "checks": 24
+    },
+    "tools/verify_apple_m1_capture.py": {
+      "exit": 0,
+      "checks": 8
+    },
+    "tools/verify_android_m1_trace.py": {
+      "exit": 0,
+      "checks": 12
+    },
+    "tools/verify_android_m1_trace_quality.py": {
+      "exit": 0,
+      "checks": 24
+    },
+    "tools/check_architecture.py": {
+      "exit": 0
+    }
+  },
+  "m1_accepted": false,
+  "physical_video_runs": 0,
+  "source_sha256": {
+    "tools/summarize_m1_pen_video.py": "42da3cd0ede86e19021a711bbe1c605858ec1fccd44c59de7802da63549b01f9",
+    "tools/verify_m1_pen_video.py": "0f0d7a3e413df254affa7b823d8848a674d801af0f4a794aeb9be70cc7856606",
+    "ci/verify.sh": "17644e089db8210e5b099fee4be090794225e346f320b52e2311433d857cf532"
+  },
+  "pending": [
+    "original high-speed footage on target hardware",
+    "camera timing and annotations review",
+    "M-1 physical metrics and exact iOS 17.0 execution"
+  ]
+}
