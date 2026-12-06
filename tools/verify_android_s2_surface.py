@@ -160,7 +160,8 @@ def verify(args, work):
         thin = pressure_page_width == 16
         assert receipt == {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
                            'publications': 2 if wide else 1, 'releases': 2 if wide else 1, 'resizedCommittedPixel': wide,
-                           'thinColumns': 64 if thin else 0, 'rootPreserved': True, 'filesWritten': 0}
+                           'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0,
+                           'rootPreserved': True, 'filesWritten': 0}
         stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
         expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)
         assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages

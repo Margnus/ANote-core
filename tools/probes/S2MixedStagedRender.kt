@@ -100,8 +100,14 @@ object S2MixedStagedRender {
             val pageObjects = if (thin) {
                 val samples = StrokeSamples.copyOf(doubleArrayOf(480.0, 544.0).map { grid.origin.x + it * grid.pixelSize }.toDoubleArray(),
                     DoubleArray(2) { grid.origin.y + 354.25 * grid.pixelSize }, FloatArray(2), longArrayOf(0, 1))
-                objects + StrokeObject(ObjectId("s2-thin-pressure"), 1, layer,
+                val horizontal = StrokeObject(ObjectId("s2-thin-pressure"), 1, layer,
                     BrushSpec(BrushKind.PRESSURE, 1, 1.5, 0xffff00ff.toInt()), samples)
+                val affineSamples = StrokeSamples.copyOf(DoubleArray(3) { it * 32 * grid.pixelSize },
+                    DoubleArray(3), floatArrayOf(0f, .125f, 0f), longArrayOf(0, 1, 2))
+                val reflected = StrokeObject(ObjectId("s2-affine-pressure"), 1, layer,
+                    BrushSpec(BrushKind.PRESSURE, 1, 8.0, 0xffff00ff.toInt()), affineSamples,
+                    Affine2D(-1.0, -.5, .25, .3125, grid.origin.x + 544 * grid.pixelSize, grid.origin.y + 422.125 * grid.pixelSize))
+                objects + listOf(horizontal, reflected)
             } else objects
             val scene = SceneSnapshot.restoredObjects(fixture.root.scene.id, fixture.root.revision, pageObjects)
             val frame = FrameToken(scene.id, scene.revision, 1, 1, 1, 1)
@@ -139,11 +145,12 @@ object S2MixedStagedRender {
                 return try { ByteArray(grid.width * grid.height * 4) { reader.byteAt(it).toByte() }.sha() }
                 finally { owner.returnReader(reader) }
             }
-            fun strip(source: BrushRenderJobPoc): List<List<Int>> {
+            fun strip(source: BrushRenderJobPoc, row: (Int) -> Int): List<List<Int>> {
                 val reader = checkNotNull(owner.borrow(source))
-                return try { (480 until 544).map { x -> (0..3).map { reader.byteAt((354 * grid.width + x) * 4 + it) } } }
+                return try { (480 until 544).map { x -> (0..3).map { reader.byteAt((row(x) * grid.width + x) * 4 + it) } } }
                 finally { owner.returnReader(reader) }
             }
+            val affineRow: (Int) -> Int = { 390 + (it - 480) / 2 }
             val rgba = digest()
             if (percent == 100) {
                 val denied = execute(job.pageWork - 1)
@@ -152,10 +159,18 @@ object S2MixedStagedRender {
             val retryResult = if (percent == 100) {
                 val exact = execute(MEASUREMENT_WORK_LIMIT, retry = true)
                 check(exact.pageFailure == null && exact.primaryBudgetFailureWork == 0L && digest(exact) == rgba)
-                val exactStrip = if (thin) strip(exact) else emptyList()
+                val exactStrip = if (thin) strip(exact) { 354 } else emptyList()
+                val exactAffine = if (thin) strip(exact, affineRow) else emptyList()
                 val capped = execute(HOST_WORK_LIMIT, retry = true)
                 val cappedRgba = if (capped.pageFailure == null) digest(capped) else null
-                val cappedStrip = if (thin && cappedRgba != null) strip(capped) else emptyList()
+                val cappedStrip = if (thin && cappedRgba != null) strip(capped) { 354 } else emptyList()
+                val cappedAffine = if (thin && cappedRgba != null) strip(capped, affineRow) else emptyList()
+                if (thin) {
+                    check(cappedAffine == exactAffine && cappedAffine.all { it == listOf(64, 0, 64, 64) }) { cappedAffine }
+                    for (offset in listOf(-1, 1)) {
+                        check(strip(capped) { affineRow(it) + offset }.all { it == listOf(0, 0, 0, 0) })
+                    }
+                }
                 val lowered = exact.pageWork > HOST_WORK_LIMIT
                 val current = if (lowered) {
                     val oneSample = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
@@ -163,7 +178,8 @@ object S2MixedStagedRender {
                     check(cold.pageFailure == null)
                     check(thin && cappedRgba != null && capped.pageWork in (cold.pageWork + 1)..HOST_WORK_LIMIT)
                     check(cappedStrip == exactStrip && cappedStrip.all { it == listOf(128, 0, 128, 128) })
-                    check(strip(cold).all { it == listOf(0, 0, 0, 0) } && cappedRgba != digest(cold))
+                    check((strip(cold) { 354 } + strip(cold, affineRow)).all { it == listOf(0, 0, 0, 0) })
+                    check(cappedRgba != digest(cold))
                     cold
                 } else {
                     check(cappedRgba == rgba && capped.pageWork == exact.pageWork)
@@ -174,7 +190,7 @@ object S2MixedStagedRender {
                 val denied = execute(1L, retry = true)
                 check(denied.pageFailure == "page-work-budget" && denied.primaryBudgetFailureWork > 0)
                 check(digest(current) == currentRgba)
-                """, "exact_pressure_spans": {"work":${exact.pageWork},"rgba_sha256":"$rgba","matches_previous":true,"capped_work":${capped.pageWork},"published":${cappedRgba != null},"lowered_sampling":$lowered,"thin_columns_preserved":${cappedStrip.size},"failed_retries_preserve_previous_frame":true}"""
+                """, "exact_pressure_spans": {"work":${exact.pageWork},"rgba_sha256":"$rgba","matches_previous":true,"capped_work":${capped.pageWork},"published":${cappedRgba != null},"lowered_sampling":$lowered,"thin_columns_preserved":${cappedStrip.size},"affine_columns_preserved":${cappedAffine.size},"failed_retries_preserve_previous_frame":true}"""
             } else ""
             owner.close()
             check(owner.isDrained && owner.chargedBytes == 0L)

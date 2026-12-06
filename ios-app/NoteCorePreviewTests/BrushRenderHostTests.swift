@@ -1517,6 +1517,18 @@ extension BrushRenderHostTests {
             objects.append(StrokeObject(id: ObjectId(value: "s2-thin-pressure"), objectRevision: 1, layerId: layer,
                 brush: BrushSpec(kind: .pressure, algorithmVersion: 1, width: 1.5, argb: Int32(bitPattern: 0xffff00ff)),
                 samples: samples, transform: Affine2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)))
+            let ax = KotlinDoubleArray(size: 3), ay = KotlinDoubleArray(size: 3)
+            let pressures = KotlinFloatArray(size: 3), affineTimes = KotlinLongArray(size: 3)
+            for index: Int32 in 0..<3 {
+                ax.set(index: index, value: Double(index) * 32 / viewport.scale)
+                affineTimes.set(index: index, value: Int64(index))
+            }
+            pressures.set(index: 1, value: 0.125)
+            let anchor = viewport.toScene(x: 544, y: 422.125)
+            objects.append(StrokeObject(id: ObjectId(value: "s2-affine-pressure"), objectRevision: 1, layerId: layer,
+                brush: BrushSpec(kind: .pressure, algorithmVersion: 1, width: 8, argb: Int32(bitPattern: 0xffff00ff)),
+                samples: StrokeSamples.companion.doCopyOf(xs: ax, ys: ay, pressures: pressures, timesMicros: affineTimes),
+                transform: Affine2D(a: -1, b: -0.5, c: 0.25, d: 0.3125, tx: anchor.x, ty: anchor.y)))
         }
         let scene = SceneSnapshot.companion.restoredObjects(id: document, revision: revision, objects: objects)
         let page = PageDescriptor(id: PageId(value: "s2-page"), layerId: layer, width: 595, height: 2400,
@@ -1659,7 +1671,7 @@ extension BrushRenderHostTests {
         var drawn = Set<String>()
         let note = try model.adoptMixedMemory(root, ink: makeMixedInk(artwork, imageBytes: imageBytes) { drawn.insert($0) })
         let thin = brushWidth == 16
-        XCTAssertEqual(note.strokeCount, thin ? 10_001 : 10_000)
+        XCTAssertEqual(note.strokeCount, thin ? 10_002 : 10_000)
         XCTAssertEqual(note.stroke(index: 9999).brush.width, brushWidth)
         let windowScene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive })
@@ -1695,13 +1707,27 @@ extension BrushRenderHostTests {
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
                 snapshot.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
                 let bytes = try XCTUnwrap(snapshot.data).assumingMemoryBound(to: UInt8.self)
+                var minGreen = 255, maxGreen = 0, minNeighbor = 255, minContrast = 255
                 for x in 480..<544 {
                     let pixel = bytes.advanced(by: (354 * cgImage.width + x) * 4)
                     if pixel[0] < 240 || pixel[2] < 240 || pixel[1] > 205 {
                         XCTFail("Thin pressure pixel at \(x),354: \((0..<4).map { pixel[$0] })")
                         return false
                     }
+                    let row = 390 + (x - 480) / 2
+                    let affine = bytes.advanced(by: (row * cgImage.width + x) * 4)
+                    let above = bytes[((row - 1) * cgImage.width + x) * 4 + 1]
+                    let below = bytes[((row + 1) * cgImage.width + x) * 4 + 1]
+                    let green = Int(affine[1]), neighbor = Int(min(above, below))
+                    if affine[0] < 240 || affine[2] < 240 || !(176...230).contains(green) || neighbor - green < 10 {
+                        XCTFail("Affine pressure pixel at \(x),\(row): \((0..<4).map { affine[$0] }), neighbors: \(above), \(below)")
+                        return false
+                    }
+                    minGreen = min(minGreen, green); maxGreen = max(maxGreen, green)
+                    minNeighbor = min(minNeighbor, neighbor); minContrast = min(minContrast, neighbor - green)
                 }
+                print("NOTECORE_APPLE_AFFINE_WINDOW minGreen=\(minGreen) maxGreen=\(maxGreen) " +
+                      "minNeighbor=\(minNeighbor) minContrast=\(minContrast)")
             }
             for y in Int(v.offsetY + 900 * v.scale)...Int(v.offsetY + 1040 * v.scale) {
                 for x in Int(v.offsetX + 2 * v.scale)...Int(v.offsetX + 14 * v.scale) {
@@ -1714,6 +1740,25 @@ extension BrushRenderHostTests {
 
         let wide = brushWidth == 8
         try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
+        if thin {
+            var providerData: Data?
+            try model.retainInkSourceForTesting { provider in
+                if let bytes = provider.data { providerData = bytes as Data }
+            }
+            let data = try XCTUnwrap(providerData)
+            XCTAssertEqual(data.count, 1024 * 768 * 4)
+            func rgba(_ x: Int, _ y: Int) -> [UInt8] {
+                let start = (y * 1024 + x) * 4
+                return Array(data[start..<(start + 4)])
+            }
+            for x in 480..<544 {
+                let y = 390 + (x - 480) / 2
+                XCTAssertEqual(rgba(x, y), [64, 0, 64, 64])
+                XCTAssertEqual(rgba(x, y - 1), [0, 0, 0, 0])
+                XCTAssertEqual(rgba(x, y + 1), [0, 0, 0, 0])
+            }
+            print("NOTECORE_APPLE_AFFINE_PROVIDER columns=64 blankAdjacent=128")
+        }
         XCTAssertTrue(try hasVisibleInk(), "Committed ink missing from initial native window")
         if wide {
             let initialDraws = model.inkFrameDraws
@@ -1733,7 +1778,8 @@ extension BrushRenderHostTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
         print("NOTECORE_APPLE_S2_PRESSURE_PAGE sha=\(sha) width=\(Int(brushWidth)) originals=\(originalCount) " +
               "strokes=\(note.totalStrokeCount) mixed=\(drawn.count) publications=\(model.inkFramePublications) " +
-              "resized=\(wide ? 1 : 0) thinColumns=\(thin ? 64 : 0) charge=\(model.inkChargedBytes) files=0")
+              "resized=\(wide ? 1 : 0) thinColumns=\(thin ? 64 : 0) affineColumns=\(thin ? 64 : 0) " +
+              "charge=\(model.inkChargedBytes) files=0")
     }
 
     @MainActor func testMixedS2HighlighterThroughOriginalPreviewModel() async throws {

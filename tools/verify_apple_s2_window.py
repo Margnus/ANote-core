@@ -38,9 +38,9 @@ def pressure_page(completed, marker, expected, width):
     record = {key: int(value) for key, value in fields.items()}
     wide, thin = width == 8, width == 16
     frame_count = 2 if wide else 1
-    assert record == {'width': width, 'originals': 16, 'strokes': 10001 if thin else 10000,
+    assert record == {'width': width, 'originals': 16, 'strokes': 10002 if thin else 10000,
                       'mixed': 100, 'publications': frame_count, 'resized': int(wide),
-                      'thinColumns': 64 if thin else 0, 'charge': 0, 'files': 0}
+                      'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0, 'charge': 0, 'files': 0}
     stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
     expected_stages = [('PUBLISHED', 'none')] * frame_count
     assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
@@ -54,9 +54,15 @@ def pressure_page(completed, marker, expected, width):
     assert presented == ([('1024', '768'), ('960', '720')] if wide else [('1024', '768')])
     assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == frame_count
     assert len(re.findall(r'NOTECORE_RENDER owner-drained charged=0', completed)) == 1
-    return {'stages': [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
-                       for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': frame_count,
-            'primary_budget_failure_work': reduced_work}
+    evidence = {'stages': [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
+                          for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': frame_count,
+                'primary_budget_failure_work': reduced_work}
+    if thin:
+        assert re.findall(r'^NOTECORE_APPLE_AFFINE_PROVIDER (.+)$', completed, re.MULTILINE) == ['columns=64 blankAdjacent=128']
+        observation, = re.findall(r'^NOTECORE_APPLE_AFFINE_WINDOW (.+)$', completed, re.MULTILINE)
+        evidence['affine_window'] = {key: int(value) for key, value in (item.split('=') for item in observation.split())}
+        evidence['affine_provider'] = {'covered_columns': 64, 'blank_adjacent_pixels': 128}
+    return evidence
 
 
 @contextmanager
