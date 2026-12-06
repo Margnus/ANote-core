@@ -143,7 +143,7 @@ class SweptDiscTileUnionTest {
             for (left in 0 until wide.width step tileWidth) {
                 val grid = wide.copy(origin = PointD(left.toDouble(), 0.0), width = tileWidth)
                 val staged = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, grid, projectSegment = true,
-                    reuseCrossingRows = true, sweepMonotoneRows = true)).tile
+                    reuseCrossingRows = true, sweepMonotoneRows = true, pressureSpans = true)).tile
                 for (y in 0 until grid.height) for (x in 0 until grid.width) {
                     val bits = staged.coverageBits(x, y)
                     assertEquals(cold.coverageBits(left + x, y), bits, "$transform x=${left + x} y=$y")
@@ -162,5 +162,25 @@ class SweptDiscTileUnionTest {
         }
         assertTrue(edgeDeficits > 0)
         println("C1 pressure AA: analytic probes=$checked conservative edge deficits=$edgeDeficits")
+    }
+
+    @Test fun thinPressureStrokeBetweenPixelCentersRemainsVisibleWithExactSpans() {
+        val samples = StrokeSamples.copyOf(doubleArrayOf(8.0, 56.0), doubleArrayOf(8.25, 8.25),
+            floatArrayOf(0f, 0f), longArrayOf(0L, 1L))
+        val brush = BrushSpec(BrushKind.PRESSURE, 1, 1.5, -1)
+        val stroke = StrokeObject(ObjectId("thin-pressure"), 1, LayerId("ink"), brush, samples)
+        val catalog = assertIs<ChunkedBrushBuild.Ready>(ChunkedBrushPoc.build(frame, stroke)).catalog
+        val viewport = BrushTileGridPoc(PointD(0.0, 0.0), 64, 16, samplesPerAxis = 2)
+        val exact = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, viewport)).tile
+        val spans = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, viewport,
+            reuseCrossingRows = true, sweepMonotoneRows = true, pressureSpans = true)).tile
+        val centers = assertIs<BrushTileBuild.Ready>(catalog.renderSwept(frame, viewport.copy(samplesPerAxis = 1))).tile
+        val oracle = assertIs<BrushEnvelopeBuild.Ready>(BrushEnvelopePoc.build(samples, brush, stroke.transform)).envelope
+        for (x in 8 until 56) {
+            assertTrue(oracle.containsScene(PointD(x + .25, 8.25)))
+            assertEquals(3, exact.coverageBits(x, 8))
+            assertEquals(exact.coverageBits(x, 8), spans.coverageBits(x, 8))
+            assertEquals(0, centers.coverageBits(x, 8))
+        }
     }
 }

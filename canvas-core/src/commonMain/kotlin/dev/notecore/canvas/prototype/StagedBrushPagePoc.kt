@@ -20,6 +20,7 @@ internal interface MixedPageRasterPoc {
 internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val frame: FrameToken,
     private val layer: LayerId, private val grid: BrushPixelGridPoc, private val workingBytes: Long,
     private val maxWork: Long, private val mixedRaster: MixedPageRasterPoc? = null,
+    private val pressureSpans: Boolean = false,
 ) {
     private var output: BrushTilePixelsPoc.Companion.Composition? = null
     private var objects: List<SceneObject> = emptyList()
@@ -82,7 +83,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                 }
                 when (val rendered = catalog.renderSwept(frame, current, maxWorkingBytes = renderBytes,
                     maxEdgeTests = available, projectSegment = true, reuseCrossingRows = true,
-                    sweepMonotoneRows = mixedRaster != null, cancelled = cancelled)) {
+                    sweepMonotoneRows = mixedRaster != null, pressureSpans = pressureSpans, cancelled = cancelled)) {
                     is BrushTileBuild.Ready -> {
                         val blendWork = rendered.tile.coverageRectangle.channels
                         if (blendWork > available - rendered.edgeTests) return fail("page-work-budget")

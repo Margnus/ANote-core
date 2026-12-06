@@ -38,7 +38,8 @@ internal class BrushRenderJobPoc internal constructor(
     fun executeSlice(cancelled: () -> Boolean = { false }): BrushRenderComputationPoc {
         if (!staged) return execute(cancelled)
         try {
-            val stage = pageStage ?: StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, grid, workingBytes, maxEdgeTests, pageRaster)
+            val stage = pageStage ?: StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, grid, workingBytes,
+                maxEdgeTests, pageRaster, pressureSpans = retryAtLowerSampling)
                 .also { pageStage = it }
             val step = stage.advance(cancelled)
             completedPageSlices = stage.slices; pageWork = stage.work

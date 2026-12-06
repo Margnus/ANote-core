@@ -182,17 +182,19 @@ internal class ChunkedBrushPoc private constructor(
     fun renderSwept(frame: FrameToken, grid: BrushTileGridPoc, maxTargetDeviation: Double = 0.125,
         maxWorkingBytes: Long = 1024 * 1024, maxCandidateChunks: Int = 128,
         maxEdgeTests: Long = 20_000_000, maxGeneratedVertices: Long = 400_000,
-        projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, sweepMonotoneRows: Boolean = false, cancelled: () -> Boolean = { false },
+        projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, sweepMonotoneRows: Boolean = false,
+        pressureSpans: Boolean = false, cancelled: () -> Boolean = { false },
     ): BrushTileBuild {
         if (segmentsPerChunk != SweptDiscGeometryPoc.SEGMENT_EDGES) return BrushTileBuild.Rejected("segment-layout")
         return renderUnion(frame, grid, maxTargetDeviation, maxWorkingBytes, maxCandidateChunks,
             maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, reuseCrossingRows = reuseCrossingRows,
-            sweepMonotoneRows = sweepMonotoneRows, cancelled = cancelled)
+            sweepMonotoneRows = sweepMonotoneRows, pressureSpans = pressureSpans, cancelled = cancelled)
     }
 
     private fun renderUnion(frame: FrameToken, grid: BrushTileGridPoc, sceneTolerance: Double,
         maxWorkingBytes: Long, maxCandidateChunks: Int, maxEdgeTests: Long, maxGeneratedVertices: Long,
-        swept: Boolean, projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, sweepMonotoneRows: Boolean = false, cancelled: () -> Boolean,
+        swept: Boolean, projectSegment: Boolean = false, reuseCrossingRows: Boolean = false,
+        sweepMonotoneRows: Boolean = false, pressureSpans: Boolean = false, cancelled: () -> Boolean,
     ): BrushTileBuild {
         require(maxWorkingBytes > 0 && maxCandidateChunks > 0 && maxEdgeTests > 0 && maxGeneratedVertices > 0)
         require(sceneTolerance.isFinite() && sceneTolerance in 0.0001..4.0)
@@ -206,6 +208,7 @@ internal class ChunkedBrushPoc private constructor(
         val mask = IntArray(grid.width * grid.height)
         var vertices = 0L; var work = 0L; var peakWorking = stableBytes; var built = 0; var fullPixels = 0
         val ss = grid.samplesPerAxis; val full = (1 shl (ss * ss)) - 1
+        val usePressureSpans = pressureSpans && ss == 2 && stroke.brush.kind == BrushKind.PRESSURE
         val alpha = if (swept) (BrushDisplayRules.displayArgb(stroke.brush) ushr 24) / 255.0
             else (stroke.brush.argb ushr 24) / 255.0 * if (stroke.brush.kind == BrushKind.HIGHLIGHTER) 0.25 else 1.0
         val t = stroke.transform
@@ -389,6 +392,42 @@ internal class ChunkedBrushPoc private constructor(
                             }
                         }
                         if (count == 0) continue
+                        if (usePressureSpans && monotone && x1 - firstUncovered + 1 >= 2) {
+                            val begin = firstUncovered * ss
+                            val end = (x1 + 1) * ss
+                            // Each crossing contributes to winding on the left of its edge. Use the
+                            // original strictly signed cross product to classify the same lattice.
+                            fun firstOutside(edge: Int): Int {
+                                val next = if (edge + 1 == last) first else edge + 1
+                                val ax = rasterPath.x(edge)
+                                val ay = rasterPath.y(edge)
+                                val dx = rasterPath.x(next) - ax
+                                val dy = rasterPath.y(next) - ay
+                                var low = begin
+                                var high = end
+                                while (low < high) {
+                                    if (work >= maxEdgeTests) return -1
+                                    work++
+                                    val sample = (low + high) / 2
+                                    val px = grid.origin.x + (sample / ss + (sample % ss + 0.5) / ss) * grid.pixelSize
+                                    val cross = dx * (py - ay) - (px - ax) * dy
+                                    if (if (dy > 0) cross > 0 else cross < 0) low = sample + 1 else high = sample
+                                }
+                                return low
+                            }
+                            val a = firstOutside(crossingEdges[0])
+                            val b = firstOutside(crossingEdges[1])
+                            if (a < 0 || b < 0) return BrushTileBuild.Rejected("raster-work-budget")
+                            for (sample in minOf(a, b) until maxOf(a, b)) {
+                                if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                                work++
+                                val pixel = y * grid.width + sample / ss
+                                val before = mask[pixel]
+                                mask[pixel] = before or (1 shl (sy * ss + sample % ss))
+                                if (before != full && mask[pixel] == full) fullPixels++
+                            }
+                            continue
+                        }
                         for (x in firstUncovered..x1) {
                             val pixel = y * grid.width + x
                             for (sx in 0 until ss) {

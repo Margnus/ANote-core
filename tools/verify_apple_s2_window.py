@@ -36,14 +36,15 @@ def pressure_page(completed, marker, expected, wide):
     record = {key: int(value) for key, value in fields.items()}
     frame_count = 2 if wide else 1
     assert record == {'width': 8 if wide else 4, 'originals': 16, 'strokes': 10000,
-                      'mixed': 100, 'publications': frame_count, 'fallback': int(wide), 'charge': 0, 'files': 0}
+                      'mixed': 100, 'publications': frame_count, 'resized': int(wide), 'charge': 0, 'files': 0}
     stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
     expected_stages = [('PUBLISHED', 'none')] * frame_count
     assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
     assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
-    if not wide: assert int(stages[0][2]) == 72_708_921
+    assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
+    if wide: assert int(stages[1][2]) < int(stages[0][2])
     reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', completed)]
-    assert reduced_work == ([99_994_495] if wide else [])
+    assert not reduced_work
     presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
     assert presented == ([('1024', '768'), ('960', '720')] if wide else [('1024', '768')])
     assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == frame_count

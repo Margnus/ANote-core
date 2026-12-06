@@ -137,17 +137,29 @@ object S2MixedStagedRender {
                 val denied = execute(job.pageWork - 1)
                 check(denied.pageFailure != null && rgba == digest())
             }
-            val retryResult = if (pressureWidth == 8.0) {
-                val retry = execute(HOST_WORK_LIMIT, retry = true)
-                check(retry.pageFailure == null && retry.primaryBudgetFailureWork == host.pageWork)
-                val fallbackRgba = digest(retry)
-                val oneSample = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
-                val cold = execute(HOST_WORK_LIMIT, oneSample)
-                check(cold.pageFailure == null && cold.pageWork == retry.pageWork && digest(cold) == fallbackRgba)
+            val retryResult = if (percent == 100) {
+                val exact = execute(MEASUREMENT_WORK_LIMIT, retry = true)
+                check(exact.pageFailure == null && exact.primaryBudgetFailureWork == 0L && digest(exact) == rgba)
+                val capped = execute(HOST_WORK_LIMIT, retry = true)
+                val cappedRgba = if (capped.pageFailure == null) digest(capped) else null
+                val lowered = exact.pageWork > HOST_WORK_LIMIT
+                val current = if (lowered) {
+                    val oneSample = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
+                    val cold = execute(MEASUREMENT_WORK_LIMIT, oneSample)
+                    check(cold.pageFailure == null)
+                    check((capped.pageFailure == null) == (cold.pageWork <= HOST_WORK_LIMIT))
+                    if (cappedRgba != null) check(capped.pageWork == cold.pageWork && cappedRgba == digest(cold))
+                    cold
+                } else {
+                    check(cappedRgba == rgba && capped.pageWork == exact.pageWork)
+                    capped
+                }
+                check((capped.primaryBudgetFailureWork > 0) == lowered)
+                val currentRgba = digest(current)
                 val denied = execute(1L, retry = true)
                 check(denied.pageFailure == "page-work-budget" && denied.primaryBudgetFailureWork > 0)
-                check(digest(cold) == fallbackRgba)
-                """, "bounded_retry": {"primary_work":${retry.primaryBudgetFailureWork},"work":${retry.pageWork},"rgba_sha256":"$fallbackRgba","matches_cold_one_sample":true,"failed_retries_preserve_previous_frame":true}"""
+                check(digest(current) == currentRgba)
+                """, "exact_pressure_spans": {"work":${exact.pageWork},"rgba_sha256":"$rgba","matches_previous":true,"capped_work":${capped.pageWork},"published":${cappedRgba != null},"lowered_sampling":$lowered,"failed_retries_preserve_previous_frame":true}"""
             } else ""
             owner.close()
             check(owner.isDrained && owner.chargedBytes == 0L)

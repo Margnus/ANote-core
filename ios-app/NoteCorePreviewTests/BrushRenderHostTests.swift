@@ -1698,7 +1698,7 @@ extension BrushRenderHostTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
         print("NOTECORE_APPLE_S2_PRESSURE_PAGE sha=\(sha) width=\(Int(brushWidth)) originals=\(originalCount) " +
               "strokes=\(note.totalStrokeCount) mixed=\(drawn.count) publications=\(model.inkFramePublications) " +
-              "fallback=\(wide ? 1 : 0) charge=\(model.inkChargedBytes) files=0")
+              "resized=\(wide ? 1 : 0) charge=\(model.inkChargedBytes) files=0")
     }
 
     @MainActor func testMixedS2HighlighterThroughOriginalPreviewModel() async throws {

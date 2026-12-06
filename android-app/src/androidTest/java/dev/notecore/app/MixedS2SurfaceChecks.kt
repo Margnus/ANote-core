@@ -342,7 +342,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             check(started.get())
             check(isolated.listFiles().orEmpty().isEmpty())
             return JSONObject().put("checkpointSha256", fixtureSha).put("width", brushWidth)
-                .put("publications", frameCount).put("releases", frameCount).put("fallbackVisible", wide)
+                .put("publications", frameCount).put("releases", frameCount).put("resizedCommittedPixel", wide)
                 .put("rootPreserved", true).put("filesWritten", 0).toString()
         } finally {
             onMain {
