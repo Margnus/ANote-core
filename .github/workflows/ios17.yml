@@ -1,6 +1,15 @@
 name: Minimum iOS17 App and SDK verification
 on:
   workflow_dispatch:
+    inputs:
+      runtime:
+        description: Exact simulator version
+        type: choice
+        required: true
+        default: '17.5'
+        options:
+          - '17.5'
+          - '17.0'
   push:
     branches: [main]
     paths:
@@ -37,7 +46,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 75
     env:
-      NOTECORE_REQUIRED_IOS_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-17-5
+      NOTECORE_REQUIRED_IOS_RUNTIME: ${{ inputs.runtime == '17.0' && 'com.apple.CoreSimulator.SimRuntime.iOS-17-0' || 'com.apple.CoreSimulator.SimRuntime.iOS-17-5' }}
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -54,7 +63,7 @@ jobs:
           echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
       - name: Verify exact runtime selection and evidence checks
         run: python3 -m unittest discover -s ci -p 'test_*.py'
-      - name: Verify complete S2 on iOS 17.5 system SQLite
+      - name: Verify complete S2 using the selected iOS system SQLite
         id: sqlite_s2
         continue-on-error: true
         run: |
@@ -78,7 +87,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ios17-verification-${{ github.sha }}
+          name: ios17-verification-${{ github.sha }}${{ inputs.runtime == '17.0' && '-17.0' || '' }}
           path: |
             build/ios17-preflight/**
             build/ios17-sqlite-s2/**
