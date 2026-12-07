@@ -89,6 +89,24 @@ class BrushTilePixelsPocTest {
         }
     }
 
+    @Test fun strokeCompositionPreservesTransparentDestinationAndReplacesOpaquePixels() {
+        val grid = BrushTileGridPoc(PointD(0.0, 0.0), 3, 1)
+        val composition = BrushTilePixelsPoc.Companion.Composition(f.frame, f.layer, grid)
+        val destination = byteArrayOf(12, 21, 35, 48, 60, 75, 90, 120, 8, 16, 32, 64)
+        assertTrue(composition.overRgba(destination, 3, 1, 0, 0) { false })
+        val key = GeometryCacheKey(f.frame.sceneId, ObjectId("alpha-endpoints"), 1, BrushKind.PRESSURE, 1)
+        val mask = BrushTileMaskPoc(f.frame, key, f.layer, grid, intArrayOf(0, 1, 15), 1.0, 0.05, 128)
+        val source = intArrayOf(108, 38, 222, 255)
+        assertTrue(composition.over(mask, 0x6c26de, { false }))
+        val result = composition.finish()
+        for (channel in 0..3) {
+            assertEquals(destination[channel].toInt(), result.byteAt(channel))
+            val mixed = (source[channel] * 64 + 127) / 255 + (destination[4 + channel] * 191 + 127) / 255
+            assertEquals(mixed, result.byteAt(4 + channel))
+            assertEquals(source[channel], result.byteAt(8 + channel))
+        }
+    }
+
     @Test fun gutterAdmissionDoesNotClampOrChangePixelSizeAndSampling() {
         assertEquals(f.grid, f.grid.withGutter(0))
         val expanded = f.grid.withGutter(1)!!

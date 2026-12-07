@@ -60,6 +60,14 @@ internal class BrushTilePixelsPoc private constructor(
                         val offset = ((y + destY) * grid.width + x + destX) * 4
                         if (offset % 1024 == 0 && cancelled()) return false
                         val alpha = mask.alphaByte(x, y)
+                        if (alpha == 0) continue
+                        if (alpha == 255) {
+                            rgba[offset] = (rgb ushr 16).toByte()
+                            rgba[offset + 1] = (rgb ushr 8).toByte()
+                            rgba[offset + 2] = rgb.toByte()
+                            rgba[offset + 3] = alpha.toByte()
+                            continue
+                        }
                         val inverse = 255 - alpha
                         for (channel in 0..3) {
                             val source = if (channel == 3) alpha else

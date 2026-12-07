@@ -1,0 +1,205 @@
+{
+  "schema": "c1-atlas-composition-1",
+  "date": "2026-12-07",
+  "status": "passed",
+  "baseline_commit": "2a7cd2ebf74c7aaee14ce1790cb7a99bc5ab731f",
+  "candidate_sources_sha256": {
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "64c81cbbffc3f54f0bbbbe588cb2d1edce3b3fd14c8ec94a5535777f8a3ea26a",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPocTest.kt": "c6d0779f08b5684c736d6037f8d7ccfc518e9e3deafe4fda651af9d1f834e301",
+    "canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/CoreBrushInstrumentation.kt": "24319b5aff1c69a43e0459c281ca596025f9787d618c7d4e798e9e00399599a6",
+    "tools/verify_android_brush_common.py": "834a3b364c8c3b93b47a06d25f7284abe8004383334390df98f973b22c685176"
+  },
+  "scope": "JVM isolated CPU composition comparison and full S2 pixel/work oracle; Android API35 test-only library APK.",
+  "jvm": {
+    "tests": 852,
+    "test_log_sha256": "43d9433dc68fa5348b75e420e02e79bfef060aef4b163715848b4ce5ba46e34f",
+    "matrix": {
+      "stroke_objects": 10000,
+      "points": 1000000,
+      "mixed_objects": 100,
+      "originals": 16,
+      "viewport": [
+        1024,
+        768
+      ],
+      "host_work_limit": 100000000,
+      "fixture_font_sha256": "d79c55e68b1131eea0cc1c47be4f572d964f28c682e143db2ad09c1e4cb07a3f",
+      "observations": [
+        {
+          "pressure_percent": 25,
+          "pressure_strokes": 2500,
+          "pressure_width": 4.0,
+          "work": 91053252,
+          "slices": 12116,
+          "peak_logical_reservation": 39140566,
+          "host_failure": null,
+          "host_slices": 12116,
+          "rgba_sha256": "f2df6129b2ef725721410aae94327463f76d81dec9083048cece00c448703f22"
+        },
+        {
+          "pressure_percent": 50,
+          "pressure_strokes": 5000,
+          "pressure_width": 4.0,
+          "work": 84930119,
+          "slices": 12116,
+          "peak_logical_reservation": 39140566,
+          "host_failure": null,
+          "host_slices": 12116,
+          "rgba_sha256": "879aaeb9c084bd595dc6d444517351c530d258e0a53a74afe22938a5f8a52ac2"
+        },
+        {
+          "pressure_percent": 75,
+          "pressure_strokes": 7500,
+          "pressure_width": 4.0,
+          "work": 78834229,
+          "slices": 12116,
+          "peak_logical_reservation": 39140566,
+          "host_failure": null,
+          "host_slices": 12116,
+          "rgba_sha256": "a686caf2dd2af213bc4f0c3a8bef6bf0a5a7bf64f2fcc84a6ec681bacbf1840f"
+        },
+        {
+          "pressure_percent": 100,
+          "pressure_strokes": 10000,
+          "pressure_width": 4.0,
+          "work": 72708921,
+          "slices": 12116,
+          "peak_logical_reservation": 39140566,
+          "host_failure": null,
+          "host_slices": 12116,
+          "rgba_sha256": "0c332347eb77f3e79dfa1e54afb9797856c35243c4f8bc7d08a1fd7b802d705c",
+          "exact_pressure_spans": {
+            "work": 68075559,
+            "rgba_sha256": "0c332347eb77f3e79dfa1e54afb9797856c35243c4f8bc7d08a1fd7b802d705c",
+            "matches_previous": true,
+            "capped_work": 68075559,
+            "published": true,
+            "lowered_sampling": false,
+            "thin_columns_preserved": 0,
+            "affine_columns_preserved": 0,
+            "failed_retries_preserve_previous_frame": true
+          }
+        },
+        {
+          "pressure_percent": 100,
+          "pressure_strokes": 10000,
+          "pressure_width": 8.0,
+          "work": 103553414,
+          "slices": 13642,
+          "peak_logical_reservation": 39140566,
+          "host_failure": "raster-work-budget",
+          "host_slices": 13073,
+          "rgba_sha256": "3dce7d95bf70bc8fbe4408806d94e6469a215419cfbefd582cdece93536e6842",
+          "exact_pressure_spans": {
+            "work": 97584358,
+            "rgba_sha256": "3dce7d95bf70bc8fbe4408806d94e6469a215419cfbefd582cdece93536e6842",
+            "matches_previous": true,
+            "capped_work": 97584358,
+            "published": true,
+            "lowered_sampling": false,
+            "thin_columns_preserved": 0,
+            "affine_columns_preserved": 0,
+            "failed_retries_preserve_previous_frame": true
+          }
+        },
+        {
+          "pressure_percent": 100,
+          "pressure_strokes": 10000,
+          "pressure_width": 16.0,
+          "work": 165614811,
+          "slices": 16973,
+          "peak_logical_reservation": 39141746,
+          "host_failure": "raster-work-budget",
+          "host_slices": 9938,
+          "rgba_sha256": "8f2fa6aebccd966913123d4585b53997df9a5b933354c22e2b2b83963542cd42",
+          "exact_pressure_spans": {
+            "work": 151836508,
+            "rgba_sha256": "8f2fa6aebccd966913123d4585b53997df9a5b933354c22e2b2b83963542cd42",
+            "matches_previous": true,
+            "capped_work": 94417273,
+            "published": true,
+            "lowered_sampling": true,
+            "thin_columns_preserved": 64,
+            "affine_columns_preserved": 64,
+            "failed_retries_preserve_previous_frame": true
+          }
+        }
+      ],
+      "identical_baseline_and_candidate_receipts": true
+    },
+    "matrix_receipt_sha256": "63d3fce628bc3b2f1c05906fd26b0859bad514f4f76064d2a1c3b04d1f732c22",
+    "composition_benchmark": {
+      "probe_source_sha256": "9890fad2667bcbaab29392aec606fc85a5e0141681bea9ba769c130a10f27816",
+      "masks": "32x32 pressure, monoline and highlighter; compose each 5,000 times per sample",
+      "benchmark_scope": "Precomputed masks, no geometry, index, native copy, GPU or display",
+      "fixture_atlas_sha256": "d288f7daa13a15c70212931414c4249a9934f3525c627d471efca756ba0e539e",
+      "warmups_per_process": 4,
+      "rounds": [
+        {
+          "source": "baseline",
+          "times_ns": [
+            240909100,
+            240078501,
+            240095900,
+            240289300,
+            240205499,
+            240492399,
+            240195600
+          ]
+        },
+        {
+          "source": "candidate",
+          "times_ns": [
+            127813400,
+            127272700,
+            127586400,
+            126843301,
+            126451400,
+            126474300,
+            126169900
+          ]
+        },
+        {
+          "source": "candidate",
+          "times_ns": [
+            132522700,
+            130150200,
+            130155199,
+            129456601,
+            130455500,
+            129792101,
+            129224200
+          ]
+        },
+        {
+          "source": "baseline",
+          "times_ns": [
+            248945800,
+            247895201,
+            248383201,
+            247998500,
+            248261100,
+            247997900,
+            248278501
+          ]
+        }
+      ],
+      "medians_ms": {
+        "baseline": 244.402,
+        "candidate": 128.519
+      }
+    }
+  },
+  "android": {
+    "api": "35",
+    "platform": "Android emulator ART standalone canvas-core test APK",
+    "test_count": 151,
+    "common_test_count": 128,
+    "test_apk_sha256": "eb67ad5898d10248545f1ba7b113ce71d4329484271ef3324a9e63f75a6e2d1c",
+    "test_output_sha256": "54e0252507136a868c4d35ec1dc8162662b8ed583dd782555df583fb7b91ad07",
+    "installed_test_apk_sha256_verified": true
+  },
+  "apple_candidate_rerun_verified": false,
+  "physical_device_measured": false,
+  "c1_complete": false
+}
