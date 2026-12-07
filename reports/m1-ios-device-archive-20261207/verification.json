@@ -1,0 +1,38 @@
+{
+  "status": "unsigned-device-archive-verified",
+  "configuration": "Release",
+  "platform": "iPhoneOS",
+  "signed_ipa_verified": false,
+  "physical_device_verified": false,
+  "m1_accepted": false,
+  "source_inputs_sha256": "5aa7e4f137167223edc4f40b92138319eb89ab80412e135080b49bb9d99f5bce",
+  "xcode": "Xcode 27.2\nBuild version 27B52",
+  "framework_sha256": "53e114bfd38aa7fa6529fb185f92e42b394f2b65c4324bad9cc5864371035aab",
+  "archive_executable_sha256": "0a483068aa7006bdf8ad0bbc6fbadc793f0666e9994bff81665107fb4853cfcd",
+  "bundle": "dev.notecore.preview",
+  "build": "1",
+  "version": "0.1.0",
+  "log_sha256": {
+    "app-archive.log": "80a536beac09950b391472979527f37a8efe2b4778280f90183f14323d5611e3",
+    "framework-build.log": "76663f802de73f252dc76aa687df431ca155bfbd77e5f78c87dd1a7d9cf97840"
+  },
+  "source_parent": "e40c3e852fdb356b0a478017e3884c4d1677977d",
+  "source_sha256": {
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "c43c1355faa43fb1ad01402ec266d5e8358c1ca113d378a08dc646ea6dbb2fd2",
+    "tools/package_ios_m1.py": "05d6e67cefeeca8e0c635bdace688640d9c8246572b4b4448a5903cb0f9ff804"
+  },
+  "source_provenance": "The source parent preceded the device settings change. The device and simulator builds used the project digest recorded here.",
+  "simulator_control": {
+    "configuration": "Debug",
+    "platform": "iPhoneSimulator",
+    "build_for_testing": "passed",
+    "device_binary_guard_rejected_simulator": true,
+    "log_sha256": "c5ce6ac0bce66ad61d9491b63d2b13572bb0e2046de84ed5c134cd90846ed0b5"
+  },
+  "capture_regressions_passed": 8,
+  "local_signing_identities": 0,
+  "pending": [
+    "development IPA signing and export on a provisioned Mac",
+    "installation and tracing on a physical iPad"
+  ]
+}

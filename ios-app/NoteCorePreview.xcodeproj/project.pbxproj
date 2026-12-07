@@ -268,7 +268,7 @@
 				<key>CLANG_ENABLE_MODULES</key>
 				<string>YES</string>
 				<key>SDKROOT</key>
-				<string>iphonesimulator</string>
+				<string>iphoneos</string>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
 				<string>17.0</string>
 				<key>SWIFT_VERSION</key>
@@ -294,7 +294,7 @@
 				<key>CLANG_ENABLE_MODULES</key>
 				<string>YES</string>
 				<key>SDKROOT</key>
-				<string>iphonesimulator</string>
+				<string>iphoneos</string>
 				<key>IPHONEOS_DEPLOYMENT_TARGET</key>
 				<string>17.0</string>
 				<key>SWIFT_VERSION</key>
@@ -317,6 +317,8 @@
 			<dict>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>dev.notecore.preview</string>
+				<key>SUPPORTED_PLATFORMS</key>
+				<string>iphoneos iphonesimulator</string>
 				<key>PRODUCT_NAME</key>
 				<string>$(TARGET_NAME)</string>
 				<key>GENERATE_INFOPLIST_FILE</key>
@@ -343,6 +345,11 @@
 				<array>
 					<string>$(inherited)</string>
 					<string>$(SRCROOT)/../shared-core/build/bin/iosSimulatorArm64/debugFramework</string>
+				</array>
+				<key>FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]</key>
+				<array>
+					<string>$(inherited)</string>
+					<string>$(SRCROOT)/../shared-core/build/bin/iosArm64/debugFramework</string>
 				</array>
 				<key>CODE_SIGN_STYLE</key>
 				<string>Automatic</string>
@@ -368,6 +375,8 @@
 			<dict>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>dev.notecore.preview</string>
+				<key>SUPPORTED_PLATFORMS</key>
+				<string>iphoneos iphonesimulator</string>
 				<key>PRODUCT_NAME</key>
 				<string>$(TARGET_NAME)</string>
 				<key>GENERATE_INFOPLIST_FILE</key>
@@ -394,6 +403,11 @@
 				<array>
 					<string>$(inherited)</string>
 					<string>$(SRCROOT)/../shared-core/build/bin/iosSimulatorArm64/debugFramework</string>
+				</array>
+				<key>FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]</key>
+				<array>
+					<string>$(inherited)</string>
+					<string>$(SRCROOT)/../shared-core/build/bin/iosArm64/releaseFramework</string>
 				</array>
 				<key>CODE_SIGN_STYLE</key>
 				<string>Automatic</string>
