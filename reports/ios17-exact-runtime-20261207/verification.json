@@ -56,6 +56,20 @@
       }
     }
   },
+  "sqlite_17_0_follow_up": {
+    "candidate": "9adba9c3e2d143c3a978a4686ac0fae3bbbdc5ed",
+    "run_id": 47745736292,
+    "job_id": 146386977006,
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-17-0",
+    "step": "Verify complete S2 using the selected iOS system SQLite",
+    "step_conclusion": "success",
+    "artifact_verification": "pending upload after SDK and App steps",
+    "local_host_control": {
+      "result": "passed",
+      "system_sqlite": "3.50.4",
+      "segment_bytes": 262144
+    }
+  },
   "physical_device_verified": false,
   "c1_complete": false,
   "production_sqlite_verified": false
