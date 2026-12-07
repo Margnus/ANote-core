@@ -9,6 +9,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import re
+import subprocess
 
 
 FIELDS = ('clip', 'first_frame', 'last_frame', 'contact_frame', 'ink_frame',
@@ -42,6 +43,26 @@ def frame(value):
     return int(value)
 
 
+def decoded_frame_count(ffprobe, path):
+    try:
+        result = subprocess.run(
+            [ffprobe, '-v', 'error', '-select_streams', 'V', '-count_frames',
+             '-show_entries', 'stream=nb_read_frames', '-of', 'json', str(path)],
+            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ValueError('ffprobe timed out counting video frames') from error
+    if result.returncode or result.stderr.strip():
+        raise ValueError('ffprobe could not decode the video: ' + result.stderr.strip())
+    streams = json.loads(result.stdout).get('streams', [])
+    if len(streams) != 1:
+        raise ValueError('expected one video stream for unambiguous frame numbering')
+    count = streams[0].get('nb_read_frames', '')
+    if not isinstance(count, str) or not re.fullmatch('[1-9][0-9]*', count):
+        raise ValueError('ffprobe did not report a positive decoded frame count')
+    return int(count)
+
+
 def read_run(manifest_bytes):
     run = json.loads(manifest_bytes)
     if not isinstance(run, dict):
@@ -61,13 +82,14 @@ def read_run(manifest_bytes):
     return run, fps
 
 
-def summarize(manifest, annotations):
+def summarize(manifest, annotations, ffprobe=None):
     manifest_bytes = manifest.read_bytes()
     annotation_bytes = annotations.read_bytes()
     run, fps = read_run(manifest_bytes)
     frame_ms = 1000 / fps
     base = annotations.resolve().parent
     clip_hashes = {}
+    frame_counts = {}
     ranges = defaultdict(list)
     excluded = Counter()
     delays, predictions = [], []
@@ -87,10 +109,17 @@ def summarize(manifest, annotations):
                     path.relative_to(base)
                     if not path.is_file() or path.stat().st_size == 0:
                         raise ValueError('clip is missing or empty')
-                    clip_hashes[clip] = file_digest(path)
+                    digest = file_digest(path)
+                    if ffprobe is not None and digest not in frame_counts:
+                        frame_counts[digest] = decoded_frame_count(ffprobe, path)
+                        if file_digest(path) != digest:
+                            raise ValueError('clip changed while counting video frames')
+                    clip_hashes[clip] = digest
                 first, last = frame(row['first_frame']), frame(row['last_frame'])
                 if first > last:
                     raise ValueError('reversed clip frame range')
+                if ffprobe is not None and last >= frame_counts[clip_hashes[clip]]:
+                    raise ValueError(f'last frame {last} is outside the decoded video')
                 ranges[clip_hashes[clip]].append((first, last, rows.line_num))
                 reason = row['exclusion_reason'].strip()
                 error = row['prediction_error_px']
@@ -128,6 +157,9 @@ def summarize(manifest, annotations):
         'manifest_sha256': sha256(manifest_bytes).hexdigest(),
         'annotations_sha256': sha256(annotation_bytes).hexdigest(),
         'clip_sha256': clip_hashes,
+        'decoded_frame_counts': (
+            {clip: frame_counts[digest] for clip, digest in clip_hashes.items()} if ffprobe is not None else None
+        ),
         'valid_samples': len(delays),
         'excluded_samples': sum(excluded.values()),
         'exclusion_reasons': dict(excluded),
@@ -147,9 +179,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--annotations', type=Path, required=True)
+    parser.add_argument('--ffprobe', nargs='?', const='ffprobe', metavar='EXECUTABLE',
+                        help='Decode referenced clips and check every annotated range against the video frame count')
     args = parser.parse_args()
     try:
-        result = summarize(args.manifest, args.annotations)
+        result = summarize(args.manifest, args.annotations, args.ffprobe)
     except (OSError, KeyError, TypeError, ValueError, ZeroDivisionError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=True, indent=2))

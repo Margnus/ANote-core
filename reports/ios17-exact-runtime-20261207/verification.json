@@ -63,7 +63,29 @@
     "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-17-0",
     "step": "Verify complete S2 using the selected iOS system SQLite",
     "step_conclusion": "success",
-    "artifact_verification": "pending upload after SDK and App steps",
+    "artifact_id": 16029546437,
+    "artifact_zip_sha256": "43a1fe84be05daa5a546918aafc9573f8714364a1359ff2cb7f2beb2ead2c444",
+    "artifact_verification": "passed",
+    "verified_source_hashes": { "sdk": 102, "app": 240, "sqlite_probe": 3 },
+    "verified_artifact_entries": { "sdk": 34, "app": 18 },
+    "app_host": 92,
+    "ordinary_ui": 1,
+    "native": { "canvas-core": 263, "shared-core": 541 },
+    "sqlite_s2": {
+      "status": "passed",
+      "runtime_build": "21A328",
+      "system_sqlite": "3.39.5",
+      "verification_sha256": "41c90999c21b23afa9b039f0378ee2fa4142e44bd1c899ae4990ba0288225142",
+      "command_log_sha256": "e552a9604e8c6128a3c845a61e34aaac5a204b92422806d9fa38cf5b318ab028",
+      "body_bytes_per_revision": 29086022,
+      "segments_per_revision": 111,
+      "resource_count": 16,
+      "checks": [
+        "forced termination and idempotent replay",
+        "overlapping readers and writer contention",
+        "staging handoff and forced termination cleanup"
+      ]
+    },
     "local_host_control": {
       "result": "passed",
       "system_sqlite": "3.50.4",

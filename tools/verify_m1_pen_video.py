@@ -8,8 +8,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from summarize_m1_pen_video import FIELDS, summarize
+from summarize_m1_pen_video import FIELDS, decoded_frame_count, summarize
 
 
 class PenVideoTest(unittest.TestCase):
@@ -88,6 +89,37 @@ class PenVideoTest(unittest.TestCase):
             summarize(self.manifest, self.annotations)
         copy.write_bytes(b'other original clip')
         self.assertEqual(summarize(self.manifest, self.annotations)['valid_samples'], 3)
+
+    @patch('summarize_m1_pen_video.decoded_frame_count', return_value=100)
+    def test_decoding_binds_ranges_including_exclusions(self, decode):
+        copy = self.root / 'copy.mov'
+        copy.write_bytes(self.clip.read_bytes())
+        rows = list(self.samples([2]))
+        rows.append([copy.name, 50, 99, '', '', 'pen obscured', ''])
+        self.write(rows)
+        result = summarize(self.manifest, self.annotations, ffprobe='ffprobe')
+        self.assertEqual(result['decoded_frame_counts'], {self.clip.name: 100, copy.name: 100})
+        self.assertFalse(result['m1_accepted'])
+        decode.assert_called_once_with('ffprobe', self.clip.resolve())
+        rows[-1][2] = 100
+        self.write(rows)
+        with self.assertRaisesRegex(ValueError, 'line 3: last frame 100 is outside'):
+            summarize(self.manifest, self.annotations, ffprobe='ffprobe')
+        self.assertIsNone(summarize(self.manifest, self.annotations)['decoded_frame_counts'])
+
+    @patch('summarize_m1_pen_video.subprocess.run')
+    def test_decode_stderr_unknown_count_and_multiple_streams_fail(self, run):
+        for streams, stderr, message in (
+            ([{'nb_read_frames': '10'}], 'invalid packet', 'could not decode'),
+            ([{'nb_read_frames': 'N/A'}], '', 'positive decoded frame count'),
+            ([{'nb_read_frames': '10'}, {'nb_read_frames': '20'}], '', 'expected one video stream'),
+        ):
+            with self.subTest(streams=streams, stderr=stderr):
+                run.return_value = subprocess.CompletedProcess(
+                    [], 0, json.dumps({'streams': streams}), stderr
+                )
+                with self.assertRaisesRegex(ValueError, message):
+                    decoded_frame_count('ffprobe', self.clip)
 
     def test_rejects_invalid_frames_link_and_refresh_mode(self):
         rows = list(self.samples([2]))

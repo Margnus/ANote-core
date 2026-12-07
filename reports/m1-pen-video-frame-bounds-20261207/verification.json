@@ -1,0 +1,28 @@
+{
+  "schema": "m1-pen-video-frame-bounds-1",
+  "date": "2026-12-07",
+  "status": "passed",
+  "scope": "Windows synthetic media and annotation bounds. No physical samples.",
+  "tool_source_sha256": "8a9915b0361249c8dae6d1c7c7fcb423123c265e785d37d5daa6132808662b33",
+  "test_source_sha256": "0bf2af0dd46de7de0d5eeb7235dda5f296d9d261f8b0bf61a791e18df79b9a82",
+  "ffprobe_build": "9.1-essentials_build-www.gyan.dev",
+  "tool_archive_sha256": "835b9a733445ba7a56a37a26cf7bde84e2f3ce7da2a8ec984276bb2abb1b922c",
+  "fixture": {
+    "generator_arguments": "-f lavfi -i color=white:size=16x16:rate=240 -frames:v 2000 -c:v ffv1 synthetic.mkv",
+    "sha256": "4295a6c014ec4511f9569408e70869ee7da6ce7fcf459185fcf6c0c97a4b7b73",
+    "decoded_frames": 2000,
+    "valid_annotations": 200,
+    "annotated_p95_ms": 25.0
+  },
+  "checks": {
+    "tool_regressions_passed": 7,
+    "last_valid_frame_1999_accepted": true,
+    "excluded_interval_with_frame_2000_rejected": true,
+    "non_video_bytes_rejected": true,
+    "copied_original_decode_reused": true,
+    "unknown_frame_count_rejected": true,
+    "multiple_video_streams_rejected": true
+  },
+  "physical_stylus_verified": false,
+  "m1_accepted": false
+}
