@@ -9,6 +9,7 @@ private let maximum = 40 * 1024 * 1024
 private let magic = Data([0x53, 0x32, 0x43, 0x48, 0x55, 0x4e, 0x31, 0x00])
 
 private enum SegmentError: Error { case invalid(Int), checksumMismatch, interceptedWrite }
+private enum ReplayError: Error { case operationConflict }
 
 private func hex<D: Sequence>(_ bytes: D) -> String where D.Element == UInt8 {
     bytes.map { String(format: "%02x", $0) }.joined()
@@ -44,6 +45,25 @@ private func originals(_ root: URL) throws -> [(String, Int)] {
     }.sorted { $0.0 < $1.0 }
 }
 
+private func operationDigest(_ db: DB, revision: Int) throws -> String? {
+    let base = revision == 1 ? "base_revision IS NULL" : "base_revision=\(revision - 1)"
+    return try db.query("""
+        SELECT lower(hex(checkpoint_sha256)) FROM operation
+        WHERE id=? AND document_id=? AND revision=\(revision) AND \(base) AND source_sha256 IS NULL
+        """, ["s2-\(revision)", doc])
+}
+
+private func verifyReferences(_ db: DB, revision: Int, originals: [(String, Int)]) throws {
+    let refs = try db.query("""
+        SELECT group_concat(entry, ',') FROM (
+            SELECT resource.sha256 || ':' || size AS entry FROM operation_resource
+            JOIN resource ON resource.sha256=operation_resource.sha256
+            WHERE operation_id=? ORDER BY resource.sha256
+        )
+        """, ["s2-\(revision)"])
+    try require(refs == originals.map { "\($0.0):\($0.1)" }.joined(separator: ","))
+}
+
 private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
                         readSegment: (Int, Data) throws -> Void = { _, _ in }) throws -> String {
     try require(try db.number("SELECT revision FROM document WHERE id='\(doc)'") == revision)
@@ -51,12 +71,7 @@ private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
         SELECT CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 THEN checkpoint END
         FROM document WHERE id='\(doc)'
         """) else { throw ProbeFailure.invariant }
-    let base = revision == 1 ? "base_revision IS NULL" : "base_revision=\(revision - 1)"
-    let receipt = try db.query("""
-        SELECT hex(checkpoint_sha256) FROM operation
-        WHERE id=? AND document_id=? AND revision=\(revision) AND \(base) AND source_sha256 IS NULL
-        """, ["s2-\(revision)", doc])
-    try require(receipt?.lowercased() == digest(descriptor))
+    try require(try operationDigest(db, revision: revision) == digest(descriptor))
     try require(descriptor.prefix(8) == magic)
     let size = descriptor[8..<16].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
     try require(size > 0 && size <= UInt64(maximum))
@@ -74,14 +89,7 @@ private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
     }
     let checksum = hex(hash.finalize())
     guard checksum == hex(descriptor.suffix(32)) else { throw SegmentError.checksumMismatch }
-    let refs = try db.query("""
-        SELECT group_concat(entry, ',') FROM (
-            SELECT resource.sha256 || ':' || size AS entry FROM operation_resource
-            JOIN resource ON resource.sha256=operation_resource.sha256
-            WHERE operation_id=? ORDER BY resource.sha256
-        )
-        """, ["s2-\(revision)"])
-    try require(refs == originals.map { "\($0.0):\($0.1)" }.joined(separator: ","))
+    try verifyReferences(db, revision: revision, originals: originals)
     return checksum
 }
 
@@ -100,24 +108,6 @@ private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _
     let payload = root.appendingPathComponent(revision == 1 ? "s2-before.bin" : "s2-after.bin")
     let size = try payload.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
     try require(size > 0 && size <= maximum)
-    do {
-        let start = DispatchTime.now().uptimeNanoseconds
-        defer { lockWait?(DispatchTime.now().uptimeNanoseconds - start) }
-        try db.exec("BEGIN IMMEDIATE")
-    }
-    var finished = false
-    defer { if !finished { try? db.exec("ROLLBACK") } }
-    let operation = "s2-\(revision)"
-    if try db.query("SELECT id FROM operation WHERE id=?", [operation]) != nil {
-        try require(try verifyHead(db, revision, refs) == expected)
-        print("REPLAYED")
-        return
-    }
-    if revision == 1 {
-        try require(try db.number("SELECT count(*) FROM document") == 0)
-    } else {
-        try require(try verifyHead(db, revision - 1, refs) == baseDigest)
-    }
     var length = UInt64(size).bigEndian
     var descriptor = magic
     withUnsafeBytes(of: &length) { descriptor.append(contentsOf: $0) }
@@ -127,6 +117,30 @@ private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _
         guard let value = UInt8(checksum.prefix(2), radix: 16) else { throw ProbeFailure.invariant }
         descriptor.append(value)
         checksum = checksum.dropFirst(2)
+    }
+    do {
+        let start = DispatchTime.now().uptimeNanoseconds
+        defer { lockWait?(DispatchTime.now().uptimeNanoseconds - start) }
+        try db.exec("BEGIN IMMEDIATE")
+    }
+    var finished = false
+    defer { if !finished { try? db.exec("ROLLBACK") } }
+    let operation = "s2-\(revision)"
+    if try db.query("SELECT id FROM operation WHERE id=?", [operation]) != nil {
+        guard try operationDigest(db, revision: revision) == digest(descriptor) else {
+            throw ReplayError.operationConflict
+        }
+        try verifyReferences(db, revision: revision, originals: refs)
+        let current = try db.number("SELECT revision FROM document WHERE id='\(doc)'")
+        try require(current >= revision)
+        _ = try verifyHead(db, current, refs)
+        print("REPLAYED")
+        return
+    }
+    if revision == 1 {
+        try require(try db.number("SELECT count(*) FROM document") == 0)
+    } else {
+        try require(try verifyHead(db, revision - 1, refs) == baseDigest)
     }
     if revision == 1 {
         try db.exec("INSERT INTO document VALUES(?,?,?)", [doc, String(revision)], blobs: [descriptor])
@@ -457,7 +471,11 @@ enum SqliteS2Apple {
             print("SQLITE \(String(cString: sqlite3_libversion()))")
         case "write":
             guard let revision = Int(args[3]), revision == 1 || revision == 2 else { throw ProbeFailure.invariant }
-            try write(db, root, revision, args[4], args[5], args[6])
+            do {
+                try write(db, root, revision, args[4], args[5], args[6])
+            } catch ReplayError.operationConflict {
+                print("REJECTED operation conflict")
+            }
         case "verify":
             guard let revision = Int(args[3]) else { throw ProbeFailure.invariant }
             try db.exec("BEGIN")

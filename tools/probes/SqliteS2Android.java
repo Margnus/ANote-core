@@ -34,6 +34,8 @@ public final class SqliteS2Android {
     private static final long MAX_BODY = 40L * 1024 * 1024;
     private static final long MAGIC = 0x53324348554e3100L;
 
+    private static final class ReplayConflict extends Exception {}
+
     private static final class InvalidSegment extends IllegalStateException {
         final int ordinal;
 
@@ -88,9 +90,30 @@ public final class SqliteS2Android {
         return verifyHead(db, revision, resources, (ordinal, payload) -> {});
     }
 
+    private static boolean operationMatches(SQLiteDatabase db, int revision, byte[] descriptor) throws Exception {
+        try (Cursor receipt = db.rawQuery(
+                "SELECT document_id,base_revision,revision,hex(checkpoint_sha256),source_sha256 "
+                + "FROM operation WHERE id=?", new String[]{"s2-" + revision})) {
+            return receipt.moveToFirst() && DOCUMENT.equals(receipt.getString(0))
+                    && (revision == 1 ? receipt.isNull(1) : receipt.getInt(1) == revision - 1)
+                    && receipt.getInt(2) == revision && receipt.isNull(4)
+                    && hex(sha().digest(descriptor)).equalsIgnoreCase(receipt.getString(3));
+        }
+    }
+
+    private static void verifyReferences(SQLiteDatabase db, int revision, Map<String, Long> resources) {
+        Map<String, Long> actual = new TreeMap<>();
+        try (Cursor refs = db.rawQuery(
+                "SELECT resource.sha256,resource.size FROM operation_resource "
+                + "JOIN resource ON resource.sha256=operation_resource.sha256 WHERE operation_id=?",
+                new String[]{"s2-" + revision})) {
+            while (refs.moveToNext()) actual.put(refs.getString(0), refs.getLong(1));
+        }
+        require(actual.equals(resources), "Wrong receipt resource references");
+    }
+
     private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources,
                                      ReadSegment readSegment) throws Exception {
-        String operation = "s2-" + revision;
         byte[] descriptor;
         try (Cursor head = db.rawQuery(
                 "SELECT revision, CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 "
@@ -98,15 +121,7 @@ public final class SqliteS2Android {
             require(head.moveToFirst() && head.getInt(0) == revision && !head.isNull(1), "Wrong head");
             descriptor = head.getBlob(1);
         }
-        try (Cursor receipt = db.rawQuery(
-                "SELECT document_id,base_revision,revision,hex(checkpoint_sha256),source_sha256 "
-                + "FROM operation WHERE id=?", new String[]{operation})) {
-            require(receipt.moveToFirst() && DOCUMENT.equals(receipt.getString(0))
-                    && (revision == 1 ? receipt.isNull(1) : receipt.getInt(1) == revision - 1)
-                    && receipt.getInt(2) == revision && receipt.isNull(4)
-                    && hex(sha().digest(descriptor)).equalsIgnoreCase(receipt.getString(3)),
-                    "Wrong operation receipt");
-        }
+        require(operationMatches(db, revision, descriptor), "Wrong operation receipt");
         ByteBuffer metadata = ByteBuffer.wrap(descriptor);
         require(metadata.getLong() == MAGIC, "Wrong descriptor magic");
         long size = metadata.getLong();
@@ -131,14 +146,7 @@ public final class SqliteS2Android {
             readSegment.accept(index, payload);
         }
         require(MessageDigest.isEqual(expected, body.digest()), "Body digest mismatch");
-        Map<String, Long> actual = new TreeMap<>();
-        try (Cursor refs = db.rawQuery(
-                "SELECT resource.sha256,resource.size FROM operation_resource "
-                + "JOIN resource ON resource.sha256=operation_resource.sha256 WHERE operation_id=?",
-                new String[]{operation})) {
-            while (refs.moveToNext()) actual.put(refs.getString(0), refs.getLong(1));
-        }
-        require(actual.equals(resources), "Wrong receipt resource references");
+        verifyReferences(db, revision, resources);
         return expected;
     }
 
@@ -160,13 +168,23 @@ public final class SqliteS2Android {
         long size = payload.length();
         require(size > 0 && size <= MAX_BODY, "Invalid input size");
         Map<String, Long> resources = resources(folder);
+        require(expected.length() == 64, "Invalid input body digest");
+        byte[] expectedBytes = new byte[32];
+        for (int i = 0; i < expectedBytes.length; i++) {
+            expectedBytes[i] = (byte) Integer.parseInt(expected.substring(2 * i, 2 * i + 2), 16);
+        }
+        byte[] descriptor = ByteBuffer.allocate(48).putLong(MAGIC).putLong(size).put(expectedBytes).array();
         db.beginTransaction();
         try {
             require(count(db, "PRAGMA synchronous") == 2, "Write connection requires synchronous=FULL");
             require("wal".equals(DatabaseUtils.stringForQuery(db, "PRAGMA journal_mode", null)),
                     "Write connection requires WAL");
             if (count(db, "SELECT count(*) FROM operation WHERE id=?", operation) == 1) {
-                require(expected.equals(hex(verifyHead(db, revision, resources))), "Replay digest conflict");
+                if (!operationMatches(db, revision, descriptor)) throw new ReplayConflict();
+                verifyReferences(db, revision, resources);
+                int current = Math.toIntExact(count(db, "SELECT revision FROM document WHERE id=?", DOCUMENT));
+                require(current >= revision, "Head predates replayed operation");
+                verifyHead(db, current, resources);
                 return false;
             }
             if (revision == 1) {
@@ -175,11 +193,6 @@ public final class SqliteS2Android {
                 require(args[5].equals(hex(verifyHead(db, revision - 1, resources))), "Base digest conflict");
             }
             MessageDigest sha = sha();
-            byte[] expectedBytes = new byte[32];
-            for (int i = 0; i < expectedBytes.length; i++) {
-                expectedBytes[i] = (byte) Integer.parseInt(expected.substring(2 * i, 2 * i + 2), 16);
-            }
-            byte[] descriptor = ByteBuffer.allocate(48).putLong(MAGIC).putLong(size).put(expectedBytes).array();
             if (revision == 1) {
                 db.execSQL("INSERT INTO document VALUES(?,?,?)", new Object[]{DOCUMENT, revision, descriptor});
             } else {
@@ -522,7 +535,11 @@ public final class SqliteS2Android {
                     System.out.println("SQLITE " + DatabaseUtils.stringForQuery(db, "SELECT sqlite_version()", null));
                     return;
                 case "write":
-                    System.out.println(write(db, folder, args) ? "COMMITTED" : "REPLAYED");
+                    try {
+                        System.out.println(write(db, folder, args) ? "COMMITTED" : "REPLAYED");
+                    } catch (ReplayConflict conflict) {
+                        System.out.println("REJECTED operation conflict");
+                    }
                     return;
                 case "verify":
                     int revision = Integer.parseInt(args[2]);

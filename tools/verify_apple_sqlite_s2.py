@@ -164,7 +164,7 @@ def verify(args, work):
                                  'binary_sha256': sha256(binary.read_bytes()).hexdigest()},
                     raw_commands_sha256=sha256(log.read_bytes()).hexdigest(),
                     source_sha256={name: sha256((ROOT / name).read_bytes()).hexdigest() for name in (
-                        'tools/verify_apple_sqlite_s2.py', 'tools/probes/SqliteS2Apple.swift',
+                        'tools/verify_apple_sqlite_s2.py', 'tools/mobile_sqlite_s2_fixture.py', 'tools/probes/SqliteS2Apple.swift',
                         'tools/probes/SqliteProbeSupport.swift')},
                     scope='System SQLite3 in fresh simctl spawn processes on the simulator. '
                           'Distinct connections verify writer contention, retry, and old/new read snapshots. '

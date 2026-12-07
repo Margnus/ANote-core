@@ -42,6 +42,10 @@ def exercise(probe, expected):
     reopen(2)
     write(2, 'none', 'REPLAYED')
     reopen(2)
+    write(1, 'none', 'REPLAYED')
+    reopen(2)
+    assert probe('write', '1', hashes['after'], 'none', hashes['before']) == 'REJECTED operation conflict'
+    reopen(2)
     probe('oversize')
     assert probe('verify-oversize') == 'REJECTED oversized segment 1'
     return {
@@ -54,5 +58,8 @@ def exercise(probe, expected):
         'cuts': {'initial_first_segment': 'empty', 'replacement_first_segment': 1,
                  'replacement_before_commit': 1, 'replacement_after_commit': 2},
         'retry_after_commit': {'result': 'REPLAYED', 'operation_rows': 2, 'resource_reference_rows': 32},
+        'historical_retry': {'result': 'REPLAYED', 'operation_revision': 1, 'head_revision': 2,
+                             'mismatched_descriptor': 'REJECTED operation conflict', 'operation_rows': 2,
+                             'resource_reference_rows': 32, 'head_sha256': hashes['after']},
         'oversized_row': {'bytes': 3 * 1024 * 1024, 'result': 'rejected at segment 1'},
     }
