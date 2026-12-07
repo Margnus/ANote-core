@@ -1,0 +1,92 @@
+name: Apple complete S2 pressure window
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/apple-s2-pressure.yml'
+      - 'tools/verify_apple_s2_window.py'
+      - 'tools/mobile_sqlite_s2_fixture.py'
+      - 'tools/generate_scale_fixtures.py'
+      - 'ci/gradle_download_retry.py'
+      - 'fixtures/scale/**'
+      - 'fixtures/image-orientation/**'
+      - 'reports/c1-s2-segmented-checkpoint-20261202/verification.json'
+      - 'canvas-core/src/commonMain/**'
+      - 'canvas-core/src/iosMain/**'
+      - 'shared-core/src/commonMain/**'
+      - 'shared-core/src/iosMain/**'
+      - 'shared-core/src/jvmTest/**'
+      - 'ios-app/NoteCorePreview/**'
+      - 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift'
+      - 'ios-app/NoteCorePreview.xcodeproj/**'
+      - '**/build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/wrapper/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-s2-pressure-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pressure:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      S2_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-18-5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Select bundled JDK 17
+        run: |
+          test -x "$JAVA_HOME_17_arm64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
+      - name: Build original host framework and pinned S2 bodies
+        run: |
+          PYTHONPATH=ci:tools python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import subprocess
+          from gradle_download_retry import run_gradle
+          from mobile_sqlite_s2_fixture import pinned_bodies
+
+          output = Path('build/apple-s2-pressure')
+          output.mkdir(parents=True)
+          commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert commit == os.environ['GITHUB_SHA']
+          (output / 'source-commit.txt').write_text(commit + '\n', encoding='utf-8')
+          run_gradle(['./gradlew', '--no-daemon', '--console=plain', '-PenableAppleTargets=true',
+                      ':shared-core:generateS2CheckpointFixtures', ':shared-core:linkReleaseFrameworkIosSimulatorArm64'],
+                     Path.cwd(), output / 'gradle.log', 1200, retry_delay=30)
+          generated = Path('build/s2-checkpoint-input')
+          pinned_bodies(generated)
+          generated.rename('build/s2-checkpoint-input-20261202')
+          PY
+      - name: Verify complete pressure pages in the original UIKit window
+        run: |
+          status=0
+          for case in pressure-page-wide pressure-page-thin-fallback; do
+            python3 tools/verify_apple_s2_window.py --case "$case" --runtime "$S2_RUNTIME" \
+              --output "build/apple-s2-pressure/$case" || status=1
+          done
+          exit "$status"
+      - name: Retain pressure-window results, including failures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-s2-pressure-${{ github.sha }}
+          path: |
+            build/apple-s2-pressure/source-commit.txt
+            build/apple-s2-pressure/*.log
+            build/apple-s2-pressure/*/*.log
+            build/apple-s2-pressure/*/*.json
+          if-no-files-found: error
+          retention-days: 14

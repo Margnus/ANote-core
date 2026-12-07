@@ -33,6 +33,16 @@ INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
 PRESSURE_PAGE_WIDTHS = {'pressure-page-narrow': 4, 'pressure-page-wide': 8, 'pressure-page-thin-fallback': 16}
 
 
+def verify_pressure_summary(summary, device, runtime):
+    destinations = [entry['device'] for entry in summary['devicesAndConfigurations']]
+    assert len(destinations) == 1
+    actual = destinations[0]
+    assert (actual['deviceId'], actual['osVersion'], actual['osBuildNumber']) == (
+        device, runtime['version'], runtime['buildversion'])
+    assert summary['totalTestCount'] == summary['passedTests'] == 1
+    assert summary['failedTests'] == summary['skippedTests'] == 0
+
+
 def pressure_page(completed, marker, expected, width):
     row, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
     fields = dict(item.split('=', 1) for item in row.split())
@@ -102,6 +112,7 @@ def verify(args, work):
     framework = ROOT / 'shared-core/build/bin/iosSimulatorArm64/releaseFramework'
     binary = framework / 'NoteCanvasPrototype.framework/NoteCanvasPrototype'
     assert binary.is_file()
+    framework_hash = sha256(binary.read_bytes()).hexdigest()
     log = args.output / 'commands.log'
 
     def run(*command, codes=(0,), timeout=60):
@@ -129,8 +140,9 @@ def verify(args, work):
     run(*command, '-destination', 'generic/platform=iOS Simulator', 'build-for-testing', timeout=180)
     device = run(*SIMCTL, 'create', 'NoteCore-MixedS2-' + uuid.uuid4().hex, args.device_type, args.runtime)
     uuid.UUID(device)
+    result_bundle = args.output / 'MixedS2.xcresult'
     test_command = (*command, '-destination', 'id=' + device, '-parallel-testing-enabled', 'NO',
-                    '-only-testing:' + test, '-resultBundlePath', args.output / 'MixedS2.xcresult',
+                    '-only-testing:' + test, '-resultBundlePath', result_bundle,
                     'test-without-building')
     try:
         run(*SIMCTL, 'bootstatus', device, '-b', timeout=180)
@@ -164,15 +176,24 @@ def verify(args, work):
                 seed_sha = sha256(seed.read_bytes()).hexdigest()
         assert 'Executed 1 test, with 0 failures' in completed
         if is_pressure_page:
+            summary_text = run('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result_bundle)
+            summary = json.loads(summary_text)
+            (args.output / 'xctest-summary.json').write_text(summary_text + '\n', encoding='utf-8')
+            verify_pressure_summary(summary, device, runtime)
             fields = {'sha': expected['sha256']}
             extra_evidence = pressure_page(completed, marker, expected, pressure_page_width)
+            common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
+            inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
+                      ROOT / 'ios-app/NoteCorePreview/NativeInkCanvas.swift',
+                      ROOT / 'ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift',
+                      ROOT / 'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
+                      common / 'BrushRenderOwnerPoc.kt', common / 'BrushTilePixelsPoc.kt',
+                      common / 'StagedBrushPagePoc.kt')
+            extra_evidence['source_sha256'] = {path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
+                                               for path in inputs}
+            extra_evidence['xctest_summary_sha256'] = sha256((args.output / 'xctest-summary.json').read_bytes()).hexdigest()
             if pressure_page_width == 16:
-                inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
-                          ROOT / 'ios-app/NoteCorePreview/NativeInkCanvas.swift',
-                          ROOT / 'ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift')
-                extra_evidence.update(simulator_screenshot_sha256=screen_sha,
-                                      source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
-                                                     for path in inputs})
+                extra_evidence['simulator_screenshot_sha256'] = screen_sha
         else:
             record, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
             fields = dict(item.split('=', 1) for item in record.split())
@@ -214,8 +235,9 @@ def verify(args, work):
         scope = ('Mixed S2 through a test UIKit window using the original Swift executor, Kotlin/Native owner '
                  'and tracked Core Graphics provider. Ordinary PreviewModel, physical-device metrics, '
                  'and minimum iOS execution are not covered.')
+    assert sha256(binary.read_bytes()).hexdigest() == framework_hash, 'Framework changed during the test'
     evidence = {'status': 'passed', 'runtime': runtime['version'], 'runtime_build': runtime['buildversion'],
-                'viewports': viewports, 'scope': scope, 'framework_sha256': sha256(binary.read_bytes()).hexdigest(),
+                'viewports': viewports, 'scope': scope, 'framework_sha256': framework_hash,
                 'test': test, 'checkpoint_sha256': fields.pop('sha'),
                 **{key: int(value) for key, value in fields.items()}, **extra_evidence}
     if args.case == 'sqlite-owner':
