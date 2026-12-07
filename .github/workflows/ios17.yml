@@ -18,6 +18,7 @@ on:
       - 'ci/apple_runtime.py'
       - 'ci/test_apple_runtime.py'
       - 'ci/test_apple_sqlite_s2.py'
+      - 'ci/test_apple_sdk_startup.py'
       - 'ci/verify_apple_candidate.py'
       - 'ci/verify_apple_sdk.py'
       - 'tools/verify_c1_apple_failure_channels.py'

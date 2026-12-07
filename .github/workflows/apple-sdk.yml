@@ -10,6 +10,7 @@ on:
       - 'ci/gradle_download_retry.py'
       - 'ci/apple_runtime.py'
       - 'ci/test_apple_runtime.py'
+      - 'ci/test_apple_sdk_startup.py'
       - 'tools/verify_c1_apple_failure_channels.py'
       - 'tools/audit_sdk_type_closure.py'
       - 'tools/audit_public_boundary.py'
@@ -48,7 +49,9 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
       - name: Verify exact runtime selection
-        run: python3 -m unittest discover -s ci -p test_apple_runtime.py
+        run: |
+          python3 -m unittest discover -s ci -p test_apple_runtime.py
+          python3 -m unittest discover -s ci -p test_apple_sdk_startup.py
       - name: Verify bounded download retry
         run: python3 -m unittest discover -s ci -p test_gradle_download_retry.py
       - name: Build isolated SDK and verify independent consumer

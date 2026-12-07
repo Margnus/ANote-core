@@ -16,6 +16,29 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def run_recorded(output, label, *command, timeout=60, allowed=(0,)):
+    try:
+        result = subprocess.run(list(map(str, command)), cwd=ROOT, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        (output / f'{label}.stdout.log').write_bytes(error.stdout or b'')
+        (output / f'{label}.stderr.log').write_bytes(error.stderr or b'')
+        raise
+    (output / f'{label}.stdout.log').write_bytes(result.stdout)
+    (output / f'{label}.stderr.log').write_bytes(result.stderr)
+    if result.returncode not in allowed:
+        raise RuntimeError((label, result.returncode, result.stderr.decode(errors='replace')))
+    return result.stdout
+
+
+def run_consumer(run, simulator, binary, pending, committed):
+    command = ('xcrun', 'simctl', 'spawn', simulator, binary)
+    # First guest launch can stall after bootstatus. The same linked binary checks its
+    # exported SDK without consuming either fixture. The actual recovery run is separate.
+    if run('consumer-ready', *command, '--ready', timeout=180).strip() != b'C1_SDK_READY':
+        raise RuntimeError('Independent SDK consumer did not return its readiness marker')
+    return json.loads(run('consumer', *command, pending, committed))
+
+
 def verify(framework_dir, runtime, device_type, output, pin_path=PIN, current_candidate=False):
     output.mkdir(parents=True)
     pin = json.loads(pin_path.read_bytes())
@@ -24,12 +47,7 @@ def verify(framework_dir, runtime, device_type, output, pin_path=PIN, current_ca
         assert sha(ROOT / name) == digest, name
 
     def run(label, *command, timeout=60, allowed=(0,)):
-        result = subprocess.run(list(map(str, command)), cwd=ROOT, capture_output=True, timeout=timeout)
-        (output / f'{label}.stdout.log').write_bytes(result.stdout)
-        (output / f'{label}.stderr.log').write_bytes(result.stderr)
-        if result.returncode not in allowed:
-            raise RuntimeError((label, result.returncode, result.stderr.decode(errors='replace')))
-        return result.stdout
+        return run_recorded(output, label, *command, timeout=timeout, allowed=allowed)
 
     simctl = ('xcrun', 'simctl')
     with tempfile.TemporaryDirectory(prefix='c1-apple-failure-', dir=ROOT / 'build') as directory:
@@ -62,8 +80,8 @@ def verify(framework_dir, runtime, device_type, output, pin_path=PIN, current_ca
         try:
             run('boot', *simctl, 'boot', simulator)
             run('bootstatus', *simctl, 'bootstatus', simulator, '-b', timeout=180)
-            receipt = json.loads(run('consumer', *simctl, 'spawn', simulator, work / 'iosSimulatorArm64',
-                                     fixture_paths['prepare.ncp'], fixture_paths['confirmed-final.ncp']))
+            receipt = run_consumer(run, simulator, work / 'iosSimulatorArm64',
+                                   fixture_paths['prepare.ncp'], fixture_paths['confirmed-final.ncp'])
             assert receipt['pid'] > 0 and receipt['retry_preserved_checkpoint_bytes']
         finally:
             try:

@@ -1,19 +1,24 @@
 import Foundation
 import NoteCanvasPrototype
 
+func validatedBudget(_ inputBytes: Int64) -> DocumentBudgetCreation {
+    DocumentBudget.companion.validated(maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+        journalEntries: 4096, journalBytes: 32 * 1024 * 1024, identityBytes: 4 * 1024 * 1024,
+        historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: inputBytes)
+}
+
 let arguments = CommandLine.arguments.dropFirst()
+if arguments.elementsEqual(["--ready"]) {
+    precondition(validatedBudget(2248).budget?.inputBytes == 2248)
+    print("C1_SDK_READY")
+    exit(0)
+}
 precondition(arguments.count == 2)
 let files = arguments.map { URL(fileURLWithPath: $0) }
 let pending = try Data(contentsOf: files[0])
 let committed = try Data(contentsOf: files[1])
 let pendingText = String(decoding: pending, as: UTF8.self)
 let committedText = String(decoding: committed, as: UTF8.self)
-
-func validatedBudget(_ inputBytes: Int64) -> DocumentBudgetCreation {
-    DocumentBudget.companion.validated(maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
-        journalEntries: 4096, journalBytes: 32 * 1024 * 1024, identityBytes: 4 * 1024 * 1024,
-        historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: inputBytes)
-}
 
 func expectNSError(_ action: () throws -> Void) -> String {
     do {
