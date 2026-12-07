@@ -1,0 +1,35 @@
+{
+  "status": "raw-parsed-rss-consistent",
+  "raw_samples": 10,
+  "parsed_samples": 10,
+  "continuous_peak_verified": false,
+  "total_memory_verified": false,
+  "first_sample_ns": 27367579013,
+  "last_sample_ns": 31501273973,
+  "sampled_peak_bytes": 126357504,
+  "max_sample_gap_ns": 500962584,
+  "package": "dev.notecore.preview.profile",
+  "pid": 2523,
+  "trace_sha256": "146c72152eafe2dc293a923597a040b14aeb747c64221bd383a7ac83aef4b81a",
+  "processor_version": "Perfetto v59.1-1e9c61e98 (1e9c61e9844affd7dccd3d42d9ea9f3a3d10cf6d)\nTrace Processor RPC API version: 14",
+  "source_candidate_apk_sha256": "ca0e251c467abe4211e48a6bf1119eeb1de75604da85d613258884349a5a4e5d",
+  "m1_accepted": false,
+  "physical_device_verified": false,
+  "sha256": {
+    "rss.csv": "91d96da59c34699cff4f71e6507a895618aab4db3db3674bff9c8aa6bfe71382",
+    "rss.sql": "272d9e779c39da915ad514445af68a2c5f3a00ed21dc22c58095424fadd59bee",
+    "profile.textproto": "3d99ebb1b4773c014550d6613425d6dff25a0a16fca3b469cfe679a40cf7ebe2",
+    "trace_processor_shell": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4",
+    "mac-arm64.zip": "91b2cb63c706526a2c067c219115f9f044fa8467459868757bae15c97906037f"
+  },
+  "scope": "Five-second synthetic Android API 36 Profile emulator trace, compared packet-by-packet against native Perfetto query. The normal physical-session admission is unchanged.",
+  "regressions": {
+    "tools/verify_android_m1_trace_quality.py": 28,
+    "tools/verify_android_m1_trace.py": 13,
+    "tools/verify_android_m1_capture.py": 27
+  },
+  "source_sha256": {
+    "tools/analyze_android_m1_trace.py": "88f268495389ce4885dfe647ce2430f0c22f0eb7e4b93d55a4188fe89d7d00ba",
+    "tools/verify_android_m1_trace_quality.py": "af552170a668f388b70bb697f4eb37be40b1b2944e0560a6619f10349d52d64e"
+  }
+}

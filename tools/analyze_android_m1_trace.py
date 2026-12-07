@@ -2,6 +2,7 @@
 import argparse
 import csv
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 import hashlib
 import io
 import json
@@ -13,6 +14,7 @@ from capture_android_m1 import PREVIEW_PACKAGE, require_package
 from verify_android_m1_session import verify
 
 MAX_SIGNED_TIME = (1 << 63) - 1
+MAX_EXACT_COUNTER = 1 << 53
 
 
 def sha(path):
@@ -202,6 +204,57 @@ def audit(stream, pid, frame_rows, stats_rows):
             'scope': 'Raw/parsed frame consistency and conservative trace-health admission only; no physical pen, workload, refresh-rate or total memory acceptance'}
 
 
+def rss_query(pid, package):
+    return ("SELECT p.upid, t.id AS track_id, c.ts, c.value FROM counter c "
+            "JOIN process_counter_track t ON t.id=c.track_id JOIN process p ON p.upid=t.upid "
+            f"WHERE p.pid={int(pid)} AND p.name='{require_package(package)}' AND t.name='mem.rss' ORDER BY c.ts;")
+
+
+def audit_rss(stream, pid, rows):
+    """Cross-check sampled process RSS without using it as a total-memory gate."""
+    raw = []
+    for packet in packets(stream):
+        if '  process_stats {\n' not in packet:
+            continue
+        target = [process for process in re.findall(r'(?ms)^    processes \{\n(.*?)^    \}$', packet)
+                  if re.findall(r'(?m)^      pid: ([0-9]+)$', process) == [str(pid)]]
+        if not target:
+            continue
+        if len(target) != 1:
+            raise ValueError('multiple target processes in a raw process-stats packet')
+        if '      vm_rss_kb:' not in target[0]:
+            continue
+        timestamp = integer(packet, 'timestamp', root=True)
+        value = integer(target[0], 'vm_rss_kb') * 1024
+        clocks = re.findall(r'(?m)^  timestamp_clock_id: ([0-9]+)$', packet)
+        if (clocks not in ([], ['6']) or not 0 <= timestamp <= MAX_SIGNED_TIME
+                or not 0 <= value <= MAX_EXACT_COUNTER):
+            raise ValueError('raw RSS sample has unsupported clock, time or size')
+        raw.append((timestamp, value))
+
+    parsed, tracks = [], set()
+    for row in rows:
+        timestamp = int(row['ts'])
+        value = Decimal(row['value'])
+        if (not 0 <= timestamp <= MAX_SIGNED_TIME or not value.is_finite()
+                or not 0 <= value <= MAX_EXACT_COUNTER or value != value.to_integral_value()):
+            raise ValueError('parsed RSS sample has invalid time or size')
+        tracks.add((int(row['upid']), int(row['track_id'])))
+        parsed.append((timestamp, int(value)))
+
+    report = {'status': 'rss-window-rejected', 'raw_samples': len(raw), 'parsed_samples': len(parsed),
+              'continuous_peak_verified': False, 'total_memory_verified': False}
+    if not raw and not parsed:
+        return dict(report, reason='no-target-rss-samples')
+    if len(tracks) > 1 or len({timestamp for timestamp, _ in raw}) != len(raw):
+        return dict(report, reason='ambiguous-target-rss-series')
+    if sorted(raw) != parsed:
+        return dict(report, reason='raw-parsed-rss-mismatch')
+    return dict(report, status='raw-parsed-rss-consistent', first_sample_ns=parsed[0][0],
+                last_sample_ns=parsed[-1][0], sampled_peak_bytes=max(value for _, value in parsed),
+                max_sample_gap_ns=max((b[0] - a[0] for a, b in zip(parsed, parsed[1:])), default=None))
+
+
 def analyze(capture, pre, post, apk, processor, output):
     trace = capture / 'interaction.pftrace'
     receipt = verify_capture(capture)
@@ -231,25 +284,33 @@ def analyze(capture, pre, post, apk, processor, output):
             raise ValueError(label + ' failed; original processor output retained')
         return (output/(label+'.stdout.txt')).read_text(encoding='utf-8')
 
+    def query(label, sql, columns):
+        (output / (label + '.sql')).write_bytes((sql + '\n').encode('utf-8'))
+        data = run(label, ['query', '--no-progress', '--format', 'csv', str(trace), sql])
+        reader = csv.DictReader(io.StringIO(data))
+        if set(reader.fieldnames or []) != columns:
+            raise ValueError('unexpected processor columns: ' + label)
+        return list(reader)
+
     try:
         report['processor_version'] = run('version', ['--version']).strip()
         text = output/'trace.textproto'
         run('convert', ['convert', 'text', str(trace), str(text)])
         frame_sql = f"SELECT surface_frame_token,ts,dur FROM actual_frame_timeline_slice WHERE upid IN (SELECT upid FROM process WHERE pid={pid} AND name='{package}');"
         stats_sql = 'SELECT name,idx,value,severity,source FROM stats;'
-        rows = []
-        for label, query in [('frames',frame_sql), ('stats',stats_sql)]:
-            (output / (label + '.sql')).write_bytes((query + '\n').encode('utf-8'))
-            data=run(label,['query','--no-progress','--format','csv',str(trace),query])
-            reader = csv.DictReader(io.StringIO(data))
-            columns = {'surface_frame_token','ts','dur'} if label == 'frames' else {'name','idx','value','severity','source'}
-            if set(reader.fieldnames or []) != columns:
-                raise ValueError('unexpected processor columns: '+label)
-            rows.append(list(reader))
-        if not rows[1]:
+        frame_rows = query('frames', frame_sql, {'surface_frame_token', 'ts', 'dur'})
+        stats_rows = query('stats', stats_sql, {'name', 'idx', 'value', 'severity', 'source'})
+        if not stats_rows:
             raise ValueError('missing processor health statistics')
         with text.open(encoding='utf-8') as stream:
-            report.update(audit(stream,pid,*rows))
+            report.update(audit(stream, pid, frame_rows, stats_rows))
+        try:
+            rss_rows = query('rss', rss_query(pid, package), {'upid', 'track_id', 'ts', 'value'})
+            with text.open(encoding='utf-8') as stream:
+                report['rss'] = audit_rss(stream, pid, rss_rows)
+        except (OSError, ValueError, InvalidOperation, subprocess.TimeoutExpired) as error:
+            report['rss'] = {'status': 'rss-window-rejected', 'reason': str(error),
+                             'continuous_peak_verified': False, 'total_memory_verified': False}
         report['text_conversion_sha256'] = sha(text)
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         report['error'] = str(error)
@@ -267,5 +328,5 @@ if __name__ == '__main__':
         parser.add_argument('--'+name,type=Path,required=True)
     args=parser.parse_args()
     result=analyze(args.capture,args.pre,args.post,args.apk,args.processor,args.output)
-    print(json.dumps({k:result[k] for k in ('status','window_rejection_reasons','app_frames','complete_app_frames')},indent=2))
+    print(json.dumps({k:result[k] for k in ('status','window_rejection_reasons','app_frames','complete_app_frames','rss')},indent=2))
     raise SystemExit(0 if result['status']=='frame-window-consistent' else 2)

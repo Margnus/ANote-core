@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from analyze_android_m1_trace import MAX_SIGNED_TIME, audit, check_capture_window, sha, verify_capture
+from analyze_android_m1_trace import MAX_SIGNED_TIME, audit, audit_rss, check_capture_window, sha, verify_capture
 
 
 def packet(kind, timestamp, cookie=1, pid=123, sequence=2, clock=6):
@@ -15,6 +15,40 @@ def packet(kind, timestamp, cookie=1, pid=123, sequence=2, clock=6):
             '  [com.android.internal.FrameworksNativeTracePacket.frame_timeline_event] {\n'
             f'    {kind} {{\n{content}    }}\n  }}\n'
             f'  trusted_packet_sequence_id: {sequence}\n  trusted_pid: 7\n}}\n')
+
+
+def rss_packet(timestamp, pid, kib):
+    return (f'packet {{\n  timestamp: {timestamp}\n  process_stats {{\n    processes {{\n'
+            f'      pid: {pid}\n      vm_rss_kb: {kib}\n'
+            '    }\n  }\n}\n')
+
+
+def rss_checks():
+    data = rss_packet(100, 123, 2) + rss_packet(150, 456, 9) + rss_packet(200, 123, 3)
+    rows = [dict(upid='10', track_id='20', ts='100', value='2048.000000'),
+            dict(upid='10', track_id='20', ts='200', value='3072.000000')]
+    good = audit_rss(io.StringIO(data), 123, rows)
+    assert good == {'status': 'raw-parsed-rss-consistent', 'raw_samples': 2, 'parsed_samples': 2,
+                    'continuous_peak_verified': False, 'total_memory_verified': False,
+                    'first_sample_ns': 100, 'last_sample_ns': 200, 'sampled_peak_bytes': 3072,
+                    'max_sample_gap_ns': 100}
+    assert audit_rss(io.StringIO(data), 999, [])['reason'] == 'no-target-rss-samples'
+    assert audit_rss(io.StringIO(data), 123, rows[:1])['reason'] == 'raw-parsed-rss-mismatch'
+    assert audit_rss(io.StringIO(data), 123, [rows[0], dict(rows[1], value='4096')])['reason'] == 'raw-parsed-rss-mismatch'
+    assert audit_rss(io.StringIO(data), 123, [rows[0], dict(rows[1], ts='201')])['reason'] == 'raw-parsed-rss-mismatch'
+    for field in ('upid', 'track_id'):
+        extra = dict(rows[1], **{field: '30'})
+        assert audit_rss(io.StringIO(data), 123, [rows[0], extra])['reason'] == 'ambiguous-target-rss-series'
+    assert audit_rss(io.StringIO(data + rss_packet(200, 123, 3)), 123, rows)['reason'] == 'ambiguous-target-rss-series'
+    for invalid in ('NaN', 'Infinity', '-1024', '2048.1'):
+        try:
+            audit_rss(io.StringIO(data), 123, [dict(rows[0], value=invalid), rows[1]])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(invalid)
+    return ['rss-bound-to-raw-process-samples', 'rss-missing-and-altered-samples-refused',
+            'rss-ambiguous-process-or-track-refused', 'rss-invalid-values-refused']
 
 
 def checks():
@@ -111,7 +145,7 @@ def checks():
         try:verify_capture(root)
         except ValueError:checked.append('missing-capture-command-refused')
         else:raise AssertionError('missing record')
-    return {'status':'passed','checks':checked,'scope':'Synthetic admission checks only','m1_accepted':False}
+    return {'status':'passed','checks':checked + rss_checks(),'scope':'Synthetic admission checks only','m1_accepted':False}
 
 
 if __name__=='__main__':
