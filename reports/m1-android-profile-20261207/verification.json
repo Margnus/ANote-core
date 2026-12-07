@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "scope": "Profile build and isolated emulator setup/capture. No frame, input, heap, or durability target was measured.",
+  "source_parent": "189d7a1f6a8744f92e4ebbfeb0a7dd12306ad8b5",
+  "gradle_tasks": [
+    ":android-app:assembleProfile",
+    ":android-app:assembleDebug",
+    ":android-app:assembleRelease"
+  ],
+  "apk_manifest_and_signature": {
+    "debug": {
+      "package": "dev.notecore.preview",
+      "debuggable": true,
+      "profileable_by_shell": false,
+      "sha256": "f9c3d5e08ce24c4436dc4acb98c53dd37c22ecdeacf09c3c6ba88725810dac3e",
+      "min_sdk": 26,
+      "target_sdk": 36,
+      "signing_certificate_sha256": "d21f0be13a26cf99fa45e647648fe05798f563bb3b827d449f8d60b5bb1b0f86"
+    },
+    "release": {
+      "package": "dev.notecore.preview",
+      "debuggable": false,
+      "profileable_by_shell": false,
+      "sha256": "8343578f2cc320d5f608f6bc57f817967f89db10a7e3022dd9dc7aa0fe6eb40f",
+      "min_sdk": 26,
+      "target_sdk": 36
+    },
+    "profile": {
+      "package": "dev.notecore.preview.profile",
+      "debuggable": false,
+      "profileable_by_shell": true,
+      "sha256": "ca0e251c467abe4211e48a6bf1119eeb1de75604da85d613258884349a5a4e5d",
+      "min_sdk": 26,
+      "target_sdk": 36,
+      "signing_certificate_sha256": "d21f0be13a26cf99fa45e647648fe05798f563bb3b827d449f8d60b5bb1b0f86"
+    }
+  },
+  "emulator_capture": {
+    "status": "passed",
+    "api": "36",
+    "system_fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "package": "dev.notecore.preview.profile",
+    "run_as_non_debuggable_refused": true,
+    "preview_launch": true,
+    "snapshot_package_and_pid_bound": true,
+    "artifact_sha256": "ca0e251c467abe4211e48a6bf1119eeb1de75604da85d613258884349a5a4e5d",
+    "trace_bytes": 1678271,
+    "trace_sha256": "146c72152eafe2dc293a923597a040b14aeb747c64221bd383a7ac83aef4b81a",
+    "m1_accepted": false,
+    "physical_device_verified": false
+  },
+  "raw_sha256": {
+    "adb.log": "facf4dbd1f518e5c62e97f88cd3c5bc9ed2be398b0cd1b64c35ccb1b6d2948b1",
+    "pre/snapshot.json": "b01a5efb9a114f687eca3a9d7761da74bd260b333268a4cb11870046b1d5fa4e",
+    "post/snapshot.json": "c6597e594612f6f1f3434aea7fcfdd3e7e8ddf5b81a06de479b34af30a8a2baa",
+    "trace/trace.json": "7bb4319eb619a0d0f553a5766f25a90085e052747e75c8351b660a5f0b62b612",
+    "trace/config.pbtxt": "405a27e8e5cbf37aa8ce768bcc705a4ac8388a4c9eb2425c36947ec17ff85023"
+  },
+  "protocol_regression_checks": {
+    "tools/verify_android_m1_capture.py": 27,
+    "tools/verify_android_m1_trace.py": 13,
+    "tools/verify_android_m1_trace_quality.py": 24
+  },
+  "source_sha256": {
+    "android-app/build.gradle.kts": "193b357c43ad302aa7283305455d0ac29a1310513c3b4c2221cb1cb50a77c5f2",
+    "android-app/src/profile/AndroidManifest.xml": "5e47970c84abe620b9f00d01a35edaff279560995487bf8c1fc1b35637c9f6c2",
+    "tools/capture_android_m1.py": "469d6b41652da5cec66fe7f81c2f8ed3914130a2b34dc623a9802637609ccf06",
+    "tools/capture_android_m1_trace.py": "3496cefac5079d12e4547ee77f686b528fe7a5a174a53be7acfb51cb24aeee7a",
+    "tools/verify_android_m1_session.py": "e7010e5cf8ee3cb8e5e9dceba2476b976be1da434a52f9c8b0a59f72b85f397a",
+    "tools/analyze_android_m1_trace.py": "8e84fd92761160c1af7efe45fdb16be603e603bbf8b6a8dc128e158b9b21575e",
+    "tools/verify_android_m1_capture.py": "f65eb747f075955613a6735881bc565163be634a541ff48e36559086c17ced2c",
+    "tools/verify_android_m1_trace.py": "f21f2771240cac46f1503b3946746a6140788f8ebb8dd8b5223d8094f2e9212a"
+  },
+  "m1_accepted": false,
+  "physical_device_verified": false
+}

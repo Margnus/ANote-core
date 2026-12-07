@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from unittest.mock import patch
 
-from capture_android_m1 import capture
+from capture_android_m1 import PREVIEW_PACKAGE, PROFILE_PACKAGE, capture
 from verify_android_m1_session import verify
 
 
@@ -19,7 +19,7 @@ def checks():
         apk.write_bytes(b'explicit synthetic candidate')
         digest = hashlib.sha256(apk.read_bytes()).hexdigest()
 
-        def case(name, mutation=None, expected=None, emulator=False, sample_count=1):
+        def case(name, mutation=None, expected=None, emulator=False, sample_count=1, package=PREVIEW_PACKAGE):
             calls = []
             pid_reads = 0
 
@@ -32,14 +32,14 @@ def checks():
                     ('get-state',): 'device',
                     ('shell', 'getprop', 'ro.kernel.qemu'): '1' if emulator else '0',
                     ('shell', 'getprop', 'ro.boot.qemu'): '1' if emulator else '0',
-                    ('shell', 'pm', 'path', 'dev.notecore.preview'): 'package:' + remote,
+                    ('shell', 'pm', 'path', package): 'package:' + remote,
                     ('shell', 'sha256sum', remote): digest + '  ' + remote,
                     ('shell', 'cat', '/proc/101/stat'): '101 (preview ) worker) ' + ' '.join(['S'] + ['0'] * 18 + ['999']),
-                    ('shell', 'dumpsys', 'gfxinfo', '101', 'framestats'): '** Graphics info for pid 101 [dev.notecore.preview] **\nPROFILEDATA synthetic',
-                    ('shell', 'dumpsys', 'meminfo', '-s', '101'): '** MEMINFO in pid 101 [dev.notecore.preview] **\nTOTAL PSS: 12345',
+                    ('shell', 'dumpsys', 'gfxinfo', '101', 'framestats'): f'** Graphics info for pid 101 [{package}] **\nPROFILEDATA synthetic',
+                    ('shell', 'dumpsys', 'meminfo', '-s', '101'): f'** MEMINFO in pid 101 [{package}] **\nTOTAL PSS: 12345',
                 }
                 text = replies.get(args, 'synthetic diagnostic')
-                if args == ('shell', 'pidof', 'dev.notecore.preview'):
+                if args == ('shell', 'pidof', package):
                     pid_reads += 1
                     text = '101'
                 if mutation:
@@ -59,7 +59,7 @@ def checks():
                     'capture_android_m1.time.sleep', side_effect=sleep):
                 try:
                     capture('fake-adb', 'emulator-fixture' if emulator else 'physical-candidate', out,
-                            apk=apk, sample_count=sample_count)
+                            apk=apk, sample_count=sample_count, package=package)
                 except (ValueError, RuntimeError, subprocess.TimeoutExpired, KeyboardInterrupt) as caught:
                     error = caught
             report = json.loads((out / 'snapshot.json').read_text(encoding='utf-8'))
@@ -103,6 +103,18 @@ def checks():
                 raise AssertionError(message)
 
         refused(post, pre, 'pre/post order')
+        case('profile-package-preserves-candidate-binding-pre', package=PROFILE_PACKAGE)
+        case('profile-package-preserves-candidate-binding-post', package=PROFILE_PACKAGE)
+        profile_pre = root / 'profile-package-preserves-candidate-binding-pre'
+        profile_post = root / 'profile-package-preserves-candidate-binding-post'
+        assert verify(profile_pre, profile_post, apk, trace)['package'] == PROFILE_PACKAGE
+        refused(pre, profile_post, 'changed between snapshots')
+        profile_receipt = profile_post / 'snapshot.json'
+        saved = profile_receipt.read_bytes()
+        profile_receipt.write_text(json.dumps(dict(json.loads(saved), package=PREVIEW_PACKAGE)), encoding='utf-8')
+        refused(profile_pre, profile_post, 'bound preview process')
+        profile_receipt.write_bytes(saved)
+        results.append('profile-snapshot-pair-refuses-mixed-or-relabeled-package')
         frames = post / 'frames.txt'
         original_frames = frames.read_bytes()
         frames.write_bytes(b'changed')

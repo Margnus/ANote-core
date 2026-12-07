@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from capture_android_m1 import PREVIEW_PACKAGE, require_package
 from verify_android_m1_session import verify
 
 MAX_SIGNED_TIME = (1 << 63) - 1
@@ -76,6 +77,12 @@ def verify_capture(capture):
             or receipt['trace_sha256'] != digest or receipt['trace_bytes'] != trace.stat().st_size
             or trace.stat().st_size == 0 or receipt['config_sha256'] != sha(capture/'config.pbtxt')):
         raise ValueError('trace or configuration does not match capture receipt')
+    package = require_package(receipt.get('package', PREVIEW_PACKAGE))
+    if 'package' in receipt:
+        apps = re.findall(r'(?m)^[ \t]*atrace_apps:[ \t]*"([^"]+)"[ \t]*$',
+                          (capture/'config.pbtxt').read_text(encoding='utf-8'))
+        if apps != [package]:
+            raise ValueError('trace configuration does not identify the bound package')
     required = {'state', 'fingerprint-before', 'record', 'remote-sha256-before',
                 'pull', 'remote-sha256-after', 'fingerprint-after'}
     if not required.issubset(receipt['artifacts']):
@@ -204,6 +211,9 @@ def analyze(capture, pre, post, apk, processor, output):
                          json.loads((post/'snapshot.json').read_text(encoding='utf-8')))
     if session['serial'] != receipt['serial'] or session['fingerprint'] != receipt['fingerprint']:
         raise ValueError('trace and snapshots refer to different device identities')
+    package = session['package']
+    if package != receipt.get('package', PREVIEW_PACKAGE):
+        raise ValueError('trace and snapshots refer to different NoteCore packages')
     pid = session['process_identity']['pid']
     if type(pid) is not int or pid <= 0:
         raise ValueError('invalid target PID')
@@ -225,7 +235,7 @@ def analyze(capture, pre, post, apk, processor, output):
         report['processor_version'] = run('version', ['--version']).strip()
         text = output/'trace.textproto'
         run('convert', ['convert', 'text', str(trace), str(text)])
-        frame_sql = f"SELECT surface_frame_token,ts,dur FROM actual_frame_timeline_slice WHERE upid IN (SELECT upid FROM process WHERE pid={pid} AND name='dev.notecore.preview');"
+        frame_sql = f"SELECT surface_frame_token,ts,dur FROM actual_frame_timeline_slice WHERE upid IN (SELECT upid FROM process WHERE pid={pid} AND name='{package}');"
         stats_sql = 'SELECT name,idx,value,severity,source FROM stats;'
         rows = []
         for label, query in [('frames',frame_sql), ('stats',stats_sql)]:

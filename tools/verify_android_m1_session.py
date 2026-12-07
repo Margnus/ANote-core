@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from capture_android_m1 import process_identity, verify_metric_identity
+from capture_android_m1 import PREVIEW_PACKAGE, process_identity, require_package, verify_metric_identity
 
 
 def sha256(path):
@@ -20,6 +20,7 @@ def sha256(path):
 def read_snapshot(directory, apk_digest):
     receipt = directory / 'snapshot.json'
     data = json.loads(receipt.read_bytes())
+    package = require_package(data.get('package', PREVIEW_PACKAGE))
     if (data['schema'] != 2 or data['status'] != 'snapshot-collected' or data['requested_samples'] != 1
             or data['emulator_detected'] is not False or data['origin'] != 'device-candidate'):
         raise ValueError(f'{directory}: expected one complete device snapshot')
@@ -52,7 +53,7 @@ def read_snapshot(directory, apk_digest):
             or any(process_identity(raw(label), pid) != identity for label in ('stat-before', 'stat-after'))):
         raise ValueError(f'{directory}: process identity does not match the raw snapshot')
     for label in ('frames', 'memory'):
-        verify_metric_identity(raw(label), pid, label)
+        verify_metric_identity(raw(label), pid, label, package)
     package_path = raw('apk-path')
     if not package_path.startswith('package:/data/app/') or raw('apk-path-after') != package_path:
         raise ValueError(f'{directory}: installed APK path changed')
@@ -66,7 +67,7 @@ def read_snapshot(directory, apk_digest):
     fingerprint = raw('fingerprint')
     if not fingerprint:
         raise ValueError(f'{directory}: missing device fingerprint')
-    return (data['serial'], fingerprint, package_path, identity), started, finished, sha256(receipt)
+    return (data['serial'], fingerprint, package_path, identity, package), started, finished, sha256(receipt)
 
 
 def verify(pre, post, apk, trace):
@@ -80,6 +81,7 @@ def verify(pre, post, apk, trace):
     if trace.stat().st_size == 0:
         raise ValueError('trace file is empty')
     return {'status': 'snapshot-pair-verified', 'serial': before[0], 'process_identity': before[3],
+            'package': before[4],
             'fingerprint': before[1], 'apk_sha256': apk_digest, 'pre_sha256': pre_digest, 'post_sha256': post_digest,
             'trace_sha256': sha256(trace), 'trace_metrics_verified': False, 'm1_accepted': False}
 

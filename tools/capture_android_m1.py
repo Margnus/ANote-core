@@ -10,6 +10,16 @@ import subprocess
 import time
 import uuid
 
+PREVIEW_PACKAGE = 'dev.notecore.preview'
+PROFILE_PACKAGE = PREVIEW_PACKAGE + '.profile'
+PACKAGES = (PREVIEW_PACKAGE, PROFILE_PACKAGE)
+
+
+def require_package(package):
+    if package not in PACKAGES:
+        raise ValueError('expected a NoteCore preview or profile package')
+    return package
+
 
 def process_identity(stat, pid):
     # comm is parenthesized and may itself contain spaces or ')' characters.
@@ -21,16 +31,19 @@ def process_identity(stat, pid):
     return {'pid': int(pid), 'starttime_ticks': int(tail[19])}
 
 
-def verify_metric_identity(data, pid, label):
+def verify_metric_identity(data, pid, label, package=PREVIEW_PACKAGE):
     """Require exactly the selected preview process, including on offline replay."""
     heading = {'frames': 'Graphics info for pid', 'memory': 'MEMINFO in pid'}[label]
     identities = re.findall(r'\b' + heading + r'\s+([0-9]+)\s+\[([^\]\r\n]+)\]', data)
-    if identities != [(str(pid), 'dev.notecore.preview')]:
+    if identities != [(str(pid), package)]:
         raise ValueError(f'{label} output does not identify only the bound preview process')
 
 
 def capture(adb, serial, output, emulator_preflight=False, apk=None,
-            sample_count=1, interval_seconds=1.0):
+            sample_count=1, interval_seconds=1.0, package=PREVIEW_PACKAGE):
+    require_package(package)
+    if package == PROFILE_PACKAGE and apk is None:
+        raise ValueError('profile capture requires the explicit candidate APK')
     if (type(sample_count) is not int or not 1 <= sample_count <= 3600
             or not math.isfinite(interval_seconds) or not 0.1 <= interval_seconds <= 60
             or (sample_count - 1) * interval_seconds > 3600):
@@ -66,7 +79,7 @@ def capture(adb, serial, output, emulator_preflight=False, apk=None,
 
     report = {'schema': 2, 'status': 'incomplete', 'physical_verified': False,
               'm1_accepted': False, 'artifacts': artifacts,
-              'serial': serial, 'requested_samples': sample_count,
+              'serial': serial, 'package': package, 'requested_samples': sample_count,
               'interval_seconds': interval_seconds, 'samples': [],
               'started_utc': now(),
               'scope': 'Read-only point snapshots; no input trace, peak memory or pen latency'}
@@ -90,7 +103,6 @@ def capture(adb, serial, output, emulator_preflight=False, apk=None,
         read('features', 'shell', 'pm', 'list', 'features')
         read('screen-size', 'shell', 'wm', 'size')
         read('screen-density', 'shell', 'wm', 'density')
-        package = 'dev.notecore.preview'
         read('package', 'shell', 'dumpsys', 'package', package)
         paths = read('apk-path', 'shell', 'pm', 'path', package).splitlines()
         if len(paths) != 1 or not paths[0].startswith('package:'):
@@ -132,8 +144,8 @@ def capture(adb, serial, output, emulator_preflight=False, apk=None,
             # Select the bound PID, rather than aggregating a package's multiple processes.
             frames = read(prefix + 'frames', 'shell', 'dumpsys', 'gfxinfo', pid_before, 'framestats')
             memory = read(prefix + 'memory', 'shell', 'dumpsys', 'meminfo', '-s', pid_before)
-            verify_metric_identity(frames, pid_before, 'frames')
-            verify_metric_identity(memory, pid_before, 'memory')
+            verify_metric_identity(frames, pid_before, 'frames', package)
+            verify_metric_identity(memory, pid_before, 'memory', package)
             pid_after = read(prefix + 'pid-after', 'shell', 'pidof', package)
             if pid_before != pid_after:
                 raise ValueError('process missing or changed during snapshot')
@@ -171,9 +183,10 @@ if __name__ == '__main__':
     parser.add_argument('--output', default='build/android-m1-' + str(uuid.uuid4()))
     parser.add_argument('--emulator-preflight', action='store_true')
     parser.add_argument('--apk', help='Expected candidate APK; defaults to packaged preview in dist')
+    parser.add_argument('--package', choices=PACKAGES, default=PREVIEW_PACKAGE)
     parser.add_argument('--sample-count', type=int, default=1, help='1..3600 point samples; not a continuous peak measurement')
     parser.add_argument('--interval-seconds', type=float, default=1.0, help='Minimum start-to-start spacing; total requested span <=3600s')
     args = parser.parse_args()
     capture(args.adb, args.serial, args.output, args.emulator_preflight, args.apk,
-            args.sample_count, args.interval_seconds)
+            args.sample_count, args.interval_seconds, args.package)
     print(args.output)

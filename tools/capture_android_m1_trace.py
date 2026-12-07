@@ -8,8 +8,11 @@ import re
 import subprocess
 import uuid
 
+from capture_android_m1 import PACKAGES, PREVIEW_PACKAGE, require_package
 
-def capture(adb, serial, output, seconds=310):
+
+def capture(adb, serial, output, seconds=310, package=PREVIEW_PACKAGE):
+    require_package(package)
     if type(seconds) is not int or not 5 <= seconds <= 3600:
         raise ValueError('trace duration must be 5..3600 seconds')
     template = Path(__file__).resolve().parent / 'probes/m1-android-perfetto.pbtxt'
@@ -17,12 +20,16 @@ def capture(adb, serial, output, seconds=310):
                             f'duration_ms: {seconds * 1000}'.encode(), template.read_bytes())
     if count != 1:
         raise ValueError('expected exactly one trace duration in the reviewed configuration')
+    config, count = re.subn(rb'(?m)^([ \t]*atrace_apps:[ \t]*)"dev\.notecore\.preview"[ \t]*\r?$',
+                            lambda match: match[1] + f'"{package}"'.encode(), config)
+    if count != 1:
+        raise ValueError('expected exactly one preview package in the reviewed configuration')
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     remote = '/data/misc/perfetto-traces/notecore-m1-' + uuid.uuid4().hex + '.pftrace'
     artifacts = {}
     now = lambda: datetime.now(timezone.utc).isoformat()
-    report = {'schema': 1, 'status': 'incomplete', 'serial': serial, 'seconds': seconds,
+    report = {'schema': 1, 'status': 'incomplete', 'serial': serial, 'seconds': seconds, 'package': package,
               'remote_path': remote, 'remote_removed': False, 'artifacts': artifacts,
               'started_utc': now(), 'trace_metrics_verified': False, 'm1_accepted': False,
               'scope': 'Byte-exact Perfetto transport; pair with process/APK snapshots and inspect trace signals'}
@@ -97,6 +104,7 @@ if __name__ == '__main__':
     parser.add_argument('--serial', required=True)
     parser.add_argument('--output', required=True, help='New evidence directory')
     parser.add_argument('--seconds', type=int, default=310)
+    parser.add_argument('--package', choices=PACKAGES, default=PREVIEW_PACKAGE)
     args = parser.parse_args()
-    result = capture(args.adb, args.serial, args.output, args.seconds)
+    result = capture(args.adb, args.serial, args.output, args.seconds, args.package)
     print(json.dumps(result, ensure_ascii=False, indent=2))
