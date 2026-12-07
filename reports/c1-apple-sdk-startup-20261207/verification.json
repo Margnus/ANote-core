@@ -1,0 +1,35 @@
+{
+  "schema": "c1-apple-sdk-startup-1",
+  "date": "2026-12-07",
+  "status": "passed",
+  "scope": "Release SDK type closure, independent Swift startup and recovery consumer on iOS 18.5 simulator, and iPhoneOS linking.",
+  "prior_run": {
+    "source_commit": "1a4bef37fb5252afa0ab08ad3ce07a514d532962",
+    "run_id": 47753686216,
+    "artifact_id": 16032015671,
+    "artifact_zip_sha256": "0d5054d94fa98ba2c14cb02a2fb4de315419da5368799284b32bb614825052bb",
+    "outcome": "Both targets linked and the simulator finished booting. First consumer launch timed out after 60 seconds before a recovery receipt."
+  },
+  "verified_run": {
+    "source_commit": "4b2953aa19df4fb8f03176782d1fabd5207f9e14",
+    "run_id": 47755332018,
+    "artifact_id": 16030979438,
+    "artifact_zip_sha256": "d6f23e2384454e1d5fc9645649d6682317cf9bad43aad3394fa22d0ba659467f",
+    "runtime": "iOS 18.5 (22F77)",
+    "minimum_link_os": "17.0",
+    "verified_source_hashes": 103,
+    "verified_artifact_entries": 36,
+    "ready_stdout_sha256": "a05257abbded719af0e5f3d2a4c932e107100b5afb148a87fdb7c29f49b01248",
+    "recovery_stdout_sha256": "e4bca2610c92390852fa3ebba46bb28c1d0f26e3a344988233a3357b173880ca",
+    "checks": [
+      "Both framework targets pass the selected public type closure audit",
+      "The simulator executable returns the readiness marker before opening the fixtures",
+      "The independent recovery run preserves checkpoint bytes across failed and retried commands",
+      "Typed failures, compatibility NSError, recoverable point creation, and erase/lasso/transform/delete/undo are verified",
+      "The temporary simulator is deleted"
+    ]
+  },
+  "physical_device_verified": false,
+  "production_sdk_frozen": false,
+  "c1_complete": false
+}

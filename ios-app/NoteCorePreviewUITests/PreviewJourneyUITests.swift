@@ -100,13 +100,15 @@ final class PreviewJourneyUITests: XCTestCase {
         app.buttons["缩小"].tap()
         app.buttons["适合页面"].tap()
         XCUIDevice.shared.press(.home)
-        let backgrounded = NSPredicate { _, _ in
+        // Observe the process without asking XCTest to snapshot a suspended UI.
+        let backgrounded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let state = self.app.state
             return state == .runningBackground || state == .runningBackgroundSuspended
-        }
-        expectation(for: backgrounded, evaluatedWith: app)
-        waitForExpectations(timeout: 15)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [backgrounded], timeout: 15), .completed,
+                       "Expected a running background process after Home, observed state \(app.state.rawValue)")
         app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         value(canvas, "1笔")
 
         app.buttons["保存"].tap()

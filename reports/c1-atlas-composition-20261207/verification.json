@@ -200,6 +200,23 @@
     "installed_test_apk_sha256_verified": true
   },
   "apple_candidate_rerun_verified": false,
+  "apple_partial_rerun": {
+    "source_commit": "1a4bef37fb5252afa0ab08ad3ce07a514d532962",
+    "run_id": 47753686226,
+    "artifact_id": 16032322103,
+    "artifact_zip_sha256": "0bac8076c39a94c49bce40be503364017ea8405046397c5627a50496fd8ec9c3",
+    "runtime": "iOS 18.5 (22F77), iPad Pro 11-inch (M4) simulator",
+    "verified_source_inputs": 240,
+    "verified_artifact_entries": 82,
+    "native_passed": { "canvas-core": 264, "shared-core": 541 },
+    "host_passed": 92,
+    "ordinary_ui": {
+      "status": "failed",
+      "step": "wait for the running background state after pressing Home",
+      "video_sha256": "9192afa41a08364a1f77f7d61322a9ec9394e528f69cd4174c4acb6c86e2e6a9",
+      "observed": "SpringBoard is displayed in the screen recording. Background snapshots still show a process ID for the app. The UI journey stopped before save and process reopen."
+    }
+  },
   "physical_device_measured": false,
   "c1_complete": false
 }
