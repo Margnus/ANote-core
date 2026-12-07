@@ -4,7 +4,10 @@ import json
 from pathlib import Path
 import tempfile
 
-from analyze_android_m1_trace import MAX_SIGNED_TIME, audit, audit_rss, check_capture_window, sha, verify_capture
+from analyze_android_m1_trace import (
+    MAX_SIGNED_TIME, audit, audit_rss, check_capture_window, frame_duration_window, frame_window_options,
+    sha, verify_capture,
+)
 
 
 def packet(kind, timestamp, cookie=1, pid=123, sequence=2, clock=6):
@@ -49,6 +52,34 @@ def rss_checks():
             raise AssertionError(invalid)
     return ['rss-bound-to-raw-process-samples', 'rss-missing-and-altered-samples-refused',
             'rss-ambiguous-process-or-track-refused', 'rss-invalid-values-refused']
+
+
+def duration_checks():
+    start, end = 100_000_000, 300_100_000_000
+    window = dict(workload='pen', start_boottime_ns=start, end_boottime_ns=end, refresh_hz=60)
+    assert frame_window_options(window) == window
+    for change in (dict(workload=' '), dict(refresh_hz=90), dict(refresh_hz=60.0),
+                   dict(start_boottime_ns=True), dict(end_boottime_ns=start)):
+        try:
+            frame_window_options(dict(window, **change))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(change)
+    good = {'status': 'frame-window-consistent'}
+    for hz, within, above in ((60, 16_666_666, 16_666_667), (120, 8_333_333, 8_333_334)):
+        rows = [dict(ts=str(start-1), dur='100000000'), dict(ts=str(start), dur=str(within)),
+                dict(ts=str(end-1), dur=str(above)), dict(ts=str(end), dur='100000000')]
+        result = frame_duration_window(good, rows, dict(window, refresh_hz=hz), (0, end+1))
+        assert result['five_minute_window'] is True and result['frames'] == 2
+        assert (result['p50_ns'], result['p95_ns'], result['max_ns']) == (within, above, above)
+        assert result['over_budget_frames'] == 1 and result['over_budget_fraction'] == .5
+    assert frame_duration_window(good, rows, window, (0, end-1))['reason'] == 'workload-window-outside-trace'
+    assert frame_duration_window(good, [], window, (0, end))['reason'] == 'no-target-frames-in-workload-window'
+    bad = frame_duration_window({'status': 'window-rejected'}, rows, window, (0, end))
+    assert bad['reason'] == 'raw-frame-window-rejected' and 'p95_ns' not in bad
+    return ['duration-splits-exact-60-and-120-hz-periods', 'duration-binds-reviewed-start-and-end',
+            'duration-refuses-an-invalid-raw-frame-window']
 
 
 def checks():
@@ -145,7 +176,8 @@ def checks():
         try:verify_capture(root)
         except ValueError:checked.append('missing-capture-command-refused')
         else:raise AssertionError('missing record')
-    return {'status':'passed','checks':checked + rss_checks(),'scope':'Synthetic admission checks only','m1_accepted':False}
+    return {'status':'passed','checks':checked + rss_checks() + duration_checks(),
+            'scope':'Synthetic admission checks only','m1_accepted':False}
 
 
 if __name__=='__main__':

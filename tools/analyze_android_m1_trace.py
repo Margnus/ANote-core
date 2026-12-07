@@ -255,7 +255,39 @@ def audit_rss(stream, pid, rows):
                 max_sample_gap_ns=max((b[0] - a[0] for a, b in zip(parsed, parsed[1:])), default=None))
 
 
-def analyze(capture, pre, post, apk, processor, output):
+def frame_window_options(data):
+    keys = ('workload', 'start_boottime_ns', 'end_boottime_ns', 'refresh_hz')
+    if not isinstance(data, dict) or not all(key in data for key in keys):
+        raise ValueError('expected workload, start_boottime_ns, end_boottime_ns and refresh_hz')
+    start, end, hz = (data[key] for key in keys[1:])
+    if any(type(value) is not int for value in (start, end, hz)) or not 0 <= start < end <= MAX_SIGNED_TIME:
+        raise ValueError('expected a nonempty signed BOOTTIME interval and an integer refresh rate')
+    if hz not in (60, 120) or not isinstance(data['workload'], str) or not data['workload'].strip():
+        raise ValueError('expected a named workload at 60 or 120 Hz')
+    return {key: data[key] for key in keys}
+
+
+def frame_duration_window(frame_audit, frame_rows, window, trace_bounds):
+    start, end = window['start_boottime_ns'], window['end_boottime_ns']
+    interval = end - start
+    report = {**window, 'status': 'frame-duration-window-rejected', 'interval_ns': interval,
+              'five_minute_window': interval >= 300_000_000_000}
+    if not trace_bounds[0] <= start < end <= trace_bounds[1]:
+        return dict(report, reason='workload-window-outside-trace')
+    if frame_audit['status'] != 'frame-window-consistent':
+        return dict(report, reason='raw-frame-window-rejected')
+    durations = sorted(int(row['dur']) for row in frame_rows if start <= int(row['ts']) < end)
+    if not durations:
+        return dict(report, reason='no-target-frames-in-workload-window')
+    count = len(durations)
+    exceeded = sum(duration * window['refresh_hz'] > 1_000_000_000 for duration in durations)
+    return dict(report, status='frame-duration-summary-computed', frames=count,
+                p50_ns=durations[(count * 50 + 99) // 100 - 1],
+                p95_ns=durations[(count * 95 + 99) // 100 - 1], max_ns=durations[-1],
+                over_budget_frames=exceeded, over_budget_fraction=exceeded/count)
+
+
+def analyze(capture, pre, post, apk, processor, output, frame_window=None):
     trace = capture / 'interaction.pftrace'
     receipt = verify_capture(capture)
     digest = sha(trace)
@@ -293,6 +325,11 @@ def analyze(capture, pre, post, apk, processor, output):
         return list(reader)
 
     try:
+        window = None
+        if frame_window is not None:
+            raw_window = frame_window.read_bytes()
+            window = frame_window_options(json.loads(raw_window))
+            (output / 'frame-window.json').write_bytes(raw_window)
         report['processor_version'] = run('version', ['--version']).strip()
         text = output/'trace.textproto'
         run('convert', ['convert', 'text', str(trace), str(text)])
@@ -304,6 +341,12 @@ def analyze(capture, pre, post, apk, processor, output):
             raise ValueError('missing processor health statistics')
         with text.open(encoding='utf-8') as stream:
             report.update(audit(stream, pid, frame_rows, stats_rows))
+        if window is not None:
+            bounds = query('trace-bounds', 'SELECT start_ts, end_ts FROM trace_bounds;', {'start_ts', 'end_ts'})
+            if len(bounds) != 1:
+                raise ValueError('expected exactly one trace time range')
+            trace_bounds = (int(bounds[0]['start_ts']), int(bounds[0]['end_ts']))
+            report['frame_duration'] = frame_duration_window(report, frame_rows, window, trace_bounds)
         try:
             rss_rows = query('rss', rss_query(pid, package), {'upid', 'track_id', 'ts', 'value'})
             with text.open(encoding='utf-8') as stream:
@@ -326,7 +369,11 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('capture','pre','post','apk','processor','output'):
         parser.add_argument('--'+name,type=Path,required=True)
+    parser.add_argument('--frame-window', type=Path, help='Reviewed workload interval and refresh rate in JSON')
     args=parser.parse_args()
-    result=analyze(args.capture,args.pre,args.post,args.apk,args.processor,args.output)
-    print(json.dumps({k:result[k] for k in ('status','window_rejection_reasons','app_frames','complete_app_frames','rss')},indent=2))
-    raise SystemExit(0 if result['status']=='frame-window-consistent' else 2)
+    result=analyze(args.capture,args.pre,args.post,args.apk,args.processor,args.output,args.frame_window)
+    keys = ('status','window_rejection_reasons','app_frames','complete_app_frames','rss','frame_duration')
+    print(json.dumps({k:result[k] for k in keys if k in result},indent=2))
+    duration_status = result.get('frame_duration', {}).get('status')
+    verified = result['status'] == 'frame-window-consistent' and duration_status != 'frame-duration-window-rejected'
+    raise SystemExit(0 if verified else 2)

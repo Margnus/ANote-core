@@ -1,0 +1,99 @@
+{
+  "trace_sha256": "39e958ca2740b13abb6be235819e3ad1bd53de39da941a1ed4c3539dc62dd6ff",
+  "frame_audit": {
+    "status": "window-rejected",
+    "window_rejection_reasons": [
+      "ftrace-configuration-incomplete",
+      "trace-health-blockers"
+    ],
+    "pid": 2205,
+    "frame_timeline_events": 1612,
+    "app_frames": 192,
+    "complete_app_frames": 192,
+    "raw_parsed_projection_matches": true,
+    "unknown_ftrace_events": [
+      "dpu/disp_dpu_underrun",
+      "dpu/tracing_mark_write",
+      "g2d/g2d_perf_update_qos",
+      "g2d/tracing_mark_write",
+      "mali/tracing_mark_write",
+      "mdss/mdp_cmd_kickoff",
+      "mdss/mdp_cmd_pingpong_done",
+      "mdss/mdp_cmd_readptr_done",
+      "mdss/mdp_cmd_release_bw",
+      "mdss/mdp_cmd_wait_pingpong",
+      "mdss/mdp_commit",
+      "mdss/mdp_compare_bw",
+      "mdss/mdp_misr_crc",
+      "mdss/mdp_mixer_update",
+      "mdss/mdp_perf_prefill_calc",
+      "mdss/mdp_perf_set_ot",
+      "mdss/mdp_perf_set_panic_luts",
+      "mdss/mdp_perf_set_qos_luts",
+      "mdss/mdp_perf_set_wm_levels",
+      "mdss/mdp_perf_update_bus",
+      "mdss/mdp_sspp_change",
+      "mdss/mdp_sspp_set",
+      "mdss/mdp_trace_counter",
+      "mdss/mdp_video_underrun_done",
+      "mdss/rotator_bw_ao_as_context",
+      "mdss/tracing_mark_write",
+      "panel/panel_write_generic",
+      "sde/sde_cmd_release_bw",
+      "sde/sde_encoder_underrun",
+      "sde/sde_evtlog",
+      "sde/sde_perf_calc_crtc",
+      "sde/sde_perf_crtc_update",
+      "sde/sde_perf_set_danger_luts",
+      "sde/sde_perf_set_ot",
+      "sde/sde_perf_set_qos_luts",
+      "sde/sde_perf_update_bus",
+      "sde/tracing_mark_write"
+    ],
+    "failed_ftrace_events": [],
+    "atrace_errors": [],
+    "health_blockers": [
+      {
+        "name": "ftrace_setup_errors",
+        "idx": "[NULL]",
+        "value": 37,
+        "severity": "notice",
+        "source": "trace"
+      }
+    ]
+  },
+  "frame_duration": {
+    "workload": "Synthetic swipes with the original Profile App in a temporary API 36 emulator",
+    "start_boottime_ns": 40651594561,
+    "end_boottime_ns": 45051049563,
+    "refresh_hz": 60,
+    "status": "frame-duration-window-rejected",
+    "interval_ns": 4399455002,
+    "five_minute_window": false,
+    "reason": "raw-frame-window-rejected"
+  },
+  "physical_device_verified": false,
+  "status": "passed",
+  "processor_version": "Perfetto v59.1-1e9c61e98 (1e9c61e9844affd7dccd3d42d9ea9f3a3d10cf6d)\nTrace Processor RPC API version: 14",
+  "processor_sha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4",
+  "scope": "Frame-duration calculator regressions and a rejected API 36 synthetic handwriting trace. No physical frame targets were evaluated.",
+  "m1_accepted": false,
+  "evidence_sha256": {
+    "stats.sql": "e202992170a2d1a96ea01ae0cef6717944ff2991d745dec573fc666b2c0630e5",
+    "frames.sql": "e43426e15dec7f7eff3d1ccd6a14160b593ca7c1ff0690028277b11b1c3fdf8e",
+    "stats.csv": "47787066da3674bb72883d631e59fafa2281582e81a3d0fd4a9749bb890760f8",
+    "frames.csv": "be7db989e33a60aa281b4ae0bc5de11023c1fcb2238d6be698824831537e9edf",
+    "bounds.sql": "a4a8033a36175698c2539d7155c3e9d13fb8ea49b90e3cf184c35033db22fcb2",
+    "capture.textproto": "85b5b1ba292b42fff90f46d2e903997cb6de0fb6403c759b2556c532634e5edc",
+    "bounds.csv": "f9e1d98f1fed9b056202835c25a09e4b240c77f60af78a6ee98d68fa4f3559be"
+  },
+  "source_sha256": {
+    "tools/analyze_android_m1_trace.py": "2445c1c6f70ab7189e6458b454e070aa1a291b8fae90b555ac81daba5378761d",
+    "tools/verify_android_m1_trace_quality.py": "df5ebfcdf06f8ebe3dd8e8230fa47ca4c871f84ea65c79961e6d52d5306f1de1"
+  },
+  "duration_regressions": [
+    "duration-splits-exact-60-and-120-hz-periods",
+    "duration-binds-reviewed-start-and-end",
+    "duration-refuses-an-invalid-raw-frame-window"
+  ]
+}
