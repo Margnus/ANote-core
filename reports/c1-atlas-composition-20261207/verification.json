@@ -199,7 +199,7 @@
     "test_output_sha256": "54e0252507136a868c4d35ec1dc8162662b8ed583dd782555df583fb7b91ad07",
     "installed_test_apk_sha256_verified": true
   },
-  "apple_candidate_rerun_verified": false,
+  "apple_candidate_rerun_verified": true,
   "apple_partial_rerun": {
     "source_commit": "1a4bef37fb5252afa0ab08ad3ce07a514d532962",
     "run_id": 47753686226,
@@ -208,7 +208,10 @@
     "runtime": "iOS 18.5 (22F77), iPad Pro 11-inch (M4) simulator",
     "verified_source_inputs": 240,
     "verified_artifact_entries": 82,
-    "native_passed": { "canvas-core": 264, "shared-core": 541 },
+    "native_passed": {
+      "canvas-core": 264,
+      "shared-core": 541
+    },
     "host_passed": 92,
     "ordinary_ui": {
       "status": "failed",
@@ -218,5 +221,54 @@
     }
   },
   "physical_device_measured": false,
-  "c1_complete": false
+  "c1_complete": false,
+  "apple_regular_retests": {
+    "18.5": {
+      "candidate": "259ede50f61c5907123d9f906c0db282175d3a05",
+      "run_id": 47756660439,
+      "artifact_id": 16033161755,
+      "artifact_sha256": "c40f46fd23b580a81a8dca403f33c33d59cb24771d6f9e61c492d5e9c2d2af76",
+      "source_inputs": 240,
+      "host_artifacts": 18,
+      "runtime": "18.5",
+      "runtime_build": "22F77",
+      "device": "iPad Pro 11-inch (M4)",
+      "host_passed": 92,
+      "ordinary_ui_passed": 1,
+      "native_passed": {
+        "canvas-core": 264,
+        "shared-core": 541
+      },
+      "xctest_summary_sha256": "96aaed091dc3cc165e97a0220e9fccd4714161fab0193c4d22bac4a42c0ebe3e",
+      "ui_summary_sha256": "f712b99e7c7f3e1dcba1c1f97b91e3e4ebf766706f5cbc58af0ca2969ac4c603"
+    },
+    "17.0": {
+      "candidate": "259ede50f61c5907123d9f906c0db282175d3a05",
+      "run_id": 47756660412,
+      "artifact_id": 16034122132,
+      "artifact_sha256": "1dc337edd78b459657fe0d6bef5dfb56bda646a830b08ce538d21fd6560073fd",
+      "source_inputs": 240,
+      "host_artifacts": 18,
+      "runtime": "17.0",
+      "runtime_build": "21A328",
+      "device": "iPhone 15",
+      "host_passed": 92,
+      "ordinary_ui_passed": 1,
+      "native_passed": {
+        "canvas-core": 264,
+        "shared-core": 541
+      },
+      "xctest_summary_sha256": "533151fa5b2f8f8005431e54dbb3108ca0824fe747b2dc829efe92a7c7a86a26",
+      "ui_summary_sha256": "76173f02c7da8f458ff1e71c17ccd86d169df0c26dc50977d76d985264ccae96",
+      "sdk_status": "passed",
+      "sdk_startup_marker": true,
+      "system_sqlite": "3.39.5",
+      "s2_sqlite_summary_sha256": "d27e61e4605bb74bd6c900a52f57c5f645b0d857dafe50da6ab8a05fe2d1ff11"
+    }
+  },
+  "apple_complete_pressure_window": {
+    "status": "in progress",
+    "candidate": "e0f30eae6f3871e1a591a4c9aa45fbb8fc88da91",
+    "run_id": 47785023548
+  }
 }
