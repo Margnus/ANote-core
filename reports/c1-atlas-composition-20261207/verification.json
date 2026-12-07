@@ -267,8 +267,48 @@
     }
   },
   "apple_complete_pressure_window": {
-    "status": "in progress",
+    "status": "partial",
     "candidate": "e0f30eae6f3871e1a591a4c9aa45fbb8fc88da91",
-    "run_id": 47785023548
+    "run_id": 47785023548,
+    "artifact_id": 16045113075,
+    "artifact_sha256": "1ef5220133501857be9ac31f86f6bb989217f3d6f7c90c3b4e7914b16aee0f6c",
+    "runtime": "18.5 (22F77)",
+    "width_8": {
+      "status": "not run",
+      "detail": "First simctl runtime inventory command timed out at 60 seconds"
+    },
+    "width_16": {
+      "status": "passed",
+      "framework_sha256": "1d271dbe43f7f650f57f3788ca326401da8a46cf7f46dacdd4454dfc76be5f33",
+      "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 16973,
+          "work": 94417273,
+          "reason": "none"
+        }
+      ],
+      "profile": {
+        "width": 16,
+        "originals": 16,
+        "strokes": 10002,
+        "mixed": 100,
+        "publications": 1,
+        "resized": 0,
+        "thinColumns": 64,
+        "affineColumns": 64,
+        "charge": 0,
+        "files": 0
+      },
+      "provider_settlements": 1,
+      "primary_budget_failure_work": [
+        99998525
+      ],
+      "xctest_summary_sha256": "17786a8c55eaf0a32fa9748f009acf2a3d6dd63a4e1f901607d0e0d6576a2fba",
+      "simulator_screenshot_sha256": "d7a4585d1ef1a247cd46a6ccf15733cda83b09c778ec66fcd82dd9542f90985a",
+      "commands_sha256": "cfc3938fbfb04eb0a20ecdb3dfc325a61c3bc47447dba118e36ac8adc6189183",
+      "receipt_sha256": "f9bfbe85d2cedfeddeffb22471d9f184a13e874cee6866e46e1687ced2027d9f"
+    }
   }
 }

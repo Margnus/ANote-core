@@ -132,7 +132,8 @@ def verify(args, work):
             raise RuntimeError(f'Unexpected command exit {result.returncode}. See {log}')
         return result.stdout.strip()
 
-    runtimes = json.loads(run(*SIMCTL, 'list', 'runtimes', '-j'))['runtimes']
+    # The first simctl query on a hosted Mac may start CoreSimulatorService.
+    runtimes = json.loads(run(*SIMCTL, 'list', 'runtimes', '-j', timeout=180))['runtimes']
     runtime, = [entry for entry in runtimes if entry['identifier'] == args.runtime and entry['isAvailable']]
     command = ('xcodebuild', '-project', ROOT / 'ios-app/NoteCorePreview.xcodeproj', '-scheme', 'NoteCorePreview',
                '-derivedDataPath', work / 'derived', 'CODE_SIGNING_ALLOWED=NO', 'ARCHS=arm64',
