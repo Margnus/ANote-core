@@ -14,15 +14,32 @@ import uuid
 from mobile_sqlite_s2_fixture import pinned_bodies
 from sqlite_checkpoint_fixture import commit, open_store
 from sqlite_s2_segments import SegmentedCheckpoint
+from verify_android_sdk_candidate import sdk_executable
 from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
 PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8,
                        'mixed_s2_pressure_page_thin_fallback': 16}
+APK_OUTPUTS = ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')
+
+
+def image_properties(image):
+    properties = dict(line.split('=', 1) for line in (image / 'source.properties').read_text(encoding='utf-8').splitlines()
+                      if '=' in line and not line.startswith('#'))
+    api = int(properties['AndroidVersion.ApiLevel'])
+    abi = properties['SystemImage.Abi']
+    if api < 33 or abi not in ('arm64-v8a', 'x86_64') or not (image / 'system.img').is_file():
+        raise ValueError('Expected an API 33+ arm64-v8a or x86_64 Android system image')
+    return api, abi, properties['SystemImage.TagId']
 
 
 def verify(args, work):
     sdk = Path(os.environ['ANDROID_HOME'])
-    adb = sdk / 'platform-tools/adb'
+    adb = sdk_executable(sdk, 'platform-tools/adb')
+    emulator_executable = sdk_executable(sdk, 'emulator/emulator')
+    image = args.image.resolve()
+    api, abi, tag = image_properties(image)
+    apk_directory = ROOT / 'android-app/build/outputs/apk'
+    apk_hashes = {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in APK_OUTPUTS}
     serial = f'emulator-{args.port}'
     name = 'NoteCoreS2Surface-' + uuid.uuid4().hex
     package = 'dev.notecore.preview'
@@ -44,9 +61,9 @@ def verify(args, work):
         body = seed / 'checkpoint.sqlite'
     log = args.output / 'commands.log'
 
-    def run(*command, codes=(0,), data=None, timeout=60):
+    def run(*command, codes=(0,), timeout=60):
         argv = list(map(str, command))
-        result = subprocess.run(argv, input=data, capture_output=True, timeout=timeout)
+        result = subprocess.run(argv, capture_output=True, timeout=timeout)
         stdout, stderr = (value.decode(errors='replace') for value in (result.stdout, result.stderr))
         with log.open('a', encoding='utf-8') as stream:
             stream.write(f'{result.returncode} {shlex.join(argv)}\n{stdout}{stderr}')
@@ -61,41 +78,67 @@ def verify(args, work):
     avds = work / 'avds'
     avd = avds / (name + '.avd')
     avd.mkdir(parents=True)
-    (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-36\n',
+    (avds / (name + '.ini')).write_text(f'avd.ini.encoding=UTF-8\npath={avd.as_posix()}\ntarget=android-{api}\n',
                                       encoding='utf-8')
-    config = {'AvdId': name, 'abi.type': 'arm64-v8a', 'hw.cpu.arch': 'arm64', 'hw.cpu.ncore': '4',
-              'hw.ramSize': '4096', 'image.sysdir.1': str(args.image.resolve()) + '/',
-              'tag.id': args.image.parent.name, 'disk.dataPartition.size': '2147483648',
+    config = {'AvdId': name, 'abi.type': abi, 'hw.cpu.arch': 'arm64' if abi == 'arm64-v8a' else abi,
+              'hw.cpu.ncore': '4', 'hw.ramSize': '4096', 'image.sysdir.1': image.as_posix() + '/',
+              'tag.id': tag, 'disk.dataPartition.size': '2147483648',
               'hw.lcd.width': '1080', 'hw.lcd.height': '1040', 'hw.lcd.density': '160'}
     (avd / 'config.ini').write_text(''.join(f'{key}={value}\n' for key, value in config.items()), encoding='utf-8')
     environment = {**os.environ, 'ANDROID_AVD_HOME': str(avds), 'ANDROID_EMULATOR_HOME': str(work),
                    'ANDROID_USER_HOME': str(work)}
     with (args.output / 'emulator.log').open('wb') as stream:
-        emulator = subprocess.Popen([sdk / 'emulator/emulator', '-avd', name, '-port', str(args.port),
+        emulator = subprocess.Popen([emulator_executable, '-avd', name, '-port', str(args.port),
                                      '-no-window', '-no-audio', '-no-snapshot', '-gpu', 'swiftshader_indirect'],
-                                    env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                                    env=environment, stdout=stream, stderr=subprocess.STDOUT,
+                                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+        owns_endpoint = False
         try:
             for _ in range(100):
                 assert emulator.poll() is None
-                if device('shell', 'getprop', 'sys.boot_completed', codes=(0, 1), timeout=10) == '1':
+                if device('shell', 'getprop', 'sys.boot_completed', codes=(0, 1, 255), timeout=10) == '1':
                     break
                 time.sleep(2)
             else:
                 raise RuntimeError('Emulator did not boot')
-            assert device('emu', 'avd', 'name').splitlines() == [name, 'OK']
-            assert device('shell', 'getprop', 'ro.build.version.sdk') == '36'
+            # ADB on Windows may insert blank lines in emulator console replies.
+            owns_endpoint = device('emu', 'avd', 'name').split() == [name, 'OK']
+            assert owns_endpoint
+            assert device('shell', 'getprop', 'ro.build.version.sdk') == str(api)
+            assert device('shell', 'getprop', 'ro.product.cpu.abi') == abi
             build = device('shell', 'getprop', 'ro.build.fingerprint')
             device('shell', 'wm', 'dismiss-keyguard')
             device('shell', 'wm', 'size', '1080x1040')
             device('shell', 'wm', 'density', '160')
-            for apk in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk'):
-                assert device('install', ROOT / 'android-app/build/outputs/apk' / apk).endswith('Success')
+            for apk, installed_package in zip(APK_OUTPUTS, (package, package + '.test'), strict=True):
+                assert device('install', apk_directory / apk).endswith('Success')
+                installed_path = device('shell', 'pm', 'path', installed_package)
+                assert installed_path.startswith('package:') and '\n' not in installed_path
+                installed_bytes = subprocess.run(
+                    [adb, '-s', serial, 'exec-out', 'cat', installed_path.removeprefix('package:')],
+                    capture_output=True, check=True, timeout=120,
+                ).stdout
+                assert hashlib.sha256(installed_bytes).hexdigest() == apk_hashes[apk]
             device('shell', 'run-as', package, 'mkdir', '-p', 'cache/mixed-s2')
-            def stage(name, content):
-                device('shell', '-T', f'run-as {package} sh -c "cat > cache/mixed-s2/{name}"', data=content)
-            stage('checkpoint.sqlite' if sqlite_handoff else 'body', body.read_bytes())
-            for digest, (payload, _) in originals.items():
-                stage(digest, payload)
+            transfer_dir = '/data/local/tmp/' + name
+            device('shell', 'mkdir', transfer_dir)
+            staged_hashes = {}
+
+            def stage(filename, source):
+                remote = transfer_dir + '/' + filename
+                target = 'cache/mixed-s2/' + filename
+                device('push', source, remote)
+                device('shell', 'run-as', package, 'cp', remote, target)
+                expected = hashlib.sha256(source.read_bytes()).hexdigest()
+                actual = device('shell', 'run-as', package, 'sha256sum', target).split()
+                assert actual == [expected, target], (filename, actual)
+                staged_hashes[filename] = expected
+
+            stage('checkpoint.sqlite' if sqlite_handoff else 'body', body)
+            for digest, (_, entry) in originals.items():
+                # The asset bytes were verified by assets() before the emulator started.
+                source = ROOT / 'fixtures/image-orientation' / entry['file']
+                stage(digest, source)
             try:
                 observation_timeout = {None: 160, 4: 300, 8: 420, 16: 420}[pressure_page_width]
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
@@ -112,14 +155,19 @@ def verify(args, work):
             assert receipt['checkpointSha256'] == bodies['before']['sha256']
         finally:
             if emulator.poll() is None:
-                emulator.terminate()
                 try:
+                    if owns_endpoint:
+                        device('emu', 'kill', codes=(0, 1, 255), timeout=10)
+                    else:
+                        emulator.terminate()
                     emulator.wait(timeout=15)
                 except subprocess.TimeoutExpired:
                     emulator.kill()
                     emulator.wait()
 
-    report = {'status': 'passed', 'api': 36, 'build': build, 'viewport': [1024, 768], **receipt,
+    assert apk_hashes == {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in APK_OUTPUTS}
+    report = {'status': 'passed', 'api': api, 'abi': abi, 'build': build, 'viewport': [1024, 768],
+              'installed_apks_verified': True, 'staged_input_sha256': staged_hashes, **receipt,
               'scope': 'Full canonical S2 checkpoint in an instrumentation Activity using Android Canvas and the '
                        'existing AndroidInkFrameExperiment and SurfaceControl. No normal NoteStore adoption, '
                        'Apple host execution, device heap, or production storage evidence.'}
@@ -183,14 +231,13 @@ def verify(args, work):
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
         assert receipt['walBytesBeforeHostOpen'] == 0
         assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3 and receipt['resizedCommittedPixel']
-        report['scope'] = ('API 36 SQLite snapshot staged inside the instrumentation sandbox and consumed by the '
+        report['scope'] = ('SQLite snapshot staged inside the instrumentation sandbox and consumed by the '
                            'original NoteStore and InkSurfaceHost through controlled mixed-memory admission. '
                            'Resource collector eligibility verified before and after lease release.')
         report['seed_db_sha256'] = hashlib.sha256(body.read_bytes()).hexdigest()
     if sqlite_handoff or pressure_page_width or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach',
                                                              'mixed_s2_highlighter', 'mixed_s2_pressure'):
-        report['apk_sha256'] = {name: hashlib.sha256((ROOT / 'android-app/build/outputs/apk' / name).read_bytes()).hexdigest()
-                                for name in ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')}
+        report['apk_sha256'] = apk_hashes
         tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
         app = ROOT / 'android-app/src/main/java/dev/notecore/app'
         canvas = ROOT / 'canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype'
@@ -201,7 +248,8 @@ def verify(args, work):
                        ROOT / 'tools/sqlite_s2_segments.py')
         if pressure_page_width or args.case in ('mixed_s2_highlighter', 'mixed_s2_pressure'):
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
-            inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt')
+            inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt',
+                       common / 'BrushTilePixelsPoc.kt')
         report['source_sha256'] = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                                    for path in inputs}
         report['raw_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
