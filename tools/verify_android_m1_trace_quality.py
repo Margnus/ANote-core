@@ -3,11 +3,14 @@ import io
 import json
 from pathlib import Path
 import tempfile
+from textwrap import indent
 
 from analyze_android_m1_trace import (
     MAX_SIGNED_TIME, audit, audit_rss, check_capture_window, frame_duration_window, frame_window_options,
-    sha, verify_capture,
+    sha, trace_signals, verify_capture,
 )
+from capture_android_m1 import PREVIEW_PACKAGE
+from capture_android_m1_trace import DIAGNOSTIC_NO_GFX, FULL, trace_config
 
 
 def packet(kind, timestamp, cookie=1, pid=123, sequence=2, clock=6):
@@ -176,6 +179,17 @@ def checks():
         try:verify_capture(root)
         except ValueError:checked.append('missing-capture-command-refused')
         else:raise AssertionError('missing record')
+    full = trace_config(5, PREVIEW_PACKAGE, FULL).decode()
+    diagnostic = trace_config(5, PREVIEW_PACKAGE, DIAGNOSTIC_NO_GFX).decode()
+    assert diagnostic == full.replace('      atrace_categories: "gfx"\n', '')
+    config_packet = 'packet {\n  trace_config {\n' + indent(diagnostic, '    ') + '  }\n}\n'
+    embedding_pass = audit(io.StringIO(config_packet + start + end), 123, [row], [], trace_signals(diagnostic))
+    assert embedding_pass['status'] == 'frame-window-consistent' and embedding_pass['raw_trace_config_matches']
+    for stream, expected in ((start + end, full), (config_packet + start + end, full),
+                             (config_packet * 2 + start + end, diagnostic)):
+        embedding_fail = audit(io.StringIO(stream), 123, [row], [], trace_signals(expected))
+        assert 'raw-trace-config-mismatch' in embedding_fail['window_rejection_reasons']
+    checked.append('embedded-trace-config-prevents-relabeled-diagnostics')
     return {'status':'passed','checks':checked + rss_checks() + duration_checks(),
             'scope':'Synthetic admission checks only','m1_accepted':False}
 

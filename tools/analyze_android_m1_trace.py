@@ -11,6 +11,7 @@ import re
 import subprocess
 
 from capture_android_m1 import PREVIEW_PACKAGE, require_package
+from capture_android_m1_trace import FULL, trace_config
 from verify_android_m1_session import verify
 
 MAX_SIGNED_TIME = (1 << 63) - 1
@@ -85,6 +86,10 @@ def verify_capture(capture):
                           (capture/'config.pbtxt').read_text(encoding='utf-8'))
         if apps != [package]:
             raise ValueError('trace configuration does not identify the bound package')
+    if 'capture_profile' in receipt:
+        expected = trace_config(receipt['seconds'], package, receipt['capture_profile'])
+        if (capture/'config.pbtxt').read_bytes() != expected:
+            raise ValueError('trace configuration differs from the bound capture profile')
     required = {'state', 'fingerprint-before', 'record', 'remote-sha256-before',
                 'pull', 'remote-sha256-after', 'fingerprint-after'}
     if not required.issubset(receipt['artifacts']):
@@ -103,7 +108,12 @@ def verify_capture(capture):
     return receipt
 
 
-def audit(stream, pid, frame_rows, stats_rows):
+def trace_signals(config):
+    return {field: re.findall(r'\b' + field + r':\s*("[^"\n]+"|[0-9]+)', config)
+            for field in ('name', 'atrace_categories', 'atrace_apps', 'duration_ms', 'proc_stats_poll_ms')}
+
+
+def audit(stream, pid, frame_rows, stats_rows, expected_signals=None):
     starts, ends = {}, {}
     unknown_events = set()
     failed_events = set()
@@ -111,8 +121,11 @@ def audit(stream, pid, frame_rows, stats_rows):
     invalid_packets = []
     clock_failures = []
     service_stats = []
+    embedded_signals = []
     frame_event_count = 0
     for packet in packets(stream):
+        if expected_signals is not None and '  trace_config {\n' in packet:
+            embedded_signals.append(trace_signals(packet))
         if '  trace_stats {' in packet:
             fields = {}
             for name in ('chunks_discarded', 'patches_discarded', 'invalid_packets', 'flushes_failed'):
@@ -190,10 +203,13 @@ def audit(stream, pid, frame_rows, stats_rows):
     if not projection_matches: reasons.append('raw-parsed-frame-mismatch')
     if unknown_events or failed_events or atrace_errors: reasons.append('ftrace-configuration-incomplete')
     if blockers: reasons.append('trace-health-blockers')
+    config_matches = None if expected_signals is None else embedded_signals == [expected_signals]
+    if config_matches is False: reasons.append('raw-trace-config-mismatch')
     return {'status': 'window-rejected' if reasons else 'frame-window-consistent',
             'window_rejection_reasons': reasons, 'pid': pid, 'frame_timeline_events': frame_event_count,
             'app_frames': len(app_frames), 'complete_app_frames': sum(f['failure'] is None for f in app_frames),
             'raw_parsed_projection_matches': projection_matches,
+            'raw_trace_config_matches': config_matches,
             'invalid_app_frames': [f for f in app_frames if f['failure']],
             'invalid_timestamp_packets': invalid_packets, 'unsupported_clock_packets': clock_failures,
             'unknown_ftrace_events': sorted(unknown_events), 'failed_ftrace_events': sorted(failed_events),
@@ -271,7 +287,8 @@ def frame_duration_window(frame_audit, frame_rows, window, trace_bounds):
     start, end = window['start_boottime_ns'], window['end_boottime_ns']
     interval = end - start
     report = {**window, 'status': 'frame-duration-window-rejected', 'interval_ns': interval,
-              'five_minute_window': interval >= 300_000_000_000}
+              'five_minute_window': interval >= 300_000_000_000,
+              'capture_profile': frame_audit.get('capture_profile', 'legacy-unspecified')}
     if not trace_bounds[0] <= start < end <= trace_bounds[1]:
         return dict(report, reason='workload-window-outside-trace')
     if frame_audit['status'] != 'frame-window-consistent':
@@ -304,6 +321,8 @@ def analyze(capture, pre, post, apk, processor, output, frame_window=None):
         raise ValueError('invalid target PID')
     report = {'status': 'analysis-incomplete', 'trace_sha256': digest, 'session': session,
               'capture_receipt_sha256': sha(capture/'trace.json'), 'config_sha256': receipt['config_sha256'],
+              'capture_profile': receipt.get('capture_profile', 'legacy-unspecified'),
+              'full_capture_profile': receipt.get('capture_profile') == FULL,
               'm1_accepted': False, 'analyzer_sha256': sha(Path(__file__)), 'processor_sha256': sha(processor)}
     output.mkdir(parents=True, exist_ok=False)
 
@@ -339,8 +358,10 @@ def analyze(capture, pre, post, apk, processor, output, frame_window=None):
         stats_rows = query('stats', stats_sql, {'name', 'idx', 'value', 'severity', 'source'})
         if not stats_rows:
             raise ValueError('missing processor health statistics')
+        expected_signals = (trace_signals((capture/'config.pbtxt').read_text(encoding='utf-8'))
+                            if 'capture_profile' in receipt else None)
         with text.open(encoding='utf-8') as stream:
-            report.update(audit(stream, pid, frame_rows, stats_rows))
+            report.update(audit(stream, pid, frame_rows, stats_rows, expected_signals))
         if window is not None:
             bounds = query('trace-bounds', 'SELECT start_ts, end_ts FROM trace_bounds;', {'start_ts', 'end_ts'})
             if len(bounds) != 1:
@@ -372,7 +393,8 @@ if __name__ == '__main__':
     parser.add_argument('--frame-window', type=Path, help='Reviewed workload interval and refresh rate in JSON')
     args=parser.parse_args()
     result=analyze(args.capture,args.pre,args.post,args.apk,args.processor,args.output,args.frame_window)
-    keys = ('status','window_rejection_reasons','app_frames','complete_app_frames','rss','frame_duration')
+    keys = ('status','capture_profile','full_capture_profile','window_rejection_reasons','app_frames',
+            'complete_app_frames','rss','frame_duration')
     print(json.dumps({k:result[k] for k in keys if k in result},indent=2))
     duration_status = result.get('frame_duration', {}).get('status')
     verified = result['status'] == 'frame-window-consistent' and duration_status != 'frame-duration-window-rejected'

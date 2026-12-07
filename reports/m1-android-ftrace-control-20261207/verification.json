@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "scope": "Android API 36 emulator preflight with repeated injected swipes on a synthetic note",
+  "physical_device_verified": false,
+  "m1_accepted": false,
+  "processor_version": "v59.1",
+  "processor_sha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4",
+  "apk_sha256": "ca0e251c467abe4211e48a6bf1119eeb1de75604da85d613258884349a5a4e5d",
+  "capture_seconds_each": 12,
+  "profiles": {
+    "full": {
+      "status": "window-rejected",
+      "window_rejection_reasons": [
+        "ftrace-configuration-incomplete",
+        "trace-health-blockers"
+      ],
+      "app_frames": 197,
+      "complete_app_frames": 197,
+      "raw_parsed_projection_matches": true,
+      "raw_trace_config_matches": true,
+      "health_blockers": [
+        {
+          "name": "ftrace_setup_errors",
+          "idx": "[NULL]",
+          "value": 37,
+          "severity": "notice",
+          "source": "trace"
+        }
+      ],
+      "unknown_ftrace_events": 37,
+      "rss": {
+        "status": "raw-parsed-rss-consistent",
+        "raw_samples": 24,
+        "parsed_samples": 24,
+        "continuous_peak_verified": false,
+        "total_memory_verified": false,
+        "first_sample_ns": 35714105849,
+        "last_sample_ns": 47001139730,
+        "sampled_peak_bytes": 140025856,
+        "max_sample_gap_ns": 502036458
+      },
+      "frame_duration": {
+        "workload": "synthetic swipe app frame interval",
+        "start_boottime_ns": 37104459683,
+        "end_boottime_ns": 41329502354,
+        "refresh_hz": 60,
+        "status": "frame-duration-window-rejected",
+        "interval_ns": 4225042671,
+        "five_minute_window": false,
+        "capture_profile": "full",
+        "reason": "raw-frame-window-rejected"
+      },
+      "trace_sha256": "ba1a07f2d76449c033458a70d950deeaa059a6dc3abfef3611758821d1c2e881",
+      "config_sha256": "960098f1ec7c6a514bf6458e282c87f6ab0fa16f60fafe9db85931e129837366",
+      "frames_csv_sha256": "06bccd287ec6f42ec696813990a00d7076a3c5e8de2357041b84557fd207fc14",
+      "stats_csv_sha256": "11a57076bbf869f4016001f742d38cf9c8ef26653966f36546a8a71eb5b8fd42",
+      "rss_csv_sha256": "42fcbcf5084d58147e120535b11d92752d2bd6ca5228a08c695a96026bed9254"
+    },
+    "diagnostic-no-gfx": {
+      "status": "window-rejected",
+      "window_rejection_reasons": [
+        "trace-health-blockers"
+      ],
+      "app_frames": 206,
+      "complete_app_frames": 206,
+      "raw_parsed_projection_matches": true,
+      "raw_trace_config_matches": true,
+      "health_blockers": [
+        {
+          "name": "traced_chunks_discarded",
+          "idx": "[NULL]",
+          "value": 1,
+          "severity": "info",
+          "source": "trace"
+        }
+      ],
+      "unknown_ftrace_events": 0,
+      "rss": {
+        "status": "raw-parsed-rss-consistent",
+        "raw_samples": 25,
+        "parsed_samples": 25,
+        "continuous_peak_verified": false,
+        "total_memory_verified": false,
+        "first_sample_ns": 50275371689,
+        "last_sample_ns": 62000119695,
+        "sampled_peak_bytes": 123908096,
+        "max_sample_gap_ns": 503079458
+      },
+      "frame_duration": {
+        "workload": "synthetic swipe app frame interval",
+        "start_boottime_ns": 52012343524,
+        "end_boottime_ns": 56629392193,
+        "refresh_hz": 60,
+        "status": "frame-duration-window-rejected",
+        "interval_ns": 4617048669,
+        "five_minute_window": false,
+        "capture_profile": "diagnostic-no-gfx",
+        "reason": "raw-frame-window-rejected"
+      },
+      "trace_sha256": "2d6704a901b04cf01b62a8398ca8294696dbf98cfa0f6d29115be2ce1eea4de2",
+      "config_sha256": "1b149276de26a546c568da884128f6f17ff28f821fc4aee2131a969c591b6567",
+      "frames_csv_sha256": "c40537d770d88daa73590ca1d21f2177ce771f40da9809579ca950294a17f0ce",
+      "stats_csv_sha256": "f1463b1199403767b45cb56c47963798e11c33a5a7277cb8e5afa9ae0958f916",
+      "rss_csv_sha256": "a3ab3aa658b315fe4f5d530c2dfcf06050b6bd127ef2f652b2a66d78cf8aecda"
+    }
+  },
+  "same_process_and_apk": true,
+  "config_delta": "Only the gfx atrace category was removed"
+}

@@ -10,26 +10,41 @@ import uuid
 
 from capture_android_m1 import PACKAGES, PREVIEW_PACKAGE, require_package
 
+FULL = 'full'
+DIAGNOSTIC_NO_GFX = 'diagnostic-no-gfx'
 
-def capture(adb, serial, output, seconds=310, package=PREVIEW_PACKAGE):
+
+def trace_config(seconds, package, profile):
     require_package(package)
     if type(seconds) is not int or not 5 <= seconds <= 3600:
         raise ValueError('trace duration must be 5..3600 seconds')
+    if profile not in (FULL, DIAGNOSTIC_NO_GFX):
+        raise ValueError('unknown trace capture profile')
     template = Path(__file__).resolve().parent / 'probes/m1-android-perfetto.pbtxt'
     config, count = re.subn(rb'(?m)^duration_ms: [0-9]+\r?$',
-                            f'duration_ms: {seconds * 1000}'.encode(), template.read_bytes())
+                            f'duration_ms: {seconds * 1000}'.encode(), template.read_text(encoding='utf-8').encode())
     if count != 1:
         raise ValueError('expected exactly one trace duration in the reviewed configuration')
     config, count = re.subn(rb'(?m)^([ \t]*atrace_apps:[ \t]*)"dev\.notecore\.preview"[ \t]*\r?$',
                             lambda match: match[1] + f'"{package}"'.encode(), config)
     if count != 1:
         raise ValueError('expected exactly one preview package in the reviewed configuration')
+    if profile == DIAGNOSTIC_NO_GFX:
+        config, count = re.subn(rb'(?m)^[ \t]*atrace_categories:[ \t]*"gfx"[ \t]*\n', b'', config)
+        if count != 1:
+            raise ValueError('expected exactly one gfx category in the reviewed configuration')
+    return config
+
+
+def capture(adb, serial, output, seconds=310, package=PREVIEW_PACKAGE, profile=FULL):
+    config = trace_config(seconds, package, profile)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     remote = '/data/misc/perfetto-traces/notecore-m1-' + uuid.uuid4().hex + '.pftrace'
     artifacts = {}
     now = lambda: datetime.now(timezone.utc).isoformat()
     report = {'schema': 1, 'status': 'incomplete', 'serial': serial, 'seconds': seconds, 'package': package,
+              'capture_profile': profile,
               'remote_path': remote, 'remote_removed': False, 'artifacts': artifacts,
               'started_utc': now(), 'trace_metrics_verified': False, 'm1_accepted': False,
               'scope': 'Byte-exact Perfetto transport; pair with process/APK snapshots and inspect trace signals'}
@@ -105,6 +120,8 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True, help='New evidence directory')
     parser.add_argument('--seconds', type=int, default=310)
     parser.add_argument('--package', choices=PACKAGES, default=PREVIEW_PACKAGE)
+    parser.add_argument('--diagnostic-no-gfx', action='store_true', help='Omit only gfx for a diagnostic comparison')
     args = parser.parse_args()
-    result = capture(args.adb, args.serial, args.output, args.seconds, args.package)
+    profile = DIAGNOSTIC_NO_GFX if args.diagnostic_no_gfx else FULL
+    result = capture(args.adb, args.serial, args.output, args.seconds, args.package, profile)
     print(json.dumps(result, ensure_ascii=False, indent=2))
