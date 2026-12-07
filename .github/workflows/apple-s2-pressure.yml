@@ -74,7 +74,8 @@ jobs:
         run: |
           status=0
           for case in pressure-page-wide pressure-page-thin-fallback; do
-            python3 tools/verify_apple_s2_window.py --case "$case" --runtime "$S2_RUNTIME" \
+            # Hosted XCTest startup consumed over three minutes before the test entered its own waits.
+            python3 tools/verify_apple_s2_window.py --case "$case" --runtime "$S2_RUNTIME" --xctest-timeout 420 \
               --output "build/apple-s2-pressure/$case" || status=1
           done
           exit "$status"

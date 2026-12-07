@@ -153,7 +153,7 @@ def verify(args, work):
                 capture_dir.mkdir()
                 try:
                     with ThreadPoolExecutor(max_workers=1) as executor:
-                        test_result = executor.submit(run, *test_command, timeout=240)
+                        test_result = executor.submit(run, *test_command, timeout=args.xctest_timeout)
                         while not test_result.done() and not (capture_dir / 'ready').is_file():
                             time.sleep(0.1)
                         if (capture_dir / 'ready').is_file():
@@ -165,7 +165,7 @@ def verify(args, work):
                 finally:
                     shutil.rmtree(capture_dir)
             else:
-                completed = run(*test_command, timeout=240)
+                completed = run(*test_command, timeout=args.xctest_timeout)
             if seed:
                 sqlite_record, = re.findall(r'^NOTECORE_APPLE_SQLITE_OWNER (.+)$', completed, re.MULTILINE)
                 sqlite_fields = {name: int(value) for name, value in
@@ -280,7 +280,11 @@ if __name__ == '__main__':
     parser.add_argument('--case', choices=TESTS, default='provider')
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-27-0')
     parser.add_argument('--device-type', default='com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB')
+    parser.add_argument('--xctest-timeout', type=int, default=240,
+                        help='Wall-clock seconds for XCTest launch, execution and result collection')
     args = parser.parse_args()
+    if args.xctest_timeout <= 0:
+        parser.error('--xctest-timeout must be positive')
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix='mixed-s2-apple-', dir=ROOT / 'build') as folder:
