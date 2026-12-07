@@ -16,18 +16,31 @@ from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 SIMCTL = ('xcrun', 'simctl')
 
 
+def run_recorded(log, *command, codes=(0,), timeout=60):
+    argv = list(map(str, command))
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, encoding='utf-8',
+                                errors='replace', timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        # TimeoutExpired carries bytes for partial output, even in text mode.
+        stdout = (error.stdout or b'').decode('utf-8', errors='replace')
+        stderr = (error.stderr or b'').decode('utf-8', errors='replace')
+        with log.open('a', encoding='utf-8') as stream:
+            stream.write(f'TIMEOUT {timeout}s {shlex.join(argv)}\n{stdout}{stderr}\n')
+        raise
+    with log.open('a', encoding='utf-8') as stream:
+        stream.write(f'{result.returncode} {shlex.join(argv)}\n{result.stdout}{result.stderr}')
+    if result.returncode not in codes:
+        raise RuntimeError(f'Unexpected command exit {result.returncode}. See {log}')
+    return result.stdout.strip()
+
+
 def verify(args, work):
     expected = pinned_bodies(args.input)
     log = args.output / 'commands.log'
 
     def run(*command, codes=(0,), timeout=60):
-        argv = list(map(str, command))
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
-        with log.open('a', encoding='utf-8') as stream:
-            stream.write(f'{result.returncode} {shlex.join(argv)}\n{result.stdout}{result.stderr}')
-        if result.returncode not in codes:
-            raise RuntimeError(f'Unexpected command exit {result.returncode}. See {log}')
-        return result.stdout.strip()
+        return run_recorded(log, *command, codes=codes, timeout=timeout)
 
     binary = work / 'SqliteS2Apple'
     run('xcrun', '--sdk', 'iphonesimulator', 'swiftc', '-target', 'arm64-apple-ios17.0-simulator',
@@ -49,11 +62,17 @@ def verify(args, work):
     uuid.UUID(device)
     try:
         run(*SIMCTL, 'bootstatus', device, '-b', timeout=180)
+        # A fresh guest can acknowledge bootstatus before its first spawn is responsive.
+        # Check the same binary without opening the store or replaying a mutating action.
+        ready = run(*SIMCTL, 'spawn', device, binary, work, 'ready', timeout=180)
+        if not ready.startswith('READY SQLITE ') or (work / 's2.sqlite').exists():
+            raise RuntimeError(f'Readiness probe did not start cleanly. See {log}')
 
         def probe(*command, codes=(0,)):
             return run(*SIMCTL, 'spawn', device, binary, work, *command, codes=codes)
 
         evidence = exercise(probe, expected)
+        assert ready == f"READY SQLITE {evidence['sqlite']}"
         before, after = (expected[label]['sha256'] for label in ('before', 'after'))
         def probe_receipt(case):
             prefix = 'NOTECORE_SQLITE '

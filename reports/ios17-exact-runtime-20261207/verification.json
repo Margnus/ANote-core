@@ -1,0 +1,62 @@
+{
+  "schema": "ios17-exact-c1-1",
+  "candidate": "7405655c10ce93bb61707f09a2db1f4454330bdf",
+  "collected": "2026-12-07",
+  "simulators": {
+    "17.0": {
+      "runtime_build": "21A328",
+      "run_id": 47661448114,
+      "artifact_id": 15994523787,
+      "artifact_zip_sha256": "41fc5e95ec9984623052810b38a551d16f0c1268d480c553e7f841ac8d3f17e8",
+      "sdk": "passed",
+      "app_host": 92,
+      "ordinary_ui": 1,
+      "native": {
+        "canvas-core": 263,
+        "shared-core": 541
+      },
+      "verified_source_hashes": {
+        "sdk": 102,
+        "app": 240
+      },
+      "sqlite_s2": {
+        "status": "probe command timed out",
+        "action": "init",
+        "timeout_seconds": 60,
+        "job_id": 146119670384,
+        "command_log_sha256": "f05cfa48ef0fde2cd2abc7a3001a2db25a68eb5a59c5ffa34c41fe0b9aeb8e6d",
+        "scope": "Boot completed; the first simctl spawn had no successful result. No storage verdict."
+      }
+    },
+    "17.5": {
+      "runtime_build": "21F79",
+      "run_id": 47661395565,
+      "artifact_id": 15994375527,
+      "artifact_zip_sha256": "62d54f4325f0fc90c02abd0bee1c25f33c19550cc5b31ed440e3ace679716f68",
+      "sdk": "passed",
+      "app_host": 92,
+      "ordinary_ui": 1,
+      "native": {
+        "canvas-core": 263,
+        "shared-core": 541
+      },
+      "verified_source_hashes": {
+        "sdk": 102,
+        "app": 240
+      },
+      "sqlite_s2": {
+        "status": "passed",
+        "system_sqlite": "3.43.2",
+        "checks": [
+          "forced termination and idempotent replay",
+          "overlapping readers and writer contention",
+          "staging handoff and forced termination cleanup"
+        ],
+        "verification_sha256": "41f4379fee49ab7046d23fa9046121852deb9f63e404f6d58ae4b779ecbd3542"
+      }
+    }
+  },
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "production_sqlite_verified": false
+}

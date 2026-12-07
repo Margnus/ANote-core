@@ -435,6 +435,10 @@ enum SqliteS2Apple {
         let root = URL(fileURLWithPath: args[1]).resolvingSymlinksInPath()
         try require(root.deletingLastPathComponent().lastPathComponent == "build")
         try require(root.lastPathComponent.hasPrefix("dev041-s2-apple-"))
+        if args[2] == "ready" {
+            print("READY SQLITE \(String(cString: sqlite3_libversion()))")
+            return
+        }
         let db = try DB(root.appendingPathComponent("s2.sqlite").path)
         try db.exec("PRAGMA foreign_keys=ON")
         try require(try db.query("PRAGMA journal_mode") == "wal")
