@@ -472,5 +472,160 @@
     "xctest_summary_sha256": "c3a87ccdbc5005f407ff2e86fc74ea1cdb94137132e263d5286f5d97eb96c575",
     "simulator_screenshot_sha256": "dffdaedbbc5f521ec8d2b7a45b90618fe8b3aa5d80fed3f242751bf05b375f3c",
     "commands_sha256": "1d43a3a6eb086ab3e6515346f3045442a1c923a0360c08ae03e8edac5e48c1fd"
+  },
+  "apple_complete_pressure_window_same_candidate": {
+    "status": "passed",
+    "candidate": "1acafc656f7a96c3fff9a83e5de8863721a8e1a8",
+    "run_id": 47840090779,
+    "job_id": 146701146966,
+    "artifact_id": 16071760494,
+    "artifact_sha256": "2ff4c4a236f6be88085d6960f5ffc507746b59065aa6bf454d731263705c3606",
+    "width_8": {
+      "status": "passed",
+      "runtime": "18.5",
+      "runtime_build": "22F77",
+      "viewports": [
+        [
+          1024,
+          768
+        ],
+        [
+          960,
+          720
+        ]
+      ],
+      "scope": "Original PreviewModel dense pressure page in the controlled in-memory host.",
+      "framework_sha256": "f427c1c2c26f86a93ac53530495ea06bca98a5bda40517c1c5512666663d91eb",
+      "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2WidePressurePageThroughOriginalPreviewModel",
+      "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 13642,
+          "work": 97584358,
+          "reason": "none"
+        },
+        {
+          "ack": "PUBLISHED",
+          "slices": 12285,
+          "work": 89973828,
+          "reason": "none"
+        }
+      ],
+      "profile": {
+        "width": 8,
+        "originals": 16,
+        "strokes": 10000,
+        "mixed": 100,
+        "publications": 2,
+        "resized": 1,
+        "thinColumns": 0,
+        "affineColumns": 0,
+        "charge": 0,
+        "files": 0
+      },
+      "provider_settlements": 2,
+      "primary_budget_failure_work": [],
+      "source_sha256": {
+        "tools/verify_apple_s2_window.py": "c9cc5b626d0f03db80acef513c919372c1682846834b975a3d2fb03f25d082bb",
+        "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "c1c62e8de4161ba7b92ff605bf80dd679bdc2e52df61e09af515da3e84817883",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift": "fddfd12bd6e3d4474519473690583989f2d6a2f7d61a878fe22a94049762e061",
+        "ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift": "889361b8cc432d44fd359df43afaf92db3f0b74c1752953e8cec44ab86898af5",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "ac6aac0df9fbfacd5c6cc57a9aa0c2afb83447f76d5f10454ae4cad147246555",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "5d183199645672647c53d8643ea63b64486674ec45ad7c5e3df11449082a7b24",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "64c81cbbffc3f54f0bbbbe588cb2d1edce3b3fd14c8ec94a5535777f8a3ea26a",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41"
+      },
+      "xctest_summary_sha256": "d6ae02db531caa92ea0a22ed93cb5684fd44c96a68ab56c8367f0e87e1c09097",
+      "commands_sha256": "426c1cc725cd2a65c8c91fc6b4f2a69e03ef39a6049ad0e49fddce268e195d0d",
+      "receipt_sha256": "6b0ee1537a6484cd1613ac936fdcb91a07370c42f77bbaff27f0f247f51b02c2"
+    },
+    "width_16": {
+      "status": "passed",
+      "runtime": "18.5",
+      "runtime_build": "22F77",
+      "viewports": [
+        [
+          1024,
+          768
+        ]
+      ],
+      "scope": "Original PreviewModel dense pressure page in the controlled in-memory host.",
+      "framework_sha256": "f427c1c2c26f86a93ac53530495ea06bca98a5bda40517c1c5512666663d91eb",
+      "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsThinPressureInReducedSampling",
+      "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 16973,
+          "work": 94417273,
+          "reason": "none"
+        }
+      ],
+      "profile": {
+        "width": 16,
+        "originals": 16,
+        "strokes": 10002,
+        "mixed": 100,
+        "publications": 1,
+        "resized": 0,
+        "thinColumns": 64,
+        "affineColumns": 64,
+        "charge": 0,
+        "files": 0
+      },
+      "provider_settlements": 1,
+      "primary_budget_failure_work": [
+        99998525
+      ],
+      "affine_window": {
+        "minGreen": 213,
+        "maxGreen": 216,
+        "minNeighbor": 238,
+        "minContrast": 23
+      },
+      "affine_provider": {
+        "covered_columns": 64,
+        "blank_adjacent_pixels": 128
+      },
+      "affine_capture_comparison": {
+        "direct": {
+          "scale": 1.0,
+          "minGreen": 191,
+          "maxGreen": 191,
+          "minNeighbor": 255,
+          "minContrast": 64
+        },
+        "layer": {
+          "scale": 1.0,
+          "minGreen": 191,
+          "maxGreen": 191,
+          "minNeighbor": 255,
+          "minContrast": 64
+        },
+        "system": {
+          "scale": 2.0,
+          "minGreen": 207,
+          "maxGreen": 215,
+          "minNeighbor": 239,
+          "minContrast": 28
+        }
+      },
+      "source_sha256": {
+        "tools/verify_apple_s2_window.py": "c9cc5b626d0f03db80acef513c919372c1682846834b975a3d2fb03f25d082bb",
+        "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "c1c62e8de4161ba7b92ff605bf80dd679bdc2e52df61e09af515da3e84817883",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift": "fddfd12bd6e3d4474519473690583989f2d6a2f7d61a878fe22a94049762e061",
+        "ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift": "889361b8cc432d44fd359df43afaf92db3f0b74c1752953e8cec44ab86898af5",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "ac6aac0df9fbfacd5c6cc57a9aa0c2afb83447f76d5f10454ae4cad147246555",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "5d183199645672647c53d8643ea63b64486674ec45ad7c5e3df11449082a7b24",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "64c81cbbffc3f54f0bbbbe588cb2d1edce3b3fd14c8ec94a5535777f8a3ea26a",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41"
+      },
+      "xctest_summary_sha256": "09143e3820f313d111aa848530385d99cb5c698da18799932a767b6e13b2d7b7",
+      "simulator_screenshot_sha256": "f12b4d0fdec743daa3307c7c39e5210989d4617216a9106d571314fc59e72ee7",
+      "commands_sha256": "27a6e76cfd1c933783546c12c4a58ae5e55b08f3bb4d30bd396b53e4ced03e72",
+      "receipt_sha256": "6ffd8a4a6d8cb71c0de36af2d9d1c64b324ffd9a879ee31bd54d619d90479739"
+    },
+    "physical_device_verified": false
   }
 }
