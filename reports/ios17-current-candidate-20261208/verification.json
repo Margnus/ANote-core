@@ -1,0 +1,70 @@
+{
+  "status": "passed",
+  "source_commit": "a84ca87936706c34df31093cce5dcbddbd8aad1e",
+  "workflow_run": 48030382670,
+  "artifact_id": 16156705665,
+  "artifact_sha256": "edb957d1ee32d8e31e89a9ca4ee016290d7115952aa846734ff852e85cbda4fc",
+  "runtime": "17.0",
+  "runtime_build": "21A328",
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "app": {
+    "framework_sha256": "e6365e30b21264cdc9e5952f8c9e0aec12d3005e64a7f38c598ea0ec239d5798",
+    "native": {
+      "canvas-core": 265,
+      "shared-core": 541
+    },
+    "host_tests": 92,
+    "ordinary_ui_tests": 1,
+    "saved_note_sha256": "bd8e38fd854d8f31cfd8c8ca500793c0ae3482799456d5f192b449cffb92c200"
+  },
+  "independent_sdk": {
+    "consumer_verified": true,
+    "device_and_simulator_type_closure_verified": true
+  },
+  "isolated_system_sqlite": {
+    "sqlite": "3.39.5",
+    "historical_retry": {
+      "result": "REPLAYED",
+      "operation_revision": 1,
+      "head_revision": 2,
+      "mismatched_descriptor": "REJECTED operation conflict",
+      "operation_rows": 2,
+      "resource_reference_rows": 32,
+      "head_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7"
+    },
+    "staging_recovery": {
+      "signal": "SIGKILL",
+      "first_segment_orphan_bytes": 262144,
+      "delivered_orphan_bytes": 29086022,
+      "reclaimed_each": 1,
+      "live_owner_refused_sweep": true,
+      "repeat_sweep_reclaimed": 0,
+      "unrelated_entries_preserved": true,
+      "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    },
+    "cuts": {
+      "initial_first_segment": "empty",
+      "replacement_first_segment": 1,
+      "replacement_before_commit": 1,
+      "replacement_after_commit": 2
+    },
+    "source_sha256": {
+      "tools/verify_apple_sqlite_s2.py": "85c66b2352601964d42cef69307cd6da2bc37d59440b0dded7adff974b859cf4",
+      "tools/mobile_sqlite_s2_fixture.py": "12d18f4bf869a3f95073102b023ba652e67a0aa96911183e527ec807305af1ab",
+      "tools/probes/SqliteS2Apple.swift": "63e0dd37595a7dabacaf068bdeb6937b4aac8a853db09b6b13bd02e6987ddc1f",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1"
+    },
+    "raw_commands_sha256": "f201f1c6f120660057d2dc18391a24a4ba3f3c036dedc915b38636fac03672bb"
+  },
+  "scope": "Hosted arm64 simulator minimum OS coverage. Physical-device M-1 and production persistence remain pending.",
+  "report_sha256": {
+    "ios17-preflight/report.json": "099e09263137e54c327194ae8c995951925cec820b035604e3337452c67d0712",
+    "ios17-sqlite-s2/verification.json": "12757bf209227b09ab88ac65c2b92ae1a5e69f103e9947df7d4e7a390abd9835",
+    "apple-sdk-current/report.json": "c1c0aef5789b11c2b94ab1229ad0c7d338bc4602d4c5b17e964d00f5873ec562",
+    "apple-sdk-current/consumer/verification.json": "af47662d92f8ba66a90938e5e77cc9efb54c25c19dbfbcb5b269b0715d8d9a2a",
+    "apple-candidate/report.json": "2611f82e0441722813401195a8445d3599057ee9a42e35182723a3764d5d617e",
+    "apple-candidate/ui-summary.json": "7a4496ff312166b26ee1ab7bef4d14db153efaabc6ef8a6835466fc196017579",
+    "apple-candidate/xctest-summary.json": "208175c1ee7ae774d182bc4d2e42e38e873e116dbe7d8c8b70785003b8d34a04"
+  }
+}
