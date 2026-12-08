@@ -366,11 +366,21 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     private data class InkKey(val document: String, val page: String, val revision: Long,
         val surface: String, val width: Int, val height: Int, val x: Double, val y: Double, val scale: Double)
-    private data class CommittedAppend(val key: InkKey, val ink: NativeBrushRenderer)
+    private data class AppendedInk(val revision: Long, val ink: NativeBrushRenderer, val vertices: Int)
+    private class CommittedAppends(var key: InkKey) {
+        val strokes = ArrayDeque<AppendedInk>()
+        var vertices = 0
+
+        fun removeThrough(revision: Long) {
+            while (strokes.firstOrNull()?.let { it.revision <= revision } == true) {
+                vertices -= strokes.removeFirst().vertices
+            }
+        }
+    }
     private var inkRenderer: AndroidInkFrameExperiment? = null
     private var inkImage: AndroidInkFrameExperiment.SurfaceImage? = null
     private var priorInkImage: AndroidInkFrameExperiment.SurfaceImage? = null
-    private var committedAppend: CommittedAppend? = null
+    private var committedAppends: CommittedAppends? = null
     private var inkPending: AndroidInkFrameExperiment.Request? = null
     private var inkKey: InkKey? = null
     private var inkView = java.lang.ref.WeakReference<InkCanvasView>(null)
@@ -415,7 +425,12 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             if (request === inkPending) {
                 inkPending = null
                 val view = inkView.get(); val key = inkKey
-                if (!inkRetiring && ack == "PUBLISHED" && view != null && key != null && key == keyFor(view)) {
+                val current = view?.let(::keyFor)
+                // An admitted prefix still represents the current page if only recorded appends follow it.
+                val appendPrefix = key != null && current != null && committedAppends?.key == current &&
+                    key.revision <= current.revision && key == current.copy(revision = key.revision)
+                if (!inkRetiring && ack == "PUBLISHED" && view != null && key != null &&
+                    (key == current || appendPrefix)) {
                     val transform = android.graphics.Matrix().apply {
                         setValues(floatArrayOf(key.scale.toFloat(),0f,(key.x*-key.scale).toFloat(),
                             0f,key.scale.toFloat(),(key.y*-key.scale).toFloat(),0f,0f,1f))
@@ -426,7 +441,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                     inkImage = renderer.prepare(request,view::paintStaticPaper,transform,rect,
                         android.graphics.RectF(0f,0f,page.width.toFloat(),page.height.toFloat()))
                 }
-                if (committedAppend != null && (inkImage == null || inkImage?.uploadRejected == true ||
+                if (committedAppends != null && (inkImage == null || inkImage?.uploadRejected == true ||
                         inkImage?.releaseUnknown == true)) retireInk()
             }
         }
@@ -476,18 +491,28 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     @android.annotation.TargetApi(33)
     internal fun retainCommittedAppend(view: InkCanvasView, previousRevision: Long) {
-        if (android.os.Build.VERSION.SDK_INT < 33 || !inkShown || inkRetiring || priorInkImage != null ||
+        if (android.os.Build.VERSION.SDK_INT < 33 || inkRetiring ||
             inkView.get() !== view || !view.notebook.requiresStagedPressure) return
+        val appends = committedAppends
+        if (!inkShown && appends == null) return
         val key = keyFor(view) ?: return
-        if (previousRevision != key.revision - 1 || inkKey != key.copy(revision = previousRevision)) return
+        if (previousRevision != key.revision - 1 ||
+            (appends?.key ?: inkKey) != key.copy(revision = previousRevision)) return
         // ACTION_UP committed a single input command. Reuse only its bounded canonical tail on the same view.
         val stroke = view.notebook.stroke(view.notebook.strokeCount - 1)
         val plans = ControlledMixedToolSession.committedPressurePlans(stroke) ?: return
-        committedAppend = CommittedAppend(key, NativeBrushRenderer.prepare(plans))
+        val vertices = plans.sumOf { it.vertexCount }
+        // Use the same contour limit as the existing native pressure path, across the whole suffix.
+        if (vertices > 400_000 - (appends?.vertices ?: 0)) return
+        val retained = appends ?: CommittedAppends(key)
+        retained.strokes.addLast(AppendedInk(key.revision, NativeBrushRenderer.prepare(plans), vertices))
+        retained.key = key
+        retained.vertices += vertices
+        committedAppends = retained
     }
 
     internal fun drawCommittedAppend(canvas: android.graphics.Canvas) {
-        committedAppend?.ink?.draw(canvas)
+        committedAppends?.strokes?.forEach { it.ink.draw(canvas) }
     }
 
     @android.annotation.TargetApi(33)
@@ -496,7 +521,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         if (ownerRetiring) return false
         if (android.os.Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated) return false
         val key = keyFor(view) ?: run {
-            if (committedAppend != null) retireInk()
+            if (committedAppends != null) retireInk()
             return false
         }
         if (inkView.get() !== view) { retireInk(); inkView = java.lang.ref.WeakReference(view) }
@@ -507,8 +532,10 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             return false
         }
         if (inkRetiring) return false
-        if (inkKey != null && inkKey != key && committedAppend?.key != key) { retireInk(); return false }
-        if (inkKey != key) {
+        if (inkKey != null && inkKey != key && committedAppends?.key != key) { retireInk(); return false }
+        // Finish and present an admitted prefix before requesting the latest revision. Keep at most
+        // one replacement in flight and wait for its predecessor's real receipt before admitting more.
+        if (inkKey != key && inkPending == null && (inkImage == null || inkShown) && priorInkImage == null) {
             if (inkGeneration == Long.MAX_VALUE) return false
             inkGeneration++
             val scene = view.notebook.snapshot().scene
@@ -530,14 +557,17 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             if (inkAdmissionRejected && existing != null) { retireInk(); return false }
         }
         val image = inkImage
-        if (image == null || !image.ready) return committedAppend?.key == key && priorInkImage != null
+        if (image == null || !image.ready) return committedAppends?.key == key && priorInkImage != null
         if (!inkShown) {
             val child = view.surfaceHost?.child ?: return false
             val root = view.rootSurfaceControl ?: return false
             if (!image.schedule(child,root)) { retireInk(); return false }
-            if (committedAppend != null) {
+            committedAppends?.let { appends ->
                 priorInkImage?.closeAfterReplacement()
-                committedAppend = null
+                val revision = checkNotNull(inkKey).revision
+                appends.removeThrough(revision)
+                if (appends.strokes.isEmpty()) committedAppends = null
+                else if (ioDebug) Log.d("NoteCoreRender", "append-prefix revision=$revision suffix=${appends.strokes.size}")
             }
             inkShown = true; inkFramePublications++
             if (ioDebug) Log.d("NoteCoreRender","frame-scheduled w=${key.width} h=${key.height} charged=$inkChargedBytes backend=surface-control")
@@ -551,7 +581,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     private fun retireInk() {
         executor.checkOwnerThread()
-        inkShown = false; inkKey = null; inkPending = null; inkAdmissionRejected = false; committedAppend = null
+        inkShown = false; inkKey = null; inkPending = null; inkAdmissionRejected = false; committedAppends = null
         val view = inkView.get()?.takeIf { it.isAttachedToWindow }
         inkImage?.let { image ->
             // An attached ViewRoot may still have the original buffer queued for its next draw.

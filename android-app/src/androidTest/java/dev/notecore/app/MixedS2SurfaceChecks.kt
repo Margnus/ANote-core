@@ -263,7 +263,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     fun verifySqliteStore(): String =
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
 
-    fun verifyPressurePage(brushWidth: Double, edit: Boolean = false, undoDuringEdit: Boolean = false): String {
+    fun verifyPressurePage(brushWidth: Double, edit: Boolean = false, undoDuringEdit: Boolean = false,
+                           appendBurst: Boolean = false): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val seed = load(images, artwork, pressureWidth = brushWidth)
@@ -292,6 +293,9 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         val holdNextFrame = java.util.concurrent.atomic.AtomicBoolean()
         val editFrameHeld = java.util.concurrent.CountDownLatch(1)
         val releaseEditFrame = java.util.concurrent.CountDownLatch(1)
+        val holdLatestFrame = java.util.concurrent.atomic.AtomicBoolean()
+        val latestFrameHeld = java.util.concurrent.CountDownLatch(1)
+        val releaseLatestFrame = java.util.concurrent.CountDownLatch(1)
         lateinit var store: NoteStore
         lateinit var note: PagedPreviewNotebook
         lateinit var view: InkCanvasView
@@ -303,6 +307,12 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     editFrameHeld.countDown()
                     check(releaseEditFrame.await(30, java.util.concurrent.TimeUnit.SECONDS))
                 }
+                if (holdLatestFrame.compareAndSet(true, false)) {
+                    latestFrameHeld.countDown()
+                    check(releaseLatestFrame.await(30, java.util.concurrent.TimeUnit.SECONDS))
+                }
+            }, afterInkBufferSubmitted = {
+                if (appendBurst && store.inkFramePublications == 1) holdLatestFrame.set(true)
             },
                 observeWriteBoundary = { error("Dense pressure preview wrote to storage") })
             note = store.adoptMixedMemory(root, raster(images, drawn, artwork))
@@ -363,6 +373,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         val resize = wide && !edit
         var handedBack = false
         val transition = org.json.JSONArray()
+        val burstRows = listOf(354, 408, 455)
+        val burstProbes = JSONObject()
         var originalArgb = 0L
         var finalStrokeCount = 0
         try {
@@ -380,7 +392,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     }
                 } finally { baseline.recycle() }
                 holdNextFrame.set(true)
-                val committedAt = editDensePressurePage(note, view, store, root)
+                val committedAt = editDensePressurePage(note, view, store, burstRows.first(), 10000)
                 check(editFrameHeld.await(20, java.util.concurrent.TimeUnit.SECONDS)) {
                     "The committed revision did not enter the worker"
                 }
@@ -395,6 +407,13 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     } finally { image.recycle() }
                 }
                 onMain { check(store.inkFramePublications == 1 && note.snapshot().revision == 2L) }
+                if (appendBurst) {
+                    editDensePressurePage(note, view, store, burstRows[1], 10001)
+                    editDensePressurePage(note, view, store, burstRows[2], 10002)
+                    onMain { check(store.inkFramePublications == 1 && note.snapshot().revision == 4L) }
+                    check(visibleInk())
+                    burstProbes.put("beforePrefix", org.json.JSONArray(captureDenseEditPixels(view, burstRows)))
+                }
                 if (undoDuringEdit) {
                     onMain {
                         check(note.undo() && note.snapshot().revision == 3L)
@@ -403,11 +422,21 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     awaitDenseEditPixel(view, "Undone pressure edit is still visible", visible = false)
                 }
                 releaseEditFrame.countDown()
+                if (appendBurst) {
+                    check(latestFrameHeld.await(publicationTimeout, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        "The latest revision did not start after presenting the complete prefix"
+                    }
+                    onMain { check(store.inkFramePublications == 2 && note.snapshot().revision == 4L) }
+                    check(visibleInk())
+                    burstProbes.put("afterPrefix", org.json.JSONArray(captureDenseEditPixels(view, burstRows)))
+                    releaseLatestFrame.countDown()
+                }
                 eventually("Dense pressure edit did not publish", timeoutMillis = publicationTimeout) {
-                    store.inkFramePublications == 2 && store.inkFrameDraws > 1
+                    store.inkFramePublications == (if (appendBurst) 3 else 2) && store.inkFrameDraws > 1
                 }
                 check(visibleInk()) { "Original pressure ink missing after edit" }
                 awaitDenseEditPixel(view, "Replacement frame has wrong pressure edit visibility", visible = !undoDuringEdit)
+                if (appendBurst) burstProbes.put("afterFinal", org.json.JSONArray(captureDenseEditPixels(view, burstRows)))
             }
             if (resize) {
                 onMain { surface.layoutParams = FrameLayout.LayoutParams(960, 720) }
@@ -419,8 +448,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             onMain {
                 val current = note.snapshot()
                 if (edit) {
-                    val expectedRevision = if (undoDuringEdit) 3L else 2L
-                    val expectedObjects = if (undoDuringEdit) 10100 else 10101
+                    val expectedRevision = if (appendBurst) 4L else if (undoDuringEdit) 3L else 2L
+                    val expectedObjects = if (appendBurst) 10103 else if (undoDuringEdit) 10100 else 10101
                     check(current.revision == expectedRevision && current.scene.objectCount == expectedObjects)
                     check(scene.sceneObjects().all { current.scene.findObject(it.id) === it })
                     finalStrokeCount = note.totalStrokeCount
@@ -432,7 +461,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             eventually("Pressure page did not release its native buffer") { !store.inkOwnerRetained }
             onMain { check(store.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
             eventually("Pressure store did not retire") { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
-            val frameCount = if (wide) 2 else 1
+            val frameCount = if (appendBurst) 3 else if (wide) 2 else 1
             check(store.inkReleaseCallbacks == frameCount && store.inkChargedBytes == 0L && drawn.size == 100)
             check(started.get())
             check(isolated.listFiles().orEmpty().isEmpty())
@@ -442,13 +471,16 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 .put("affineColumns", if (thin) 64 else 0)
                 .put("rootPreserved", true).put("filesWritten", 0).apply {
                     if (edit) {
-                        put("editedRevision", if (undoDuringEdit) 3 else 2).put("strokeCount", finalStrokeCount)
+                        put("editedRevision", if (appendBurst) 4 else if (undoDuringEdit) 3 else 2)
+                            .put("strokeCount", finalStrokeCount)
                             .put("originalArgbBeforeEdit", originalArgb).put("heldTransition", transition)
                         if (undoDuringEdit) put("staleAppendClearedBeforeRelease", true)
+                        if (appendBurst) put("burstProbeRows", org.json.JSONArray(burstRows)).put("burstProbes", burstProbes)
                     }
                 }.toString()
         } finally {
             releaseEditFrame.countDown()
+            releaseLatestFrame.countDown()
             onMain {
                 if (!handedBack) {
                     store.finishMixedMemory(note)
@@ -460,18 +492,20 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     }
 
     private fun editDensePressurePage(note: PagedPreviewNotebook, view: InkCanvasView, store: NoteStore,
-                                      root: DocumentRoot): Long {
+                                      row: Int, oldStrokeCount: Int): Long {
         val color = 0xffff2200.toInt()
         val down = SystemClock.uptimeMillis()
         fun stylus(action: Int, x: Float, ordinal: Long) {
             val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
-            val position = MotionEvent.PointerCoords().apply { this.x = x; y = 354.5f; pressure = 1f; size = 1f }
+            val position = MotionEvent.PointerCoords().apply { this.x = x; y = row + .5f; pressure = 1f; size = 1f }
             val event = MotionEvent.obtain(down, down + ordinal, action, 1, arrayOf(pointer), arrayOf(position),
                 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
             try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
         }
-        check(!denseEditPixel(view)) { "The edit probe already matches before input" }
+        check(!denseEditPixel(view, row)) { "The edit probe already matches before input" }
         onMain {
+            val root = note.snapshot()
+            check(note.totalStrokeCount == oldStrokeCount)
             check(note.selectPen(color, 16.0, BrushKind.PRESSURE))
             view.penColor = color
             view.penWidth = 16.0
@@ -480,34 +514,38 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             stylus(MotionEvent.ACTION_MOVE, 525f, 1)
             check(note.hasActiveStroke && note.snapshot() === root && store.inkFramePublications == 1)
         }
-        awaitDenseEditPixel(view, "Active pressure ink missing from native window")
+        awaitDenseEditPixel(view, "Active pressure ink missing from native window", row = row)
         var committedAt = 0L
         onMain {
             stylus(MotionEvent.ACTION_UP, 540f, 2)
             committedAt = SystemClock.uptimeMillis()
-            check(!note.hasActiveStroke && !note.hasPendingStroke && note.totalStrokeCount == 10001)
-            val stroke = note.stroke(10000)
+            check(!note.hasActiveStroke && !note.hasPendingStroke && note.totalStrokeCount == oldStrokeCount + 1)
+            val stroke = note.stroke(oldStrokeCount)
             check(stroke.brush.kind == BrushKind.PRESSURE && stroke.samples.size == 3)
             check((0 until stroke.samples.size).all { stroke.samples.pressure(it) == 1f })
         }
         return committedAt
     }
 
-    private fun awaitDenseEditPixel(view: InkCanvasView, failure: String, visible: Boolean = true) {
+    private fun awaitDenseEditPixel(view: InkCanvasView, failure: String, visible: Boolean = true, row: Int = 354) {
         val deadline = SystemClock.uptimeMillis() + 10_000L
-        while (denseEditPixel(view) != visible) {
+        while (denseEditPixel(view, row) != visible) {
             check(SystemClock.uptimeMillis() < deadline) { failure }
             SystemClock.sleep(100)
         }
     }
 
-    private fun denseEditPixel(view: InkCanvasView): Boolean {
+    private fun denseEditPixel(view: InkCanvasView, row: Int): Boolean {
+        val color = captureDenseEditPixels(view, listOf(row)).single().toInt()
+        return Color.red(color) >= 224 && Color.green(color) < 80 && Color.blue(color) < 80
+    }
+
+    private fun captureDenseEditPixels(view: InkCanvasView, rows: List<Int>): List<Long> {
         val location = IntArray(2)
         onMain { view.getLocationOnScreen(location) }
         val image = checkNotNull(test.uiAutomation.takeScreenshot())
         try {
-            val color = image.getPixel(location[0] + 505, location[1] + 354)
-            return Color.red(color) >= 224 && Color.green(color) < 80 && Color.blue(color) < 80
+            return rows.map { Integer.toUnsignedLong(image.getPixel(location[0] + 505, location[1] + it)) }
         } finally {
             image.recycle()
         }

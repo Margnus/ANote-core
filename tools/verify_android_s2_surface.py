@@ -19,6 +19,7 @@ from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
 PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8,
                        'mixed_s2_pressure_page_wide_edit': 8,
+                       'mixed_s2_pressure_page_wide_burst': 8,
                        'mixed_s2_pressure_page_wide_undo': 8,
                        'mixed_s2_pressure_page_thin_fallback': 16}
 APK_OUTPUTS = ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')
@@ -210,21 +211,26 @@ def verify(args, work):
     if pressure_page_width:
         wide = pressure_page_width == 8
         undo_during_edit = args.case == 'mixed_s2_pressure_page_wide_undo'
-        dense_edit = undo_during_edit or args.case == 'mixed_s2_pressure_page_wide_edit'
+        burst = args.case == 'mixed_s2_pressure_page_wide_burst'
+        dense_edit = burst or undo_during_edit or args.case == 'mixed_s2_pressure_page_wide_edit'
         thin = pressure_page_width == 16
+        frame_count = 3 if burst else 2 if wide else 1
         expected_receipt = {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
-                            'publications': 2 if wide else 1, 'releases': 2 if wide else 1,
+                            'publications': frame_count, 'releases': frame_count,
                             'resizedCommittedPixel': wide and not dense_edit,
                             'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0,
                             'rootPreserved': True, 'filesWritten': 0}
         if dense_edit:
             baseline = receipt['originalArgbBeforeEdit']
             transition = receipt['heldTransition']
-            expected_receipt.update(editedRevision=3 if undo_during_edit else 2,
-                                    strokeCount=10000 if undo_during_edit else 10001,
+            expected_receipt.update(editedRevision=4 if burst else 3 if undo_during_edit else 2,
+                                    strokeCount=10003 if burst else 10000 if undo_during_edit else 10001,
                                     originalArgbBeforeEdit=baseline, heldTransition=transition)
             if undo_during_edit:
                 expected_receipt['staleAppendClearedBeforeRelease'] = True
+            if burst:
+                burst_probes = dict.fromkeys(('beforePrefix', 'afterPrefix', 'afterFinal'), [0xffff2200] * 3)
+                expected_receipt.update(burstProbeRows=[354, 408, 455], burstProbes=burst_probes)
             assert isinstance(transition, list) and len(transition) == 3
             timestamps = []
             for sample in transition:
@@ -249,14 +255,14 @@ def verify(args, work):
                 ('PUBLISHED', 'null'), ('FAILED', 'cancelled'), ('PUBLISHED', 'null')]
             report['cancelled_work'] = int(stages[1][2])
             stages = [stage for stage in stages if stage[0] == 'PUBLISHED']
-        expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)
+        expected_stages = [('PUBLISHED', 'null')] * frame_count
         assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
         assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
         if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
         if undo_during_edit:
             assert stages[1][2] == stages[0][2]
         elif dense_edit:
-            assert int(stages[1][2]) > int(stages[0][2])
+            assert all(int(next_stage[2]) > int(stage[2]) for stage, next_stage in zip(stages, stages[1:]))
         elif wide:
             assert int(stages[1][2]) < int(stages[0][2])
         reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', render_log)]
@@ -266,6 +272,11 @@ def verify(args, work):
         expected_dimensions = [('1024', '768')]
         if wide:
             expected_dimensions.append(('1024', '768') if dense_edit else ('960', '720'))
+        if burst:
+            expected_dimensions.append(('1024', '768'))
+            assert re.findall(r'append-prefix revision=(\d+) suffix=(\d+)', render_log) == [('2', '2')]
+            report['prefix_revision'] = 2
+            report['prefix_suffix_strokes'] = 2
         assert re.findall(r'frame-scheduled w=(\d+) h=(\d+)', render_log) == expected_dimensions
         report['stages'] = [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
                             for ack, slices, work, reason in stages]
@@ -277,6 +288,9 @@ def verify(args, work):
         if undo_during_edit:
             report['scope'] = ('Original Android host: undo invalidates the visible append while its replacement '
                                'frame is paused, then publishes the original page content at the new revision.')
+        if burst:
+            report['scope'] = ('Original Android host: three commits spanning a paused complete prefix and a paused '
+                               'final revision, native probes and all buffer releases verified.')
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16

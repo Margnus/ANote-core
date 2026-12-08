@@ -62,6 +62,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedS2PressurePageWidth: Double? = null
     private var mixedS2PressurePageEdit = false
     private var mixedS2PressurePageUndo = false
+    private var mixedS2PressurePageBurst = false
     private var mixedPressureToolsOnly = false
     private var mixedPressurePresentationOnly = false
     override fun onCreate(arguments: Bundle?) {
@@ -84,12 +85,14 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2PressureOnly = arguments?.getString("notecore_case") == "mixed_s2_pressure"
         mixedS2PressurePageWidth = when (arguments?.getString("notecore_case")) {
             "mixed_s2_pressure_page_narrow" -> 4.0
-            "mixed_s2_pressure_page_wide", "mixed_s2_pressure_page_wide_edit", "mixed_s2_pressure_page_wide_undo" -> 8.0
+            "mixed_s2_pressure_page_wide", "mixed_s2_pressure_page_wide_edit",
+            "mixed_s2_pressure_page_wide_undo", "mixed_s2_pressure_page_wide_burst" -> 8.0
             "mixed_s2_pressure_page_thin_fallback" -> 16.0
             else -> null
         }
         mixedS2PressurePageUndo = arguments?.getString("notecore_case") == "mixed_s2_pressure_page_wide_undo"
-        mixedS2PressurePageEdit = mixedS2PressurePageUndo ||
+        mixedS2PressurePageBurst = arguments?.getString("notecore_case") == "mixed_s2_pressure_page_wide_burst"
+        mixedS2PressurePageEdit = mixedS2PressurePageUndo || mixedS2PressurePageBurst ||
             arguments?.getString("notecore_case") == "mixed_s2_pressure_page_wide_edit"
         mixedPressureToolsOnly = arguments?.getString("notecore_case") == "mixed_pressure_tools"
         mixedPressurePresentationOnly = arguments?.getString("notecore_case") == "mixed_pressure_presentation"
@@ -181,7 +184,7 @@ class ViewportInstrumentation : Instrumentation() {
                     mixedS2Only -> checks.verify()
                     mixedS2SqliteOnly -> checks.verifySqliteStore()
                     pressurePageWidth != null -> checks.verifyPressurePage(
-                        pressurePageWidth, mixedS2PressurePageEdit, mixedS2PressurePageUndo)
+                        pressurePageWidth, mixedS2PressurePageEdit, mixedS2PressurePageUndo, mixedS2PressurePageBurst)
                     else -> checks.verifyStore(detachAfterSchedule = mixedS2DetachOnly,
                         retireAfterSchedule = mixedS2RetireOnly, highlighter = mixedS2HighlighterOnly, pressure = mixedS2PressureOnly)
                 })
