@@ -1657,11 +1657,15 @@ extension BrushRenderHostTests {
         try await verifyMixedS2PressurePage(brushWidth: 8)
     }
 
+    @MainActor func testMixedS2EditsWidePressurePageThroughOriginalPreviewModel() async throws {
+        try await verifyMixedS2PressurePage(brushWidth: 8, edit: true)
+    }
+
     @MainActor func testMixedS2KeepsThinPressureInReducedSampling() async throws {
         try await verifyMixedS2PressurePage(brushWidth: 16)
     }
 
-    @MainActor private func verifyMixedS2PressurePage(brushWidth: Double) async throws {
+    @MainActor private func verifyMixedS2PressurePage(brushWidth: Double, edit: Bool = false) async throws {
         let (root, artwork, originalCount, imageBytes, sha) = try readMixedS2Fixture(pressureWidth: brushWidth)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-pressure-pages-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -1680,6 +1684,8 @@ extension BrushRenderHostTests {
         let controller = UIViewController()
         let view = InkUIView(note: note)
         view.renderModel = model
+        view.changed = { model.changed() }
+        view.failed = { XCTFail($0) }
         view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
         window.rootViewController = controller
         controller.view.addSubview(view)
@@ -1687,6 +1693,7 @@ extension BrushRenderHostTests {
         view.contentScaleFactor = 1
         view.layoutIfNeeded(); view.setNeedsDisplay()
         defer {
+            note.cancelStroke()
             if model.current != nil { _ = model.finishMixedMemory(note) }
             _ = model.beginOwnerRetirement()
             window.isHidden = true
@@ -1694,13 +1701,17 @@ extension BrushRenderHostTests {
             try? FileManager.default.removeItem(at: directory)
         }
 
-        func hasVisibleInk() throws -> Bool {
-            let v = view.viewport
+        func captureWindow() throws -> CGImage {
             let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.preferredRange = .standard
             let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { _ in
                 XCTAssertTrue(view.drawHierarchy(in: view.bounds, afterScreenUpdates: true))
             }
-            let cgImage = try XCTUnwrap(image.cgImage)
+            return try XCTUnwrap(image.cgImage)
+        }
+
+        func hasVisibleInk() throws -> Bool {
+            let v = view.viewport
+            let cgImage = try captureWindow()
             if thin {
                 let snapshot = try XCTUnwrap(CGContext(data: nil, width: cgImage.width, height: cgImage.height,
                     bitsPerComponent: 8, bytesPerRow: cgImage.width * 4, space: CGColorSpaceCreateDeviceRGB(),
@@ -1766,7 +1777,7 @@ extension BrushRenderHostTests {
                   "maxGreen=\(maxGreen) minNeighbor=\(minNeighbor) minContrast=\(minContrast)")
         }
 
-        let wide = brushWidth == 8
+        let resize = brushWidth == 8 && !edit
         try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
         if thin {
             var providerData: Data?
@@ -1809,7 +1820,46 @@ extension BrushRenderHostTests {
                 try measureAffineCapture("system", image: deviceImage, scale: screenScale, origin: origin)
             }
         }
-        if wide {
+        if edit {
+            func scenePoint(_ x: Double) -> CGPoint {
+                CGPoint(x: (x - view.viewport.offsetX) / view.viewport.scale,
+                        y: (354.5 - view.viewport.offsetY) / view.viewport.scale)
+            }
+            func isEditColor(_ rgba: [Int]) -> Bool {
+                rgba[0] >= 224 && rgba[1] < 80 && rgba[2] < 80
+            }
+            let baseline = try pixel(captureWindow(), 505, 354)
+            XCTAssertFalse(isEditColor(baseline))
+            view.penColor = Int32(bitPattern: 0xffff2200)
+            view.penWidth = 16
+            view.penKind = .pressure
+            XCTAssertTrue(view.beginInkForTesting(at: scenePoint(480), time: 1, pressure: 1))
+            view.moveInkForTesting(to: scenePoint(525), time: 2, pressure: 1)
+            XCTAssertTrue(note.hasActiveStroke && note.snapshot() === root)
+            XCTAssertEqual(model.inkFramePublications, 1)
+            let active = try pixel(captureWindow(), 505, 354)
+            XCTAssertTrue(isEditColor(active), "Active pressure edit: \(active)")
+            let initialDraws = model.inkFrameDraws
+            view.endInkForTesting(at: scenePoint(540), time: 3, pressure: 1)
+            XCTAssertFalse(note.hasActiveStroke || note.hasPendingStroke)
+            XCTAssertEqual(model.revision, 2)
+            XCTAssertEqual(note.totalStrokeCount, 10_001)
+            let stroke = note.stroke(index: 10_000)
+            XCTAssertEqual(stroke.brush.kind, .pressure)
+            XCTAssertEqual((0..<stroke.samples.size).map { stroke.samples.pressure(index: $0) }, [1, 1, 1])
+            try await eventually(timeout: 60) {
+                model.inkFramePublications == 2 && model.inkFrameDraws > initialDraws
+            }
+            let committed = try pixel(captureWindow(), 505, 354)
+            XCTAssertTrue(isEditColor(committed), "Committed pressure edit: \(committed)")
+            XCTAssertTrue(try hasVisibleInk(), "Original pressure ink missing after commit")
+            XCTAssertEqual(started.wait(timeout: .now()), .success)
+            let observation: [String: Any] = ["sampleCount": stroke.samples.size, "probe": [505, 354],
+                "baseline": baseline, "active": active, "committed": committed, "revision": note.snapshot().revision]
+            let data = try JSONSerialization.data(withJSONObject: observation, options: [.sortedKeys])
+            print("NOTECORE_APPLE_DENSE_PRESSURE_EDIT " + String(decoding: data, as: UTF8.self))
+        }
+        if resize {
             let initialDraws = model.inkFrameDraws
             view.frame.size = CGSize(width: 960, height: 720)
             view.layoutIfNeeded(); view.setNeedsDisplay()
@@ -1819,15 +1869,24 @@ extension BrushRenderHostTests {
         }
         XCTAssertEqual(started.wait(timeout: .now()), .success)
         XCTAssertEqual(started.wait(timeout: .now()), .timedOut)
-        XCTAssertTrue(note.snapshot() === root)
-        XCTAssertTrue(model.finishMixedMemory(note) === root)
+        let final = note.snapshot()
+        if edit {
+            XCTAssertEqual(final.revision, 2)
+            XCTAssertEqual(final.scene.objectCount, 10_101)
+            root.scene.forEachSceneObject { object in
+                XCTAssertTrue(final.scene.findObject(id: object.id) === object)
+            }
+        } else {
+            XCTAssertTrue(final === root)
+        }
+        XCTAssertTrue(model.finishMixedMemory(note) === final)
         XCTAssertTrue(note.requiresStagedPressure)
         try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
         XCTAssertEqual(drawn.count, 100)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
         print("NOTECORE_APPLE_S2_PRESSURE_PAGE sha=\(sha) width=\(Int(brushWidth)) originals=\(originalCount) " +
               "strokes=\(note.totalStrokeCount) mixed=\(drawn.count) publications=\(model.inkFramePublications) " +
-              "resized=\(wide ? 1 : 0) thinColumns=\(thin ? 64 : 0) affineColumns=\(thin ? 64 : 0) " +
+              "resized=\(resize ? 1 : 0) thinColumns=\(thin ? 64 : 0) affineColumns=\(thin ? 64 : 0) " +
               "charge=\(model.inkChargedBytes) files=0")
     }
 
