@@ -38,7 +38,8 @@ def verify(args, work):
     emulator_executable = sdk_executable(sdk, 'emulator/emulator')
     image = args.image.resolve()
     api, abi, tag = image_properties(image)
-    apk_directory = ROOT / 'android-app/build/outputs/apk'
+    default_apk_directory = ROOT / 'android-app/build/outputs/apk'
+    apk_directory = args.apk_dir.resolve() if args.apk_dir else default_apk_directory
     apk_hashes = {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in APK_OUTPUTS}
     serial = f'emulator-{args.port}'
     name = 'NoteCoreS2Surface-' + uuid.uuid4().hex
@@ -144,7 +145,8 @@ def verify(args, work):
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
                                 timeout=observation_timeout)
             finally:
-                render_log = device('logcat', '-d', '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
+                render_log = device('logcat', '-d', '-v', 'threadtime', '-v', 'monotonic',
+                                    '-s', 'NoteCoreRender', 'AndroidRuntime', timeout=20)
             if pressure_page_width and 'INSTRUMENTATION_RESULT: mixed_s2_status=passed' not in result:
                 device('shell', 'dumpsys', 'activity', 'exit-info', package, timeout=30)
                 device('logcat', '-d', '-b', 'crash', timeout=20)
@@ -250,6 +252,9 @@ def verify(args, work):
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
             inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt',
                        common / 'BrushTilePixelsPoc.kt')
+        if apk_directory != default_apk_directory:
+            # The builder of a supplied pair must establish its own App source binding.
+            inputs = (Path(__file__).resolve(),)
         report['source_sha256'] = {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                                    for path in inputs}
         report['raw_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -262,6 +267,7 @@ if __name__ == '__main__':
     parser.add_argument('--image', type=Path, required=True)
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--apk-dir', type=Path, help='Directory containing the App and instrumentation APK layout')
     parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store',
                                            'mixed_s2_connected_retirement', 'mixed_s2_highlighter', 'mixed_s2_pressure',
                                            *PRESSURE_PAGE_CASES),

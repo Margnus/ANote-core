@@ -1,0 +1,73 @@
+{
+  "schema": "c1-android-s2-atlas-ab-1",
+  "date": "2026-12-08",
+  "status": "passed",
+  "scope": "Full width-8 S2 through original Android App on an isolated API 35 x86_64 debug emulator. Monotonic time from first hardware target observed to worker acknowledgement and SurfaceControl scheduling.",
+  "apks": {
+    "baseline": "2a7cd2ebf74c7aaee14ce1790cb7a99bc5ab731f",
+    "candidate": "1a4bef37fb5252afa0ab08ad3ce07a514d532962",
+    "baseline_app_sha256": "620d75d8eaddc82e2b09aa0dc819f564ff7e3aaeecb515e3dc2a403c50da084a",
+    "candidate_app_sha256": "62a0772d048579781b7a7ea0bd73b4cf65d6403ac7594d74caa7639bb8d6193b",
+    "shared_instrumentation_sha256": "a6b3957570136c4e28d64699c5889e4c867c1b7ad36bc9e391e82ca6f7cb8d0d",
+    "baseline_build_log_sha256": "80fcda82d0115b9482d09e4d5b7a4b83c16743a7672941d055ae199d0f7ba78a"
+  },
+  "runner_sha256": "00468ac533eab7c2333e5597030816730f4e2f8a736f7ea27cb398440402ccc5",
+  "runtime": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "verified_input_files": 17,
+  "stages": [
+    {
+      "ack": "PUBLISHED",
+      "slices": 13642,
+      "work": 97584358,
+      "reason": "null"
+    },
+    {
+      "ack": "PUBLISHED",
+      "slices": 12285,
+      "work": 89973828,
+      "reason": "null"
+    }
+  ],
+  "all_releases_settled": true,
+  "runs": [
+    {
+      "order": 1,
+      "build": "baseline",
+      "first_ack_ms": 19560,
+      "first_schedule_ms": 19689,
+      "receipt_sha256": "f39ac5f6b5158b41235c48542e11e98f72864036ffaa6d2b1c003c62b1ff1969",
+      "commands_sha256": "8b4386b389099fa49e0f169ba2dde2e2f90a7df27eb29927e0181062dc9f4215"
+    },
+    {
+      "order": 2,
+      "build": "candidate",
+      "first_ack_ms": 18675,
+      "first_schedule_ms": 18821,
+      "receipt_sha256": "86bface0f61afedc238209205f074feeb1c6e5929f905ef542f7a5d734a834d4",
+      "commands_sha256": "07876a9597a77b757b60968575a329aafe7e551af608162ddd1222f53b7e811b"
+    },
+    {
+      "order": 3,
+      "build": "candidate",
+      "first_ack_ms": 18932,
+      "first_schedule_ms": 19072,
+      "receipt_sha256": "b904ca90de6ccd69e4375150f10b18fe3451efa98bfcd9ac2488fe05c24ceecb",
+      "commands_sha256": "cf40e8319e8188298e48a4ca49865e42899bc9322abb06955b85101dd961d284"
+    },
+    {
+      "order": 4,
+      "build": "baseline",
+      "first_ack_ms": 18827,
+      "first_schedule_ms": 18958,
+      "receipt_sha256": "c564ca0da8d45f2484828ed1cab4ae65c8f0b3ea2919f28fad18682667b6428b",
+      "commands_sha256": "8b1b2856f119f307bea077a3a3e04a2d9e0c281d65f508c47a482881173c2152"
+    }
+  ],
+  "first_schedule_median_ms": {
+    "baseline": 19323.5,
+    "candidate": 18946.5
+  },
+  "physical_display_measured": false,
+  "c1_complete": false
+}
