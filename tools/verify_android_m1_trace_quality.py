@@ -66,30 +66,38 @@ def rss_checks():
 
 def duration_checks():
     start, end = 100_000_000, 300_100_000_000
-    window = dict(workload='pen', start_boottime_ns=start, end_boottime_ns=end, refresh_hz=60)
+    digest = 'a' * 64
+    window = dict(workload='pen', start_boottime_ns=start, end_boottime_ns=end, refresh_hz=60,
+                  trace_sha256=digest)
     assert frame_window_options(window) == window
-    for change in (dict(workload=' '), dict(refresh_hz=90), dict(refresh_hz=60.0),
-                   dict(start_boottime_ns=True), dict(end_boottime_ns=start)):
+    missing_digest = {key: value for key, value in window.items() if key != 'trace_sha256'}
+    for invalid in (missing_digest, dict(window, workload=' '), dict(window, refresh_hz=90),
+                    dict(window, refresh_hz=60.0), dict(window, start_boottime_ns=True),
+                    dict(window, end_boottime_ns=start), dict(window, trace_sha256='a' * 63),
+                    dict(window, trace_sha256='g' * 64), dict(window, trace_sha256=42)):
         try:
-            frame_window_options(dict(window, **change))
+            frame_window_options(invalid)
         except ValueError:
             pass
         else:
-            raise AssertionError(change)
+            raise AssertionError(invalid)
     good = {'status': 'frame-window-consistent'}
     for hz, within, above in ((60, 16_666_666, 16_666_667), (120, 8_333_333, 8_333_334)):
         rows = [dict(ts=str(start-1), dur='100000000'), dict(ts=str(start), dur=str(within)),
                 dict(ts=str(end-1), dur=str(above)), dict(ts=str(end), dur='100000000')]
-        result = frame_duration_window(good, rows, dict(window, refresh_hz=hz), (0, end+1))
+        result = frame_duration_window(good, rows, dict(window, refresh_hz=hz), (0, end+1), digest)
         assert result['five_minute_window'] is True and result['frames'] == 2
         assert (result['p50_ns'], result['p95_ns'], result['max_ns']) == (within, above, above)
         assert result['over_budget_frames'] == 1 and result['over_budget_fraction'] == .5
-    assert frame_duration_window(good, rows, window, (0, end-1))['reason'] == 'workload-window-outside-trace'
-    assert frame_duration_window(good, [], window, (0, end))['reason'] == 'no-target-frames-in-workload-window'
-    bad = frame_duration_window({'status': 'window-rejected'}, rows, window, (0, end))
+    assert frame_duration_window(good, rows, window, (0, end-1), digest)['reason'] == 'workload-window-outside-trace'
+    assert frame_duration_window(good, [], window, (0, end), digest)['reason'] == 'no-target-frames-in-workload-window'
+    wrong_trace = frame_duration_window(good, rows, window, (0, end), 'b' * 64)
+    assert wrong_trace['status'] == 'frame-duration-window-rejected'
+    assert wrong_trace['reason'] == 'workload-window-trace-mismatch' and 'p95_ns' not in wrong_trace
+    bad = frame_duration_window({'status': 'window-rejected'}, rows, window, (0, end), digest)
     assert bad['reason'] == 'raw-frame-window-rejected' and 'p95_ns' not in bad
     return ['duration-splits-exact-60-and-120-hz-periods', 'duration-binds-reviewed-start-and-end',
-            'duration-refuses-an-invalid-raw-frame-window']
+            'duration-refuses-an-invalid-raw-frame-window', 'duration-refuses-annotation-from-another-trace']
 
 
 def checks():
@@ -144,8 +152,9 @@ def checks():
                      [{'name':'traced_chunks_discarded','value':'0','severity':'info'}],
                      rejected='raw-service-health-blockers')
         assert result['health_blockers'] == [] and result['service_stats_snapshots'][0][field] == 1
-        window = dict(workload='pen', start_boottime_ns=100, end_boottime_ns=120, refresh_hz=60)
-        summary = frame_duration_window(result, [row], window, (100, 120))
+        window = dict(workload='pen', start_boottime_ns=100, end_boottime_ns=120, refresh_hz=60,
+                      trace_sha256='a' * 64)
+        summary = frame_duration_window(result, [row], window, (100, 120), window['trace_sha256'])
         assert summary['reason'] == 'raw-frame-window-rejected' and 'p95_ns' not in summary
     for name,text in [('duplicate-end',start+end+end),('truncated',start+end[:-3]),('empty',''),
                       ('inexact-timestamp',start.replace('timestamp: 100','timestamp: 100.0')+end)]:

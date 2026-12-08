@@ -276,23 +276,28 @@ def audit_rss(stream, pid, rows):
 
 
 def frame_window_options(data):
-    keys = ('workload', 'start_boottime_ns', 'end_boottime_ns', 'refresh_hz')
+    keys = ('workload', 'start_boottime_ns', 'end_boottime_ns', 'refresh_hz', 'trace_sha256')
     if not isinstance(data, dict) or not all(key in data for key in keys):
-        raise ValueError('expected workload, start_boottime_ns, end_boottime_ns and refresh_hz')
-    start, end, hz = (data[key] for key in keys[1:])
+        raise ValueError('expected workload, start_boottime_ns, end_boottime_ns, refresh_hz and trace_sha256')
+    start, end, hz = (data[key] for key in keys[1:4])
     if any(type(value) is not int for value in (start, end, hz)) or not 0 <= start < end <= MAX_SIGNED_TIME:
         raise ValueError('expected a nonempty signed BOOTTIME interval and an integer refresh rate')
     if hz not in (60, 120) or not isinstance(data['workload'], str) or not data['workload'].strip():
         raise ValueError('expected a named workload at 60 or 120 Hz')
+    digest = data['trace_sha256']
+    if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest):
+        raise ValueError('expected the lowercase SHA-256 of the reviewed raw trace')
     return {key: data[key] for key in keys}
 
 
-def frame_duration_window(frame_audit, frame_rows, window, trace_bounds):
+def frame_duration_window(frame_audit, frame_rows, window, trace_bounds, trace_sha256):
     start, end = window['start_boottime_ns'], window['end_boottime_ns']
     interval = end - start
     report = {**window, 'status': 'frame-duration-window-rejected', 'interval_ns': interval,
               'five_minute_window': interval >= 300_000_000_000,
               'capture_profile': frame_audit.get('capture_profile', 'legacy-unspecified')}
+    if window['trace_sha256'] != trace_sha256:
+        return dict(report, reason='workload-window-trace-mismatch')
     if not trace_bounds[0] <= start < end <= trace_bounds[1]:
         return dict(report, reason='workload-window-outside-trace')
     if frame_audit['status'] != 'frame-window-consistent':
@@ -311,8 +316,10 @@ def frame_duration_window(frame_audit, frame_rows, window, trace_bounds):
 def analyze(capture, pre, post, apk, processor, output, frame_window=None):
     trace = capture / 'interaction.pftrace'
     receipt = verify_capture(capture)
-    digest = sha(trace)
+    digest = receipt['trace_sha256']
     session = verify(pre, post, apk, trace)
+    if session['trace_sha256'] != digest:
+        raise ValueError('trace digest changed between capture and session verification')
     check_capture_window(receipt, json.loads((pre/'snapshot.json').read_text(encoding='utf-8')),
                          json.loads((post/'snapshot.json').read_text(encoding='utf-8')))
     if session['serial'] != receipt['serial'] or session['fingerprint'] != receipt['fingerprint']:
@@ -351,8 +358,8 @@ def analyze(capture, pre, post, apk, processor, output, frame_window=None):
         window = None
         if frame_window is not None:
             raw_window = frame_window.read_bytes()
-            window = frame_window_options(json.loads(raw_window))
             (output / 'frame-window.json').write_bytes(raw_window)
+            window = frame_window_options(json.loads(raw_window))
         report['processor_version'] = run('version', ['--version']).strip()
         text = output/'trace.textproto'
         run('convert', ['convert', 'text', str(trace), str(text)])
@@ -371,7 +378,7 @@ def analyze(capture, pre, post, apk, processor, output, frame_window=None):
             if len(bounds) != 1:
                 raise ValueError('expected exactly one trace time range')
             trace_bounds = (int(bounds[0]['start_ts']), int(bounds[0]['end_ts']))
-            report['frame_duration'] = frame_duration_window(report, frame_rows, window, trace_bounds)
+            report['frame_duration'] = frame_duration_window(report, frame_rows, window, trace_bounds, digest)
         try:
             rss_rows = query('rss', rss_query(pid, package), {'upid', 'track_id', 'ts', 'value'})
             with text.open(encoding='utf-8') as stream:
