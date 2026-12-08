@@ -60,6 +60,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedS2HighlighterOnly = false
     private var mixedS2PressureOnly = false
     private var mixedS2PressurePageWidth: Double? = null
+    private var mixedS2PressurePageEdit = false
     private var mixedPressureToolsOnly = false
     private var mixedPressurePresentationOnly = false
     override fun onCreate(arguments: Bundle?) {
@@ -82,10 +83,11 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2PressureOnly = arguments?.getString("notecore_case") == "mixed_s2_pressure"
         mixedS2PressurePageWidth = when (arguments?.getString("notecore_case")) {
             "mixed_s2_pressure_page_narrow" -> 4.0
-            "mixed_s2_pressure_page_wide" -> 8.0
+            "mixed_s2_pressure_page_wide", "mixed_s2_pressure_page_wide_edit" -> 8.0
             "mixed_s2_pressure_page_thin_fallback" -> 16.0
             else -> null
         }
+        mixedS2PressurePageEdit = arguments?.getString("notecore_case") == "mixed_s2_pressure_page_wide_edit"
         mixedPressureToolsOnly = arguments?.getString("notecore_case") == "mixed_pressure_tools"
         mixedPressurePresentationOnly = arguments?.getString("notecore_case") == "mixed_pressure_presentation"
         pdfGeometryOnly = arguments?.getString("notecore_case") in listOf("pdf_geometry", "pdf_user_unit", "pdf_inherited")
@@ -175,7 +177,7 @@ class ViewportInstrumentation : Instrumentation() {
                 result.putString("mixed_s2", when {
                     mixedS2Only -> checks.verify()
                     mixedS2SqliteOnly -> checks.verifySqliteStore()
-                    pressurePageWidth != null -> checks.verifyPressurePage(pressurePageWidth)
+                    pressurePageWidth != null -> checks.verifyPressurePage(pressurePageWidth, mixedS2PressurePageEdit)
                     else -> checks.verifyStore(detachAfterSchedule = mixedS2DetachOnly,
                         retireAfterSchedule = mixedS2RetireOnly, highlighter = mixedS2HighlighterOnly, pressure = mixedS2PressureOnly)
                 })

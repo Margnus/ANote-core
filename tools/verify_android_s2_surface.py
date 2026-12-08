@@ -18,6 +18,7 @@ from verify_android_sdk_candidate import sdk_executable
 from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
 PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8,
+                       'mixed_s2_pressure_page_wide_edit': 8,
                        'mixed_s2_pressure_page_thin_fallback': 16}
 APK_OUTPUTS = ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')
 
@@ -207,27 +208,40 @@ def verify(args, work):
         report['scope'] = 'Original Android host, complete S2 and a 132-sample pressure edit followed by native resize and release.'
     if pressure_page_width:
         wide = pressure_page_width == 8
+        dense_edit = args.case == 'mixed_s2_pressure_page_wide_edit'
         thin = pressure_page_width == 16
-        assert receipt == {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
-                           'publications': 2 if wide else 1, 'releases': 2 if wide else 1, 'resizedCommittedPixel': wide,
-                           'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0,
-                           'rootPreserved': True, 'filesWritten': 0}
+        expected_receipt = {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
+                            'publications': 2 if wide else 1, 'releases': 2 if wide else 1,
+                            'resizedCommittedPixel': wide and not dense_edit,
+                            'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0,
+                            'rootPreserved': True, 'filesWritten': 0}
+        if dense_edit:
+            expected_receipt.update(editedRevision=2, strokeCount=10001)
+        assert receipt == expected_receipt
         stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
         expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)
         assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
         assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
         if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
-        if wide: assert int(stages[1][2]) < int(stages[0][2])
+        if dense_edit:
+            assert int(stages[1][2]) > int(stages[0][2])
+        elif wide:
+            assert int(stages[1][2]) < int(stages[0][2])
         reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', render_log)]
         if thin: assert len(reduced_work) == 1 and 0 < reduced_work[0] <= 100_000_000
         else: assert not reduced_work
         report['primary_budget_failure_work'] = reduced_work
-        expected_dimensions = [('1024', '768'), ('960', '720')] if wide else [('1024', '768')]
+        expected_dimensions = [('1024', '768')]
+        if wide:
+            expected_dimensions.append(('1024', '768') if dense_edit else ('960', '720'))
         assert re.findall(r'frame-scheduled w=(\d+) h=(\d+)', render_log) == expected_dimensions
         report['stages'] = [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
                             for ack, slices, work, reason in stages]
         report['scope'] = ('Original Android host: complete wide pressure page with a thin 2x2 strip amid reduced sampling.'
                            if thin else 'Original Android host: complete pressure pages published at 2x2 sampling.')
+        if dense_edit:
+            report['scope'] = ('Original Android host: active and committed stylus input on the complete width-8 '
+                               'pressure page, original scene objects retained and both native buffers released.')
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16

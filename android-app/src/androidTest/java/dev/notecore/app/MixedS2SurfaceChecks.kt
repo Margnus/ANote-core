@@ -263,7 +263,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     fun verifySqliteStore(): String =
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
 
-    fun verifyPressurePage(brushWidth: Double): String {
+    fun verifyPressurePage(brushWidth: Double, edit: Boolean = false): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val seed = load(images, artwork, pressureWidth = brushWidth)
@@ -343,6 +343,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             return false
         }
         val wide = brushWidth == 8.0
+        val resize = wide && !edit
         var handedBack = false
         try {
             val publicationTimeout = if (wide || thin) 240_000L else 120_000L
@@ -350,7 +351,15 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 store.inkFramePublications == 1 && store.inkFrameDraws > 0 && view.width == width
             }
             check(visibleInk()) { "Committed ink missing from initial native window" }
-            if (wide) {
+            if (edit) {
+                editDensePressurePage(note, view, store, root)
+                eventually("Dense pressure edit did not publish", timeoutMillis = publicationTimeout) {
+                    store.inkFramePublications == 2 && store.inkFrameDraws > 1
+                }
+                awaitDenseEditPixel(view, "Committed pressure edit missing from native window")
+                check(visibleInk()) { "Original pressure ink missing after commit" }
+            }
+            if (resize) {
                 onMain { surface.layoutParams = FrameLayout.LayoutParams(960, 720) }
                 eventually("Pressure page did not republish at the resized viewport", timeoutMillis = 120_000) {
                     store.inkFramePublications == 2 && store.inkFrameDraws > 1 && view.width == 960
@@ -358,7 +367,12 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 check(visibleInk()) { "Committed ink missing after resize" }
             }
             onMain {
-                check(note.snapshot() === root && store.finishMixedMemory(note) === root)
+                val current = note.snapshot()
+                if (edit) {
+                    check(current.revision == 2L && current.scene.objectCount == 10101)
+                    check(scene.sceneObjects().all { current.scene.findObject(it.id) === it })
+                } else check(current === root)
+                check(store.finishMixedMemory(note) === current)
                 check(note.requiresStagedPressure) // The old window may draw before native retirement settles.
                 handedBack = true
             }
@@ -370,10 +384,12 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             check(started.get())
             check(isolated.listFiles().orEmpty().isEmpty())
             return JSONObject().put("checkpointSha256", fixtureSha).put("width", brushWidth)
-                .put("publications", frameCount).put("releases", frameCount).put("resizedCommittedPixel", wide)
+                .put("publications", frameCount).put("releases", frameCount).put("resizedCommittedPixel", resize)
                 .put("thinColumns", if (thin) 64 else 0)
                 .put("affineColumns", if (thin) 64 else 0)
-                .put("rootPreserved", true).put("filesWritten", 0).toString()
+                .put("rootPreserved", true).put("filesWritten", 0).apply {
+                    if (edit) put("editedRevision", 2).put("strokeCount", 10001)
+                }.toString()
         } finally {
             onMain {
                 if (!handedBack) {
@@ -382,6 +398,57 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 }
                 activity.setContentView(FrameLayout(activity))
             }
+        }
+    }
+
+    private fun editDensePressurePage(note: PagedPreviewNotebook, view: InkCanvasView, store: NoteStore,
+                                      root: DocumentRoot) {
+        val color = 0xffff2200.toInt()
+        val down = SystemClock.uptimeMillis()
+        fun stylus(action: Int, x: Float, ordinal: Long) {
+            val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+            val position = MotionEvent.PointerCoords().apply { this.x = x; y = 354.5f; pressure = 1f; size = 1f }
+            val event = MotionEvent.obtain(down, down + ordinal, action, 1, arrayOf(pointer), arrayOf(position),
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+            try { check(view.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+        check(!denseEditPixel(view)) { "The edit probe already matches before input" }
+        onMain {
+            check(note.selectPen(color, 16.0, BrushKind.PRESSURE))
+            view.penColor = color
+            view.penWidth = 16.0
+            view.penKind = BrushKind.PRESSURE
+            stylus(MotionEvent.ACTION_DOWN, 480f, 0)
+            stylus(MotionEvent.ACTION_MOVE, 525f, 1)
+            check(note.hasActiveStroke && note.snapshot() === root && store.inkFramePublications == 1)
+        }
+        awaitDenseEditPixel(view, "Active pressure ink missing from native window")
+        onMain {
+            stylus(MotionEvent.ACTION_UP, 540f, 2)
+            check(!note.hasActiveStroke && !note.hasPendingStroke && note.totalStrokeCount == 10001)
+            val stroke = note.stroke(10000)
+            check(stroke.brush.kind == BrushKind.PRESSURE && stroke.samples.size == 3)
+            check((0 until stroke.samples.size).all { stroke.samples.pressure(it) == 1f })
+        }
+    }
+
+    private fun awaitDenseEditPixel(view: InkCanvasView, failure: String) {
+        val deadline = SystemClock.uptimeMillis() + 10_000L
+        while (!denseEditPixel(view)) {
+            check(SystemClock.uptimeMillis() < deadline) { failure }
+            SystemClock.sleep(100)
+        }
+    }
+
+    private fun denseEditPixel(view: InkCanvasView): Boolean {
+        val location = IntArray(2)
+        onMain { view.getLocationOnScreen(location) }
+        val image = checkNotNull(test.uiAutomation.takeScreenshot())
+        try {
+            val color = image.getPixel(location[0] + 505, location[1] + 354)
+            return Color.red(color) >= 224 && Color.green(color) < 80 && Color.blue(color) < 80
+        } finally {
+            image.recycle()
         }
     }
 
