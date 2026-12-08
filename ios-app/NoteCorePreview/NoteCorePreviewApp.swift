@@ -393,7 +393,14 @@ final class PreviewModel: ObservableObject {
                         NSLog("NOTECORE_RENDER append-prefix revision=%lld suffix=%ld", imageKey.revision, remaining)
                     }
                     #endif
-                    if committedAppends != nil { view.setNeedsDisplay() }
+                    if committedAppends != nil {
+                        // UIKit can consume an invalidation made while drawing the prefix.
+                        DispatchQueue.main.async { [weak self, weak view] in
+                            guard let self, let view, self.inkView === view,
+                                  self.committedAppends != nil else { return }
+                            view.setNeedsDisplay()
+                        }
+                    }
                 }
                 inkFrameDraws += 1
                 #if DEBUG

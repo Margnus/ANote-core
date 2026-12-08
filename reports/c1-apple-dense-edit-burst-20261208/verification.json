@@ -1,0 +1,157 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "viewports": [
+    [
+      1024,
+      768
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      1024,
+      768
+    ]
+  ],
+  "scope": "Original PreviewModel and UIKit window, three edits spanning two paused replacement jobs.",
+  "framework_sha256": "2ca3db6c92f7abac546080916fe978182da55c6f3ad41d622d485b4c72fefe4b",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsConsecutivePressureEditsVisible",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "stages": [
+    {
+      "ack": "PUBLISHED",
+      "slices": 13642,
+      "work": 97584358,
+      "reason": "none"
+    },
+    {
+      "ack": "PUBLISHED",
+      "slices": 13644,
+      "work": 97590071,
+      "reason": "none"
+    },
+    {
+      "ack": "PUBLISHED",
+      "slices": 13646,
+      "work": 97599483,
+      "reason": "none"
+    }
+  ],
+  "profile": {
+    "width": 8,
+    "originals": 16,
+    "strokes": 10003,
+    "mixed": 100,
+    "publications": 3,
+    "resized": 0,
+    "thinColumns": 0,
+    "affineColumns": 0,
+    "charge": 0,
+    "files": 0
+  },
+  "provider_settlements": 3,
+  "primary_budget_failure_work": [],
+  "burst": {
+    "afterFinal": [
+      [
+        255,
+        34,
+        0,
+        255
+      ],
+      [
+        255,
+        34,
+        0,
+        255
+      ],
+      [
+        255,
+        34,
+        0,
+        255
+      ]
+    ],
+    "afterPrefix": [
+      [
+        255,
+        34,
+        0,
+        255
+      ],
+      [
+        255,
+        34,
+        0,
+        255
+      ],
+      [
+        255,
+        34,
+        0,
+        255
+      ]
+    ],
+    "beforePrefix": [
+      [
+        255,
+        34,
+        0,
+        255
+      ],
+      [
+        255,
+        34,
+        0,
+        255
+      ],
+      [
+        255,
+        34,
+        0,
+        255
+      ]
+    ],
+    "revision": 4,
+    "rows": [
+      354,
+      408,
+      455
+    ]
+  },
+  "prefix_revision": 2,
+  "prefix_suffix_strokes": 2,
+  "source_sha256": {
+    "tools/verify_apple_s2_window.py": "2ebb51c211617d0da3d6c6a891fbc69eaad51a65e844b697c9a3c3cda2b0ba4f",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "4b2bf79094cec181275a0b24961d663b1383ee21cba49efb77e82728c4492ccb",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "41257ad9f50b15c2c2bdd6668e3c140b371303b0c7da2b301feea5d3e02fdd3b",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "ce28ddd6578d9b6fc6ca41f86216cc557fae371d32bc11f04c0e4b32ab8712dc",
+    "ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift": "295901c693224399d0196e438238f05eddcb6e01c1b8c4d94a94f0b9a081c6fe",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "c43c1355faa43fb1ad01402ec266d5e8358c1ca113d378a08dc646ea6dbb2fd2",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "bab91af54735434275cbfa50d066692ff60ea64f57ca39072921c9c5296f8739",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "64c81cbbffc3f54f0bbbbe588cb2d1edce3b3fd14c8ec94a5535777f8a3ea26a",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41"
+  },
+  "xctest_summary_sha256": "69ec8041934b6a686546a668a2e586361ec5ff279c97b6781bb1f87f54b7bbf4",
+  "commands_sha256": "5d32b0aa7b66880c0e51bc716de3c167955aa60970314f5975eacfff474e5545",
+  "baseline": {
+    "source_commit": "a84ca87936706c34df31093cce5dcbddbd8aad1e",
+    "status": "failed",
+    "published_work": [
+      97584358,
+      97590071
+    ],
+    "intermediate_revision": 2,
+    "visible_suffix_strokes": 2,
+    "final_replacement_observed": false,
+    "failed_tests": 1,
+    "failed_assertions": 2,
+    "commands_sha256": "c6901bb7e5e3dd1acd3b5dc1ab724b0874e878705c0a3cc7e8b2908bf9ce1e84",
+    "xctest_summary_sha256": "e79b19343194158485f2a4e87c74ed1235a313c7e79f5f40536b0352017aae94"
+  },
+  "physical_device_verified": false,
+  "c1_complete": false
+}

@@ -220,6 +220,7 @@ def verify(args, work):
                                            burst=args.case == 'pressure-page-wide-burst')
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
             inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
+                      ROOT / 'ios-app/NoteCorePreview/NoteCorePreviewApp.swift',
                       ROOT / 'ios-app/NoteCorePreview/NativeInkCanvas.swift',
                       ROOT / 'ios-app/NoteCorePreview/AppleBrushRenderExperiment.swift',
                       ROOT / 'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
