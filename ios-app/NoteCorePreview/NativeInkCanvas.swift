@@ -321,6 +321,7 @@ final class InkUIView: UIView {
                 c.restoreGState()
             }
         }
+        if committedFrameDrawn { renderModel?.drawCommittedAppends(in: c) }
         if ownsInput, let path = path {
             if penKind == .pressure {
                 let frame = pressurePreview.update(note: note)
@@ -525,12 +526,15 @@ final class InkUIView: UIView {
         endInk(samples, suppressFollowingTouches: !remaining.isEmpty)
     }
     private func endInk(_ samples: [RealSample], suppressFollowingTouches: Bool) {
+        let previousRevision = note.changeVersion
         let result = offerReal(samples, phase: .up)
         guard result.admitted else { rejectInput(previewFailureMessage(result.failure)); return }
         clearPressurePreview()
         self.active = nil; inputOperation = nil; path = nil; suppressSequence = suppressFollowingTouches
         switch result.disposition {
-        case .committed: changed()
+        case .committed:
+            renderModel?.retainCommittedAppend(view: self, previousRevision: previousRevision)
+            changed()
         case .pendingCommit: failed("已完成笔迹尚未提交，已保留，请重试保存")
         default: failed(previewFailureMessage(result.failure))
         }

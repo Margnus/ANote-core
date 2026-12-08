@@ -150,7 +150,8 @@ final class PreviewModel: ObservableObject {
         precondition(Thread.isMainThread)
         guard ownerRetiring && !ownerRetired else { return }
         let worker = try! executor.status()
-        guard ledger.states().isEmpty, inkRenderer == nil, inkImage == nil, worker.entries.isEmpty else { return }
+        guard ledger.states().isEmpty, inkRenderer == nil, inkImage == nil, priorInkImage == nil,
+              worker.entries.isEmpty else { return }
         if !ownerStopRequested { ownerStopRequested = true; try! executor.stopAccepting() }
         guard (try! executor.status()).isDrained else { return }
         ownerRetired = true
@@ -170,11 +171,27 @@ final class PreviewModel: ObservableObject {
         let originY: Double
         let pixelSize: Double
         var rect: CGRect { CGRect(x: originX, y: originY, width: Double(width) * pixelSize, height: Double(height) * pixelSize) }
+        func atRevision(_ value: Int64) -> InkFrameKey {
+            InkFrameKey(document: document, page: page, revision: value, surface: surface,
+                        width: width, height: height, originX: originX, originY: originY, pixelSize: pixelSize)
+        }
+    }
+    private struct AppendedInk {
+        let revision: Int64
+        let renderer: NativeBrushRenderer
+        let vertices: Int
+    }
+    private struct CommittedAppends {
+        var key: InkFrameKey
+        var strokes: [AppendedInk] = []
     }
     // One render responsibility may outlive its view. No retiring payload queue or new worker.
     private var mixedMemoryInk: AppleMixedMemoryInk?
     private var inkRenderer: AppleBrushRenderExperiment?
     private var inkImage: AppleBrushImageExperiment?
+    private var inkImagePresented = false
+    private var priorInkImage: AppleBrushImageExperiment?
+    private var committedAppends: CommittedAppends?
     private var inkPending: AppleBrushDispatchExperiment?
     private var inkKey: InkFrameKey?
     private var inkAttempt: InkFrameKey?
@@ -202,8 +219,11 @@ final class PreviewModel: ObservableObject {
             guard item === inkPending else { return }
             inkPending = nil
             guard !inkRetiring, ack == "PUBLISHED", let key = inkKey, key == inkAttempt,
-                  current?.documentId == key.document, current?.changeVersion == key.revision,
-                  current?.currentPageId.value == key.page, inkView?.surfaceIdentity == key.surface else { return }
+                  let view = inkView, let currentKey = inkFrameKey(note: view.note, view: view),
+                  isInkPrefix(key, of: currentKey) else {
+                if committedAppends != nil { retireInk() }
+                return
+            }
             #if DEBUG
             lastInkPageWork = item.job.pageWork
             let imageStartedAt = DispatchTime.now().uptimeNanoseconds
@@ -217,9 +237,12 @@ final class PreviewModel: ObservableObject {
             }
             #endif
             switch imageBuild {
-            case .ready(let image): inkImage = image; inkFramePublications += 1
-            case .cleanupRequired(let image): inkImage = image // Retain UNKNOWN and its charge.
-            case .rejected: break // The canonical Path remains the complete visible result.
+            case .ready(let image): inkImage = image; inkImagePresented = false; inkFramePublications += 1
+            case .cleanupRequired(let image):
+                inkImage = image // Retain UNKNOWN and its charge.
+                if committedAppends != nil { retireInk() }
+            case .rejected:
+                if committedAppends != nil { retireInk() }
             }
         }
         if inkRetiring && renderer.isDrained {
@@ -234,7 +257,8 @@ final class PreviewModel: ObservableObject {
     }
     private func inkSourceReleased() {
         precondition(Thread.isMainThread)
-        if inkImage?.released == true { inkImage = nil }
+        if inkImage?.released == true { inkImage = nil; inkImagePresented = false }
+        if priorInkImage?.released == true { priorInkImage = nil }
         #if DEBUG
         NSLog("NOTECORE_RENDER source-released charged=%lld", inkChargedBytes)
         #endif
@@ -249,7 +273,9 @@ final class PreviewModel: ObservableObject {
     private func retireInk() {
         precondition(Thread.isMainThread)
         inkKey = nil; inkAttempt = nil; inkPending = nil; inkRetryOnProgress = false
+        committedAppends = nil; inkImagePresented = false
         if let image = inkImage, (try! image.close()) { inkImage = nil }
+        if let image = priorInkImage, (try! image.close()) { priorInkImage = nil }
         if let renderer = inkRenderer {
             inkRetiring = true; try! renderer.close()
             if renderer.isDrained { inkRenderer = nil; inkRetiring = false; logInkDrained() }
@@ -268,33 +294,79 @@ final class PreviewModel: ObservableObject {
     func resumeFromBackground() { precondition(Thread.isMainThread); inkView?.setNeedsDisplay() }
     @discardableResult func reconcileInkRelease() -> Bool {
         precondition(Thread.isMainThread)
-        guard let image = inkImage, (try! image.reconcileReleased()) else { return false }
-        inkImage = nil; inkOwnerProgress(); advanceOwnerRetirement(); return true
+        let currentReleased = inkImage.map { try! $0.reconcileReleased() } ?? false
+        let priorReleased = priorInkImage.map { try! $0.reconcileReleased() } ?? false
+        guard currentReleased || priorReleased else { return false }
+        if currentReleased { inkImage = nil; inkImagePresented = false }
+        if priorReleased { priorInkImage = nil }
+        inkOwnerProgress(); advanceOwnerRetirement(); return true
+    }
+
+    private func inkFrameKey(note: PagedPreviewNotebook, view: InkUIView) -> InkFrameKey? {
+        guard current === note else { return nil }
+        let viewport = view.viewport, density = Double(view.contentScaleFactor)
+        let width = ceil(view.bounds.width * density), height = ceil(view.bounds.height * density)
+        let pixelSize = 1 / (viewport.scale * density)
+        guard width.isFinite, height.isFinite, width >= 1, height >= 1, width <= 4096, height <= 4096,
+              width * height <= 4194304, pixelSize.isFinite, pixelSize >= 0.0001, pixelSize <= 1e6 else { return nil }
+        return InkFrameKey(document: note.documentId, page: note.currentPageId.value, revision: note.changeVersion,
+            surface: view.surfaceIdentity, width: Int32(width), height: Int32(height),
+            originX: -viewport.offsetX / viewport.scale, originY: -viewport.offsetY / viewport.scale, pixelSize: pixelSize)
+    }
+
+    private func isInkPrefix(_ key: InkFrameKey, of current: InkFrameKey) -> Bool {
+        key == current || (committedAppends?.key == current && key.revision < current.revision
+                            && key == current.atRevision(key.revision))
+    }
+
+    func retainCommittedAppend(view: InkUIView, previousRevision: Int64) {
+        precondition(Thread.isMainThread)
+        let note = view.note
+        guard inkView === view, !inkRetiring, inkImagePresented || committedAppends != nil,
+              note.requiresStagedPressure, let key = inkFrameKey(note: note, view: view),
+              previousRevision == key.revision - 1,
+              (committedAppends?.key ?? inkKey) == key.atRevision(previousRevision),
+              let plans = ControlledMixedToolSession.shared.committedPressurePlans(
+                  stroke: note.stroke(index: note.strokeCount - 1)) else { return }
+        let vertices = plans.reduce(0) { $0 + Int($1.vertexCount) }
+        // The same total contour limit as the existing native pressure path applies to the suffix.
+        let retainedVertices = committedAppends?.strokes.reduce(0) { $0 + $1.vertices } ?? 0
+        guard vertices <= 400_000 - retainedVertices else { return }
+        if committedAppends == nil { committedAppends = CommittedAppends(key: key) }
+        committedAppends?.key = key
+        committedAppends?.strokes.append(AppendedInk(revision: key.revision,
+                                                   renderer: NativeBrushRenderer(plans: plans), vertices: vertices))
+    }
+
+    func drawCommittedAppends(in context: CGContext) {
+        committedAppends?.strokes.forEach { $0.renderer.draw(in: context) }
     }
 
     /// Only the callback-tracked provider holder is eligible for UIKit presentation.
-    /// The independent CPU holder's bitmap gate remains unchanged.
     func drawCommittedInk(_ context: CGContext, note: PagedPreviewNotebook, view: InkUIView) -> Bool {
         precondition(Thread.isMainThread)
         guard current === note else { return false }
         if inkView !== view {
             retireInk(); inkView = view
         }
-        let viewport = view.viewport, density = Double(view.contentScaleFactor)
-        let width = ceil(view.bounds.width * density), height = ceil(view.bounds.height * density)
-        let pixelSize = 1 / (viewport.scale * density)
-        guard width.isFinite, height.isFinite, width >= 1, height >= 1, width <= 4096, height <= 4096,
-              width * height <= 4194304, pixelSize.isFinite, pixelSize >= 0.0001, pixelSize <= 1e6 else { return false }
-        let key = InkFrameKey(document: note.documentId, page: note.currentPageId.value, revision: note.changeVersion,
-            surface: view.surfaceIdentity, width: Int32(width), height: Int32(height),
-            originX: -viewport.offsetX / viewport.scale, originY: -viewport.offsetY / viewport.scale, pixelSize: pixelSize)
+        guard let key = inkFrameKey(note: note, view: view) else {
+            if committedAppends != nil { retireInk() }
+            return false
+        }
         if inkRetiring { return false } // A new document cannot create another pool before the old owner drains.
-        if key != inkKey {
+        let appending = committedAppends?.key == key
+        if !appending && (committedAppends != nil || (priorInkImage != nil && key != inkKey)) {
+            retireInk(); return false
+        }
+        let canAdvance = inkPending == nil && priorInkImage == nil && (inkImage == nil || inkImagePresented)
+        if key != inkKey && (!appending || canAdvance) {
             guard inkGeneration < Int64.max else { return false }
             inkGeneration += 1; inkKey = key; inkAttempt = nil; inkPending = nil
             if let image = inkImage {
-                guard try! image.close() else { retireInk(); return false }
+                if appending { priorInkImage = image }
+                else if !(try! image.close()) { retireInk(); return false }
                 inkImage = nil
+                inkImagePresented = false
             }
             let root = note.snapshot()
             let frame = FrameToken(sceneId: root.scene.id, sceneRevision: root.scene.revision, viewportVersion: inkGeneration,
@@ -305,12 +377,24 @@ final class PreviewModel: ObservableObject {
                     totalBytes: 64 * 1024 * 1024, maxJobs: 2, residentBytes: 48 * 1024 * 1024, sharedExecutor: executor)
             }
         }
-        if let image = inkImage, key == inkAttempt {
+        if let image = inkImage, let imageKey = inkAttempt, isInkPrefix(imageKey, of: key) {
             context.saveGState()
-            context.translateBy(x: key.rect.minX, y: key.rect.maxY); context.scaleBy(x: 1, y: -1)
-            let drawn = try! image.drawUIKit(context, in: CGRect(origin: .zero, size: key.rect.size))
+            context.translateBy(x: imageKey.rect.minX, y: imageKey.rect.maxY); context.scaleBy(x: 1, y: -1)
+            let drawn = try! image.drawUIKit(context, in: CGRect(origin: .zero, size: imageKey.rect.size))
             context.restoreGState()
             if drawn {
+                if !inkImagePresented {
+                    inkImagePresented = true
+                    if let prior = priorInkImage, (try! prior.close()) { priorInkImage = nil }
+                    committedAppends?.strokes.removeAll { $0.revision <= imageKey.revision }
+                    if committedAppends?.strokes.isEmpty == true { committedAppends = nil }
+                    #if DEBUG
+                    if let remaining = committedAppends?.strokes.count {
+                        NSLog("NOTECORE_RENDER append-prefix revision=%lld suffix=%ld", imageKey.revision, remaining)
+                    }
+                    #endif
+                    if committedAppends != nil { view.setNeedsDisplay() }
+                }
                 inkFrameDraws += 1
                 #if DEBUG
                 if inkLoggedGeneration != inkGeneration {
@@ -321,7 +405,7 @@ final class PreviewModel: ObservableObject {
                 return true
             }
         }
-        if inkAttempt != key, let renderer = inkRenderer {
+        if inkKey == key, inkAttempt != key, let renderer = inkRenderer {
             inkAttempt = key
             let root = note.snapshot()
             let frame = FrameToken(sceneId: root.scene.id, sceneRevision: root.scene.revision, viewportVersion: inkGeneration,
@@ -332,6 +416,14 @@ final class PreviewModel: ObservableObject {
                 maxEdgeTests: 100000000, staged: note.isMixedMemoryPreview || root.scene.objectCount > 256,
                 mixed: mixedMemoryInk?.raster, retryAtLowerSampling: true, beforeCompute: beforeInkCompute)
             inkRetryOnProgress = inkPending == nil
+            if inkPending == nil && appending { retireInk(); return false }
+        }
+        if appending, let prior = priorInkImage {
+            context.saveGState()
+            context.translateBy(x: key.rect.minX, y: key.rect.maxY); context.scaleBy(x: 1, y: -1)
+            let drawn = try! prior.drawUIKitAppendBase(context, in: CGRect(origin: .zero, size: key.rect.size))
+            context.restoreGState()
+            return drawn
         }
         return false
     }

@@ -197,6 +197,7 @@ final class AppleBrushImageExperiment {
     private var image: CGImage?
     private var unknown = false
     private var closing = false
+    private var presentedToUIKit = false
     private var source: AppleBrushSourceReceipt?
     private var onSourceRelease: () -> Void = {}
     private(set) var released = false
@@ -281,6 +282,15 @@ final class AppleBrushImageExperiment {
     func drawUIKit(_ context: CGContext, in rect: CGRect) throws -> Bool {
         try adapter.executor.checkOwner()
         guard source != nil, !released, !closing, !unknown, adapter.owner.canPublish(reader: reader), let image else { return false }
+        context.interpolationQuality = .none; context.draw(image, in: rect)
+        presentedToUIKit = true
+        return true
+    }
+    // PreviewModel checks that the original window geometry is unchanged and all later revisions
+    // are explained by its retained append paths. This only redraws an already presented provider.
+    func drawUIKitAppendBase(_ context: CGContext, in rect: CGRect) throws -> Bool {
+        try adapter.executor.checkOwner()
+        guard presentedToUIKit, !released, !closing, !unknown, let image else { return false }
         context.interpolationQuality = .none; context.draw(image, in: rect); return true
     }
     #if DEBUG

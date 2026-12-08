@@ -28,10 +28,12 @@ TESTS = {
     'pressure-page-narrow': ('testMixedS2NarrowPressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-wide': ('testMixedS2WidePressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-wide-edit': ('testMixedS2EditsWidePressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
+    'pressure-page-wide-burst': ('testMixedS2KeepsConsecutivePressureEditsVisible', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-thin-fallback': ('testMixedS2KeepsThinPressureInReducedSampling', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
 }
 INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
 PRESSURE_PAGE_WIDTHS = {'pressure-page-narrow': 4, 'pressure-page-wide': 8, 'pressure-page-wide-edit': 8,
+                        'pressure-page-wide-burst': 8,
                         'pressure-page-thin-fallback': 16}
 
 
@@ -45,23 +47,24 @@ def verify_pressure_summary(summary, device, runtime):
     assert summary['failedTests'] == summary['skippedTests'] == 0
 
 
-def pressure_page(completed, marker, expected, width, dense_edit):
+def pressure_page(completed, marker, expected, width, dense_edit, burst=False):
     row, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
     fields = dict(item.split('=', 1) for item in row.split())
     assert fields.pop('sha') == expected['sha256']
     record = {key: int(value) for key, value in fields.items()}
     wide, thin = width == 8, width == 16
-    frame_count = 2 if wide else 1
-    assert record == {'width': width, 'originals': 16, 'strokes': 10000 + (2 if thin else int(dense_edit)),
-                      'mixed': 100, 'publications': frame_count, 'resized': int(wide and not dense_edit),
+    frame_count = 3 if burst else 2 if wide else 1
+    additional = 3 if burst else 2 if thin else int(dense_edit)
+    assert record == {'width': width, 'originals': 16, 'strokes': 10000 + additional,
+                      'mixed': 100, 'publications': frame_count, 'resized': int(wide and not (dense_edit or burst)),
                       'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0, 'charge': 0, 'files': 0}
     stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
     expected_stages = [('PUBLISHED', 'none')] * frame_count
     assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
     assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
     if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
-    if dense_edit:
-        assert int(stages[1][2]) > int(stages[0][2])
+    if dense_edit or burst:
+        assert all(int(next_stage[2]) > int(stage[2]) for stage, next_stage in zip(stages, stages[1:]))
     elif wide:
         assert int(stages[1][2]) < int(stages[0][2])
     reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', completed)]
@@ -70,13 +73,24 @@ def pressure_page(completed, marker, expected, width, dense_edit):
     presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
     expected_viewports = [('1024', '768')]
     if wide:
-        expected_viewports.append(('1024', '768') if dense_edit else ('960', '720'))
+        expected_viewports.append(('1024', '768') if dense_edit or burst else ('960', '720'))
+    if burst:
+        expected_viewports.append(('1024', '768'))
     assert presented == expected_viewports
     assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == frame_count
     assert len(re.findall(r'NOTECORE_RENDER owner-drained charged=0', completed)) == 1
     evidence = {'stages': [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
                           for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': frame_count,
                 'primary_budget_failure_work': reduced_work}
+    if burst:
+        observation, = re.findall(r'^NOTECORE_APPLE_DENSE_PRESSURE_BURST (.+)$', completed, re.MULTILINE)
+        append_pixels = json.loads(observation)
+        expected_pixels = [[255, 34, 0, 255]] * 3
+        assert append_pixels == {'revision': 4, 'rows': [354, 408, 455],
+                                 'beforePrefix': expected_pixels, 'afterPrefix': expected_pixels,
+                                 'afterFinal': expected_pixels}
+        assert re.findall(r'append-prefix revision=(\d+) suffix=(\d+)', completed) == [('2', '2')]
+        evidence.update(burst=append_pixels, prefix_revision=2, prefix_suffix_strokes=2)
     if dense_edit:
         observation, = re.findall(r'^NOTECORE_APPLE_DENSE_PRESSURE_EDIT (.+)$', completed, re.MULTILINE)
         edit = json.loads(observation)
@@ -202,7 +216,8 @@ def verify(args, work):
             verify_pressure_summary(summary, device, runtime)
             fields = {'sha': expected['sha256']}
             extra_evidence = pressure_page(completed, marker, expected, pressure_page_width,
-                                           args.case == 'pressure-page-wide-edit')
+                                           args.case == 'pressure-page-wide-edit',
+                                           burst=args.case == 'pressure-page-wide-burst')
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
             inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
                       ROOT / 'ios-app/NoteCorePreview/NativeInkCanvas.swift',
@@ -249,6 +264,9 @@ def verify(args, work):
         if args.case == 'pressure-page-wide-edit':
             viewports.append([1024, 768])
             scope = 'Original PreviewModel and UIKit window, synthetic pressure edit and both provider settlements.'
+        if args.case == 'pressure-page-wide-burst':
+            viewports.extend([[1024, 768], [1024, 768]])
+            scope = 'Original PreviewModel and UIKit window, three edits spanning two paused replacement jobs.'
         extra_evidence['commands_sha256'] = sha256(log.read_bytes()).hexdigest()
     elif args.case != 'provider':
         viewports = [[1024, 768], [1024, 768], [960, 720]]

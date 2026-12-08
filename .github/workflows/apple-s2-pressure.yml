@@ -36,7 +36,7 @@ concurrency:
 jobs:
   pressure:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       S2_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-18-5
@@ -73,7 +73,7 @@ jobs:
       - name: Verify complete pressure pages in the original UIKit window
         run: |
           status=0
-          for case in pressure-page-wide-edit pressure-page-wide pressure-page-thin-fallback; do
+          for case in pressure-page-wide-burst pressure-page-wide-edit pressure-page-wide pressure-page-thin-fallback; do
             # Hosted XCTest startup consumed over three minutes before the test entered its own waits.
             python3 tools/verify_apple_s2_window.py --case "$case" --runtime "$S2_RUNTIME" --xctest-timeout 420 \
               --output "build/apple-s2-pressure/$case" || status=1
