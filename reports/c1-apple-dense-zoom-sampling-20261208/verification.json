@@ -1,0 +1,69 @@
+{
+  "status": "candidates_rejected",
+  "baseline_commit": "9b9bfe9bb92bdf2fe1b25143b1decd62d68bb135",
+  "platform": "iPad Pro 11-inch (M4) simulator",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "viewport": [
+    1024,
+    768
+  ],
+  "zoom_ratio": 1.125,
+  "fixture_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "per_attempt_limit": 100000000,
+  "reserved_half_resolution_expansion_work": 6291456,
+  "initial_frame_work_unchanged": 97584358,
+  "observations": {
+    "larger_internal_tiles": {
+      "raster_limit": 100000000,
+      "rejected_slices": 10102,
+      "rejected_work": 99995874,
+      "obsolete_frame_cancelled_before_raster": true,
+      "zoom_pixels_restored": false,
+      "owner_drains": 2,
+      "file_writes": 0,
+      "commands_sha256": "b06ae8467ab54ace3efd693e1b94204077043489557c1b54779aa9f5ffad5574"
+    },
+    "half_resolution_with_full_thin_sampling": {
+      "raster_limit": 93708544,
+      "rejected_slices": 7470,
+      "rejected_work": 93705291,
+      "obsolete_frame_cancelled_before_raster": true,
+      "zoom_pixels_restored": false,
+      "owner_drains": 2,
+      "file_writes": 0,
+      "commands_sha256": "453098f3e3473a6e0cab71ea9775bedd8599cb1bcc999e129d295c20127adb50"
+    },
+    "half_resolution_with_exact_thin_spans": {
+      "raster_limit": 93708544,
+      "rejected_slices": 9291,
+      "rejected_work": 93699293,
+      "obsolete_frame_cancelled_before_raster": true,
+      "zoom_pixels_restored": false,
+      "owner_drains": 2,
+      "file_writes": 0,
+      "commands_sha256": "738d8257b2273ee61c91eed66b5888b5dd3f27eed4a645ab442598c92174ef29"
+    },
+    "half_resolution_with_per_stroke_sampling": {
+      "raster_limit": 93708544,
+      "rejected_slices": 9290,
+      "rejected_work": 93698703,
+      "obsolete_frame_cancelled_before_raster": true,
+      "zoom_pixels_restored": false,
+      "owner_drains": 2,
+      "file_writes": 0,
+      "commands_sha256": "0bfc16f1912990fb706bf3041f231516ba2028b1a49c4c531007a1af3a4bdc45"
+    }
+  },
+  "last_candidate_jvm": {
+    "canvas_core": 292,
+    "shared_core": 562,
+    "failed": 0
+  },
+  "last_candidate_android_debug_build_passed": true,
+  "larger_tile_patch_sha256": "e184bf936fcbdfb9c67d53d3006aaf58d7703df42636a6c57af5ed8124ef01fc",
+  "last_candidate_patch_sha256": "7f4d4556b69afb5faec53a5e9c23d47f2f7b29a307fc7c104739b71cae41bdc0",
+  "decision": "Do not adopt larger tiles or these half-resolution variants. Test pressure grading inside strokes rather than applying the finest samples to a whole stroke; preserve compositing order and the original work limit.",
+  "physical_device_verified": false,
+  "c1_complete": false
+}
