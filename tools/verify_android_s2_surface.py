@@ -216,7 +216,22 @@ def verify(args, work):
                             'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0,
                             'rootPreserved': True, 'filesWritten': 0}
         if dense_edit:
-            expected_receipt.update(editedRevision=2, strokeCount=10001)
+            baseline = receipt['originalArgbBeforeEdit']
+            transition = receipt['heldTransition']
+            expected_receipt.update(editedRevision=2, strokeCount=10001,
+                                    originalArgbBeforeEdit=baseline, heldTransition=transition)
+            assert isinstance(transition, list) and len(transition) == 3
+            timestamps = []
+            for sample in transition:
+                assert set(sample) == {'afterCommitMs', 'originalArgb', 'editArgb'}
+                timestamps.append(sample['afterCommitMs'])
+                for key in ('originalArgb', 'editArgb'):
+                    assert type(sample[key]) is int and 0 <= sample[key] <= 0xFFFFFFFF
+            assert all(type(ms) is int and ms >= 100 for ms in timestamps)
+            assert all(end - begin >= 100 for begin, end in zip(timestamps, timestamps[1:]))
+            assert type(baseline) is int and 0 <= baseline <= 0xFFFFFFFF
+            assert (baseline & 255) - (baseline >> 16 & 255) >= 40
+            report['controlled_worker_pause'] = True
         assert receipt == expected_receipt
         stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
         expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)

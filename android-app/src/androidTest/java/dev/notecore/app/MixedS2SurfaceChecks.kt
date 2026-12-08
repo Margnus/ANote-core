@@ -289,12 +289,21 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         val drawn = ConcurrentHashMap.newKeySet<ObjectId>()
         val isolated = File(activity.cacheDir, "mixed-s2-pressure-" + UUID.randomUUID())
         val started = java.util.concurrent.atomic.AtomicBoolean()
+        val holdNextFrame = java.util.concurrent.atomic.AtomicBoolean()
+        val editFrameHeld = java.util.concurrent.CountDownLatch(1)
+        val releaseEditFrame = java.util.concurrent.CountDownLatch(1)
         lateinit var store: NoteStore
         lateinit var note: PagedPreviewNotebook
         lateinit var view: InkCanvasView
         lateinit var surface: InkSurfaceHost
         onMain {
-            store = NoteStore.isolated(activity, isolated, beforeInkCompute = { started.set(true) },
+            store = NoteStore.isolated(activity, isolated, beforeInkCompute = {
+                started.set(true)
+                if (holdNextFrame.compareAndSet(true, false)) {
+                    editFrameHeld.countDown()
+                    check(releaseEditFrame.await(30, java.util.concurrent.TimeUnit.SECONDS))
+                }
+            },
                 observeWriteBoundary = { error("Dense pressure preview wrote to storage") })
             note = store.adoptMixedMemory(root, raster(images, drawn, artwork))
             check(note.strokeCount == if (thin) 10002 else 10000)
@@ -306,7 +315,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             activity.setContentView(parent)
             view.refreshPage()
         }
-        fun visibleInk(): Boolean {
+        fun windowProbes(): Pair<IntArray, IntArray> {
             val location = IntArray(2)
             val probes = IntArray(4)
             onMain {
@@ -317,15 +326,23 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 probes[2] = (v.offsetY + 900 * v.scale).toInt() + location[1]
                 probes[3] = (v.offsetY + 1040 * v.scale).toInt() + location[1]
             }
+            return location to probes
+        }
+        fun findDenseInk(image: Bitmap, probes: IntArray): Pair<Int, Int>? {
+            for (y in probes[2]..probes[3]) for (x in probes[0]..probes[1]) {
+                val pixel = image.getPixel(x, y)
+                if (Color.blue(pixel) - Color.red(pixel) >= 40 && Color.red(pixel) < 170) return x to y
+            }
+            return null
+        }
+        fun visibleInk(): Boolean {
+            val (location, probes) = windowProbes()
             val deadline = SystemClock.uptimeMillis() + 20_000L
             do {
                 val image = test.uiAutomation.takeScreenshot()
                 if (image != null) {
                     try {
-                        val denseInk = (probes[2]..probes[3]).any { y -> (probes[0]..probes[1]).any { x ->
-                            val pixel = image.getPixel(x, y)
-                            Color.blue(pixel) - Color.red(pixel) >= 40 && Color.red(pixel) < 170
-                        } }
+                        val denseInk = findDenseInk(image, probes) != null
                         val thinInk = !thin || (480 until 544).all { x ->
                             fun color(y: Int) = image.getPixel(location[0] + x, location[1] + y)
                             val horizontal = color(354)
@@ -345,6 +362,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         val wide = brushWidth == 8.0
         val resize = wide && !edit
         var handedBack = false
+        val transition = org.json.JSONArray()
+        var originalArgb = 0L
         try {
             val publicationTimeout = if (wide || thin) 240_000L else 120_000L
             eventually("Pressure page did not publish to SurfaceControl", timeoutMillis = publicationTimeout) {
@@ -352,7 +371,30 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             }
             check(visibleInk()) { "Committed ink missing from initial native window" }
             if (edit) {
-                editDensePressurePage(note, view, store, root)
+                val (location, probes) = windowProbes()
+                val baseline = checkNotNull(test.uiAutomation.takeScreenshot())
+                val oldProbe = try {
+                    checkNotNull(findDenseInk(baseline, probes)).also { (x, y) ->
+                        originalArgb = Integer.toUnsignedLong(baseline.getPixel(x, y))
+                    }
+                } finally { baseline.recycle() }
+                holdNextFrame.set(true)
+                val committedAt = editDensePressurePage(note, view, store, root)
+                check(editFrameHeld.await(20, java.util.concurrent.TimeUnit.SECONDS)) {
+                    "The committed revision did not enter the worker"
+                }
+                repeat(3) {
+                    SystemClock.sleep(100)
+                    val image = checkNotNull(test.uiAutomation.takeScreenshot())
+                    try {
+                        transition.put(JSONObject()
+                            .put("afterCommitMs", SystemClock.uptimeMillis() - committedAt)
+                            .put("originalArgb", Integer.toUnsignedLong(image.getPixel(oldProbe.first, oldProbe.second)))
+                            .put("editArgb", Integer.toUnsignedLong(image.getPixel(location[0] + 505, location[1] + 354))))
+                    } finally { image.recycle() }
+                }
+                onMain { check(store.inkFramePublications == 1 && note.snapshot().revision == 2L) }
+                releaseEditFrame.countDown()
                 eventually("Dense pressure edit did not publish", timeoutMillis = publicationTimeout) {
                     store.inkFramePublications == 2 && store.inkFrameDraws > 1
                 }
@@ -389,8 +431,10 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 .put("affineColumns", if (thin) 64 else 0)
                 .put("rootPreserved", true).put("filesWritten", 0).apply {
                     if (edit) put("editedRevision", 2).put("strokeCount", 10001)
+                        .put("originalArgbBeforeEdit", originalArgb).put("heldTransition", transition)
                 }.toString()
         } finally {
+            releaseEditFrame.countDown()
             onMain {
                 if (!handedBack) {
                     store.finishMixedMemory(note)
@@ -402,7 +446,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     }
 
     private fun editDensePressurePage(note: PagedPreviewNotebook, view: InkCanvasView, store: NoteStore,
-                                      root: DocumentRoot) {
+                                      root: DocumentRoot): Long {
         val color = 0xffff2200.toInt()
         val down = SystemClock.uptimeMillis()
         fun stylus(action: Int, x: Float, ordinal: Long) {
@@ -423,13 +467,16 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             check(note.hasActiveStroke && note.snapshot() === root && store.inkFramePublications == 1)
         }
         awaitDenseEditPixel(view, "Active pressure ink missing from native window")
+        var committedAt = 0L
         onMain {
             stylus(MotionEvent.ACTION_UP, 540f, 2)
+            committedAt = SystemClock.uptimeMillis()
             check(!note.hasActiveStroke && !note.hasPendingStroke && note.totalStrokeCount == 10001)
             val stroke = note.stroke(10000)
             check(stroke.brush.kind == BrushKind.PRESSURE && stroke.samples.size == 3)
             check((0 until stroke.samples.size).all { stroke.samples.pressure(it) == 1f })
         }
+        return committedAt
     }
 
     private fun awaitDenseEditPixel(view: InkCanvasView, failure: String) {
