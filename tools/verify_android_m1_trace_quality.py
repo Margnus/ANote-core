@@ -29,6 +29,13 @@ def rss_packet(timestamp, pid, kib):
             '    }\n  }\n}\n')
 
 
+def stats_packet(**overrides):
+    fields = dict(chunks_discarded=0, patches_discarded=0, invalid_packets=0, flushes_failed=0)
+    fields.update(overrides)
+    content = ''.join(f'    {name}: {value}\n' for name, value in fields.items())
+    return 'packet {\n  trace_stats {\n' + content + '  }\n}\n'
+
+
 def rss_checks():
     data = rss_packet(100, 123, 2) + rss_packet(150, 456, 9) + rss_packet(200, 123, 3)
     rows = [dict(upid='10', track_id='20', ts='100', value='2048.000000'),
@@ -91,8 +98,8 @@ def checks():
     end=packet('frame_end',120)
     row={'surface_frame_token':'101','ts':'100','dur':'20'}
 
-    def run(name,text,rows,stats=(),rejected=None):
-        result=audit(io.StringIO(text),123,rows,stats)
+    def run(name,text,rows,stats=(),rejected=None,append_clean_stats=True):
+        result=audit(io.StringIO(text + (stats_packet() if append_clean_stats else '')),123,rows,stats)
         if rejected:
             assert result['status']=='window-rejected' and rejected in result['window_rejection_reasons'],result
         else:
@@ -123,12 +130,23 @@ def checks():
         [{'name':'traced_chunks_discarded','value':'1','severity':'info'}],rejected='trace-health-blockers')
     run('global-timestamp-errors-not-silently-filtered',start+end,[row],
         [{'name':'trace_sorter_negative_timestamp_dropped','value':'1','severity':'error'}],rejected='trace-health-blockers')
-    def stats_packet(value):
-        return 'packet {\n  trace_stats {\n    chunks_discarded: '+str(value)+'\n    patches_discarded: 0\n    invalid_packets: 0\n    flushes_failed: 0\n  }\n}\n'
     result=run('cumulative-service-counters-retain-order-without-window-attribution',
-               start+stats_packet(6)+end+stats_packet(7),[row],
-               [{'name':'traced_chunks_discarded','value':'7','severity':'info'}],rejected='trace-health-blockers')
+               start+stats_packet(chunks_discarded=6)+end+stats_packet(chunks_discarded=7),[row],
+               [{'name':'traced_chunks_discarded','value':'7','severity':'info'}],
+               rejected='trace-health-blockers',append_clean_stats=False)
     assert [s['chunks_discarded'] for s in result['service_stats_snapshots']]==[6,7]
+    run('missing-raw-service-stats-refused',start+end,[row],
+        [{'name':'traced_chunks_discarded','value':'0','severity':'info'}],
+        rejected='missing-raw-service-stats',append_clean_stats=False)
+    for field in ('chunks_discarded', 'patches_discarded', 'invalid_packets', 'flushes_failed'):
+        result = run('raw-nonzero-' + field + '-blocks-even-with-clean-parsed-stats',
+                     start+end+stats_packet(**{field: 1}),[row],
+                     [{'name':'traced_chunks_discarded','value':'0','severity':'info'}],
+                     rejected='raw-service-health-blockers')
+        assert result['health_blockers'] == [] and result['service_stats_snapshots'][0][field] == 1
+        window = dict(workload='pen', start_boottime_ns=100, end_boottime_ns=120, refresh_hz=60)
+        summary = frame_duration_window(result, [row], window, (100, 120))
+        assert summary['reason'] == 'raw-frame-window-rejected' and 'p95_ns' not in summary
     for name,text in [('duplicate-end',start+end+end),('truncated',start+end[:-3]),('empty',''),
                       ('inexact-timestamp',start.replace('timestamp: 100','timestamp: 100.0')+end)]:
         try:audit(io.StringIO(text),123,[row],[])
@@ -183,7 +201,7 @@ def checks():
     diagnostic = trace_config(5, PREVIEW_PACKAGE, DIAGNOSTIC_NO_GFX).decode()
     assert diagnostic == full.replace('      atrace_categories: "gfx"\n', '')
     config_packet = 'packet {\n  trace_config {\n' + indent(diagnostic, '    ') + '  }\n}\n'
-    embedding_pass = audit(io.StringIO(config_packet + start + end), 123, [row], [], trace_signals(diagnostic))
+    embedding_pass = audit(io.StringIO(config_packet + start + end + stats_packet()), 123, [row], [], trace_signals(diagnostic))
     assert embedding_pass['status'] == 'frame-window-consistent' and embedding_pass['raw_trace_config_matches']
     for stream, expected in ((start + end, full), (config_packet + start + end, full),
                              (config_packet * 2 + start + end, diagnostic)):

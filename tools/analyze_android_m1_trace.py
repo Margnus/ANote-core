@@ -203,6 +203,10 @@ def audit(stream, pid, frame_rows, stats_rows, expected_signals=None):
     if not projection_matches: reasons.append('raw-parsed-frame-mismatch')
     if unknown_events or failed_events or atrace_errors: reasons.append('ftrace-configuration-incomplete')
     if blockers: reasons.append('trace-health-blockers')
+    if not service_stats:
+        reasons.append('missing-raw-service-stats')
+    elif any(any(snapshot.values()) for snapshot in service_stats):
+        reasons.append('raw-service-health-blockers')
     config_matches = None if expected_signals is None else embedded_signals == [expected_signals]
     if config_matches is False: reasons.append('raw-trace-config-mismatch')
     return {'status': 'window-rejected' if reasons else 'frame-window-consistent',
