@@ -1,0 +1,190 @@
+{
+  "baseline_commit": "c85272a536a6b2b7cf26babe1598d7235b281876",
+  "fixture_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "platform": "iPad Pro 11-inch (M4) simulator",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "zoom_ratio": 1.125,
+  "center_sample_spans": {
+    "limit_per_attempt": 100000000,
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 97584358,
+        "reason": "none"
+      },
+      {
+        "ack": "FAILED",
+        "slices": 1,
+        "work": 0,
+        "reason": "cancelled"
+      },
+      {
+        "ack": "FAILED",
+        "slices": 17152,
+        "work": 99995057,
+        "reason": "raster-work-budget"
+      }
+    ],
+    "pixels": {
+      "afterZoom": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "beforeZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "revision": 2,
+      "waiting": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "failed_primary_work": [
+      99999462
+    ],
+    "owner_drains": 2,
+    "commands_sha256": "01b325112da191c848492b56d134ad34c908f5fcd207f0b4ae29fd4c04da72f9"
+  },
+  "verified_boundary_and_pixel_masks": {
+    "limit_per_attempt": 100000000,
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 96757173,
+        "reason": "none"
+      },
+      {
+        "ack": "FAILED",
+        "slices": 1,
+        "work": 0,
+        "reason": "cancelled"
+      },
+      {
+        "ack": "FAILED",
+        "slices": 17367,
+        "work": 99997447,
+        "reason": "raster-work-budget"
+      }
+    ],
+    "pixels": {
+      "afterZoom": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "beforeZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "revision": 2,
+      "waiting": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "failed_primary_work": [
+      99996485
+    ],
+    "owner_drains": 2,
+    "commands_sha256": "462c5f531b8a9b9bbd0688855c867c0486972d082a5e9afdc497d739f749ed20"
+  },
+  "measurement_only": {
+    "diagnostic_limit_per_attempt": 125000000,
+    "supported_per_attempt_limit": 100000000,
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 96757173,
+        "reason": "none"
+      },
+      {
+        "ack": "FAILED",
+        "slices": 1,
+        "work": 0,
+        "reason": "cancelled"
+      },
+      {
+        "ack": "PUBLISHED",
+        "slices": 20855,
+        "work": 118107331,
+        "reason": "none"
+      }
+    ],
+    "zoom_excess_work": 18107331,
+    "minimum_fraction_to_remove_from_measured_work": 0.15331250690949913,
+    "raster_path": "primary",
+    "pixels": {
+      "afterZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "beforeZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "revision": 2,
+      "waiting": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "xctest_passed": true,
+    "budget_admission_passed": false,
+    "provider_settlements": 2,
+    "owner_drains": 2,
+    "file_writes": 0,
+    "xctest_summary_sha256": "c98909d246b3e28b464cef3c208babe1d758a1284528bcf5b3b44e334beb2051",
+    "commands_sha256": "11a3cb2e1aa383a1cfdca1bac6acca37a8096a2184f472206af00186a101e542",
+    "temporary_app_source_sha256": "770036f698a5219ed9a3ef8ee1e2198eb64d80b755ab0f1490b5eff900959e5a"
+  },
+  "android_center_sample_only_control": {
+    "status": "passed",
+    "api": 36,
+    "abi": "arm64-v8a",
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "thinColumns": 64,
+    "affineColumns": 64,
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 16973,
+        "work": 93078711,
+        "reason": "null"
+      }
+    ],
+    "releases": 1,
+    "filesWritten": 0,
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "7128cd9b3994518845f9adab1f7d756da3070a55bf05897706b9dd54c43b8030",
+      "androidTest/debug/android-app-debug-androidTest.apk": "ffccc6505899ec3da12e9a8c8070c39d3398a22941d4b92695dc530542f69e0c"
+    },
+    "verification_sha256": "9e122af43d289cfc06b64de0f4b2c0bfedb343df56f79efafe0af93c9bbe3664"
+  },
+  "status": "exact_span_candidates_rejected_for_zoom",
+  "candidate_patch_sha256": "df051ea282b442bf62dbc778c0c6c003ac1e26961eb63b9713a5a9c348a3096c",
+  "production_limit_changed": false,
+  "physical_device_verified": false,
+  "c1_complete": false
+}
