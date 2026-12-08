@@ -77,7 +77,7 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
     private val requests = mutableMapOf<BrushRenderIdPoc, Request>() // at most two bounded handles
     val chargedBytes: Long get() = renderer.chargedBytes
     val isDrained: Boolean get() = renderer.isDrained && requests.isEmpty()
-    fun expect(frame: FrameToken, layer: LayerId) { renderer.expect(frame, layer) }
+    fun expect(frame: FrameToken, layer: LayerId): Boolean = renderer.expect(frame, layer)
     fun submit(scene: SceneSnapshot, frame: FrameToken, layer: LayerId, x: Double, y: Double,
         width: Int, height: Int, pixelSize: Double, mixed: AndroidMixedInkRaster? = null): Request? {
         val bytes = width.toLong()*height*4
@@ -120,7 +120,10 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
             is AndroidBrushImageBuildPoc.CleanupRequired -> return SurfaceImage(built.image, request.job).apply { close() }
             is AndroidBrushImageBuildPoc.Rejected -> return null
         }
-        return SurfaceImage(source, request.job).apply { upload(paper, transform, inkRect, inkClip) }
+        return SurfaceImage(source, request.job).apply {
+            upload(paper, transform, inkRect, inkClip)
+            settleUploadCharge()
+        }
     }
     fun close() { renderer.close() } // Shared storage executor remains accepting.
 
@@ -148,7 +151,13 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
         var uploadRejected = false; private set
         var rowStride = 0; private set
         private var receivedCallbacks = 0
+        private var reportedCallbacks = 0
         val callbackCount: Int get() = synchronized(receiptLock) { receivedCallbacks }
+        fun takeNewReleaseCallbacks(): Int {
+            renderer.executorStatus()
+            val count = callbackCount
+            return (count - reportedCallbacks).also { reportedCallbacks = count }
+        }
         var validFenceObserved = false; private set
         var handoffRecovered = false; private set
         var releaseDeferred = false; private set
@@ -205,6 +214,14 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
                 }
                 if (uploadRejected) close()
             } // These CPU objects never enter a hardware draw.
+        }
+        internal fun settleUploadCharge() {
+            // The upload composite and CPU staging buffer are gone. Keep the original pixels,
+            // copied bitmap and observed padded plane charged through fence settlement.
+            if (!uploadRejected) {
+                val height = job.grid.height
+                check(source.settleUploadCharge(job.grid.width * height * 4L, rowStride.toLong() * height))
+            }
         }
         fun poll() {
             renderer.executorStatus()
@@ -266,6 +283,15 @@ class AndroidInkFrameExperiment(frame: FrameToken, layer: LayerId, sharedExecuto
             return scheduled && !releaseUnknown
         }
         fun close() = close(requestOnDraw = true)
+        /** The replacement is queued on the same ViewRoot and will return this buffer's receipt. */
+        fun closeAfterReplacement() {
+            renderer.executorStatus()
+            check(submitted && !closing && !releaseUnknown)
+            removalRequested = true
+            closing = true
+            child = null; root = null
+            poll()
+        }
         /** A vanished presentation endpoint cannot be asked to draw its own removal transaction. */
         fun closeWithoutView() = close(requestOnDraw = false)
         private fun close(requestOnDraw: Boolean) {

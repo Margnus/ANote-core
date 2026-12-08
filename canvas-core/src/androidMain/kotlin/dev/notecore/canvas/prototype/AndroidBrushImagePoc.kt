@@ -42,6 +42,11 @@ internal class AndroidBrushImagePoc private constructor(
     val releaseUnknown: Boolean get() { checkOwner(); return state == State.UNKNOWN_RELEASE }
     private fun checkOwner() { owner.executorStatus() }
 
+    fun settleUploadCharge(pixelBytes: Long, uploadedPlaneBytes: Long): Boolean {
+        check(uploadedPlaneBytes + 3 * pixelBytes <= reader.nativeCopyAllowanceBytes)
+        return owner.settleNativeCharge(reader, 2 * pixelBytes + uploadedPlaneBytes)
+    }
+
     /** No stale frame may draw, even if an old UI still holds this image after expect/close. */
     fun draw(canvas: Canvas, destination: RectF, filtered: Boolean = true): Boolean {
         checkOwner()

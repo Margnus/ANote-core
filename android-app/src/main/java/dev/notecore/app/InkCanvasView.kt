@@ -183,6 +183,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
             } else paths.forEach { drawCachedStroke(canvas, it) }
         }
         canvas.clipRect(0f,0f,notebook.currentPage.width.toFloat(),notebook.currentPage.height.toFloat())
+        if (staticFrame) renderStore?.drawCommittedAppend(canvas)
         active?.takeIf { ownsInput }?.let {
             if (penKind == BrushKind.PRESSURE) {
                 val frame = pressurePreview.update(notebook)
@@ -321,12 +322,16 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 val index = event.actionIndex
                 if (event.getPointerId(index) == activePointer && active != null) {
                     val batch = realBatch(event, index, input, PointerPhase.UP) ?: return true
+                    val previousRevision = notebook.changeVersion
                     val result = admit(batch, PointerPhase.UP) ?: return true
                     clearPressurePreview()
                     active = null; inputOperation = null; activePointer = -1; activeStylus = false
                     suppressSequence = event.pointerCount > 1
                     when (result.disposition) {
-                        PreviewInputDisposition.COMMITTED -> changed()
+                        PreviewInputDisposition.COMMITTED -> {
+                            renderStore?.retainCommittedAppend(this, previousRevision)
+                            changed()
+                        }
                         PreviewInputDisposition.PENDING_COMMIT -> error("已完成笔迹尚未提交，已保留，请重试保存")
                         else -> error(result.failure.previewMessage())
                     }

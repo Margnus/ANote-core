@@ -1,0 +1,292 @@
+{
+  "status": "passed",
+  "source_base": "54a87f2d18c776d21c9fde746a3f89bf2f610ff1",
+  "baseline_report_sha256": "3cf00c333fa5d4426798435a3339cf585ee065d17c1ae7a6c3898a602fba31d3",
+  "changed_source_sha256": {
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "cac93f2967743fea692de16884c16d412174e623cac4b5b4efd1ea9fa17350b5",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "18b7a508c077cc3ceee49f63f849824a4a5e9eac8b6ad66f9eac1c16c8ccf20b",
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "83afae9ea7ab45a8e522ba0bbd10be43f4c94b698e92debd4aea9e35167266e5",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "14bc5c107c7b8a66e7dc180d4e9b1bfbcd5b29247d141c2a2f3714334ae7031f",
+    "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidBrushImagePoc.kt": "2ce2525c660a2b22d631e52d0331b40188f9739802a236d5dc0512cae286ec7f",
+    "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "bab91af54735434275cbfa50d066692ff60ea64f57ca39072921c9c5296f8739",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ResourceLeasePool.kt": "dd0369c5c6f31ea0fab56bb0c4e64882fe341b7aa35d8d6a4229b2cf985962ad",
+    "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/ResourceLeaseContractTest.kt": "654e979f529ba40f1890e0c81c08f0c0b4927446ac9689c8770f888e1afe0501",
+    "canvas-core/src/jvmAndAndroidMain/kotlin/dev/notecore/canvas/prototype/BrushRenderExecutorPoc.kt": "085275242b9795324dbad25b01efdf0f4811eae46c64d698670fcf062667b544",
+    "tools/verify_android_s2_surface.py": "53c7d3b8fb13cd27c9ed5f5280863b88a5b31728b82f91961122f3de745db756"
+  },
+  "cases": {
+    "edit": {
+      "status": "passed",
+      "api": 35,
+      "abi": "x86_64",
+      "build": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+      "viewport": [
+        1024,
+        768
+      ],
+      "installed_apks_verified": true,
+      "staged_input_sha256": {
+        "body": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120": "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120",
+        "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83": "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83",
+        "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e": "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e",
+        "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c": "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c",
+        "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693": "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693",
+        "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a": "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a",
+        "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb": "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb",
+        "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650": "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650",
+        "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71": "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71",
+        "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df": "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df",
+        "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98": "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98",
+        "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e": "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e",
+        "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47": "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47",
+        "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384": "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384",
+        "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044": "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044",
+        "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369": "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369"
+      },
+      "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "width": 8,
+      "publications": 2,
+      "releases": 2,
+      "resizedCommittedPixel": false,
+      "thinColumns": 0,
+      "affineColumns": 0,
+      "rootPreserved": true,
+      "filesWritten": 0,
+      "editedRevision": 2,
+      "strokeCount": 10001,
+      "originalArgbBeforeEdit": 4281946756,
+      "heldTransition": [
+        {
+          "afterCommitMs": 144,
+          "originalArgb": 4281946756,
+          "editArgb": 4294910464
+        },
+        {
+          "afterCommitMs": 267,
+          "originalArgb": 4281946756,
+          "editArgb": 4294910464
+        },
+        {
+          "afterCommitMs": 392,
+          "originalArgb": 4281946756,
+          "editArgb": 4294910464
+        }
+      ],
+      "scope": "Original Android host: active and committed stylus input on the complete width-8 pressure page, original scene objects retained and both native buffers released.",
+      "controlled_worker_pause": true,
+      "transition_continuity_at_probes": true,
+      "primary_budget_failure_work": [],
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 13642,
+          "work": 97584358,
+          "reason": "null"
+        },
+        {
+          "ack": "PUBLISHED",
+          "slices": 13644,
+          "work": 97590071,
+          "reason": "null"
+        }
+      ],
+      "apk_sha256": {
+        "debug/android-app-debug.apk": "eafef2e4abf99352e19a96159e297c780a2c72ecad550966082f59d16fc0fe18",
+        "androidTest/debug/android-app-debug-androidTest.apk": "9669131528815734389a1b38e3fa1aedf9b1506b902a1e4316909526764ccbf9"
+      },
+      "source_sha256": {
+        "tools/verify_android_s2_surface.py": "53c7d3b8fb13cd27c9ed5f5280863b88a5b31728b82f91961122f3de745db756",
+        "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "cac93f2967743fea692de16884c16d412174e623cac4b5b4efd1ea9fa17350b5",
+        "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "18b7a508c077cc3ceee49f63f849824a4a5e9eac8b6ad66f9eac1c16c8ccf20b",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "14bc5c107c7b8a66e7dc180d4e9b1bfbcd5b29247d141c2a2f3714334ae7031f",
+        "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+        "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9",
+        "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "83afae9ea7ab45a8e522ba0bbd10be43f4c94b698e92debd4aea9e35167266e5",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "bab91af54735434275cbfa50d066692ff60ea64f57ca39072921c9c5296f8739",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "64c81cbbffc3f54f0bbbbe588cb2d1edce3b3fd14c8ec94a5535777f8a3ea26a"
+      },
+      "raw_sha256": {
+        "commands.log": "df7681eb572409858f285ee1e25245042c14f77afe9d89031c4152bd7764c7c4",
+        "emulator.log": "8c74cf51f4ccc897142a8dbacead7a37c0a19b1a165363d0955f2babbc897dcc"
+      },
+      "scheduled_logical_charges_bytes": [
+        9437184,
+        18874368
+      ]
+    },
+    "undo": {
+      "status": "passed",
+      "api": 35,
+      "abi": "x86_64",
+      "build": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+      "viewport": [
+        1024,
+        768
+      ],
+      "installed_apks_verified": true,
+      "staged_input_sha256": {
+        "body": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120": "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120",
+        "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83": "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83",
+        "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e": "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e",
+        "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c": "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c",
+        "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693": "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693",
+        "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a": "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a",
+        "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb": "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb",
+        "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650": "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650",
+        "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71": "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71",
+        "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df": "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df",
+        "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98": "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98",
+        "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e": "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e",
+        "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47": "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47",
+        "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384": "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384",
+        "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044": "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044",
+        "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369": "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369"
+      },
+      "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "width": 8,
+      "publications": 2,
+      "releases": 2,
+      "resizedCommittedPixel": false,
+      "thinColumns": 0,
+      "affineColumns": 0,
+      "rootPreserved": true,
+      "filesWritten": 0,
+      "editedRevision": 3,
+      "strokeCount": 10000,
+      "originalArgbBeforeEdit": 4281946756,
+      "heldTransition": [
+        {
+          "afterCommitMs": 130,
+          "originalArgb": 4281946756,
+          "editArgb": 4294910464
+        },
+        {
+          "afterCommitMs": 250,
+          "originalArgb": 4281946756,
+          "editArgb": 4294910464
+        },
+        {
+          "afterCommitMs": 369,
+          "originalArgb": 4281946756,
+          "editArgb": 4294910464
+        }
+      ],
+      "staleAppendClearedBeforeRelease": true,
+      "scope": "Original Android host: undo invalidates the visible append while its replacement frame is paused, then publishes the original page content at the new revision.",
+      "controlled_worker_pause": true,
+      "transition_continuity_at_probes": true,
+      "cancelled_work": 0,
+      "primary_budget_failure_work": [],
+      "stages": [
+        {
+          "ack": "PUBLISHED",
+          "slices": 13642,
+          "work": 97584358,
+          "reason": "null"
+        },
+        {
+          "ack": "PUBLISHED",
+          "slices": 13642,
+          "work": 97584358,
+          "reason": "null"
+        }
+      ],
+      "apk_sha256": {
+        "debug/android-app-debug.apk": "eafef2e4abf99352e19a96159e297c780a2c72ecad550966082f59d16fc0fe18",
+        "androidTest/debug/android-app-debug-androidTest.apk": "9669131528815734389a1b38e3fa1aedf9b1506b902a1e4316909526764ccbf9"
+      },
+      "source_sha256": {
+        "tools/verify_android_s2_surface.py": "53c7d3b8fb13cd27c9ed5f5280863b88a5b31728b82f91961122f3de745db756",
+        "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "cac93f2967743fea692de16884c16d412174e623cac4b5b4efd1ea9fa17350b5",
+        "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "18b7a508c077cc3ceee49f63f849824a4a5e9eac8b6ad66f9eac1c16c8ccf20b",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "14bc5c107c7b8a66e7dc180d4e9b1bfbcd5b29247d141c2a2f3714334ae7031f",
+        "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+        "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9",
+        "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "83afae9ea7ab45a8e522ba0bbd10be43f4c94b698e92debd4aea9e35167266e5",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushRenderOwnerPoc.kt": "bab91af54735434275cbfa50d066692ff60ea64f57ca39072921c9c5296f8739",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "3d6e4edd4985a3386d5606fd816df8e555147548d9c6afcf5ce32ac531849b41",
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/BrushTilePixelsPoc.kt": "64c81cbbffc3f54f0bbbbe588cb2d1edce3b3fd14c8ec94a5535777f8a3ea26a"
+      },
+      "raw_sha256": {
+        "commands.log": "85020ecba8612ffb1e7c616320147e98d33e4e83a7ad474f1057e1b6c45cea15",
+        "emulator.log": "63484731fbbfa6823d64ab0c85259a8b47871d87a4b47592063cbebdb400c270"
+      },
+      "scheduled_logical_charges_bytes": [
+        9437184,
+        9437184
+      ]
+    },
+    "retirement": {
+      "status": "passed",
+      "api": 35,
+      "abi": "x86_64",
+      "build": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+      "viewport": [
+        1024,
+        768
+      ],
+      "installed_apks_verified": true,
+      "staged_input_sha256": {
+        "body": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120": "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120",
+        "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83": "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83",
+        "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e": "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e",
+        "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c": "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c",
+        "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693": "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693",
+        "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a": "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a",
+        "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb": "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb",
+        "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650": "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650",
+        "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71": "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71",
+        "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df": "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df",
+        "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98": "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98",
+        "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e": "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e",
+        "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47": "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47",
+        "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384": "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384",
+        "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044": "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044",
+        "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369": "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369"
+      },
+      "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "beforeStrokes": 10000,
+      "afterStrokes": 10001,
+      "mixedObjects": 100,
+      "revision": 2,
+      "windowPublications": 3,
+      "releaseCallbacks": 3,
+      "resizedViewport": "960x720",
+      "resizedCommittedPixel": false,
+      "windowConnectedAtQueuedRetirement": true,
+      "connectedRemovalStayedQueued": true,
+      "windowDetachedAfterBufferQueued": false,
+      "activeOverlayPixel": true,
+      "legacyCaptureRejected": true,
+      "filesWritten": 0,
+      "scope": "Original NoteStore retired while a resized buffer was queued on an attached ViewRoot. Checks actual buffer release and returns the edited in-memory canonical root.",
+      "apk_sha256": {
+        "debug/android-app-debug.apk": "eafef2e4abf99352e19a96159e297c780a2c72ecad550966082f59d16fc0fe18",
+        "androidTest/debug/android-app-debug-androidTest.apk": "9669131528815734389a1b38e3fa1aedf9b1506b902a1e4316909526764ccbf9"
+      },
+      "source_sha256": {
+        "tools/verify_android_s2_surface.py": "53c7d3b8fb13cd27c9ed5f5280863b88a5b31728b82f91961122f3de745db756",
+        "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "cac93f2967743fea692de16884c16d412174e623cac4b5b4efd1ea9fa17350b5",
+        "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "18b7a508c077cc3ceee49f63f849824a4a5e9eac8b6ad66f9eac1c16c8ccf20b",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "14bc5c107c7b8a66e7dc180d4e9b1bfbcd5b29247d141c2a2f3714334ae7031f",
+        "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+        "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9"
+      },
+      "raw_sha256": {
+        "commands.log": "d326d0a012c9d8b0d521487a1da50fa18f550b9d16662c9681c086697ac848cf",
+        "emulator.log": "b2e332ed39c5062f355437a845f9c83087db099a5e581929e7d26f432a46e4b5"
+      },
+      "scheduled_logical_charges_bytes": [
+        9437184,
+        9437184,
+        8294400
+      ]
+    }
+  },
+  "scope": "API 35 x86_64 original App, synthetic input and controlled replacement-worker pause."
+}

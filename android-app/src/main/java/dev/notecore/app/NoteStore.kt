@@ -366,8 +366,11 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     private data class InkKey(val document: String, val page: String, val revision: Long,
         val surface: String, val width: Int, val height: Int, val x: Double, val y: Double, val scale: Double)
+    private data class CommittedAppend(val key: InkKey, val ink: NativeBrushRenderer)
     private var inkRenderer: AndroidInkFrameExperiment? = null
     private var inkImage: AndroidInkFrameExperiment.SurfaceImage? = null
+    private var priorInkImage: AndroidInkFrameExperiment.SurfaceImage? = null
+    private var committedAppend: CommittedAppend? = null
     private var inkPending: AndroidInkFrameExperiment.Request? = null
     private var inkKey: InkKey? = null
     private var inkView = java.lang.ref.WeakReference<InkCanvasView>(null)
@@ -376,7 +379,6 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private var inkGeneration = 0L
     private var inkPollScheduled = false
     private var inkAdmissionRejected = false
-    private var observedCallbacks = 0
     internal var inkFramePublications = 0; private set
     internal var inkFrameDraws = 0; private set
     internal var inkReleaseCallbacks = 0; private set
@@ -404,7 +406,10 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         // Keep the old pool/image charged until their original receipts drain; never create a replacement here.
         if (inkView.get()?.isAttachedToWindow != true) {
             if (!inkRetiring) retireInk()
-            else inkImage?.closeWithoutView() // Upgrade a prior known on-draw removal on this same image.
+            else {
+                inkImage?.closeWithoutView() // Upgrade a prior known on-draw removal on this same image.
+                priorInkImage?.closeWithoutView()
+            }
         }
         renderer.settleAfterDrain { request, ack ->
             if (request === inkPending) {
@@ -420,11 +425,17 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                     val page = view.notebook.currentPage
                     inkImage = renderer.prepare(request,view::paintStaticPaper,transform,rect,
                         android.graphics.RectF(0f,0f,page.width.toFloat(),page.height.toFloat()))
-                    observedCallbacks = 0
                 }
+                if (committedAppend != null && (inkImage == null || inkImage?.uploadRejected == true ||
+                        inkImage?.releaseUnknown == true)) retireInk()
             }
         }
         inkImage?.let { image ->
+            image.poll()
+            observeInkRelease(image)
+            if (image.needsPoll) pollInkLater()
+        }
+        priorInkImage?.let { image ->
             image.poll()
             observeInkRelease(image)
             if (image.needsPoll) pollInkLater()
@@ -436,17 +447,17 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     // Close can settle a receipt synchronously. Record it before dropping the image.
     private fun observeInkRelease(image: AndroidInkFrameExperiment.SurfaceImage) {
-        val callbacks = image.callbackCount
-        if (callbacks > observedCallbacks) {
-            inkReleaseCallbacks += callbacks - observedCallbacks
-            observedCallbacks = callbacks
+        val callbacks = image.takeNewReleaseCallbacks()
+        if (callbacks > 0) {
+            inkReleaseCallbacks += callbacks
             logInk("release-receipt")
         }
         inkValidFenceObserved = inkValidFenceObserved || image.validFenceObserved
         inkHandoffRecovered = inkHandoffRecovered || image.handoffRecovered
         inkReleaseDeferred = inkReleaseDeferred || image.releaseDeferred
         if (image.released) {
-            inkImage = null; inkShown = false
+            if (image === inkImage) { inkImage = null; inkShown = false }
+            if (image === priorInkImage) priorInkImage = null
             logInk("source-released")
         }
     }
@@ -464,11 +475,30 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             host.identity,view.width,view.height,-v.offsetX/v.scale,-v.offsetY/v.scale,v.scale)
     }
     @android.annotation.TargetApi(33)
+    internal fun retainCommittedAppend(view: InkCanvasView, previousRevision: Long) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || !inkShown || inkRetiring || priorInkImage != null ||
+            inkView.get() !== view || !view.notebook.requiresStagedPressure) return
+        val key = keyFor(view) ?: return
+        if (previousRevision != key.revision - 1 || inkKey != key.copy(revision = previousRevision)) return
+        // ACTION_UP committed a single input command. Reuse only its bounded canonical tail on the same view.
+        val stroke = view.notebook.stroke(view.notebook.strokeCount - 1)
+        val plans = ControlledMixedToolSession.committedPressurePlans(stroke) ?: return
+        committedAppend = CommittedAppend(key, NativeBrushRenderer.prepare(plans))
+    }
+
+    internal fun drawCommittedAppend(canvas: android.graphics.Canvas) {
+        committedAppend?.ink?.draw(canvas)
+    }
+
+    @android.annotation.TargetApi(33)
     internal fun drawCommittedInk(view: InkCanvasView, canvas: android.graphics.Canvas): Boolean {
         executor.checkOwnerThread()
         if (ownerRetiring) return false
         if (android.os.Build.VERSION.SDK_INT < 33 || !canvas.isHardwareAccelerated) return false
-        val key = keyFor(view) ?: return false
+        val key = keyFor(view) ?: run {
+            if (committedAppend != null) retireInk()
+            return false
+        }
         if (inkView.get() !== view) { retireInk(); inkView = java.lang.ref.WeakReference(view) }
         if (view.needsUnifiedInkComposition) {
             // Removal and the complete Path draw share ViewRoot's on-draw handoff.
@@ -477,25 +507,38 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             return false
         }
         if (inkRetiring) return false
-        if (inkKey != null && inkKey != key) { retireInk(); return false }
-        if (inkRenderer == null) {
+        if (inkKey != null && inkKey != key && committedAppend?.key != key) { retireInk(); return false }
+        if (inkKey != key) {
             if (inkGeneration == Long.MAX_VALUE) return false
             inkGeneration++
             val scene = view.notebook.snapshot().scene
             val frame = FrameToken(scene.id,scene.revision,inkGeneration,inkGeneration,inkGeneration,inkGeneration)
-            inkRenderer = AndroidInkFrameExperiment(frame,view.notebook.currentPage.layerId,executor,::requestPump,
+            val layer = view.notebook.currentPage.layerId
+            val existing = inkRenderer
+            val renderer = existing ?: AndroidInkFrameExperiment(frame,layer,executor,::requestPump,
                 beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease)
+            if (existing != null) {
+                if (!renderer.expect(frame, layer)) { retireInk(); return false }
+                priorInkImage = inkImage
+                inkImage = null; inkShown = false
+            }
+            inkRenderer = renderer
             inkKey = key
-            inkPending = inkRenderer!!.submit(scene,frame,view.notebook.currentPage.layerId,key.x,key.y,
+            inkPending = renderer.submit(scene,frame,layer,key.x,key.y,
                 key.width,key.height,1/key.scale, mixedMemoryRaster)
             inkAdmissionRejected = inkPending == null
+            if (inkAdmissionRejected && existing != null) { retireInk(); return false }
         }
-        val image = inkImage ?: return false
-        if (!image.ready) return false
+        val image = inkImage
+        if (image == null || !image.ready) return committedAppend?.key == key && priorInkImage != null
         if (!inkShown) {
             val child = view.surfaceHost?.child ?: return false
             val root = view.rootSurfaceControl ?: return false
             if (!image.schedule(child,root)) { retireInk(); return false }
+            if (committedAppend != null) {
+                priorInkImage?.closeAfterReplacement()
+                committedAppend = null
+            }
             inkShown = true; inkFramePublications++
             if (ioDebug) Log.d("NoteCoreRender","frame-scheduled w=${key.width} h=${key.height} charged=$inkChargedBytes backend=surface-control")
         }
@@ -508,11 +551,15 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     private fun retireInk() {
         executor.checkOwnerThread()
-        inkShown = false; inkKey = null; inkPending = null; inkAdmissionRejected = false
+        inkShown = false; inkKey = null; inkPending = null; inkAdmissionRejected = false; committedAppend = null
         val view = inkView.get()?.takeIf { it.isAttachedToWindow }
         inkImage?.let { image ->
             // An attached ViewRoot may still have the original buffer queued for its next draw.
             // Remove on that same queue; immediate removal could run before the buffer arrives.
+            if (view != null) image.close() else image.closeWithoutView()
+            observeInkRelease(image)
+        }
+        priorInkImage?.let { image ->
             if (view != null) image.close() else image.closeWithoutView()
             observeInkRelease(image)
         }
@@ -522,9 +569,9 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     }
     internal fun reconcileInkRelease(): Boolean {
         executor.checkOutsideDrain()
-        val image = inkImage ?: return false
-        if (!image.reconcileReleased()) return false
-        observeInkRelease(image)
+        val reconciled = listOfNotNull(inkImage, priorInkImage).filter { it.reconcileReleased() }
+        if (reconciled.isEmpty()) return false
+        reconciled.forEach(::observeInkRelease)
         pumpInk(); advanceOwnerRetirement(); return true
     }
     private fun notifyUi(action: () -> Unit) {

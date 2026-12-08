@@ -51,6 +51,28 @@ class ResourceLeaseContractTest {
         assertEquals(0L, pool.chargedBytes); audit(pool)
     }
 
+    @Test fun settlingTemporaryChargePreservesTheLiveLeaseAndAllowsReplacement() {
+        val pool = pool(total = 10)
+        val handle = publish(pool, "old", bytes = 8)
+        val reader = borrow(pool, "old")
+        assertIs<ReservationResult.Rejected>(pool.reserve(6))
+        assertTrue(pool.settleLeaseCharge(reader, 4))
+        assertTrue(pool.settleLeaseCharge(reader, 4))
+        assertFalse(pool.settleLeaseCharge(reader, 5))
+        assertEquals(4L, handle.bytes)
+        assertEquals(4L, pool.borrowedBytes)
+        pool.evict("old")
+        val replacement = reserve(pool, 6)
+        assertEquals(10L, pool.chargedBytes)
+        assertIs<ResourceReleaseDispatch.Idle>(pool.nextRelease(ResourceLane.GPU))
+        assertEquals(LeaseReturn.RETURNED, pool.returnLease(reader))
+        assertFalse(pool.settleLeaseCharge(reader, 1))
+        assertEquals(ResourceCompletion.UPDATED, pool.completeRelease(release(pool), ResourceReleaseOutcome.RELEASED))
+        assertEquals(6L, pool.chargedBytes)
+        assertTrue(pool.cancelUnallocated(replacement))
+        audit(pool)
+    }
+
     @Test fun multipleReadersCountUniqueBytesAndAllMustReturn() {
         val pool = pool(); publish(pool, "a")
         val a = borrow(pool, "a"); val b = borrow(pool, "a"); pool.close()

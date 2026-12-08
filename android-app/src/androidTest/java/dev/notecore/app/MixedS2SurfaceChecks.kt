@@ -263,7 +263,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
     fun verifySqliteStore(): String =
         MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
 
-    fun verifyPressurePage(brushWidth: Double, edit: Boolean = false): String {
+    fun verifyPressurePage(brushWidth: Double, edit: Boolean = false, undoDuringEdit: Boolean = false): String {
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val seed = load(images, artwork, pressureWidth = brushWidth)
@@ -364,6 +364,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         var handedBack = false
         val transition = org.json.JSONArray()
         var originalArgb = 0L
+        var finalStrokeCount = 0
         try {
             val publicationTimeout = if (wide || thin) 240_000L else 120_000L
             eventually("Pressure page did not publish to SurfaceControl", timeoutMillis = publicationTimeout) {
@@ -394,12 +395,19 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     } finally { image.recycle() }
                 }
                 onMain { check(store.inkFramePublications == 1 && note.snapshot().revision == 2L) }
+                if (undoDuringEdit) {
+                    onMain {
+                        check(note.undo() && note.snapshot().revision == 3L)
+                        view.refreshPage()
+                    }
+                    awaitDenseEditPixel(view, "Undone pressure edit is still visible", visible = false)
+                }
                 releaseEditFrame.countDown()
                 eventually("Dense pressure edit did not publish", timeoutMillis = publicationTimeout) {
                     store.inkFramePublications == 2 && store.inkFrameDraws > 1
                 }
-                awaitDenseEditPixel(view, "Committed pressure edit missing from native window")
-                check(visibleInk()) { "Original pressure ink missing after commit" }
+                check(visibleInk()) { "Original pressure ink missing after edit" }
+                awaitDenseEditPixel(view, "Replacement frame has wrong pressure edit visibility", visible = !undoDuringEdit)
             }
             if (resize) {
                 onMain { surface.layoutParams = FrameLayout.LayoutParams(960, 720) }
@@ -411,8 +419,11 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             onMain {
                 val current = note.snapshot()
                 if (edit) {
-                    check(current.revision == 2L && current.scene.objectCount == 10101)
+                    val expectedRevision = if (undoDuringEdit) 3L else 2L
+                    val expectedObjects = if (undoDuringEdit) 10100 else 10101
+                    check(current.revision == expectedRevision && current.scene.objectCount == expectedObjects)
                     check(scene.sceneObjects().all { current.scene.findObject(it.id) === it })
+                    finalStrokeCount = note.totalStrokeCount
                 } else check(current === root)
                 check(store.finishMixedMemory(note) === current)
                 check(note.requiresStagedPressure) // The old window may draw before native retirement settles.
@@ -430,8 +441,11 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 .put("thinColumns", if (thin) 64 else 0)
                 .put("affineColumns", if (thin) 64 else 0)
                 .put("rootPreserved", true).put("filesWritten", 0).apply {
-                    if (edit) put("editedRevision", 2).put("strokeCount", 10001)
-                        .put("originalArgbBeforeEdit", originalArgb).put("heldTransition", transition)
+                    if (edit) {
+                        put("editedRevision", if (undoDuringEdit) 3 else 2).put("strokeCount", finalStrokeCount)
+                            .put("originalArgbBeforeEdit", originalArgb).put("heldTransition", transition)
+                        if (undoDuringEdit) put("staleAppendClearedBeforeRelease", true)
+                    }
                 }.toString()
         } finally {
             releaseEditFrame.countDown()
@@ -479,9 +493,9 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
         return committedAt
     }
 
-    private fun awaitDenseEditPixel(view: InkCanvasView, failure: String) {
+    private fun awaitDenseEditPixel(view: InkCanvasView, failure: String, visible: Boolean = true) {
         val deadline = SystemClock.uptimeMillis() + 10_000L
-        while (!denseEditPixel(view)) {
+        while (denseEditPixel(view) != visible) {
             check(SystemClock.uptimeMillis() < deadline) { failure }
             SystemClock.sleep(100)
         }

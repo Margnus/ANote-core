@@ -113,6 +113,7 @@ internal class BrushRenderExecutorPoc(
     }
     fun borrow(job: BrushRenderJobPoc) = owner.borrow(job)
     fun borrowNative(job: BrushRenderJobPoc) = owner.borrowNative(job)
+    fun settleNativeCharge(reader: BrushRenderReaderPoc, retainedBytes: Long) = owner.settleNativeCharge(reader, retainedBytes)
     fun returnReader(reader: BrushRenderReaderPoc) = owner.returnReader(reader)
     fun completeNativeRelease(reader: BrushRenderReaderPoc, outcome: ResourceReleaseOutcome) = owner.completeNativeRelease(reader, outcome)
     fun reconcileNativeReleased(reader: BrushRenderReaderPoc) = owner.reconcileNativeReleased(reader)

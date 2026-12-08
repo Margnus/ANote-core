@@ -334,6 +334,11 @@ internal class BrushRenderOwnerPoc(
         if (result !is ResourceBorrow.Borrowed) return null
         return BrushRenderReaderPoc(result.lease, job.nativeCopyAllowanceBytes).also { nativeReaders[job.id] = it }
     }
+    fun settleNativeCharge(reader: BrushRenderReaderPoc, retainedBytes: Long): Boolean {
+        checkOwner()
+        if (nativeReaders.values.none { it === reader } || reader in unknownNativeReleases) return false
+        return pool.settleLeaseCharge(reader.token(), retainedBytes)
+    }
     fun returnReader(reader: BrushRenderReaderPoc): LeaseReturn {
         checkOwner(); check(nativeReaders.values.none { it === reader }) { "Native destruction confirmation required" }
         val result = pool.returnLease(reader.token()); releaseUnused(); return result

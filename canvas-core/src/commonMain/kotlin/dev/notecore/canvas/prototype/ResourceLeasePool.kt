@@ -3,7 +3,10 @@ package dev.notecore.canvas.prototype
 /** Logical dispatch destination, not evidence of an actual platform thread. */
 enum class ResourceLane { OWNER, WORKER, GPU }
 class ResourceReservation internal constructor(internal val owner: Any, val bytes: Long, internal val publishLimit: Long = bytes)
-class ResourceHandle internal constructor(internal val owner: Any, val bytes: Long)
+class ResourceHandle internal constructor(internal val owner: Any, bytes: Long) {
+    var bytes = bytes
+        internal set
+}
 class ResourceLease<V : Any> internal constructor(internal val owner: Any, resource: V) {
     private var held: V? = resource
     internal fun invalidate() { held = null }
@@ -177,6 +180,17 @@ class ResourceLeasePool<K : Any, V : Any>(
         val entry = leases.remove(lease) ?: return LeaseReturn.ALREADY_RETURNED
         lease.invalidate(); entry.borrowers--
         return LeaseReturn.RETURNED
+    }
+
+    /** Settle temporary bytes after their last reference is gone, without releasing the live resource. */
+    internal fun settleLeaseCharge(lease: ResourceLease<V>, retainedBytes: Long): Boolean {
+        val entry = leases[lease] ?: return false
+        if (retainedBytes !in 1..entry.handle.bytes) return false
+        val releasedBytes = entry.handle.bytes - retainedBytes
+        entry.handle.bytes = retainedBytes
+        chargedBytes -= releasedBytes
+        if (entry.resident) residentBytes -= releasedBytes
+        return true
     }
 
     fun evict(key: K): Boolean {

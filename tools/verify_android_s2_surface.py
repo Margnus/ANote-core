@@ -19,6 +19,7 @@ from verify_sqlite_s2_checkpoint import DOC, ROOT, assets
 
 PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_page_wide': 8,
                        'mixed_s2_pressure_page_wide_edit': 8,
+                       'mixed_s2_pressure_page_wide_undo': 8,
                        'mixed_s2_pressure_page_thin_fallback': 16}
 APK_OUTPUTS = ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')
 
@@ -208,7 +209,8 @@ def verify(args, work):
         report['scope'] = 'Original Android host, complete S2 and a 132-sample pressure edit followed by native resize and release.'
     if pressure_page_width:
         wide = pressure_page_width == 8
-        dense_edit = args.case == 'mixed_s2_pressure_page_wide_edit'
+        undo_during_edit = args.case == 'mixed_s2_pressure_page_wide_undo'
+        dense_edit = undo_during_edit or args.case == 'mixed_s2_pressure_page_wide_edit'
         thin = pressure_page_width == 16
         expected_receipt = {'checkpointSha256': bodies['before']['sha256'], 'width': pressure_page_width,
                             'publications': 2 if wide else 1, 'releases': 2 if wide else 1,
@@ -218,8 +220,11 @@ def verify(args, work):
         if dense_edit:
             baseline = receipt['originalArgbBeforeEdit']
             transition = receipt['heldTransition']
-            expected_receipt.update(editedRevision=2, strokeCount=10001,
+            expected_receipt.update(editedRevision=3 if undo_during_edit else 2,
+                                    strokeCount=10000 if undo_during_edit else 10001,
                                     originalArgbBeforeEdit=baseline, heldTransition=transition)
+            if undo_during_edit:
+                expected_receipt['staleAppendClearedBeforeRelease'] = True
             assert isinstance(transition, list) and len(transition) == 3
             timestamps = []
             for sample in transition:
@@ -231,14 +236,26 @@ def verify(args, work):
             assert all(end - begin >= 100 for begin, end in zip(timestamps, timestamps[1:]))
             assert type(baseline) is int and 0 <= baseline <= 0xFFFFFFFF
             assert (baseline & 255) - (baseline >> 16 & 255) >= 40
+            assert all(sample['originalArgb'] == baseline for sample in transition), transition
+            for sample in transition:
+                color = sample['editArgb']
+                assert color >> 16 & 255 >= 224 and color >> 8 & 255 < 80 and color & 255 < 80, transition
             report['controlled_worker_pause'] = True
+            report['transition_continuity_at_probes'] = True
         assert receipt == expected_receipt
         stages = re.findall(r'staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', render_log)
+        if undo_during_edit:
+            assert [(ack, reason) for ack, _, _, reason in stages] == [
+                ('PUBLISHED', 'null'), ('FAILED', 'cancelled'), ('PUBLISHED', 'null')]
+            report['cancelled_work'] = int(stages[1][2])
+            stages = [stage for stage in stages if stage[0] == 'PUBLISHED']
         expected_stages = [('PUBLISHED', 'null')] * (2 if wide else 1)
         assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
         assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
         if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
-        if dense_edit:
+        if undo_during_edit:
+            assert stages[1][2] == stages[0][2]
+        elif dense_edit:
             assert int(stages[1][2]) > int(stages[0][2])
         elif wide:
             assert int(stages[1][2]) < int(stages[0][2])
@@ -257,6 +274,9 @@ def verify(args, work):
         if dense_edit:
             report['scope'] = ('Original Android host: active and committed stylus input on the complete width-8 '
                                'pressure page, original scene objects retained and both native buffers released.')
+        if undo_during_edit:
+            report['scope'] = ('Original Android host: undo invalidates the visible append while its replacement '
+                               'frame is paused, then publishes the original page content at the new revision.')
     if sqlite_handoff:
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
