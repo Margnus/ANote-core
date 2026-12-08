@@ -1,0 +1,91 @@
+{
+  "status": "reproduced-raster-budget-failure",
+  "app_baseline": "2c951dd973b392dd95c8ca077afd517163803087",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "test": "BrushRenderHostTests/testMixedS2ZoomDiscardsPendingPressureFrame",
+  "test_source_sha256": "dbc188a8d970135a4ff5cdcb158290dd6ecf70b6389fd105afdfca2f306e7ec9",
+  "command": "python3 tools/verify_apple_s2_window.py --case pressure-page-wide-zoom --xctest-timeout 420 --output <new-directory>",
+  "framework_sha256": "2ca3db6c92f7abac546080916fe978182da55c6f3ad41d622d485b4c72fefe4b",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "viewport": [
+    1024,
+    768
+  ],
+  "zoom_ratio": 1.125,
+  "probe": [
+    505,
+    354
+  ],
+  "per_attempt_work_limit": 100000000,
+  "zoom_primary_work": 99999462,
+  "stages": [
+    {
+      "ack": "PUBLISHED",
+      "slices": 13642,
+      "work": 97584358,
+      "reason": "none"
+    },
+    {
+      "ack": "FAILED",
+      "slices": 1,
+      "work": 0,
+      "reason": "cancelled"
+    },
+    {
+      "ack": "FAILED",
+      "slices": 17152,
+      "work": 99995597,
+      "reason": "raster-work-budget"
+    }
+  ],
+  "pixels": {
+    "afterZoom": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "beforeZoom": [
+      255,
+      34,
+      0,
+      255
+    ],
+    "revision": 2,
+    "waiting": [
+      255,
+      255,
+      255,
+      255
+    ]
+  },
+  "canonical_revision": 2,
+  "strokes": 10001,
+  "mixed_objects": 100,
+  "provider_settled": true,
+  "owner_drains": 2,
+  "end_charged_bytes": 0,
+  "file_writes": 0,
+  "xctest": {
+    "failed_tests": 1,
+    "failed_assertions": 2,
+    "summary_sha256": "88c95d66293919225dd4b6edcc9c8de56d9e4f2d794c8f390f966b6a3f00cd72"
+  },
+  "commands_sha256": "030ca8505f51c80073ac9d103223de01fc0ee5dab1e3b829bc1aeddd0361d5f8",
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "control_without_zoom": {
+    "status": "passed",
+    "revision": 4,
+    "provider_settlements": 3,
+    "published_work": [
+      97584358,
+      97590071,
+      97599483
+    ],
+    "verification_sha256": "ef92efa34a086cf727499a1e1dc53614838673dce24d9b18f2e59b6697275c61",
+    "commands_sha256": "7546db5bdf80d7833f353642aff89833f979598e1ec359ee6bb655ffa8d4d444",
+    "xctest_summary_sha256": "bcb3c90a53d7b4a75d87a93f7cfabe6ce05e53055df2862713a72a0d8530d291"
+  }
+}

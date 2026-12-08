@@ -118,6 +118,7 @@ S2_WINDOW_CASES = {
     'testMixedS2WidePressurePageThroughOriginalPreviewModel()',
     'testMixedS2EditsWidePressurePageThroughOriginalPreviewModel()',
     'testMixedS2KeepsConsecutivePressureEditsVisible()',
+    'testMixedS2ZoomDiscardsPendingPressureFrame()',
     'testMixedS2KeepsThinPressureInReducedSampling()',
 }
 

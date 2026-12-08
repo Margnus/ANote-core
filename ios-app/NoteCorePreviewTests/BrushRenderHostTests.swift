@@ -1665,20 +1665,25 @@ extension BrushRenderHostTests {
         try await verifyMixedS2PressurePage(brushWidth: 8, burst: true)
     }
 
+    @MainActor func testMixedS2ZoomDiscardsPendingPressureFrame() async throws {
+        try await verifyMixedS2PressurePage(brushWidth: 8, zoomDuringAppend: true)
+    }
+
     @MainActor func testMixedS2KeepsThinPressureInReducedSampling() async throws {
         try await verifyMixedS2PressurePage(brushWidth: 16)
     }
 
     @MainActor private func verifyMixedS2PressurePage(brushWidth: Double, edit: Bool = false,
-                                                     burst: Bool = false) async throws {
+                                                     burst: Bool = false, zoomDuringAppend: Bool = false) async throws {
         let (root, artwork, originalCount, imageBytes, sha) = try readMixedS2Fixture(pressureWidth: brushWidth)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notecore-pressure-pages-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let pausesReplacement = burst || zoomDuringAppend
         let started = DispatchSemaphore(value: 0)
         let advance = DispatchSemaphore(value: 1)
         let model = PreviewModel(directory: directory, beforeInkCompute: {
             started.signal()
-            if burst, advance.wait(timeout: .now() + 120) != .success { throw S2BodyReader.Failure.fixture }
+            if pausesReplacement, advance.wait(timeout: .now() + 120) != .success { throw S2BodyReader.Failure.fixture }
         },
             observeWriteBoundary: { _ in XCTFail("Dense pressure preview wrote to storage") })
         var drawn = Set<String>()
@@ -1702,7 +1707,7 @@ extension BrushRenderHostTests {
         view.contentScaleFactor = 1
         view.layoutIfNeeded(); view.setNeedsDisplay()
         defer {
-            if burst { advance.signal(); advance.signal() }
+            if pausesReplacement { advance.signal(); advance.signal() }
             note.cancelStroke()
             if model.current != nil { _ = model.finishMixedMemory(note) }
             _ = model.beginOwnerRetirement()
@@ -1787,7 +1792,7 @@ extension BrushRenderHostTests {
                   "maxGreen=\(maxGreen) minNeighbor=\(minNeighbor) minContrast=\(minContrast)")
         }
 
-        let resize = brushWidth == 8 && !edit && !burst
+        let resize = brushWidth == 8 && !edit && !pausesReplacement
         try await eventually(timeout: 60) { model.inkFramePublications == 1 && model.inkFrameDraws > 0 }
         if thin {
             var providerData: Data?
@@ -1869,7 +1874,7 @@ extension BrushRenderHostTests {
             let data = try JSONSerialization.data(withJSONObject: observation, options: [.sortedKeys])
             print("NOTECORE_APPLE_DENSE_PRESSURE_EDIT " + String(decoding: data, as: UTF8.self))
         }
-        if burst {
+        if pausesReplacement {
             let rows = [354, 408, 455]
             let red = [255, 34, 0, 255]
             func probes() throws -> [[Int]] {
@@ -1902,27 +1907,53 @@ extension BrushRenderHostTests {
             XCTAssertEqual(started.wait(timeout: .now()), .success)
             try commitStroke(row: rows[0], from: 1)
             try await eventually(timeout: 60) { started.wait(timeout: .now()) == .success }
-            try commitStroke(row: rows[1], from: 2)
-            try commitStroke(row: rows[2], from: 3)
-            XCTAssertEqual(model.inkFramePublications, 1)
-            let beforePrefix = try probes()
-            XCTAssertEqual(beforePrefix, Array(repeating: red, count: 3))
-            XCTAssertTrue(try hasVisibleInk())
-            advance.signal()
-            try await eventually(timeout: 60) { started.wait(timeout: .now()) == .success }
-            XCTAssertEqual(model.inkFramePublications, 2)
-            let afterPrefix = try probes()
-            XCTAssertEqual(afterPrefix, beforePrefix)
-            XCTAssertTrue(try hasVisibleInk())
-            advance.signal()
-            try await eventually(timeout: 60) { model.inkFramePublications == 3 }
-            let afterFinal = try probes()
-            XCTAssertEqual(afterFinal, beforePrefix)
-            XCTAssertTrue(try hasVisibleInk())
-            let observation: [String: Any] = ["rows": rows, "beforePrefix": beforePrefix, "afterPrefix": afterPrefix,
-                "afterFinal": afterFinal, "revision": note.changeVersion]
-            let data = try JSONSerialization.data(withJSONObject: observation, options: [.sortedKeys])
-            print("NOTECORE_APPLE_DENSE_PRESSURE_BURST " + String(decoding: data, as: UTF8.self))
+            if zoomDuringAppend {
+                let beforeZoom = try pixel(captureWindow(), 505, rows[0])
+                XCTAssertEqual(beforeZoom, red)
+                let oldDraws = model.inkFrameDraws
+                let scale = view.viewport.scale
+                // Keep the probe anchored to the same scene point across the gesture.
+                view.viewport.gesture(oldX: 505.5, oldY: 354.5, newX: 505.5, newY: 354.5, ratio: 1.125)
+                XCTAssertGreaterThan(view.viewport.scale, scale)
+                view.setNeedsDisplay()
+                let waiting = try pixel(captureWindow(), 505, rows[0])
+                XCTAssertEqual(waiting, [255, 255, 255, 255])
+                XCTAssertEqual(model.inkFrameDraws, oldDraws)
+                XCTAssertEqual(model.inkFramePublications, 1)
+                advance.signal()
+                try await eventually(timeout: 60) { started.wait(timeout: .now()) == .success }
+                XCTAssertEqual(model.inkFramePublications, 1)
+                advance.signal()
+                try await eventually(timeout: 60) { model.inkFramePublications == 2 && model.inkFrameDraws > oldDraws }
+                let afterZoom = try pixel(captureWindow(), 505, rows[0])
+                XCTAssertEqual(afterZoom, red)
+                let result: [String: Any] = ["beforeZoom": beforeZoom, "waiting": waiting,
+                    "afterZoom": afterZoom, "revision": note.changeVersion]
+                let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
+                print("NOTECORE_APPLE_DENSE_PRESSURE_ZOOM " + String(decoding: data, as: UTF8.self))
+            } else {
+                try commitStroke(row: rows[1], from: 2)
+                try commitStroke(row: rows[2], from: 3)
+                XCTAssertEqual(model.inkFramePublications, 1)
+                let beforePrefix = try probes()
+                XCTAssertEqual(beforePrefix, Array(repeating: red, count: 3))
+                XCTAssertTrue(try hasVisibleInk())
+                advance.signal()
+                try await eventually(timeout: 60) { started.wait(timeout: .now()) == .success }
+                XCTAssertEqual(model.inkFramePublications, 2)
+                let afterPrefix = try probes()
+                XCTAssertEqual(afterPrefix, beforePrefix)
+                XCTAssertTrue(try hasVisibleInk())
+                advance.signal()
+                try await eventually(timeout: 60) { model.inkFramePublications == 3 }
+                let afterFinal = try probes()
+                XCTAssertEqual(afterFinal, beforePrefix)
+                XCTAssertTrue(try hasVisibleInk())
+                let observation: [String: Any] = ["rows": rows, "beforePrefix": beforePrefix, "afterPrefix": afterPrefix,
+                    "afterFinal": afterFinal, "revision": note.changeVersion]
+                let data = try JSONSerialization.data(withJSONObject: observation, options: [.sortedKeys])
+                print("NOTECORE_APPLE_DENSE_PRESSURE_BURST " + String(decoding: data, as: UTF8.self))
+            }
         }
         if resize {
             let initialDraws = model.inkFrameDraws
@@ -1932,10 +1963,10 @@ extension BrushRenderHostTests {
             XCTAssertTrue(try hasVisibleInk(), "Committed ink missing after resize")
             XCTAssertEqual(started.wait(timeout: .now()), .success)
         }
-        if !burst { XCTAssertEqual(started.wait(timeout: .now()), .success) }
+        if !pausesReplacement { XCTAssertEqual(started.wait(timeout: .now()), .success) }
         XCTAssertEqual(started.wait(timeout: .now()), .timedOut)
         let final = note.snapshot()
-        if edit || burst {
+        if edit || pausesReplacement {
             XCTAssertEqual(final.revision, burst ? 4 : 2)
             XCTAssertEqual(final.scene.objectCount, burst ? 10_103 : 10_101)
             root.scene.forEachSceneObject { object in

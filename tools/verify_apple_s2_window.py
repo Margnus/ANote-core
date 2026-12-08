@@ -29,11 +29,12 @@ TESTS = {
     'pressure-page-wide': ('testMixedS2WidePressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-wide-edit': ('testMixedS2EditsWidePressurePageThroughOriginalPreviewModel', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-wide-burst': ('testMixedS2KeepsConsecutivePressureEditsVisible', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
+    'pressure-page-wide-zoom': ('testMixedS2ZoomDiscardsPendingPressureFrame', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
     'pressure-page-thin-fallback': ('testMixedS2KeepsThinPressureInReducedSampling', 'NOTECORE_APPLE_S2_PRESSURE_PAGE'),
 }
 INPUT = ROOT / 'build/s2-checkpoint-input-20261202'
 PRESSURE_PAGE_WIDTHS = {'pressure-page-narrow': 4, 'pressure-page-wide': 8, 'pressure-page-wide-edit': 8,
-                        'pressure-page-wide-burst': 8,
+                        'pressure-page-wide-burst': 8, 'pressure-page-wide-zoom': 8,
                         'pressure-page-thin-fallback': 16}
 
 
@@ -47,38 +48,45 @@ def verify_pressure_summary(summary, device, runtime):
     assert summary['failedTests'] == summary['skippedTests'] == 0
 
 
-def pressure_page(completed, marker, expected, width, dense_edit, burst=False):
+def pressure_page(completed, marker, expected, width, dense_edit, burst=False, zoom=False):
     row, = re.findall(rf'^{marker} (.+)$', completed, re.MULTILINE)
     fields = dict(item.split('=', 1) for item in row.split())
     assert fields.pop('sha') == expected['sha256']
     record = {key: int(value) for key, value in fields.items()}
     wide, thin = width == 8, width == 16
     frame_count = 3 if burst else 2 if wide else 1
-    additional = 3 if burst else 2 if thin else int(dense_edit)
+    additional = 3 if burst else 2 if thin else int(dense_edit or zoom)
     assert record == {'width': width, 'originals': 16, 'strokes': 10000 + additional,
-                      'mixed': 100, 'publications': frame_count, 'resized': int(wide and not (dense_edit or burst)),
+                      'mixed': 100, 'publications': frame_count, 'resized': int(wide and not (dense_edit or burst or zoom)),
                       'thinColumns': 64 if thin else 0, 'affineColumns': 64 if thin else 0, 'charge': 0, 'files': 0}
     stages = re.findall(r'NOTECORE_RENDER staged-frame-result ack=(\w+) slices=(\d+) work=(\d+) reason=(\S+)', completed)
+    if zoom:
+        assert len(stages) == 3 and stages[1] == ('FAILED', '1', '0', 'cancelled')
+        stages = [stages[0], stages[2]]
     expected_stages = [('PUBLISHED', 'none')] * frame_count
     assert [(ack, reason) for ack, _, _, reason in stages] == expected_stages
     assert all(0 < int(work) <= 100_000_000 for _, _, work, _ in stages)
     if not thin: assert int(stages[0][2]) == (97_584_358 if wide else 68_075_559)
     if dense_edit or burst:
         assert all(int(next_stage[2]) > int(stage[2]) for stage, next_stage in zip(stages, stages[1:]))
-    elif wide:
+    elif wide and not zoom:
         assert int(stages[1][2]) < int(stages[0][2])
     reduced_work = [int(work) for work in re.findall(r'staged-reduced-sampling primaryWork=(\d+)', completed)]
-    if thin: assert len(reduced_work) == 1 and 0 < reduced_work[0] <= 100_000_000
-    else: assert not reduced_work
+    if thin:
+        assert len(reduced_work) == 1 and 0 < reduced_work[0] <= 100_000_000
+    elif zoom:
+        assert len(reduced_work) <= 1 and all(0 < work <= 100_000_000 for work in reduced_work)
+    else:
+        assert not reduced_work
     presented = re.findall(r'NOTECORE_RENDER frame-presented w=(\d+) h=(\d+) charged=\d+ bitmap=0 source=provider', completed)
     expected_viewports = [('1024', '768')]
     if wide:
-        expected_viewports.append(('1024', '768') if dense_edit or burst else ('960', '720'))
+        expected_viewports.append(('1024', '768') if dense_edit or burst or zoom else ('960', '720'))
     if burst:
         expected_viewports.append(('1024', '768'))
     assert presented == expected_viewports
     assert len(re.findall(r'NOTECORE_RENDER provider-owner-settled charged=\d+', completed)) == frame_count
-    assert len(re.findall(r'NOTECORE_RENDER owner-drained charged=0', completed)) == 1
+    assert len(re.findall(r'NOTECORE_RENDER owner-drained charged=0', completed)) == (2 if zoom else 1)
     evidence = {'stages': [{'ack': ack, 'slices': int(slices), 'work': int(work), 'reason': reason}
                           for ack, slices, work, reason in stages], 'profile': record, 'provider_settlements': frame_count,
                 'primary_budget_failure_work': reduced_work}
@@ -102,6 +110,13 @@ def pressure_page(completed, marker, expected, width, dense_edit, burst=False):
             colors[phase] = rgba[0] >= 224 and rgba[1] < 80 and rgba[2] < 80
         assert colors == {'baseline': False, 'active': True, 'committed': True}
         evidence['dense_edit'] = edit
+    if zoom:
+        observation, = re.findall(r'^NOTECORE_APPLE_DENSE_PRESSURE_ZOOM (.+)$', completed, re.MULTILINE)
+        result = json.loads(observation)
+        assert result == {'beforeZoom': [255, 34, 0, 255], 'waiting': [255, 255, 255, 255],
+                          'afterZoom': [255, 34, 0, 255], 'revision': 2}
+        evidence['zoom_during_append'] = result
+        evidence['obsolete_frame_cancelled_before_raster'] = True
     if thin:
         assert re.findall(r'^NOTECORE_APPLE_AFFINE_PROVIDER (.+)$', completed, re.MULTILINE) == ['columns=64 blankAdjacent=128']
         observation, = re.findall(r'^NOTECORE_APPLE_AFFINE_WINDOW (.+)$', completed, re.MULTILINE)
@@ -217,7 +232,8 @@ def verify(args, work):
             fields = {'sha': expected['sha256']}
             extra_evidence = pressure_page(completed, marker, expected, pressure_page_width,
                                            args.case == 'pressure-page-wide-edit',
-                                           burst=args.case == 'pressure-page-wide-burst')
+                                           burst=args.case == 'pressure-page-wide-burst',
+                                           zoom=args.case == 'pressure-page-wide-zoom')
             common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
             inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
                       ROOT / 'ios-app/NoteCorePreview/NoteCorePreviewApp.swift',
@@ -268,6 +284,9 @@ def verify(args, work):
         if args.case == 'pressure-page-wide-burst':
             viewports.extend([[1024, 768], [1024, 768]])
             scope = 'Original PreviewModel and UIKit window, three edits spanning two paused replacement jobs.'
+        if args.case == 'pressure-page-wide-zoom':
+            viewports.append([1024, 768])
+            scope = 'Original PreviewModel and UIKit window, viewport zoom during a paused pressure edit replacement.'
         extra_evidence['commands_sha256'] = sha256(log.read_bytes()).hexdigest()
     elif args.case != 'provider':
         viewports = [[1024, 768], [1024, 768], [960, 720]]
