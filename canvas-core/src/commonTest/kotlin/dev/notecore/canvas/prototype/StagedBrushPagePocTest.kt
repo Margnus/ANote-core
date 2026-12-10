@@ -150,6 +150,14 @@ class StagedBrushPagePocTest {
         calls.clear()
         val (job, result) = run()
         assertNull(result.failure)
+        val charges = job.pageWorkBreakdown.split(' ').associate { entry ->
+            val (name, charge) = entry.split('=')
+            name to charge.toLong()
+        }
+        assertEquals(mapOf("preparation" to 136L, "mixed" to 544L),
+            charges.filterKeys { it == "preparation" || it == "mixed" })
+        assertTrue(charges.values.all { it > 0 })
+        assertEquals(job.pageWork, charges.values.sum())
         assertEquals(BrushRenderAckPoc.PUBLISHED, owner.acknowledge(job))
         val reader = assertNotNull(owner.borrow(job))
         val firstTile = PointD(0.0, 0.0)

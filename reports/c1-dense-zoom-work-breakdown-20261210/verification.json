@@ -1,0 +1,124 @@
+{
+  "status": "zoom_rejected_accounted",
+  "baseline": "904c3b293361c88dc9882265426c5f0ceb30a036",
+  "scope": "Synthetic full S2 on iPad Pro 11-inch M4 simulator iOS 27.0 (24A434). Work counters classify the existing charge, excluding work from a partially rejected contributor.",
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "per_attempt_work_limit": 100000000,
+  "zoom_ratio": 1.125,
+  "viewport": [
+    1024,
+    768
+  ],
+  "fixture_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "attempts": {
+    "initial": {
+      "ack": "PUBLISHED",
+      "slices": 13642,
+      "work": 97584358,
+      "reason": "none",
+      "work_by_stage": {
+        "preparation": 4155828,
+        "index": 25253,
+        "contours": 25097644,
+        "coverage": 61812105,
+        "inkBlend": 2213208,
+        "mixed": 4280320
+      }
+    },
+    "superseded": {
+      "ack": "FAILED",
+      "slices": 1,
+      "work": 0,
+      "reason": "cancelled",
+      "work_by_stage": {
+        "preparation": 0,
+        "index": 0,
+        "contours": 0,
+        "coverage": 0,
+        "inkBlend": 0,
+        "mixed": 0
+      }
+    },
+    "zoom_primary": {
+      "ack": "retry",
+      "work": 99999462,
+      "work_by_stage": {
+        "preparation": 4155832,
+        "index": 34354,
+        "contours": 32439848,
+        "coverage": 57215540,
+        "inkBlend": 2139808,
+        "mixed": 4014080
+      }
+    },
+    "zoom_reduced": {
+      "ack": "FAILED",
+      "slices": 17152,
+      "work": 99995597,
+      "reason": "raster-work-budget",
+      "work_by_stage": {
+        "preparation": 4175836,
+        "index": 34354,
+        "contours": 32433932,
+        "coverage": 57198035,
+        "inkBlend": 2139360,
+        "mixed": 4014080
+      }
+    }
+  },
+  "commands_sha256": "3be8ba3a3e810df165970f57fb81cbe4fa760af160b18685c8d34b6f7f173d02",
+  "initial_process_stack_sample": {
+    "duration_seconds": 12,
+    "interval_ms": 1,
+    "scope": "Simulator process startup and initial page render; sampled stack counts are not direct timings.",
+    "worker_execute_slice_samples": 2558,
+    "path_validation_call_samples": 852,
+    "geometry_build_call_samples": 289,
+    "coverage_row_call_samples": 843,
+    "raw_sha256": "7b2290d366a69ebbf5c44ec840091266fd676e4fcfb7185938e2802179002521"
+  },
+  "shared_jvm": {
+    "canvas_core": 291,
+    "shared_core": 562,
+    "failures": 0
+  },
+  "width8_control": {
+    "status": "passed",
+    "framework_sha256": "c591f9a7f7a460a48b38bc3f63453140e017244fea324ad1f3072bb28bfe19a5",
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 97584358,
+        "reason": "none"
+      },
+      {
+        "ack": "PUBLISHED",
+        "slices": 12285,
+        "work": 89973828,
+        "reason": "none"
+      }
+    ],
+    "work_by_stage": [
+      {
+        "preparation": 4155828,
+        "index": 25253,
+        "contours": 25097644,
+        "coverage": 61812105,
+        "inkBlend": 2213208,
+        "mixed": 4280320
+      },
+      {
+        "preparation": 3774900,
+        "index": 21176,
+        "contours": 22559680,
+        "coverage": 57701448,
+        "inkBlend": 1984464,
+        "mixed": 3932160
+      }
+    ],
+    "provider_settlements": 2,
+    "verification_sha256": "7fe89716df6eb4846d632d9b26b6772583168f04bf8727c038467bd09baf2849"
+  }
+}

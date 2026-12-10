@@ -132,8 +132,10 @@ final class AppleBrushRenderExperiment {
             #if DEBUG
             if item.job.primaryBudgetFailureWork > 0 {
                 NSLog("NOTECORE_RENDER staged-reduced-sampling primaryWork=%lld", item.job.primaryBudgetFailureWork)
+                NSLog("NOTECORE_RENDER staged-work primary %@", item.job.primaryWorkBreakdown)
             }
             if item.job.completedPageSlices > 0 {
+                NSLog("NOTECORE_RENDER staged-work final %@", item.job.pageWorkBreakdown)
                 NSLog("NOTECORE_RENDER staged-frame-result ack=%@ slices=%d work=%lld reason=%@ sliceComputeNs=%llu",
                     ack, item.job.completedPageSlices, item.job.pageWork, item.job.pageFailure ?? "none", item.sliceComputeNs)
             }

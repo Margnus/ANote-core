@@ -23,6 +23,8 @@ class AppleBrushJobExperiment internal constructor(internal val job: BrushRender
     val completedPageSlices: Int get() = job.completedPageSlices
     val pageWork: Long get() = job.pageWork
     val primaryBudgetFailureWork: Long get() = job.primaryBudgetFailureWork
+    val pageWorkBreakdown: String get() = job.pageWorkBreakdown
+    val primaryWorkBreakdown: String get() = job.primaryWorkBreakdown
     val pageFailure: String? get() = job.pageFailure
     fun executeSlice(cancelled: () -> Boolean): AppleBrushResultExperiment? =
         try {

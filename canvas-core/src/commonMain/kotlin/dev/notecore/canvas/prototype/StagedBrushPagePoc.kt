@@ -37,8 +37,20 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
     private var y = 0
     var slices = 0; private set
     var work = 0L; private set
+    private var indexWork = 0L
+    private var contourWork = 0L
+    private var coverageWork = 0L
+    private var inkBlendWork = 0L
+    private var mixedWork = 0L
     private var terminal = false
     data class Step(val more: Boolean, val pixels: BrushTilePixelsPoc? = null, val failure: String? = null)
+
+    // Classify the existing charge. A rejected contributor does not add its incomplete work.
+    fun workBreakdown(): String {
+        val preparation = work - indexWork - contourWork - coverageWork - inkBlendWork - mixedWork
+        return "preparation=$preparation index=$indexWork contours=$contourWork coverage=$coverageWork " +
+            "inkBlend=$inkBlendWork mixed=$mixedWork"
+    }
 
     private fun needsFullSampling(stroke: StrokeObject, cancelled: () -> Boolean): Boolean {
         work++ // One width/transform classification per pressure stroke.
@@ -88,7 +100,9 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
             val next = BrushTileGridPoc(PointD(grid.origin.x + x * grid.pixelSize, grid.origin.y + y * grid.pixelSize),
                 minOf(TILE, grid.width - x), minOf(TILE, grid.height - y), grid.pixelSize, grid.samplesPerAxis)
             val query = checkNotNull(index).query(next.bounds)
-            work += query.entryTests + query.nodeTests
+            val queryWork = query.entryTests + query.nodeTests
+            indexWork += queryWork
+            work += queryWork
             if (work > maxWork) return fail("page-work-budget")
             candidates = query.ids.sorted(); candidate = 0; tile = next
         }
@@ -117,6 +131,9 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                         val blendWork = rendered.tile.coverageRectangle.channels
                         if (blendWork > available - rendered.edgeTests) return fail("page-work-budget")
                         work += rendered.edgeTests + blendWork
+                        contourWork += rendered.contourVertexTests
+                        coverageWork += rendered.edgeTests - rendered.contourVertexTests
+                        inkBlendWork += blendWork
                         if (!atlas.over(rendered.tile, obj.brush.argb and 0xffffff, cancelled, x, y))
                             return fail("cancelled")
                     }
@@ -134,6 +151,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                 if (cancelled()) return fail("cancelled")
                 if (consumed == null || consumed !in 0..(available - 2 * channels)) return fail("page-object-raster")
                 work += consumed + 2 * channels
+                mixedWork += consumed + 2 * channels
                 if (!atlas.overRgba(source, current.width, current.height, x, y, cancelled)) return fail("cancelled")
             }
             candidate++

@@ -32,6 +32,8 @@ internal class BrushRenderJobPoc internal constructor(
     var completedPageSlices = 0; private set
     var pageWork = 0L; private set
     var primaryBudgetFailureWork = 0L; private set
+    var pageWorkBreakdown = ""; private set
+    var primaryWorkBreakdown = ""; private set
     var pageFailure: String? = null; private set
     internal fun clearUnsubmittedInput() { input = null; pageInput = null; pageStage = null; pageRaster = null }
     /** Continuations stay worker-owned. Only a terminal result may enter receive/acknowledge. */
@@ -44,11 +46,13 @@ internal class BrushRenderJobPoc internal constructor(
             val step = stage.advance(cancelled)
             completedPageSlices = stage.slices; pageWork = stage.work
             if (step.more) return BrushRenderComputationPoc.continuing(id)
+            pageWorkBreakdown = stage.workBreakdown()
             if (retryAtLowerSampling && primaryBudgetFailureWork == 0L &&
                 (step.failure == "raster-work-budget" || step.failure == "page-work-budget")) {
                 // The failed stage cleared its private atlas. Reuse the job's reservation for exactly one
                 // lower-sampling attempt. No intermediate result can reach the owner or UI.
                 primaryBudgetFailureWork = stage.work
+                primaryWorkBreakdown = pageWorkBreakdown
                 val reduced = BrushFrameGridPoc(grid.origin, grid.width, grid.height, grid.pixelSize, 1)
                 pageStage = StagedBrushPagePoc(checkNotNull(pageInput), frame, layer, reduced, workingBytes,
                     maxEdgeTests, pageRaster, pressureSpans = true, preserveThinPressure = true)

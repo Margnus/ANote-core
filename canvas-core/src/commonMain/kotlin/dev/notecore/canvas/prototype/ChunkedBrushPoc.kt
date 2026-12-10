@@ -63,7 +63,8 @@ internal sealed interface ChunkedBrushBuild {
 
 internal sealed interface BrushTileBuild {
     data class Ready(val tile: BrushTileMaskPoc, val candidateChunks: Int, val builtChunks: Int,
-        val generatedVertices: Long, val edgeTests: Long, val peakWorkingLogicalBytes: Long) : BrushTileBuild
+        val generatedVertices: Long, val edgeTests: Long, val peakWorkingLogicalBytes: Long,
+        val contourVertexTests: Long = 0) : BrushTileBuild
     data class Rejected(val reason: String) : BrushTileBuild
     data object Cancelled : BrushTileBuild
 }
@@ -207,6 +208,7 @@ internal class ChunkedBrushPoc private constructor(
         if (stableBytes > maxWorkingBytes) return BrushTileBuild.Rejected("working-budget")
         val mask = IntArray(grid.width * grid.height)
         var vertices = 0L; var work = 0L; var peakWorking = stableBytes; var built = 0; var fullPixels = 0
+        var contourVertexTests = 0L
         val ss = grid.samplesPerAxis; val full = (1 shl (ss * ss)) - 1
         val usePressureSpans = pressureSpans && ss == 2 && stroke.brush.kind == BrushKind.PRESSURE
         val alpha = if (swept) (BrushDisplayRules.displayArgb(stroke.brush) ushr 24) / 255.0
@@ -309,6 +311,7 @@ internal class ChunkedBrushPoc private constructor(
 
             for (contour in 0 until rasterPath.contourCount) {
                 val first = rasterPath.start(contour); val last = rasterPath.end(contour)
+                contourVertexTests += last - first
                 var left = Double.POSITIVE_INFINITY; var top = Double.POSITIVE_INFINITY
                 var right = Double.NEGATIVE_INFINITY; var bottom = Double.NEGATIVE_INFINITY
                 val checkMonotone = sweepMonotoneRows && crossingEdges != null && last - first <= crossingEdges.size
@@ -501,7 +504,7 @@ internal class ChunkedBrushPoc private constructor(
         }
         return BrushTileBuild.Ready(BrushTileMaskPoc(frame, geometryKey, stroke.layerId, grid, mask, alpha, sceneTolerance, segmentsPerChunk,
             if (swept) "swept-disc-subpixel-union-draft-1" else "chunked-subpixel-union-draft-1",
-            coverageRectangle), candidates.size, built, vertices, work, peakWorking)
+            coverageRectangle), candidates.size, built, vertices, work, peakWorking, contourVertexTests)
     }
 
     companion object {
