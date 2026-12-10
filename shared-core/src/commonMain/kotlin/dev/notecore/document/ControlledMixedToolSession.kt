@@ -23,6 +23,9 @@ object ControlledMixedToolSession {
         return note
     }
 
+    fun requiresStagedPressure(note: PagedPreviewNotebook): Boolean =
+        note.requiresStagedPressure(ControlledPressureInk::requiresStagedPressure)
+
     fun committedPressurePlans(stroke: StrokeObject): List<BrushPathPlan>? = ControlledPressureInk.committed(stroke)
 }
 

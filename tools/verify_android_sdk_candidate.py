@@ -92,6 +92,7 @@ def main():
         'OwnedWork', 'ResourceLeasePool', 'BrushRenderOwnerPoc', 'BrushTileCachePoc',
         'BrushTilePixelsPoc', 'SubmissionQueue', 'Presentation', 'ChunkedBrushPoc', 'StagedBrushPagePoc',
         'WeightedLruCache', 'BoundedOwnerExecutor', 'BrushRenderExecutorPoc', 'PrototypeDemo',
+        'ControlledMixedToolSession', 'ControlledPressureInk', 'ControlledActivePressurePreview',
         'dev/notecore/library/',
     )
     classes = []
@@ -153,6 +154,11 @@ def main():
     generated_refusals = {
         'LibraryPort': 'package dev.notecore.probe\nimport dev.notecore.library.LibrarySearchRules\nfun port() = LibrarySearchRules\n',
         'ExecutorPort': 'package dev.notecore.probe\nimport dev.notecore.canvas.prototype.BoundedOwnerExecutor\nfun port() = BoundedOwnerExecutor::class\n',
+        'DenseScenePort': ('import dev.notecore.canvas.prototype.LayerId\n'
+                           'import dev.notecore.canvas.prototype.SceneSnapshot\n'
+                           'fun port(scene: SceneSnapshot, layer: LayerId) = scene.requiresStagedPressure(layer)\n'),
+        'DenseNotebookPort': ('import dev.notecore.document.PagedPreviewNotebook\n'
+                              'fun port(note: PagedPreviewNotebook) = note.requiresStagedPressure\n'),
     }
     for name, content in generated_refusals.items():
         probe = output / f'{name}.kt'

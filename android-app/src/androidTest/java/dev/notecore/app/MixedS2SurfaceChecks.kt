@@ -455,7 +455,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                     finalStrokeCount = note.totalStrokeCount
                 } else check(current === root)
                 check(store.finishMixedMemory(note) === current)
-                check(note.requiresStagedPressure) // The old window may draw before native retirement settles.
+                check(ControlledMixedToolSession.requiresStagedPressure(note)) // The old window may draw before native retirement settles.
                 handedBack = true
             }
             eventually("Pressure page did not release its native buffer") { !store.inkOwnerRetained }

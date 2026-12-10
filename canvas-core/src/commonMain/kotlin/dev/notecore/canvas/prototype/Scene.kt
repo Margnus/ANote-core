@@ -1,5 +1,7 @@
 package dev.notecore.canvas.prototype
 
+import kotlin.jvm.JvmSynthetic
+
 /** A small immutable reference snapshot. Map copying is not the planned production store. */
 class SceneSnapshot private constructor(val id: SceneId, val revision: Long, private val entries: Map<ObjectId, SceneObject>, trusted: Unit) {
     // Derived indexes may retain this binding without retaining the canonical objects.
@@ -7,7 +9,8 @@ class SceneSnapshot private constructor(val id: SceneId, val revision: Long, pri
     internal constructor(id: SceneId, revision: Long, objects: Map<ObjectId, SceneObject>) : this(id, revision, objects.toMap(), Unit)
     val objectCount: Int get() = entries.size
     /** Bounds the preview host's synchronous pressure Path work on the selected layer. */
-    fun requiresStagedPressure(layer: LayerId): Boolean {
+    @JvmSynthetic
+    internal fun requiresStagedPressure(layer: LayerId): Boolean {
         var points = 0L
         for (obj in entries.values) {
             if (obj is StrokeObject && obj.layerId == layer && obj.brush.kind == BrushKind.PRESSURE) {

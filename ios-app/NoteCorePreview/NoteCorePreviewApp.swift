@@ -323,7 +323,7 @@ final class PreviewModel: ObservableObject {
         precondition(Thread.isMainThread)
         let note = view.note
         guard inkView === view, !inkRetiring, inkImagePresented || committedAppends != nil,
-              note.requiresStagedPressure, let key = inkFrameKey(note: note, view: view),
+              ControlledMixedToolSession.shared.requiresStagedPressure(note: note), let key = inkFrameKey(note: note, view: view),
               previousRevision == key.revision - 1,
               (committedAppends?.key ?? inkKey) == key.atRevision(previousRevision),
               let plans = ControlledMixedToolSession.shared.committedPressurePlans(

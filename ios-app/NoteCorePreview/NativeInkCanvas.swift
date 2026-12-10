@@ -273,7 +273,7 @@ final class InkUIView: UIView {
             }
         }
         let committedFrameDrawn = renderModel?.drawCommittedInk(c, note: note, view: self) ?? false
-        let stagedPressure = note.requiresStagedPressure
+        let stagedPressure = ControlledMixedToolSession.shared.requiresStagedPressure(note: note)
         if stagedPressure && !cached.isEmpty { cached.removeAll(); cachedVersion = -1 }
         if !committedFrameDrawn && !stagedPressure {
             if cachedVersion != note.changeVersion || cachedPage != page.id.value {

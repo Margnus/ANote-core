@@ -143,7 +143,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         }
         if (scale <= 0f) return
         val staticFrame = renderStore?.drawCommittedInk(this, canvas) == true
-        val stagedPressure = notebook.requiresStagedPressure
+        val stagedPressure = ControlledMixedToolSession.requiresStagedPressure(notebook)
         if (stagedPressure && paths.isNotEmpty()) { paths.clear(); cachedVersion = -1L }
         if (!staticFrame) canvas.drawColor(0xffedf2f6.toInt())
         canvas.save(); canvas.translate(offsetX, offsetY); canvas.scale(scale, scale)

@@ -51,11 +51,12 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     private var stagedPressureRevision = -1L
     private var stagedPressurePage: PageId? = null
     private var stagedPressure = false
-    val requiresStagedPressure: Boolean get() {
+    @JvmSynthetic
+    internal fun requiresStagedPressure(classify: (SceneSnapshot, LayerId) -> Boolean): Boolean {
         if (!mixedMemory) return false
         val current = root()
         if (stagedPressureRevision != current.revision || stagedPressurePage != selected) {
-            stagedPressure = current.scene.requiresStagedPressure(current.findPage(selected)!!.layerId)
+            stagedPressure = classify(current.scene, current.findPage(selected)!!.layerId)
             stagedPressureRevision = current.revision
             stagedPressurePage = selected
         }

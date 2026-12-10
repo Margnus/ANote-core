@@ -62,6 +62,10 @@ def verify(framework_dir, runtime, device_type, output, pin_path=PIN, current_ca
             header = framework / 'Headers/NoteCanvasPrototype.h'
             expected = pin['apple']['targets'][target]
             assert sha(library) == expected['framework_sha256'] and sha(header) == expected['header_sha256']
+            declarations = header.read_text(encoding='utf-8')
+            assert all(name not in declarations for name in (
+                'requiresStagedPressure', 'ControlledMixedToolSession', 'ControlledActivePressurePreview',
+            )), (target, 'original App pressure presentation leaked into the SDK')
             binary = work / target
             defines = ['-D', 'CURRENT_CANDIDATE'] if current_candidate else []
             run(f'compile-{target}', 'xcrun', '--sdk', sdk, 'swiftc', *defines, '-target', triple, '-F', framework.parent,

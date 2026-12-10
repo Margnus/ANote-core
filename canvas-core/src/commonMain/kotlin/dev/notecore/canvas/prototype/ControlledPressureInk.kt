@@ -7,6 +7,8 @@ import kotlin.native.HiddenFromObjC
 @OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
 object ControlledPressureInk {
+    fun requiresStagedPressure(scene: SceneSnapshot, layer: LayerId): Boolean = scene.requiresStagedPressure(layer)
+
     fun sealedSegmentCount(points: Int): Int = maxOf(0, (points - 1) / SweptDiscGeometryPoc.SEGMENT_EDGES)
 
     /** Keep the input's identity and derived geometry only. The replay session owns all raw points. */

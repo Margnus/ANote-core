@@ -492,7 +492,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     @android.annotation.TargetApi(33)
     internal fun retainCommittedAppend(view: InkCanvasView, previousRevision: Long) {
         if (android.os.Build.VERSION.SDK_INT < 33 || inkRetiring ||
-            inkView.get() !== view || !view.notebook.requiresStagedPressure) return
+            inkView.get() !== view || !ControlledMixedToolSession.requiresStagedPressure(view.notebook)) return
         val appends = committedAppends
         if (!inkShown && appends == null) return
         val key = keyFor(view) ?: return

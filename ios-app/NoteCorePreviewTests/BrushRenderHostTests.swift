@@ -1976,7 +1976,7 @@ extension BrushRenderHostTests {
             XCTAssertTrue(final === root)
         }
         XCTAssertTrue(model.finishMixedMemory(note) === final)
-        XCTAssertTrue(note.requiresStagedPressure)
+        XCTAssertTrue(ControlledMixedToolSession.shared.requiresStagedPressure(note: note))
         try await eventually { !model.inkOwnerRetained && model.inkChargedBytes == 0 }
         XCTAssertEqual(drawn.count, 100)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
