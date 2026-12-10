@@ -1,0 +1,173 @@
+{
+  "status": "passed",
+  "scope": "Isolated host SQLite fixture with separate synthetic resource manifests. No mobile, physical durability or production App evidence.",
+  "sqlite_version": "3.53.1",
+  "baseline_source_commit": "de7f09436410a901293e11b934aad64b4959625b",
+  "baseline_failure": "Historical replay accepted a damaged current resource",
+  "historical_replay_changed_resources": {
+    "damaged_current_resource": "REPAIR_REQUIRED",
+    "restored_current_resource": "REPLAYED",
+    "head_revision": 2,
+    "operation_rows": 2,
+    "resource_reference_rows": 2
+  },
+  "s2_regression": {
+    "status": "passed",
+    "sqlite_version": "3.53.1",
+    "segment_bytes": 262144,
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    },
+    "operation_observations": {
+      "initial_first_segment_cut": {
+        "cut": "first-segment"
+      },
+      "initial_commit_receipt_lost": {
+        "cut": "after-commit"
+      },
+      "initial_replay": {
+        "status": "REPLAYED",
+        "revision": 1
+      },
+      "corrupt_base_overwrite_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "mid_replacement_cut": {
+        "cut": "first-segment"
+      },
+      "before_commit_cut": {
+        "cut": "before-commit"
+      },
+      "replacement_receipt_lost": {
+        "cut": "after-commit"
+      },
+      "replacement_replay": {
+        "status": "REPLAYED",
+        "revision": 2
+      },
+      "conflicting_operation": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "corrupt_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "missing_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "damaged_original_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "one_byte_past_body_cap": {
+        "status": "SEGMENT_CAPACITY"
+      }
+    },
+    "overlapping_read": {
+      "fresh_reader": {
+        "revision": 2,
+        "segments": 111,
+        "max_transfer_bytes": 262144,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "resources": 16
+      },
+      "cross_snapshot_read": "REPAIR_REQUIRED",
+      "pinned_wal": {
+        "log_pages": 7129,
+        "checkpointed_pages": 0
+      },
+      "open_reader": {
+        "revision": 1,
+        "segments": 111,
+        "max_transfer_bytes": 262144,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "resources": 16
+      },
+      "wal_bytes_after_reader_closed": 0
+    },
+    "historical_replay_changed_resources": {
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2
+    },
+    "scope": "Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence."
+  },
+  "segmented_migration_regression": {
+    "v1": {
+      "points": 18000,
+      "archive_bytes": 276964,
+      "archive_sha256": "5a278498ec6556e38357838c5dcf32f13e9eebb22c6b70d4edd7ea0694c8efad",
+      "canonical_bytes": 349040,
+      "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+      "segments": 2
+    },
+    "v2": {
+      "archive_bytes": 8059,
+      "archive_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+      "canonical_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3"
+    },
+    "observations": [
+      "previous_document",
+      "one_resource_published",
+      "pending_manifest_conflict",
+      "pending_operation_reserved_document",
+      "pending_operation_cannot_bypass_manifest",
+      "occupied_hash_refuses_overwrite",
+      "first_segment_uncommitted",
+      "joint_transaction_uncommitted",
+      "joint_transaction_committed_before_receipt",
+      "replay_resource_order_independent",
+      "committed_manifest_conflict",
+      "same_canonical_different_archive",
+      "archive_corruption_refuses_replay",
+      "same_size_corruption_refuses_receipt"
+    ]
+  },
+  "checkpoint_regression": {
+    "events": [
+      "bad_legacy",
+      "import_before_commit",
+      "import_after_commit_lost_receipt",
+      "import_retry",
+      "same_canonical_different_source",
+      "real_sqlite_full",
+      "edit_before_commit",
+      "edit_after_commit_lost_receipt",
+      "edit_retry",
+      "retry_older_operation",
+      "same_id_other_bytes",
+      "stale_writer",
+      "concurrent_v2_retry",
+      "damaged_checkpoint_replay",
+      "damaged_checkpoint_new_write",
+      "repaired_checkpoint_can_advance",
+      "damaged_source_replay"
+    ],
+    "original_fixtures_preserved": true
+  },
+  "shared_jvm_tests": 854,
+  "shared_jvm_failures": 0,
+  "ci_python_tests_passed": 25,
+  "source_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "d75cbabfc4955aea735dd55b3cfe2ccf7013d95a0bc2234d7afc2189f24cea93",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7",
+    "tools/verify_sqlite_s2_checkpoint.py": "8edeacdcd878986a00a1885baa590d9ed8800577fcbe4b03a58491e3d7a3cc39",
+    "tools/verify_sqlite_checkpoint_fixture.py": "b754dec1f9d31c5c78d0ba2ae1a0268bd5ea852c3adae469f758144f955ebef7"
+  },
+  "raw_sha256": {
+    "baseline.txt": "35a10f87a996ea51c33218f4e59558e705dc0d920f5413e32ad404e2ff7421f5",
+    "s2-host.json": "098d23272768e87c6da9735b3ae7ff9a887a657d976fd28e461cd7e975ced513",
+    "migration.json": "b69d4c59a443d0319cfca205d0b02086670dbeb0c251a799c2c3d99224ad5be5",
+    "checkpoint.json": "0cfafcd325ee8a73f6c3fdd15bbaadde457c723d5717bd3d191ef8be9da3b71b",
+    "offline-jvm.json": "c74b840bc67b7801ea226b5fbc9b268a251168e12168e340cfe7039be7d9a10a"
+  }
+}

@@ -11,6 +11,7 @@ import sqlite_s2_segments as segments
 
 # Matches the isolated JVM legacy fixture adapter, not the App's input allowance.
 MAX_SEGMENTED_ARCHIVE_BYTES = 4 * 1024 * 1024
+MAX_RESOURCE_BYTES = 1024 * 1024
 
 SCHEMA = (
     """CREATE TABLE document (
@@ -215,8 +216,21 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
         verify_head(db, document_id, head, segmented=segmented)
         if source_sha is not None and not archived_source_matches(db, document_id, source_sha, segmented=segmented):
             raise Rejected('REPAIR_REQUIRED')
-        for sha, size in manifest:
-            if not matches_resource(folder / 'resources' / sha, sha, size):
+        replay_resources = set(manifest)
+        if head[0] != revision:
+            # A historical receipt and the current head may reference different originals.
+            replay_resources.update(db.execute(
+                """SELECT operation_resource.sha256,resource.size FROM operation
+                   JOIN operation_resource ON operation_resource.operation_id=operation.id
+                   LEFT JOIN resource ON resource.sha256=operation_resource.sha256
+                   WHERE operation.document_id=? AND operation.revision=?""",
+                (document_id, head[0]),
+            ))
+        for sha, size in replay_resources:
+            if (folder is None or not isinstance(size, int) or not 0 < size <= MAX_RESOURCE_BYTES
+                    or not isinstance(sha, str) or len(sha) != 64
+                    or any(char not in '0123456789abcdef' for char in sha)
+                    or not matches_resource(folder / 'resources' / sha, sha, size)):
                 raise Rejected('REPAIR_REQUIRED')
         return Receipt('REPLAYED', revision)
 
@@ -260,7 +274,7 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
             raise Rejected('INVALID_REVISION')
     if resources and (folder is None or (not segmented and original is None)):
         raise Rejected('RESOURCES_REQUIRE_IMPORT')
-    if any(not 0 < len(payload) <= 1024 * 1024 for payload in resources):
+    if any(not 0 < len(payload) <= MAX_RESOURCE_BYTES for payload in resources):
         raise Rejected('INVALID_RESOURCE_SIZE')
 
     checkpoint_sha = digest(checkpoint.canonical)

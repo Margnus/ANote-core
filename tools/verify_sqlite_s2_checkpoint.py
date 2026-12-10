@@ -114,6 +114,54 @@ def worker(folder, name, operation, cut):
     print(json.dumps(result), flush=True)
 
 
+def verify_historical_resource_replay(folder):
+    """The isolated storage adapter accepts opaque checkpoint bodies with resource manifests."""
+    folder.mkdir()
+    old_asset = b'first revision image'
+    new_asset = b'replacement image in revision two'
+    new_checkpoint_path = folder / 'replacement.bin'
+    old_checkpoint_path = folder / 'original.bin'
+    old_checkpoint_path.write_bytes(b'checkpoint with first revision image')
+    new_checkpoint_path.write_bytes(b'checkpoint with replacement image')
+    old = SegmentedCheckpoint.from_file(DOC, 1, old_checkpoint_path)
+    new = SegmentedCheckpoint.from_file(DOC, 2, new_checkpoint_path)
+    current_asset = folder / 'resources' / digest(new_asset).hex()
+
+    with open_store(folder, initialize=True, segmented=True) as db:
+        assert commit(db, 'first', None, old, resources=(old_asset,), folder=folder).status == 'COMMITTED'
+        assert commit(db, 'second', 1, new, resources=(new_asset,), folder=folder).status == 'COMMITTED'
+
+    def replay(db):
+        return commit(db, 'first', None, old, resources=(old_asset,), folder=folder)
+
+    damaged = bytes(len(new_asset))
+    outcomes = {}
+    with open_store(folder, segmented=True) as db:
+        assert replay(db).status == 'REPLAYED'
+        current_asset.write_bytes(damaged)
+        try:
+            replay(db)
+        except Rejected as failure:
+            outcomes['damaged_current_resource'] = str(failure)
+            assert str(failure) == 'REPAIR_REQUIRED'
+        else:
+            raise AssertionError('Historical replay accepted a damaged current resource')
+
+        assert current_asset.read_bytes() == damaged
+        head = read_head(db, DOC, segmented=True)
+        assert head[0] == 2 and head[1] == new.canonical
+        assert verify_segments(db, DOC, head[1]) == new_checkpoint_path.stat().st_size
+        assert db.execute('SELECT count(*) FROM operation').fetchone() == (2,)
+        assert db.execute('SELECT count(*) FROM operation_resource').fetchone() == (2,)
+        assert db.execute('SELECT count(*) FROM import_task').fetchone() == (0,)
+        current_asset.write_bytes(new_asset)
+        receipt = replay(db)
+        assert receipt.status == 'REPLAYED' and receipt.revision == 1
+        assert read_head(db, DOC, segmented=True) == head
+        outcomes['restored_current_resource'] = receipt.status
+    return {**outcomes, 'head_revision': 2, 'operation_rows': 2, 'resource_reference_rows': 2}
+
+
 def verify(inputs):
     sources = assets()
     bodies = {}
@@ -264,8 +312,10 @@ def verify(inputs):
             observations['one_byte_past_body_cap'] = {'status': str(error)}
         else:
             raise AssertionError('Oversized checkpoint was accepted')
+        historical_resources = verify_historical_resource_replay(folder / 'historical-resources')
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
                 'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
+                'historical_replay_changed_resources': historical_resources,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
 
 
