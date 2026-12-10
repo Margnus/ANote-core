@@ -184,18 +184,20 @@ internal class ChunkedBrushPoc private constructor(
         maxWorkingBytes: Long = 1024 * 1024, maxCandidateChunks: Int = 128,
         maxEdgeTests: Long = 20_000_000, maxGeneratedVertices: Long = 400_000,
         projectSegment: Boolean = false, reuseCrossingRows: Boolean = false, sweepMonotoneRows: Boolean = false,
-        pressureSpans: Boolean = false, cancelled: () -> Boolean = { false },
+        pressureSpans: Boolean = false, adaptivePressureDiscs: Boolean = false, cancelled: () -> Boolean = { false },
     ): BrushTileBuild {
         if (segmentsPerChunk != SweptDiscGeometryPoc.SEGMENT_EDGES) return BrushTileBuild.Rejected("segment-layout")
         return renderUnion(frame, grid, maxTargetDeviation, maxWorkingBytes, maxCandidateChunks,
             maxEdgeTests, maxGeneratedVertices, swept = true, projectSegment = projectSegment, reuseCrossingRows = reuseCrossingRows,
-            sweepMonotoneRows = sweepMonotoneRows, pressureSpans = pressureSpans, cancelled = cancelled)
+            sweepMonotoneRows = sweepMonotoneRows, pressureSpans = pressureSpans,
+            adaptivePressureDiscs = adaptivePressureDiscs, cancelled = cancelled)
     }
 
     private fun renderUnion(frame: FrameToken, grid: BrushTileGridPoc, sceneTolerance: Double,
         maxWorkingBytes: Long, maxCandidateChunks: Int, maxEdgeTests: Long, maxGeneratedVertices: Long,
         swept: Boolean, projectSegment: Boolean = false, reuseCrossingRows: Boolean = false,
-        sweepMonotoneRows: Boolean = false, pressureSpans: Boolean = false, cancelled: () -> Boolean,
+        sweepMonotoneRows: Boolean = false, pressureSpans: Boolean = false,
+        adaptivePressureDiscs: Boolean = false, cancelled: () -> Boolean,
     ): BrushTileBuild {
         require(maxWorkingBytes > 0 && maxCandidateChunks > 0 && maxEdgeTests > 0 && maxGeneratedVertices > 0)
         require(sceneTolerance.isFinite() && sceneTolerance in 0.0001..4.0)
@@ -214,6 +216,11 @@ internal class ChunkedBrushPoc private constructor(
         val alpha = if (swept) (BrushDisplayRules.displayArgb(stroke.brush) ushr 24) / 255.0
             else (stroke.brush.argb ushr 24) / 255.0 * if (stroke.brush.kind == BrushKind.HIGHLIGHTER) 0.25 else 1.0
         val t = stroke.transform
+        // Keep the existing sampled edges for shear, rotation and unequal axis scales.
+        val axisAlignedUniform = t.b == 0.0 && t.c == 0.0 && abs(t.a) == abs(t.d)
+        val adaptiveThreshold = if (adaptivePressureDiscs && swept && ss == 2 &&
+            stroke.brush.kind == BrushKind.PRESSURE && axisAlignedUniform)
+            pressureWidthThreshold(stroke, grid.pixelSize) else Double.POSITIVE_INFINITY
         var coveredLeft = grid.width
         var coveredTop = grid.height
         var coveredRight = 0
@@ -309,9 +316,22 @@ internal class ChunkedBrushPoc private constructor(
             }
             built++
 
+            var sampleIndex = chunkStart(id) - 1
             for (contour in 0 until rasterPath.contourCount) {
                 val first = rasterPath.start(contour); val last = rasterPath.end(contour)
                 contourVertexTests += last - first
+                // Each sample disc precedes its optional four-vertex bridge. The stroke still
+                // blends once, including overlaps between center and full sampled contours.
+                val centerOnly = if (adaptiveThreshold < 1.0) {
+                    if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
+                    work++
+                    if (last - first > 4) {
+                        0.25 + 0.75 * stroke.samples.pressure(++sampleIndex) > adaptiveThreshold
+                    } else {
+                        thickPressureBridge(sampleIndex, adaptiveThreshold)
+                    }
+                } else false
+                val samples = if (centerOnly) 1 else ss
                 var left = Double.POSITIVE_INFINITY; var top = Double.POSITIVE_INFINITY
                 var right = Double.NEGATIVE_INFINITY; var bottom = Double.NEGATIVE_INFINITY
                 val checkMonotone = sweepMonotoneRows && crossingEdges != null && last - first <= crossingEdges.size
@@ -352,13 +372,13 @@ internal class ChunkedBrushPoc private constructor(
                     val monotone = checkMonotone && turns == 2
                     var forward = topVertex
                     var backward = topVertex
-                    for (y in y0..y1) for (sy in 0 until ss) {
+                    for (y in y0..y1) for (sy in 0 until samples) {
                         if (cancelled()) return BrushTileBuild.Cancelled
-                        val py = grid.origin.y + (y + (sy + 0.5) / ss) * grid.pixelSize
+                        val py = grid.origin.y + (y + (sy + 0.5) / samples) * grid.pixelSize
                         if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
                         work++
                         if (py < top || py >= bottom) continue
-                        val rowMask = ((1 shl ss) - 1) shl (sy * ss)
+                        val rowMask = if (centerOnly) full else ((1 shl ss) - 1) shl (sy * ss)
                         var firstUncovered = x0
                         while (firstUncovered <= x1) {
                             if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
@@ -395,7 +415,7 @@ internal class ChunkedBrushPoc private constructor(
                             }
                         }
                         if (count == 0) continue
-                        if (usePressureSpans && monotone && x1 - firstUncovered + 1 >= 2) {
+                        if (!centerOnly && usePressureSpans && monotone && x1 - firstUncovered + 1 >= 2) {
                             val begin = firstUncovered * ss
                             val end = (x1 + 1) * ss
                             // Each crossing contributes to winding on the left of its edge. Use the
@@ -433,13 +453,13 @@ internal class ChunkedBrushPoc private constructor(
                         }
                         for (x in firstUncovered..x1) {
                             val pixel = y * grid.width + x
-                            for (sx in 0 until ss) {
+                            for (sx in 0 until samples) {
                                 if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
                                 work++
-                                val bit = 1 shl (sy * ss + sx)
+                                val bit = if (centerOnly) full else 1 shl (sy * ss + sx)
                                 val before = mask[pixel]
-                                if (before and bit != 0) continue
-                                val px = grid.origin.x + (x + (sx + 0.5) / ss) * grid.pixelSize
+                                if (before and bit == bit) continue
+                                val px = grid.origin.x + (x + (sx + 0.5) / samples) * grid.pixelSize
                                 var winding = 0
                                 for (edge in 0 until count) {
                                     if (work >= maxEdgeTests) return BrushTileBuild.Rejected("raster-work-budget")
@@ -466,11 +486,11 @@ internal class ChunkedBrushPoc private constructor(
                 for (y in y0..y1) for (x in x0..x1) {
                     val pixel = y * grid.width + x
                     if (mask[pixel] == full) continue
-                    for (sy in 0 until ss) for (sx in 0 until ss) {
-                        val bit = 1 shl (sy * ss + sx)
-                        if (mask[pixel] and bit != 0) continue
-                        val px = grid.origin.x + (x + (sx + 0.5) / ss) * grid.pixelSize
-                        val py = grid.origin.y + (y + (sy + 0.5) / ss) * grid.pixelSize
+                    for (sy in 0 until samples) for (sx in 0 until samples) {
+                        val bit = if (centerOnly) full else 1 shl (sy * ss + sx)
+                        if (mask[pixel] and bit == bit) continue
+                        val px = grid.origin.x + (x + (sx + 0.5) / samples) * grid.pixelSize
+                        val py = grid.origin.y + (y + (sy + 0.5) / samples) * grid.pixelSize
                         var winding = 0
                         var ay = rasterPath.y(first)
                         for (i in first until last) {
@@ -505,6 +525,20 @@ internal class ChunkedBrushPoc private constructor(
         return BrushTileBuild.Ready(BrushTileMaskPoc(frame, geometryKey, stroke.layerId, grid, mask, alpha, sceneTolerance, segmentsPerChunk,
             if (swept) "swept-disc-subpixel-union-draft-1" else "chunked-subpixel-union-draft-1",
             coverageRectangle), candidates.size, built, vertices, work, peakWorking, contourVertexTests)
+    }
+
+    private fun thickPressureBridge(index: Int, threshold: Double): Boolean {
+        val points = stroke.samples
+        val a = points.pressure(index - 1).toDouble()
+        val b = points.pressure(index).toDouble()
+        val minimumScale = 0.25 + 0.75 * minOf(a, b)
+        if (minimumScale <= threshold) return false
+        val distance = hypot(points.x(index) - points.x(index - 1), points.y(index) - points.y(index - 1))
+        if (!distance.isFinite() || distance <= 0.0) return false
+        val slope = abs(a - b) * stroke.brush.width * 0.375 / distance
+        // The tangent separation is at least the smaller diameter times sqrt(1 - slope²).
+        // Keep rapid changes on the full lattice and allow for rounding at the threshold.
+        return slope <= 0.5 && minimumScale * sqrt((1 - slope) * (1 + slope)) > threshold * (1 + 1e-12)
     }
 
     companion object {
@@ -549,4 +583,13 @@ internal class ChunkedBrushPoc private constructor(
             return ChunkedBrushBuild.Ready(ChunkedBrushPoc(frame, stroke, segmentsPerChunk, boxes, index))
         }
     }
+}
+
+internal fun pressureWidthThreshold(stroke: StrokeObject, pixelSize: Double): Double {
+    val inverse = stroke.transform.inverseOrNull() ?: return Double.POSITIVE_INFINITY
+    val row = maxOf(abs(inverse.a) + abs(inverse.c), abs(inverse.b) + abs(inverse.d))
+    val column = maxOf(abs(inverse.a) + abs(inverse.b), abs(inverse.c) + abs(inverse.d))
+    // sqrt(||A^-1||_1 ||A^-1||_inf) bounds the inverse spectral norm. Reserve 1.75
+    // pixels of diameter for a center-lattice gap and the swept contour's edge deviation.
+    return 1.75 * pixelSize * sqrt(row) * sqrt(column) / stroke.brush.width
 }

@@ -184,6 +184,50 @@ class SweptDiscTileUnionTest {
         }
     }
 
+    @Test fun adaptiveDiscsKeepThinCoverageAndExpandOnlyTheThickCenterSample() {
+        val grid = BrushTileGridPoc(PointD(0.0, 0.0), 16, 16, samplesPerAxis = 2)
+        fun raster(pressure: Float, target: BrushTileGridPoc, adaptive: Boolean,
+            transform: Affine2D = Affine2D(), withBridge: Boolean = false): BrushTileBuild.Ready {
+            val samples = if (withBridge) StrokeSamples.copyOf(doubleArrayOf(3.25, 11.25),
+                doubleArrayOf(8.25, 8.25), floatArrayOf(pressure, pressure), longArrayOf(0, 1))
+            else StrokeSamples.copyOf(doubleArrayOf(8.25), doubleArrayOf(8.25), floatArrayOf(pressure), longArrayOf(0))
+            val stroke = StrokeObject(ObjectId("adaptive-disc"), 1, LayerId("ink"),
+                BrushSpec(BrushKind.PRESSURE, 1, 4.0, -1), samples, transform)
+            val catalog = assertIs<ChunkedBrushBuild.Ready>(ChunkedBrushPoc.build(frame, stroke)).catalog
+            return assertIs(catalog.renderSwept(frame, target, reuseCrossingRows = true,
+                sweepMonotoneRows = true, pressureSpans = true, adaptivePressureDiscs = adaptive))
+        }
+        val thin = raster(0f, grid, adaptive = false).tile
+        val adaptiveThin = raster(0f, grid, adaptive = true).tile
+        val thick = raster(1f, grid, adaptive = false)
+        val adaptiveThick = raster(1f, grid, adaptive = true)
+        val center = raster(1f, grid.copy(samplesPerAxis = 1), adaptive = false).tile
+        val shear = Affine2D(c = .2)
+        val affine = raster(1f, grid, adaptive = false, transform = shear).tile
+        val adaptiveAffine = raster(1f, grid, adaptive = true, transform = shear).tile
+        val thinBridge = raster(0f, grid, adaptive = false, withBridge = true).tile
+        val adaptiveThinBridge = raster(0f, grid, adaptive = true, withBridge = true).tile
+        val centerBridge = raster(1f, grid.copy(samplesPerAxis = 1), adaptive = false, withBridge = true).tile
+        val adaptiveThickBridge = raster(1f, grid, adaptive = true, withBridge = true).tile
+        val overlap = StrokeObject(ObjectId("adaptive-overlap"), 1, LayerId("ink"),
+            BrushSpec(BrushKind.PRESSURE, 1, 4.0, -1),
+            StrokeSamples.copyOf(doubleArrayOf(8.25, 8.25), doubleArrayOf(8.25, 8.25),
+                floatArrayOf(0f, 1f), longArrayOf(0, 1)))
+        val overlapCatalog = assertIs<ChunkedBrushBuild.Ready>(ChunkedBrushPoc.build(frame, overlap)).catalog
+        val adaptiveOverlap = assertIs<BrushTileBuild.Ready>(overlapCatalog.renderSwept(frame, grid,
+            reuseCrossingRows = true, sweepMonotoneRows = true, pressureSpans = true, adaptivePressureDiscs = true)).tile
+        assertTrue(adaptiveThick.edgeTests < thick.edgeTests)
+        assertTrue(thin.coverageBits(8, 8) in 1..14)
+        for (y in 0 until grid.height) for (x in 0 until grid.width) {
+            assertEquals(thin.coverageBits(x, y), adaptiveThin.coverageBits(x, y))
+            assertEquals(15 * center.coverageBits(x, y), adaptiveThick.tile.coverageBits(x, y))
+            assertEquals(affine.coverageBits(x, y), adaptiveAffine.coverageBits(x, y))
+            assertEquals(thinBridge.coverageBits(x, y), adaptiveThinBridge.coverageBits(x, y))
+            assertEquals(15 * centerBridge.coverageBits(x, y), adaptiveThickBridge.coverageBits(x, y))
+            assertEquals(thin.coverageBits(x, y) or (15 * center.coverageBits(x, y)), adaptiveOverlap.coverageBits(x, y))
+        }
+    }
+
     @Test fun affinePressureFallbackMatchesMixedColdCoverageAndCanonicalHits() {
         val thinSamples = StrokeSamples.copyOf(DoubleArray(145) { (it - 72) * .25 },
             DoubleArray(145) { (it % 11 - 5) * .0625 },

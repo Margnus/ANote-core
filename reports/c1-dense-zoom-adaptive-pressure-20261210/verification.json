@@ -1,0 +1,242 @@
+{
+  "source_baseline": "c4bef2b2be7b376fee144e0aa7fdf9f4632ea1ab",
+  "mode": "center samples for sufficiently broad axis-aligned uniformly scaled discs and bridges. Full lattice for thin contours and other transforms.",
+  "zoom_ratio": 1.125,
+  "per_attempt_work_limit": 100000000,
+  "measured_work_headroom": 681181,
+  "ios_zoom": {
+    "verification_sha256": "16f281a2f7222a418ae4ae5e1149af2241d4d928cfb1cdf1bf5baeb527a37c30",
+    "framework_sha256": "0ba0345242ca1b7110bc00e0a1bd8456a1071a9d27eaf28568ef98c8b98c04cc",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "fixture_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 97584358,
+        "reason": "none"
+      },
+      {
+        "ack": "PUBLISHED",
+        "slices": 20855,
+        "work": 99318819,
+        "reason": "none"
+      }
+    ],
+    "charge_breakdown": {
+      "initial": {
+        "preparation": 4155828,
+        "index": 25253,
+        "contours": 25097644,
+        "coverage": 61812105,
+        "inkBlend": 2213208,
+        "mixed": 4280320
+      },
+      "superseded": {
+        "preparation": 0,
+        "index": 0,
+        "contours": 0,
+        "coverage": 0,
+        "inkBlend": 0,
+        "mixed": 0
+      },
+      "zoom_primary": {
+        "preparation": 4155832,
+        "index": 34354,
+        "contours": 32439848,
+        "coverage": 57215540,
+        "inkBlend": 2139808,
+        "mixed": 4014080
+      },
+      "zoom_reduced": {
+        "preparation": 4175836,
+        "index": 41128,
+        "contours": 39259024,
+        "coverage": 48340187,
+        "inkBlend": 2546484,
+        "mixed": 4956160
+      }
+    },
+    "profile": {
+      "width": 8,
+      "originals": 16,
+      "strokes": 10001,
+      "mixed": 100,
+      "publications": 2,
+      "resized": 0,
+      "thinColumns": 0,
+      "affineColumns": 0,
+      "charge": 0,
+      "files": 0
+    },
+    "obsolete_frame_cancelled_before_raster": true,
+    "pixels": {
+      "afterZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "beforeZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "revision": 2,
+      "waiting": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "provider_settlements": 2,
+    "commands_sha256": "2c6f5fb4f3a8142366770c3a2ff6e295df5bc38f8dbaa5f334b86dccb3c61f44"
+  },
+  "earlier_iPad_candidates": {
+    "axis_discs_only": {
+      "completed_slices_before_rejection": 19256,
+      "charged_work": 99997112,
+      "commands_sha256": "f4325301d2baf7c17c75300a0bf8bc0038ce8da515630352be63a97e14dd8e1f"
+    },
+    "fixed_conservative_bridge_margin": {
+      "completed_slices_before_rejection": 20315,
+      "charged_work": 99999444,
+      "commands_sha256": "825f79e58c3993e1d7c278d34468a5cdefbc6c85cccb47606c7c2e64b44005f6"
+    }
+  },
+  "shared_jvm": {
+    "canvas_core": 292,
+    "shared_core": 562,
+    "failures": 0
+  },
+  "source_sha256": {
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ChunkedBrushPoc.kt": "513d023af56d38bda40d7b4cf675605fd4eeeea7536e443850009f4e95d9e1c6",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/StagedBrushPagePoc.kt": "1649527c6501ca228191ea0b2fa12fa7de7cf1f72e3c69f04437b8ad64a55455"
+  },
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "ios_thin_fallback": {
+    "verification_sha256": "87fed2333ac315041c46e5629b006e65dc1a9800532f954b9497513dca3071a6",
+    "status": "passed",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "framework_sha256": "0ba0345242ca1b7110bc00e0a1bd8456a1071a9d27eaf28568ef98c8b98c04cc",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "viewports": [
+      [
+        1024,
+        768
+      ]
+    ],
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsThinPressureInReducedSampling",
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 16973,
+        "work": 94417273,
+        "reason": "none"
+      }
+    ],
+    "profile": {
+      "width": 16,
+      "originals": 16,
+      "strokes": 10002,
+      "mixed": 100,
+      "publications": 1,
+      "resized": 0,
+      "thinColumns": 64,
+      "affineColumns": 64,
+      "charge": 0,
+      "files": 0
+    },
+    "provider_settlements": 1,
+    "primary_budget_failure_work": [
+      99998525
+    ],
+    "affine_window": {
+      "minGreen": 213,
+      "maxGreen": 216,
+      "minNeighbor": 238,
+      "minContrast": 23
+    },
+    "affine_provider": {
+      "covered_columns": 64,
+      "blank_adjacent_pixels": 128
+    },
+    "affine_capture_comparison": {
+      "direct": {
+        "scale": 1.0,
+        "minGreen": 191,
+        "maxGreen": 191,
+        "minNeighbor": 255,
+        "minContrast": 64
+      },
+      "layer": {
+        "scale": 1.0,
+        "minGreen": 191,
+        "maxGreen": 191,
+        "minNeighbor": 255,
+        "minContrast": 64
+      },
+      "system": {
+        "scale": 2.0,
+        "minGreen": 207,
+        "maxGreen": 215,
+        "minNeighbor": 239,
+        "minContrast": 28
+      }
+    },
+    "xctest_summary_sha256": "38135d054d1439ea64e32b63c2fca6e34b054d950e3c27562e882ded2039e760",
+    "simulator_screenshot_sha256": "a6adf0c27b50625b753e7fafe5fd3512dac1be2008408a176ea2c8f909c185eb",
+    "commands_sha256": "2d5aaf24a750016a93e5f7eed2e2bad6b6407b6a6a88d61e4bc7223dfc7c587c"
+  },
+  "android_apk_build": {
+    "status": "passed",
+    "app_sha256": "556c9befcd24332551dd4a463f5b72eda8c2344582d8d8727a2245bca2f25d69",
+    "test_sha256": "ffccc6505899ec3da12e9a8c8070c39d3398a22941d4b92695dc530542f69e0c"
+  },
+  "scope": "Original preview hosts with the synthetic S2 checkpoint. The iPad zoom evidence covers the tested 12.5% zoom and viewport. Physical device and general zoom coverage remain open.",
+  "android_thin_fallback": {
+    "verification_sha256": "49f8e85b38cb603a0abd21996d69cb54d9e337d891730576c5e4fe20a122f65d",
+    "test": "mixed_s2_pressure_page_thin_fallback",
+    "status": "passed",
+    "api": 36,
+    "abi": "arm64-v8a",
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "viewport": [
+      1024,
+      768
+    ],
+    "installed_apks_verified": true,
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "width": 16,
+    "publications": 1,
+    "releases": 1,
+    "thinColumns": 64,
+    "affineColumns": 64,
+    "rootPreserved": true,
+    "filesWritten": 0,
+    "primary_budget_failure_work": [
+      99998525
+    ],
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 16973,
+        "work": 94417273,
+        "reason": "null"
+      }
+    ],
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "556c9befcd24332551dd4a463f5b72eda8c2344582d8d8727a2245bca2f25d69",
+      "androidTest/debug/android-app-debug-androidTest.apk": "ffccc6505899ec3da12e9a8c8070c39d3398a22941d4b92695dc530542f69e0c"
+    },
+    "raw_sha256": {
+      "commands.log": "7bd38c3e200b8756b8d5da4c1d766f2229ef0352f50b6d94d91fca750d79069e",
+      "emulator.log": "f10b91f262a85f5f7a568cd8e9084f97153bd8f7dbb6e63a5c19cf382973a6dc"
+    }
+  }
+}

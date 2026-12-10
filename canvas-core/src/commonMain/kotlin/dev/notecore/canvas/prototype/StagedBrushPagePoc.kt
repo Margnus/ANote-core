@@ -1,8 +1,5 @@
 package dev.notecore.canvas.prototype
 
-import kotlin.math.abs
-import kotlin.math.sqrt
-
 /** The host supplies an immutable resource set, charged once while retained by a page job.
  * Implementations must own no mutable UI objects. Each raster call writes into the exact tile
  * buffer without retaining it, respects the given scratch/work limits and reports consumed work.
@@ -54,12 +51,7 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
 
     private fun needsFullSampling(stroke: StrokeObject, cancelled: () -> Boolean): Boolean {
         work++ // One width/transform classification per pressure stroke.
-        val inverse = stroke.transform.inverseOrNull() ?: return true
-        val row = maxOf(abs(inverse.a) + abs(inverse.c), abs(inverse.b) + abs(inverse.d))
-        val column = maxOf(abs(inverse.a) + abs(inverse.b), abs(inverse.c) + abs(inverse.d))
-        // sqrt(||A^-1||_1 ||A^-1||_inf) bounds the inverse spectral norm. Reserve 1.75
-        // pixels of diameter for a center-lattice gap and the swept contour's edge deviation.
-        val widthThreshold = 1.75 * grid.pixelSize * sqrt(row) * sqrt(column) / stroke.brush.width
+        val widthThreshold = pressureWidthThreshold(stroke, grid.pixelSize)
         if (!widthThreshold.isFinite() || widthThreshold >= 1.0) return true
         if (widthThreshold < 0.25) return false
         for (index in 0 until stroke.samples.size) {
@@ -126,7 +118,9 @@ internal class StagedBrushPagePoc(private val scene: SceneSnapshot, private val 
                 val strokeGrid = if (thinStrokes?.get(index) == true) current.copy(samplesPerAxis = 2) else current
                 when (val rendered = catalog.renderSwept(frame, strokeGrid, maxWorkingBytes = renderBytes,
                     maxEdgeTests = available, projectSegment = true, reuseCrossingRows = true,
-                    sweepMonotoneRows = mixedRaster != null, pressureSpans = pressureSpans, cancelled = cancelled)) {
+                    sweepMonotoneRows = mixedRaster != null, pressureSpans = pressureSpans,
+                    adaptivePressureDiscs = preserveThinPressure && strokeGrid.samplesPerAxis == 2,
+                    cancelled = cancelled)) {
                     is BrushTileBuild.Ready -> {
                         val blendWork = rendered.tile.coverageRectangle.channels
                         if (blendWork > available - rendered.edgeTests) return fail("page-work-budget")
