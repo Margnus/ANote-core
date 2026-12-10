@@ -6,10 +6,11 @@ import SQLite3
 private let doc = "s2-mixed-budget"
 private let segment = 256 * 1024
 private let maximum = 40 * 1024 * 1024
+private let maximumResource = 1024 * 1024
 private let magic = Data([0x53, 0x32, 0x43, 0x48, 0x55, 0x4e, 0x31, 0x00])
 
 private enum SegmentError: Error { case invalid(Int), checksumMismatch, interceptedWrite }
-private enum ReplayError: Error { case operationConflict }
+private enum ReplayError: Error { case operationConflict, repairRequired }
 
 private func hex<D: Sequence>(_ bytes: D) -> String where D.Element == UInt8 {
     bytes.map { String(format: "%02x", $0) }.joined()
@@ -35,14 +36,31 @@ private func originals(_ root: URL) throws -> [(String, Int)] {
     let folder = root.appendingPathComponent("resources")
     let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
     try require(files.count == 16)
-    return try files.map { file in
-        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        try require(size > 0 && size <= 1024 * 1024)
-        let data = try Data(contentsOf: file)
-        let key = file.lastPathComponent
-        try require(data.count == size && digest(data) == key)
-        return (key, size)
+    let manifest = try files.map { file in
+        (file.lastPathComponent, try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
     }.sorted { $0.0 < $1.0 }
+    try verifyResourceFiles(root, manifest)
+    return manifest
+}
+
+private func verifyResourceFiles(_ root: URL, _ manifest: [(String, Int)]) throws {
+    let directory = root.appendingPathComponent("resources")
+    for (key, size) in manifest {
+        guard key.utf8.count == 64, key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              size > 0, size <= maximumResource else { throw ReplayError.repairRequired }
+        let file = directory.appendingPathComponent(key)
+        do {
+            let properties = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard properties.isRegularFile == true, properties.isSymbolicLink == false,
+                  properties.fileSize == size else { throw ReplayError.repairRequired }
+            let handle = try FileHandle(forReadingFrom: file)
+            defer { try? handle.close() }
+            guard let data = try handle.read(upToCount: size + 1),
+                  data.count == size, digest(data) == key else { throw ReplayError.repairRequired }
+        } catch {
+            throw ReplayError.repairRequired
+        }
+    }
 }
 
 private func operationDigest(_ db: DB, revision: Int) throws -> String? {
@@ -53,19 +71,36 @@ private func operationDigest(_ db: DB, revision: Int) throws -> String? {
         """, ["s2-\(revision)", doc])
 }
 
-private func verifyReferences(_ db: DB, revision: Int, originals: [(String, Int)]) throws {
-    let refs = try db.query("""
-        SELECT group_concat(entry, ',') FROM (
-            SELECT resource.sha256 || ':' || size AS entry FROM operation_resource
-            JOIN resource ON resource.sha256=operation_resource.sha256
-            WHERE operation_id=? ORDER BY resource.sha256
+private func recordedReferences(_ db: DB, revision: Int) throws -> [(String, Int)] {
+    let rows = try db.query("""
+        SELECT coalesce(group_concat(entry, ','), '') FROM (
+            SELECT operation_resource.sha256 || ':' || coalesce(size, 0) AS entry FROM operation_resource
+            LEFT JOIN resource ON resource.sha256=operation_resource.sha256
+            WHERE operation_id=? ORDER BY operation_resource.sha256
         )
         """, ["s2-\(revision)"])
-    try require(refs == originals.map { "\($0.0):\($0.1)" }.joined(separator: ","))
+    return try (rows ?? "").split(separator: ",").map { entry in
+        let fields = entry.split(separator: ":", omittingEmptySubsequences: false)
+        guard fields.count == 2, let size = Int(fields[1]) else { throw ReplayError.repairRequired }
+        return (String(fields[0]), size)
+    }
+}
+
+private func verifyRecordedHead(_ db: DB, _ root: URL, _ revision: Int) throws -> String {
+    let checksum = try verifyHeadBody(db, revision)
+    try verifyResourceFiles(root, recordedReferences(db, revision: revision))
+    return checksum
 }
 
 private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
                         readSegment: (Int, Data) throws -> Void = { _, _ in }) throws -> String {
+    let checksum = try verifyHeadBody(db, revision, readSegment: readSegment)
+    try require(try recordedReferences(db, revision: revision).elementsEqual(originals, by: ==))
+    return checksum
+}
+
+private func verifyHeadBody(_ db: DB, _ revision: Int,
+                            readSegment: (Int, Data) throws -> Void = { _, _ in }) throws -> String {
     try require(try db.number("SELECT revision FROM document WHERE id='\(doc)'") == revision)
     guard let descriptor = try boundedBlob(db, """
         SELECT CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 THEN checkpoint END
@@ -89,7 +124,6 @@ private func verifyHead(_ db: DB, _ revision: Int, _ originals: [(String, Int)],
     }
     let checksum = hex(hash.finalize())
     guard checksum == hex(descriptor.suffix(32)) else { throw SegmentError.checksumMismatch }
-    try verifyReferences(db, revision: revision, originals: originals)
     return checksum
 }
 
@@ -103,8 +137,9 @@ private func cut(_ chosen: String, _ phase: String) {
 }
 
 private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _ phase: String,
-                   _ baseDigest: String, lockWait: ((UInt64) -> Void)? = nil) throws {
-    let refs = try originals(root)
+                   _ baseDigest: String, manifest: [(String, Int)]? = nil,
+                   lockWait: ((UInt64) -> Void)? = nil) throws {
+    let refs = try manifest ?? originals(root)
     let payload = root.appendingPathComponent(revision == 1 ? "s2-before.bin" : "s2-after.bin")
     let size = try payload.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
     try require(size > 0 && size <= maximum)
@@ -130,18 +165,23 @@ private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _
         guard try operationDigest(db, revision: revision) == digest(descriptor) else {
             throw ReplayError.operationConflict
         }
-        try verifyReferences(db, revision: revision, originals: refs)
+        guard try recordedReferences(db, revision: revision).elementsEqual(refs, by: ==) else {
+            throw ReplayError.operationConflict
+        }
+        try verifyResourceFiles(root, refs)
         let current = try db.number("SELECT revision FROM document WHERE id='\(doc)'")
         try require(current >= revision)
-        _ = try verifyHead(db, current, refs)
+        if current == revision { _ = try verifyHeadBody(db, current) }
+        else { _ = try verifyRecordedHead(db, root, current) }
         print("REPLAYED")
         return
     }
     if revision == 1 {
         try require(try db.number("SELECT count(*) FROM document") == 0)
     } else {
-        try require(try verifyHead(db, revision - 1, refs) == baseDigest)
+        try require(try verifyRecordedHead(db, root, revision - 1) == baseDigest)
     }
+    try verifyResourceFiles(root, refs)
     if revision == 1 {
         try db.exec("INSERT INTO document VALUES(?,?,?)", [doc, String(revision)], blobs: [descriptor])
     } else {
@@ -263,6 +303,61 @@ private func verifyOverlap(_ root: URL, schema: String, baseDigest: String, next
               "checkpointed_pages": checkpointedPages, "wal_bytes_after_reader_closed": 0,
               "max_segment_bytes": segment, "resources": refs.count, "writer_contention": contention,
               "overlap_page_cache_bytes": cacheWhilePinned])
+}
+
+private func verifyHistoricalResources(_ folder: URL, schema: String) throws {
+    let root = folder.appendingPathComponent("historical-resources")
+    let directory = root.appendingPathComponent("resources")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let oldBody = Data("checkpoint with first revision image".utf8)
+    let newBody = Data("checkpoint with replacement image".utf8)
+    let oldAsset = Data("first revision image".utf8)
+    let newAsset = Data("replacement image in revision two".utf8)
+    let oldHash = digest(oldBody)
+    let newHash = digest(newBody)
+    let oldKey = digest(oldAsset)
+    let newKey = digest(newAsset)
+    let currentResource = directory.appendingPathComponent(newKey)
+    let oldRefs = [(oldKey, oldAsset.count)]
+    let newRefs = [(newKey, newAsset.count)]
+    try oldBody.write(to: root.appendingPathComponent("s2-before.bin"))
+    try newBody.write(to: root.appendingPathComponent("s2-after.bin"))
+    try oldAsset.write(to: directory.appendingPathComponent(oldKey))
+    try newAsset.write(to: currentResource)
+
+    let path = root.appendingPathComponent("s2.sqlite").path
+    do {
+        let writer = try DB(path)
+        try writer.exec("PRAGMA foreign_keys=ON")
+        for sql in schema.split(separator: ";") { try writer.exec(String(sql)) }
+        try write(writer, root, 1, oldHash, "none", oldHash, manifest: oldRefs)
+        try write(writer, root, 2, newHash, "none", oldHash, manifest: newRefs)
+    }
+    let reopened = try DB(path)
+    try reopened.exec("PRAGMA foreign_keys=ON")
+    try write(reopened, root, 1, oldHash, "none", oldHash, manifest: oldRefs)
+    do {
+        try write(reopened, root, 1, oldHash, "none", oldHash, manifest: newRefs)
+        throw ProbeFailure.invariant
+    } catch ReplayError.operationConflict {
+        // The new resource is valid, so this is an identity conflict.
+    }
+    let damaged = Data(count: newAsset.count)
+    try damaged.write(to: currentResource)
+    do {
+        try write(reopened, root, 1, oldHash, "none", oldHash, manifest: oldRefs)
+        throw ProbeFailure.invariant
+    } catch ReplayError.repairRequired {
+        try require(try Data(contentsOf: currentResource) == damaged)
+    }
+    try require(try verifyHead(reopened, 2, newRefs) == newHash)
+    try require(try recordedReferences(reopened, revision: 1).elementsEqual(oldRefs, by: ==))
+    try require(try reopened.number("SELECT count(*) FROM operation") == 2)
+    try require(try reopened.number("SELECT count(*) FROM operation_resource") == 2)
+    try newAsset.write(to: currentResource)
+    try write(reopened, root, 1, oldHash, "none", oldHash, manifest: oldRefs)
+    try require(try verifyRecordedHead(reopened, root, 2) == newHash)
+    print("HISTORICAL_RESOURCES REPLAYED OPERATION_CONFLICT REPAIR_REQUIRED REPLAYED 2 2 2 \(newHash)")
 }
 
 private func stageSnapshot(_ reader: DB, directory: URL, revision: Int, refs: [(String, Int)],
@@ -466,6 +561,8 @@ enum SqliteS2Apple {
             try verifyStaging(root, schema: args[3], baseDigest: args[4], nextDigest: args[5])
         case "verify-overlap":
             try verifyOverlap(root, schema: args[3], baseDigest: args[4], nextDigest: args[5])
+        case "verify-historical-resources":
+            try verifyHistoricalResources(root, schema: args[3])
         case "init":
             for sql in args[3].split(separator: ";") { try db.exec(String(sql)) }
             print("SQLITE \(String(cString: sqlite3_libversion()))")
@@ -475,6 +572,8 @@ enum SqliteS2Apple {
                 try write(db, root, revision, args[4], args[5], args[6])
             } catch ReplayError.operationConflict {
                 print("REJECTED operation conflict")
+            } catch ReplayError.repairRequired {
+                print("REPAIR_REQUIRED")
             }
         case "verify":
             guard let revision = Int(args[3]) else { throw ProbeFailure.invariant }

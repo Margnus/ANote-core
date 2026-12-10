@@ -31,10 +31,15 @@ import java.util.concurrent.TimeUnit;
 public final class SqliteS2Android {
     private static final String DOCUMENT = "s2-mixed-budget";
     private static final int SEGMENT = 256 * 1024;
+    private static final long MAX_RESOURCE = 1024 * 1024;
     private static final long MAX_BODY = 40L * 1024 * 1024;
     private static final long MAGIC = 0x53324348554e3100L;
 
     private static final class ReplayConflict extends Exception {}
+    private static final class RepairRequired extends IOException {
+        RepairRequired() {}
+        RepairRequired(IOException cause) { super(cause); }
+    }
 
     private static final class InvalidSegment extends IllegalStateException {
         final int ordinal;
@@ -71,18 +76,33 @@ public final class SqliteS2Android {
     private static Map<String, Long> resources(File folder) throws Exception {
         Map<String, Long> result = new TreeMap<>();
         for (File file : new File(folder, "resources").listFiles()) {
-            long size = file.length();
-            require(size > 0 && size <= 1024 * 1024, "Invalid resource size");
-            byte[] bytes = new byte[(int) size];
-            try (DataInputStream source = new DataInputStream(new FileInputStream(file))) {
-                source.readFully(bytes);
-                require(source.read() == -1, "Resource size changed");
-            }
-            require(file.getName().equals(hex(sha().digest(bytes))), "Resource digest mismatch");
-            result.put(file.getName(), size);
+            result.put(file.getName(), file.length());
         }
         require(result.size() == 16, "Incomplete resource fixture");
+        verifyResourceFiles(folder, result);
         return result;
+    }
+
+    private static void verifyResourceFiles(File folder, Map<String, Long> manifest) throws Exception {
+        for (Map.Entry<String, Long> entry : manifest.entrySet()) {
+            String key = entry.getKey();
+            Long size = entry.getValue();
+            if (!key.matches("[0-9a-f]{64}") || size == null || size <= 0 || size > MAX_RESOURCE) {
+                throw new RepairRequired();
+            }
+            File file = new File(new File(folder, "resources"), key);
+            if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) || file.length() != size) {
+                throw new RepairRequired();
+            }
+            byte[] bytes = new byte[size.intValue()];
+            try (DataInputStream source = new DataInputStream(new FileInputStream(file))) {
+                source.readFully(bytes);
+                if (source.read() != -1) throw new IOException("Resource size changed");
+            } catch (IOException failure) {
+                throw new RepairRequired(failure);
+            }
+            if (!key.equals(hex(sha().digest(bytes)))) throw new RepairRequired();
+        }
     }
 
     private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources)
@@ -101,19 +121,31 @@ public final class SqliteS2Android {
         }
     }
 
-    private static void verifyReferences(SQLiteDatabase db, int revision, Map<String, Long> resources) {
+    private static Map<String, Long> recordedReferences(SQLiteDatabase db, int revision) {
         Map<String, Long> actual = new TreeMap<>();
         try (Cursor refs = db.rawQuery(
-                "SELECT resource.sha256,resource.size FROM operation_resource "
-                + "JOIN resource ON resource.sha256=operation_resource.sha256 WHERE operation_id=?",
+                "SELECT operation_resource.sha256,resource.size FROM operation_resource "
+                + "LEFT JOIN resource ON resource.sha256=operation_resource.sha256 WHERE operation_id=?",
                 new String[]{"s2-" + revision})) {
-            while (refs.moveToNext()) actual.put(refs.getString(0), refs.getLong(1));
+            while (refs.moveToNext()) actual.put(refs.getString(0), refs.isNull(1) ? null : refs.getLong(1));
         }
-        require(actual.equals(resources), "Wrong receipt resource references");
+        return actual;
+    }
+
+    private static byte[] verifyRecordedHead(SQLiteDatabase db, File folder, int revision) throws Exception {
+        byte[] checksum = verifyHeadBody(db, revision, (ordinal, payload) -> {});
+        verifyResourceFiles(folder, recordedReferences(db, revision));
+        return checksum;
     }
 
     private static byte[] verifyHead(SQLiteDatabase db, int revision, Map<String, Long> resources,
                                      ReadSegment readSegment) throws Exception {
+        byte[] checksum = verifyHeadBody(db, revision, readSegment);
+        require(recordedReferences(db, revision).equals(resources), "Wrong receipt resource references");
+        return checksum;
+    }
+
+    private static byte[] verifyHeadBody(SQLiteDatabase db, int revision, ReadSegment readSegment) throws Exception {
         byte[] descriptor;
         try (Cursor head = db.rawQuery(
                 "SELECT revision, CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)=48 "
@@ -146,7 +178,6 @@ public final class SqliteS2Android {
             readSegment.accept(index, payload);
         }
         require(MessageDigest.isEqual(expected, body.digest()), "Body digest mismatch");
-        verifyReferences(db, revision, resources);
         return expected;
     }
 
@@ -160,6 +191,11 @@ public final class SqliteS2Android {
     }
 
     private static boolean write(SQLiteDatabase db, File folder, String[] args) throws Exception {
+        return write(db, folder, args, resources(folder));
+    }
+
+    private static boolean write(SQLiteDatabase db, File folder, String[] args, Map<String, Long> resources)
+            throws Exception {
         int revision = Integer.parseInt(args[2]);
         String operation = "s2-" + revision;
         String expected = args[3];
@@ -167,7 +203,6 @@ public final class SqliteS2Android {
         File payload = new File(folder, revision == 1 ? "s2-before.bin" : "s2-after.bin");
         long size = payload.length();
         require(size > 0 && size <= MAX_BODY, "Invalid input size");
-        Map<String, Long> resources = resources(folder);
         require(expected.length() == 64, "Invalid input body digest");
         byte[] expectedBytes = new byte[32];
         for (int i = 0; i < expectedBytes.length; i++) {
@@ -181,17 +216,20 @@ public final class SqliteS2Android {
                     "Write connection requires WAL");
             if (count(db, "SELECT count(*) FROM operation WHERE id=?", operation) == 1) {
                 if (!operationMatches(db, revision, descriptor)) throw new ReplayConflict();
-                verifyReferences(db, revision, resources);
+                if (!recordedReferences(db, revision).equals(resources)) throw new ReplayConflict();
+                verifyResourceFiles(folder, resources);
                 int current = Math.toIntExact(count(db, "SELECT revision FROM document WHERE id=?", DOCUMENT));
                 require(current >= revision, "Head predates replayed operation");
-                verifyHead(db, current, resources);
+                if (current == revision) verifyHeadBody(db, current, (ordinal, part) -> {});
+                else verifyRecordedHead(db, folder, current);
                 return false;
             }
             if (revision == 1) {
                 require(count(db, "SELECT count(*) FROM document") == 0, "Unexpected base");
             } else {
-                require(args[5].equals(hex(verifyHead(db, revision - 1, resources))), "Base digest conflict");
+                require(args[5].equals(hex(verifyRecordedHead(db, folder, revision - 1))), "Base digest conflict");
             }
+            verifyResourceFiles(folder, resources);
             MessageDigest sha = sha();
             if (revision == 1) {
                 db.execSQL("INSERT INTO document VALUES(?,?,?)", new Object[]{DOCUMENT, revision, descriptor});
@@ -242,6 +280,60 @@ public final class SqliteS2Android {
             db.close();
             throw failure;
         }
+    }
+
+    private static void verifyHistoricalResources(File folder, String schema) throws Exception {
+        File root = new File(folder, "historical-resources");
+        File originals = new File(root, "resources");
+        require(originals.mkdirs(), "Could not create isolated resource fixture");
+        byte[] oldBody = "checkpoint with first revision image".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] newBody = "checkpoint with replacement image".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] oldAsset = "first revision image".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] newAsset = "replacement image in revision two".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String oldHash = hex(sha().digest(oldBody));
+        String newHash = hex(sha().digest(newBody));
+        String oldKey = hex(sha().digest(oldAsset));
+        String newKey = hex(sha().digest(newAsset));
+        Path currentAsset = new File(originals, newKey).toPath();
+        Files.write(new File(root, "s2-before.bin").toPath(), oldBody);
+        Files.write(new File(root, "s2-after.bin").toPath(), newBody);
+        Files.write(new File(originals, oldKey).toPath(), oldAsset);
+        Files.write(currentAsset, newAsset);
+        Map<String, Long> oldRefs = java.util.Collections.singletonMap(oldKey, (long) oldAsset.length);
+        Map<String, Long> newRefs = java.util.Collections.singletonMap(newKey, (long) newAsset.length);
+        String[] first = {root.getPath(), "write", "1", oldHash, "none", oldHash};
+        String[] next = {root.getPath(), "write", "2", newHash, "none", oldHash};
+        File database = new File(root, "s2.sqlite");
+        try (SQLiteDatabase db = openFixture(database)) {
+            for (String sql : schema.split(";")) db.execSQL(sql);
+            require(write(db, root, first, oldRefs), "Old revision did not commit");
+            require(write(db, root, next, newRefs), "Replacement revision did not commit");
+        }
+        try (SQLiteDatabase db = openFixture(database)) {
+            require(!write(db, root, first, oldRefs), "Valid historical replay did not return its receipt");
+            try {
+                write(db, root, first, newRefs);
+                throw new AssertionError("Historical replay accepted a different manifest");
+            } catch (ReplayConflict expected) {
+                // The new resource is valid, so this is an identity conflict.
+            }
+            byte[] damaged = new byte[newAsset.length];
+            Files.write(currentAsset, damaged);
+            try {
+                write(db, root, first, oldRefs);
+                throw new AssertionError("Historical replay accepted a damaged current resource");
+            } catch (RepairRequired expected) {
+                require(java.util.Arrays.equals(Files.readAllBytes(currentAsset), damaged), "Damage was overwritten");
+            }
+            require(newHash.equals(hex(verifyHead(db, 2, newRefs))), "Current body changed on rejection");
+            require(recordedReferences(db, 1).equals(oldRefs), "Historical manifest changed");
+            require(count(db, "SELECT count(*) FROM operation") == 2, "Operation ledger changed");
+            require(count(db, "SELECT count(*) FROM operation_resource") == 2, "Reference ledger changed");
+            Files.write(currentAsset, newAsset);
+            require(!write(db, root, first, oldRefs), "Repair did not restore historical replay");
+            require(newHash.equals(hex(verifyRecordedHead(db, root, 2))), "Historical replay rewound the head");
+        }
+        System.out.println("HISTORICAL_RESOURCES REPLAYED OPERATION_CONFLICT REPAIR_REQUIRED REPLAYED 2 2 2 " + newHash);
     }
 
     private static void verifyOverlap(File folder, String schema, String before, String after) throws Exception {
@@ -528,6 +620,10 @@ public final class SqliteS2Android {
             verifyOverlap(folder, args[2], args[3], args[4]);
             return;
         }
+        if ("verify-historical-resources".equals(args[1])) {
+            verifyHistoricalResources(folder, args[2]);
+            return;
+        }
         try (SQLiteDatabase db = openFixture(new File(folder, "s2.sqlite"))) {
             switch (args[1]) {
                 case "init":
@@ -539,6 +635,8 @@ public final class SqliteS2Android {
                         System.out.println(write(db, folder, args) ? "COMMITTED" : "REPLAYED");
                     } catch (ReplayConflict conflict) {
                         System.out.println("REJECTED operation conflict");
+                    } catch (RepairRequired failure) {
+                        System.out.println("REPAIR_REQUIRED");
                     }
                     return;
                 case "verify":

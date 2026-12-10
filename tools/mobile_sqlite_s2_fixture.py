@@ -1,4 +1,5 @@
 """Shared fixture and assertions for the independent mobile system SQLite probes."""
+from hashlib import sha256
 import json
 
 from sqlite_checkpoint_fixture import SCHEMA
@@ -15,6 +16,21 @@ def pinned_bodies(folder):
         assert (length, digest.hex()) == (body['bytes'], body['sha256'])
         assert (length + CHUNK_BYTES - 1) // CHUNK_BYTES == body['segments']
     return expected
+
+
+def exercise_changed_resources(probe):
+    lines = probe('verify-historical-resources', ';'.join((*SCHEMA, SEGMENTS))).splitlines()
+    prefix = 'HISTORICAL_RESOURCES '
+    marker, = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+    healthy, conflict, damaged, restored, head, operations, references, checksum = marker.split()
+    assert (healthy, conflict, damaged, restored) == (
+        'REPLAYED', 'OPERATION_CONFLICT', 'REPAIR_REQUIRED', 'REPLAYED')
+    assert (head, operations, references) == ('2', '2', '2')
+    assert checksum == sha256(b'checkpoint with replacement image').hexdigest()
+    return {'healthy': healthy, 'different_manifest': conflict, 'damaged_current_resource': damaged,
+            'restored_current_resource': restored, 'head_revision': int(head),
+            'operation_rows': int(operations), 'resource_reference_rows': int(references),
+            'head_sha256': checksum}
 
 
 def exercise(probe, expected):

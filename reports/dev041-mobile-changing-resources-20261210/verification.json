@@ -1,0 +1,236 @@
+{
+  "status": "passed",
+  "source_baseline_commit": "5b9254328400bcc79f9080c98e42b5db2dec5df9",
+  "scope": "Android API 26 and iOS 27.0 isolated system SQLite probes. Separate small opaque bodies and changed resource manifests provide the new counterexample. The pinned full S2 bodies provide unchanged-resource, SIGKILL, bounded staging and overlap regression evidence.",
+  "physical_device_verified": false,
+  "production_connected": false,
+  "android": {
+    "verification_sha256": "fe7fc08e960ddfb01552e2be9ef66f791bd293e82466ba654a256eab69fd8f3c",
+    "status": "passed",
+    "sqlite": "3.18.2",
+    "write_connection": {
+      "journal_mode": "wal",
+      "synchronous": "FULL"
+    },
+    "segment_bytes": 262144,
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    },
+    "resources": 16,
+    "cuts": {
+      "initial_first_segment": "empty",
+      "replacement_first_segment": 1,
+      "replacement_before_commit": 1,
+      "replacement_after_commit": 2
+    },
+    "retry_after_commit": {
+      "result": "REPLAYED",
+      "operation_rows": 2,
+      "resource_reference_rows": 32
+    },
+    "historical_retry": {
+      "result": "REPLAYED",
+      "operation_revision": 1,
+      "head_revision": 2,
+      "mismatched_descriptor": "REJECTED operation conflict",
+      "operation_rows": 2,
+      "resource_reference_rows": 32,
+      "head_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7"
+    },
+    "oversized_row": {
+      "bytes": 3145728,
+      "result": "rejected at segment 1"
+    },
+    "historical_replay_changed_resources": {
+      "healthy": "REPLAYED",
+      "different_manifest": "OPERATION_CONFLICT",
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2,
+      "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c"
+    },
+    "read_admission": {
+      "transaction": "beginTransactionNonExclusive",
+      "concurrent_writer": "SQLiteDatabaseLockedException",
+      "autocommit_mixed_revision": "digest mismatch",
+      "writer_after_read": "committed",
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "operation_resource_rows": 32
+    },
+    "staged_read": {
+      "old_bytes": 29086022,
+      "new_bytes": 29086022,
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "writer_commit_before_old_consume": true,
+      "failed_stages_remaining": 0,
+      "ledger_revisions_after_refusal": 2,
+      "source": "one-row CursorWindow reads into an isolated private file"
+    },
+    "staging_recovery": {
+      "cuts": {
+        "staging-cut-first": {
+          "signal": "SIGKILL",
+          "orphan_bytes": 262144,
+          "reclaimed": 1
+        },
+        "staging-cut-delivered": {
+          "signal": "SIGKILL",
+          "orphan_bytes": 29086022,
+          "reclaimed": 1
+        }
+      },
+      "live_owner_refused_sweep": true,
+      "repeat_sweep_reclaimed": 0,
+      "unrelated_entries_preserved": true,
+      "directory_mode": "0700",
+      "stage_file_mode": "0600",
+      "reopened_revision": 1,
+      "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    },
+    "environment": {
+      "api": 26,
+      "build": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys"
+    },
+    "raw_commands_sha256": "92e1c5ee566caa0a38ccc87558a355bff58cbf7d1776d5557398aa1195fe9136",
+    "source_sha256": {
+      "tools/verify_android_sqlite_s2.py": "4119a42e3b0c59cdc5a72e34d1bec1be195f7cd7e0fc4af3d500250a695e1147",
+      "tools/mobile_sqlite_s2_fixture.py": "b44f44b6ea57f06dd4b7b4be70546f75f02246a7457875c16827a503f709d566",
+      "tools/probes/SqliteS2Android.java": "17fe8d5e60fb1f9e79e8dc8ae9c1ba1863c0a98c5d0674af7738e79c11ac26fa"
+    },
+    "scope": "Framework SQLiteDatabase and one-row CursorWindow queries in fresh app_processes. Original resources are prestaged. No App integration, physical device, or heap evidence."
+  },
+  "apple": {
+    "verification_sha256": "2c9233be6088ee7941a30e9e3aae94df11111ff2a97e1199920fa1889266166c",
+    "status": "passed",
+    "sqlite": "3.54.0",
+    "write_connection": {
+      "journal_mode": "wal",
+      "synchronous": "FULL"
+    },
+    "segment_bytes": 262144,
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    },
+    "resources": 16,
+    "cuts": {
+      "initial_first_segment": "empty",
+      "replacement_first_segment": 1,
+      "replacement_before_commit": 1,
+      "replacement_after_commit": 2
+    },
+    "retry_after_commit": {
+      "result": "REPLAYED",
+      "operation_rows": 2,
+      "resource_reference_rows": 32
+    },
+    "historical_retry": {
+      "result": "REPLAYED",
+      "operation_revision": 1,
+      "head_revision": 2,
+      "mismatched_descriptor": "REJECTED operation conflict",
+      "operation_rows": 2,
+      "resource_reference_rows": 32,
+      "head_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7"
+    },
+    "oversized_row": {
+      "bytes": 3145728,
+      "result": "rejected at segment 1"
+    },
+    "historical_replay_changed_resources": {
+      "healthy": "REPLAYED",
+      "different_manifest": "OPERATION_CONFLICT",
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2,
+      "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c"
+    },
+    "overlapping_read": {
+      "checkpointed_pages": 0,
+      "log_pages": 7124,
+      "max_segment_bytes": 262144,
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "overlap_page_cache_bytes": {
+        "new_reader": 658432,
+        "old_reader": 40448,
+        "writer": 658432
+      },
+      "resources": 16,
+      "wal_bytes_after_reader_closed": 0,
+      "writer_contention": {
+        "configured_busy_timeout_ms": 150,
+        "failed_begin_wait_ns": 175022125,
+        "operation_rows_after_retry_and_replay": 2,
+        "operation_rows_after_timeout": 1,
+        "reference_rows_after_retry_and_replay": 32,
+        "reference_rows_after_timeout": 16,
+        "result": "SQLITE_BUSY",
+        "retry_begin_wait_ns": 70458,
+        "visible_sha256_after_timeout": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+      }
+    },
+    "staged_read": {
+      "corrupt_stage_reclaimed": true,
+      "directory_mode": "0700",
+      "failed_stages_remaining": 0,
+      "file_mode": "0600",
+      "intercepted_write_reclaimed": true,
+      "new_bytes": 29086022,
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "old_bytes": 29086022,
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "operation_resource_rows": 32,
+      "wal_truncated_before_consume": true
+    },
+    "staging_recovery": {
+      "signal": "SIGKILL",
+      "first_segment_orphan_bytes": 262144,
+      "delivered_orphan_bytes": 29086022,
+      "reclaimed_each": 1,
+      "live_owner_refused_sweep": true,
+      "repeat_sweep_reclaimed": 0,
+      "unrelated_entries_preserved": true,
+      "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    },
+    "environment": {
+      "runtime": "27.0",
+      "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "build": "24A434",
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+      "binary_target": "arm64 iOS 17 simulator",
+      "binary_sha256": "c767b632158f7ef60132110e47451a398af917e0840f7e26f787bc8caed7f958"
+    },
+    "raw_commands_sha256": "3087911ee1e538fdd874850bfec79354f3cf6b2d5a9d075247ff602bcf888936",
+    "source_sha256": {
+      "tools/verify_apple_sqlite_s2.py": "c317f0013e9145c7435195f0f82c82baa73867ce2611a8c9bec32391149e7bba",
+      "tools/mobile_sqlite_s2_fixture.py": "b44f44b6ea57f06dd4b7b4be70546f75f02246a7457875c16827a503f709d566",
+      "tools/probes/SqliteS2Apple.swift": "af8bdff0546a6f8344885ef6935632ad36853698800e98e8b215c54d3bac7890",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1"
+    },
+    "scope": "System SQLite3 in fresh simctl spawn processes on the simulator. Distinct connections verify writer contention, retry, and old/new read snapshots. Page-cache counters are sampled while both readers are open. Original resources are prestaged. No App integration, physical device, or process heap evidence."
+  }
+}

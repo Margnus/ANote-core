@@ -10,7 +10,7 @@ import tempfile
 import time
 import uuid
 
-from mobile_sqlite_s2_fixture import SEGMENTS, SCHEMA, exercise, pinned_bodies
+from mobile_sqlite_s2_fixture import SEGMENTS, SCHEMA, exercise, exercise_changed_resources, pinned_bodies
 from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 
 SIMCTL = ('xcrun', 'simctl')
@@ -72,6 +72,7 @@ def verify(args, work):
             return run(*SIMCTL, 'spawn', device, binary, work, *command, codes=codes)
 
         evidence = exercise(probe, expected)
+        evidence['historical_replay_changed_resources'] = exercise_changed_resources(probe)
         assert ready == f"READY SQLITE {evidence['sqlite']}"
         before, after = (expected[label]['sha256'] for label in ('before', 'after'))
         def probe_receipt(case):

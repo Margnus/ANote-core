@@ -10,7 +10,7 @@ import tempfile
 import time
 import uuid
 
-from mobile_sqlite_s2_fixture import CHUNK_BYTES, SCHEMA, SEGMENTS, exercise, pinned_bodies
+from mobile_sqlite_s2_fixture import CHUNK_BYTES, SCHEMA, SEGMENTS, exercise, exercise_changed_resources, pinned_bodies
 from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 
 
@@ -70,7 +70,8 @@ def verify(args, work):
         try:
             for _ in range(100):
                 assert emulator.poll() is None, 'Emulator exited. See emulator.log.'
-                if device('shell', 'getprop', 'sys.boot_completed', codes=(0, 1), timeout=10)[0] == '1':
+                # app_process is started only after the old guest's shell transport has settled.
+                if device('shell', 'getprop', 'sys.boot_completed', codes=(0, 1, 255), timeout=10)[0] == '1':
                     break
                 time.sleep(2)
             else:
@@ -87,6 +88,7 @@ def verify(args, work):
                 device('push', ASSETS / entry['file'], remote + '/resources/' + key)
 
             evidence = exercise(probe, expected)
+            evidence['historical_replay_changed_resources'] = exercise_changed_resources(probe)
             before, after = (expected[label]['sha256'] for label in ('before', 'after'))
             result = probe('verify-overlap', ';'.join((*SCHEMA, SEGMENTS)), before, after)
             assert result == ('OVERLAP LOCKED_WHILE_READING REJECTED_MIXED_AUTOCOMMIT COMMITTED_AFTER_READ '
