@@ -1,0 +1,146 @@
+{
+  "status": "zoom_budget_gap_remains",
+  "baseline": "963fd468c333c30781e9883136d8d4f14731a2ca",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "simulator": "iPad Pro 11-inch (M4)",
+  "viewport": [
+    1024,
+    768
+  ],
+  "zoom_ratio": 1.125,
+  "per_attempt_work_limit": 100000000,
+  "fixture_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "candidate_source_patches_sha256": {
+    "culling": "460924d71fd0d5c8ddfe3eebbc0f827f9d8fece972f814392d1a01fbabd81b68",
+    "split_tiles": "597be0977690f695dd8c608721c9ef56261c44c2d18b4299520526c1f5baf254"
+  },
+  "candidates": {
+    "pressure_contour_culling": {
+      "zoom": {
+        "result": "rejected-raster-budget",
+        "work_before_reject": 99992893,
+        "slices_to_reject": 18866,
+        "old_frame_cancelled_before_raster": true,
+        "new_frame_published": false,
+        "canonical_revision": 2,
+        "owner_drains": 2,
+        "file_writes": 0,
+        "commands_sha256": "871121cca0d634db024228fbc60d3fd3f536133445d72672d353319304437f88"
+      },
+      "width16": {
+        "result": "published",
+        "stage": {
+          "ack": "PUBLISHED",
+          "slices": 16973,
+          "work": 92538522,
+          "reason": "none"
+        },
+        "provider_settlements": 1,
+        "affine_capture_comparison": {
+          "direct": {
+            "scale": 1.0,
+            "minGreen": 191,
+            "maxGreen": 191,
+            "minNeighbor": 255,
+            "minContrast": 64
+          },
+          "layer": {
+            "scale": 1.0,
+            "minGreen": 191,
+            "maxGreen": 191,
+            "minNeighbor": 255,
+            "minContrast": 64
+          },
+          "system": {
+            "scale": 2.0,
+            "minGreen": 207,
+            "maxGreen": 215,
+            "minNeighbor": 239,
+            "minContrast": 28
+          }
+        },
+        "commands_sha256": "eef438fb5943a4bd6b750f146e9652f3d1fed9b9a323fe0b6f12c2647e144acd",
+        "verification_sha256": "09c1419d2bc8fa4a511f3e8c8fe074a88828537b06bb44b974f55c80c568dffa",
+        "horizontal_thin_columns": 64,
+        "affine_thin_columns": 64
+      }
+    },
+    "pressure_culling_and_split_tiles": {
+      "zoom": {
+        "result": "rejected-raster-budget",
+        "work_before_reject": 99996601,
+        "slices_to_reject": 10507,
+        "old_frame_cancelled_before_raster": true,
+        "new_frame_published": false,
+        "canonical_revision": 2,
+        "owner_drains": 2,
+        "file_writes": 0,
+        "commands_sha256": "bd10f34d7ff8a3d66622a0c22b1b98af93002b4f4d5a79a80cfb2d8454ef2fcb"
+      },
+      "width16": {
+        "result": "published",
+        "stage": {
+          "ack": "PUBLISHED",
+          "slices": 11502,
+          "work": 89183199,
+          "reason": "none"
+        },
+        "provider_settlements": 1,
+        "affine_capture_comparison": {
+          "direct": {
+            "scale": 1.0,
+            "minGreen": 191,
+            "maxGreen": 191,
+            "minNeighbor": 255,
+            "minContrast": 64
+          },
+          "layer": {
+            "scale": 1.0,
+            "minGreen": 191,
+            "maxGreen": 191,
+            "minNeighbor": 255,
+            "minContrast": 64
+          },
+          "system": {
+            "scale": 2.0,
+            "minGreen": 207,
+            "maxGreen": 215,
+            "minNeighbor": 239,
+            "minContrast": 28
+          }
+        },
+        "commands_sha256": "5b07f3995a95230317a3a6e4eb12c7e1dc66dc77cc514dcee7b30f665d161454",
+        "verification_sha256": "1d37c568906876cae4da16140bd889ee7773835f96002772762500bcf5bf06a0",
+        "horizontal_thin_columns": 64,
+        "affine_thin_columns": 64
+      },
+      "android_api36_width16": {
+        "result": "published",
+        "stage": {
+          "ack": "PUBLISHED",
+          "slices": 11502,
+          "work": 89183199,
+          "reason": "null"
+        },
+        "horizontal_thin_columns": 64,
+        "affine_thin_columns": 64,
+        "releases": 1,
+        "file_writes": 0,
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "911a986c3165205d3dcf4909e256ff2865621563c845bee5b378b7172ed08c35",
+          "androidTest/debug/android-app-debug-androidTest.apk": "ffccc6505899ec3da12e9a8c8070c39d3398a22941d4b92695dc530542f69e0c"
+        },
+        "verification_sha256": "7b3426c64ddd7c9938009175559793130482c3b61170984bd2ce4cb77c80cf5d"
+      }
+    }
+  },
+  "shared_jvm": {
+    "canvas_core": 292,
+    "shared_core": 562,
+    "failures": 0
+  },
+  "c1_complete": false,
+  "physical_device_verified": false,
+  "decision": "Keep these variants out of the shipped candidate. Width-16 fallback improves logical work but does not establish elapsed-time gains, and the original zoom case still fails. Separate geometry, union, blending and mixed-object work before choosing the next optimization."
+}
