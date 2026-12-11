@@ -15,7 +15,7 @@ def verify(directory, ipa):
     if receipt.is_symlink():
         raise ValueError('capture receipt must be a regular file')
     data = json.loads(receipt.read_bytes())
-    if (data['schema'] not in (2, 3) or data['status'] != 'trace-collected'
+    if (data['schema'] not in (2, 3, 4) or data['status'] != 'trace-collected'
             or data['m1_accepted'] is not False or data['installed_binary_sha256_verified'] is not False):
         raise ValueError('expected a completed capture with pending device acceptance')
     device = data['device_udid']
@@ -31,7 +31,8 @@ def verify(directory, ipa):
     if candidate != data['candidate']:
         raise ValueError('IPA does not match the capture receipt')
     steps = data['steps']
-    checked_install = data['schema'] == 3
+    checked_install = data['schema'] >= 3
+    checked_target = data['schema'] == 4
     expected_steps = CAPTURE_FILES if checked_install else LEGACY_CAPTURE_FILES
     if set(steps) != expected_steps or any(
         step['status'] != 'recorded' or step['returncode'] != 0 for step in steps.values()
@@ -65,10 +66,11 @@ def verify(directory, ipa):
                      for name in ('process-before', 'process-after'))
     if not checked_install and before != after:
         raise ValueError('preview executable changed during trace')
-    validate_trace(directory)
+    validate_trace(directory, expected_pid=data['pid'] if checked_target else None, expected_path=location)
     return {'status': 'trace-evidence-verified', 'capture_sha256': sha256(receipt),
             'ipa_sha256': candidate['ipa_sha256'], 'artifact_count': len(artifacts),
             'installed_app_metadata_verified': checked_install,
+            'trace_target_verified': checked_target,
             'installed_binary_sha256_verified': False, 'trace_metrics_verified': False, 'm1_accepted': False}
 
 

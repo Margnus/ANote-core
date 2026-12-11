@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "scope": "Synthetic iPad receipts and real macOS Instruments attachment as a negative control.",
+  "schema": 4,
+  "tests": [
+    "test_legacy_capture_keeps_metadata_unverified",
+    "test_matching_executable_name_in_another_install_is_refused",
+    "test_missing_executable_refuses_before_contacting_device",
+    "test_modified_trace_store_fails_offline_verification",
+    "test_offline_verification_rejects_another_ipa_with_same_bundle_metadata",
+    "test_offline_verification_rejects_inconsistent_record_device",
+    "test_old_installed_build_is_refused_before_recording",
+    "test_package_replaced_during_capture_is_incomplete",
+    "test_rehashed_install_receipt_still_has_to_match_the_ipa",
+    "test_rehashed_trace_target_path_still_has_to_match_the_install",
+    "test_replaced_install_location_invalidates_the_trace",
+    "test_successful_export_without_tables_is_incomplete",
+    "test_successful_recorder_without_trace_data_is_incomplete",
+    "test_trace_binds_both_digests_to_the_supplied_candidate",
+    "test_trace_from_a_different_pid_is_incomplete",
+    "test_trace_from_mac_is_incomplete"
+  ],
+  "source_sha256": {
+    "tools/capture_apple_m1.py": "b66d998bdf990562facfc68116fe35ce714ec39bedcbd4faf1ead61a78ca4325",
+    "tools/verify_apple_m1_session.py": "934fa0133cfb5c879e2835d9dee1e2173517f9387c46dcf6a80e96e9c3537185",
+    "tools/verify_apple_m1_capture.py": "c514460a7ba7ea019c32011b35626cb4e4a6766001ceb8872526b8331c5f6965"
+  },
+  "macos_instruments_control": {
+    "xcode": "27.2 (27B52)",
+    "template": "Time Profiler",
+    "target_path": "/bin/sleep",
+    "target_kind": "attached",
+    "recorded_tables": 39,
+    "raw_toc_sha256": "742654124234feebf7f3e3102fb515b351aa19827191999d124c82fe46dd2ab7",
+    "outcome": "rejected as an iPad recording"
+  },
+  "physical_device_verified": false,
+  "trace_metrics_verified": false,
+  "m1_accepted": false
+}

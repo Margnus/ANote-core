@@ -34,10 +34,17 @@ class AppleCaptureTest(unittest.TestCase):
             if executable is not None:
                 archive.writestr(bundle + 'NoteCorePreview', executable)
 
+    def toc(self, *, pid=17, platform='iOS', app_directory='test-install'):
+        app = f'/private/var/containers/Bundle/Application/{app_directory}/NoteCorePreview.app/NoteCorePreview'
+        return (f'<trace-toc><run number="1"><info><target><device platform="{platform}" model="iPad Pro"/>'
+                f'<process type="attached" pid="{pid}"/></target></info>'
+                f'<processes><process pid="{pid}" path="{app}"/></processes>'
+                '<data><table schema="time-profile"/></data></run></trace-toc>').encode()
+
     def runner(self, replacement=None, trace_content=b'fixture trace', toc=None,
                installed_build='42', relocated=False, wrong_process=False):
         if toc is None:
-            toc = b'<trace-toc><run number="1"><data><table schema="time-profile"/></data></run></trace-toc>'
+            toc = self.toc()
 
         app_path = '/var/containers/Bundle/Application/test-install/NoteCorePreview.app'
         app_queries = 0
@@ -95,6 +102,7 @@ class AppleCaptureTest(unittest.TestCase):
         checked = verify(self.output, self.ipa)
         self.assertEqual(checked['status'], 'trace-evidence-verified')
         self.assertTrue(checked['installed_app_metadata_verified'])
+        self.assertTrue(checked['trace_target_verified'])
         self.assertFalse(checked['trace_metrics_verified'])
         self.assertFalse(checked['m1_accepted'])
 
@@ -145,7 +153,34 @@ class AppleCaptureTest(unittest.TestCase):
         (self.output / 'installed.stdout').write_text('{"result": {}}', encoding='utf-8')
         receipt['artifact_sha256'] = capture_artifacts(self.output)
         (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
-        self.assertFalse(verify(self.output, self.ipa)['installed_app_metadata_verified'])
+        checked = verify(self.output, self.ipa)
+        self.assertFalse(checked['installed_app_metadata_verified'])
+        self.assertFalse(checked['trace_target_verified'])
+
+    def test_trace_from_a_different_pid_is_incomplete(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner(toc=self.toc(pid=18)):
+            with self.assertRaisesRegex(ValueError, 'trace attached PID'):
+                capture(self.args)
+        self.assertEqual(self.report()['status'], 'incomplete')
+
+    def test_trace_from_mac_is_incomplete(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner(toc=self.toc(platform='macOS')):
+            with self.assertRaisesRegex(ValueError, 'iPad target'):
+                capture(self.args)
+        self.assertEqual(self.report()['status'], 'incomplete')
+
+    def test_rehashed_trace_target_path_still_has_to_match_the_install(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner():
+            capture(self.args)
+        receipt = self.report()
+        (self.output / 'trace-toc.stdout').write_bytes(self.toc(app_directory='other-install'))
+        receipt['artifact_sha256'] = capture_artifacts(self.output)
+        (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'trace process path'):
+            verify(self.output, self.ipa)
 
     def test_package_replaced_during_capture_is_incomplete(self):
         self.write_ipa(b'original')
