@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from capture_apple_m1 import capture
+from capture_apple_m1 import capture, capture_artifacts
 from verify_apple_m1_session import verify
 
 
@@ -34,14 +34,27 @@ class AppleCaptureTest(unittest.TestCase):
             if executable is not None:
                 archive.writestr(bundle + 'NoteCorePreview', executable)
 
-    def runner(self, replacement=None, trace_content=b'fixture trace', toc=None):
+    def runner(self, replacement=None, trace_content=b'fixture trace', toc=None,
+               installed_build='42', relocated=False, wrong_process=False):
         if toc is None:
             toc = b'<trace-toc><run number="1"><data><table schema="time-profile"/></data></run></trace-toc>'
 
+        app_path = '/var/containers/Bundle/Application/test-install/NoteCorePreview.app'
+        app_queries = 0
+
         def run(command, *, stdout, stderr, timeout):
+            nonlocal app_queries
             if 'processes' in command:
+                running_path = app_path.replace('test-install', 'other-install') if wrong_process else app_path
                 stdout.write(json.dumps({'result': {'runningProcesses': [{
-                    'processIdentifier': self.args.pid, 'executable': '/device/NoteCorePreview.app/NoteCorePreview',
+                    'processIdentifier': self.args.pid, 'executable': running_path + '/NoteCorePreview',
+                }]}}).encode())
+            elif 'apps' in command:
+                app_queries += 1
+                install_path = app_path.replace('test-install', 'other-install') if relocated and app_queries == 2 else app_path
+                stdout.write(json.dumps({'result': {'apps': [{
+                    'bundleIdentifier': 'dev.notecore.preview', 'bundleVersion': installed_build,
+                    'version': '1.0', 'url': 'file:////private' + install_path + '/',
                 }]}}).encode())
             elif 'devicectl' in command:
                 stdout.write(b'{"result": {}}')
@@ -81,8 +94,58 @@ class AppleCaptureTest(unittest.TestCase):
         self.assertFalse(report['installed_binary_sha256_verified'])
         checked = verify(self.output, self.ipa)
         self.assertEqual(checked['status'], 'trace-evidence-verified')
+        self.assertTrue(checked['installed_app_metadata_verified'])
         self.assertFalse(checked['trace_metrics_verified'])
         self.assertFalse(checked['m1_accepted'])
+
+    def test_old_installed_build_is_refused_before_recording(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner(installed_build='41'):
+            with self.assertRaisesRegex(ValueError, 'version or build'):
+                capture(self.args)
+        self.assertNotIn('record', self.report()['steps'])
+
+    def test_matching_executable_name_in_another_install_is_refused(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner(wrong_process=True):
+            with self.assertRaisesRegex(ValueError, 'installed preview location'):
+                capture(self.args)
+        self.assertNotIn('record', self.report()['steps'])
+
+    def test_replaced_install_location_invalidates_the_trace(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner(relocated=True):
+            with self.assertRaisesRegex(ValueError, 'location changed'):
+                capture(self.args)
+        self.assertEqual(self.report()['status'], 'incomplete')
+
+    def test_rehashed_install_receipt_still_has_to_match_the_ipa(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner():
+            capture(self.args)
+        receipt = self.report()
+        raw = self.output / 'installed-after.stdout'
+        listing = json.loads(raw.read_bytes())
+        listing['result']['apps'][0]['bundleVersion'] = '41'
+        raw.write_text(json.dumps(listing), encoding='utf-8')
+        receipt['artifact_sha256'] = capture_artifacts(self.output)
+        (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'version or build'):
+            verify(self.output, self.ipa)
+
+    def test_legacy_capture_keeps_metadata_unverified(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner():
+            capture(self.args)
+        receipt = self.report()
+        receipt['schema'] = 2
+        del receipt['steps']['installed-after']
+        (self.output / 'installed-after.stdout').unlink()
+        (self.output / 'installed-after.stderr').unlink()
+        (self.output / 'installed.stdout').write_text('{"result": {}}', encoding='utf-8')
+        receipt['artifact_sha256'] = capture_artifacts(self.output)
+        (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
+        self.assertFalse(verify(self.output, self.ipa)['installed_app_metadata_verified'])
 
     def test_package_replaced_during_capture_is_incomplete(self):
         self.write_ipa(b'original')

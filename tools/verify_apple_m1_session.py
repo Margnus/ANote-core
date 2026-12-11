@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from capture_apple_m1 import (
-    CAPTURE_FILES, HARDWARE_UDID, capture_artifacts, preview_process, read_candidate, sha256, validate_trace,
+    CAPTURE_FILES, LEGACY_CAPTURE_FILES, HARDWARE_UDID, capture_artifacts, installed_executable,
+    preview_process, read_candidate, sha256, validate_trace,
 )
 
 
@@ -14,7 +15,7 @@ def verify(directory, ipa):
     if receipt.is_symlink():
         raise ValueError('capture receipt must be a regular file')
     data = json.loads(receipt.read_bytes())
-    if (data['schema'] != 2 or data['status'] != 'trace-collected'
+    if (data['schema'] not in (2, 3) or data['status'] != 'trace-collected'
             or data['m1_accepted'] is not False or data['installed_binary_sha256_verified'] is not False):
         raise ValueError('expected a completed capture with pending device acceptance')
     device = data['device_udid']
@@ -30,14 +31,21 @@ def verify(directory, ipa):
     if candidate != data['candidate']:
         raise ValueError('IPA does not match the capture receipt')
     steps = data['steps']
-    if set(steps) != CAPTURE_FILES or any(
+    checked_install = data['schema'] == 3
+    expected_steps = CAPTURE_FILES if checked_install else LEGACY_CAPTURE_FILES
+    if set(steps) != expected_steps or any(
         step['status'] != 'recorded' or step['returncode'] != 0 for step in steps.values()
     ):
         raise ValueError('missing or failed recording step')
-    for name, topic in (('device', 'details'), ('installed', 'apps'),
-                        ('process-before', 'processes'), ('process-after', 'processes')):
+    device_steps = {'device': 'details', 'installed': 'apps',
+                    'process-before': 'processes', 'process-after': 'processes'}
+    if checked_install:
+        device_steps['installed-after'] = 'apps'
+    for name, topic in device_steps.items():
         if steps[name]['command'][:7] != ['xcrun', 'devicectl', 'device', 'info', topic, '--device', device]:
             raise ValueError(f'{name} command does not match the recorded device')
+        if checked_install and topic == 'apps' and steps[name]['command'][-2:] != ['--bundle-id', candidate['bundle']]:
+            raise ValueError(f'{name} command does not match the candidate bundle')
     if steps['record']['command'][:7] != [
         'xcrun', 'xctrace', 'record', '--device', device, '--attach', str(data['pid']),
     ]:
@@ -47,13 +55,20 @@ def verify(directory, ipa):
         raise ValueError('missing raw recording output')
     if artifacts != data['artifact_sha256']:
         raise ValueError('capture artifact digest mismatch or unexpected file')
-    before, after = (preview_process((directory / (name + '.stdout')).read_bytes(), executable, data['pid'])
+    location = None
+    if checked_install:
+        location, later = (installed_executable((directory / (name + '.stdout')).read_bytes(), executable, candidate)
+                           for name in ('installed', 'installed-after'))
+        if location != later:
+            raise ValueError('installed preview location changed during trace')
+    before, after = (preview_process((directory / (name + '.stdout')).read_bytes(), executable, data['pid'], location)
                      for name in ('process-before', 'process-after'))
-    if before != after:
+    if not checked_install and before != after:
         raise ValueError('preview executable changed during trace')
     validate_trace(directory)
     return {'status': 'trace-evidence-verified', 'capture_sha256': sha256(receipt),
             'ipa_sha256': candidate['ipa_sha256'], 'artifact_count': len(artifacts),
+            'installed_app_metadata_verified': checked_install,
             'installed_binary_sha256_verified': False, 'trace_metrics_verified': False, 'm1_accepted': False}
 
 

@@ -3,17 +3,19 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import plistlib
 import re
 import stat
 import subprocess
 import uuid
+from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURE_FILES = frozenset({'xcode', 'device', 'installed', 'process-before', 'record', 'process-after', 'trace-toc'})
+LEGACY_CAPTURE_FILES = frozenset({'xcode', 'device', 'installed', 'process-before', 'record', 'process-after', 'trace-toc'})
+CAPTURE_FILES = LEGACY_CAPTURE_FILES | {'installed-after'}
 HARDWARE_UDID = re.compile(r'(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})')
 
 
@@ -53,13 +55,49 @@ def validate_trace(directory):
         raise ValueError('Instruments trace TOC has no recorded tables')
 
 
-def preview_process(payload, executable, pid):
+def device_path(value):
+    if not isinstance(value, str):
+        raise ValueError('missing device path')
+    if value.startswith('file:'):
+        url = urlsplit(value)
+        if url.netloc or url.query or url.fragment:
+            raise ValueError('invalid device file URL')
+        value = unquote(url.path, errors='strict')
+    if not value.startswith('/') or '\x00' in value:
+        raise ValueError('invalid device path')
+    value = '/' + value.lstrip('/')
+    if value.startswith('/private/var/'):
+        value = value.removeprefix('/private')
+    path = PurePosixPath(value)
+    if '..' in path.parts:
+        raise ValueError('invalid device path')
+    return path
+
+
+def installed_executable(payload, executable, candidate):
+    rows = json.loads(payload)['result']['apps']
+    matches = [app for app in rows if app.get('bundleIdentifier') == candidate['bundle']]
+    if len(matches) != 1:
+        raise ValueError('expected exactly one installed preview bundle')
+    app = matches[0]
+    if (app.get('bundleVersion'), app.get('version')) != (candidate['build'], candidate['version']):
+        raise ValueError('installed preview version or build does not match IPA')
+    location = device_path(app.get('url'))
+    if location.name != executable + '.app':
+        raise ValueError('installed preview executable does not match IPA')
+    return location / executable
+
+
+def preview_process(payload, executable, pid, installed=None):
     rows = json.loads(payload)['result']['runningProcesses']
     matches = [row for row in rows if row['processIdentifier'] == pid
                and row['executable'].endswith(f'/{executable}.app/{executable}')]
     if len(matches) != 1:
         raise ValueError('running process does not match preview executable and PID')
-    return matches[0]['executable']
+    path = matches[0]['executable']
+    if installed is not None and device_path(path) != installed:
+        raise ValueError('running process does not match installed preview location')
+    return path
 
 
 def read_candidate(path):
@@ -93,7 +131,7 @@ def read_candidate(path):
 def capture(args):
     args.output.mkdir(parents=True, exist_ok=False)
     report = {
-        'schema': 2, 'status': 'incomplete', 'm1_accepted': False,
+        'schema': 3, 'status': 'incomplete', 'm1_accepted': False,
         'device_udid': args.device, 'pid': args.pid, 'steps': {},
         'installed_binary_sha256_verified': False,
         'started_utc': datetime.now(timezone.utc).isoformat(),
@@ -116,22 +154,28 @@ def capture(args):
             '--device', args.device, '--timeout', '25', '--json-output', '-', *options,
         )
 
-    def process(label):
-        return preview_process(device_info(label, 'processes', '--search', executable), executable, args.pid)
+    def installed(label):
+        payload = device_info(label, 'apps', '--bundle-id', candidate['bundle'])
+        return installed_executable(payload, executable, candidate)
+
+    def process(label, location):
+        return preview_process(device_info(label, 'processes', '--search', executable),
+                               executable, args.pid, location)
 
     try:
         executable, candidate = read_candidate(args.ipa)
         report['candidate'] = candidate
         run('xcode', 'xcodebuild', '-version')
         json.loads(device_info('device', 'details'))['result']
-        json.loads(device_info('installed', 'apps', '--search', candidate['bundle']))['result']
-        before = process('process-before')
+        location = installed('installed')
+        process('process-before', location)
         trace = args.output / 'recording.trace'
         run('record', 'xcrun', 'xctrace', 'record', '--device', args.device, '--attach', str(args.pid),
             '--template', args.template, '--time-limit', f'{args.seconds}s', '--output', str(trace),
             timeout=args.seconds + 120)
-        if process('process-after') != before:
-            raise ValueError('preview executable changed during trace')
+        process('process-after', location)
+        if installed('installed-after') != location:
+            raise ValueError('installed preview location changed during trace')
         run('trace-toc', 'xcrun', 'xctrace', 'export', '--input', str(trace), '--toc')
         if sha256(args.ipa) != candidate['ipa_sha256']:
             raise ValueError('candidate IPA changed during trace')

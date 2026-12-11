@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "scope": "Host-side mock CoreDevice and Instruments capture protocol. No physical traces or installed bytes were verified.",
+  "schema": 3,
+  "tests": [
+    "test_legacy_capture_keeps_metadata_unverified",
+    "test_matching_executable_name_in_another_install_is_refused",
+    "test_missing_executable_refuses_before_contacting_device",
+    "test_modified_trace_store_fails_offline_verification",
+    "test_offline_verification_rejects_another_ipa_with_same_bundle_metadata",
+    "test_offline_verification_rejects_inconsistent_record_device",
+    "test_old_installed_build_is_refused_before_recording",
+    "test_package_replaced_during_capture_is_incomplete",
+    "test_rehashed_install_receipt_still_has_to_match_the_ipa",
+    "test_replaced_install_location_invalidates_the_trace",
+    "test_successful_export_without_tables_is_incomplete",
+    "test_successful_recorder_without_trace_data_is_incomplete",
+    "test_trace_binds_both_digests_to_the_supplied_candidate"
+  ],
+  "source_sha256": {
+    "tools/capture_apple_m1.py": "55b013ae2a1cb1dc04d2d0d96bbbf75be9a19552f3573a3e35f097227bc04dd1",
+    "tools/verify_apple_m1_session.py": "b1fecba506a87a98a090883c8cd13627eb6e83cbc5602ffdc44e85095fa78375",
+    "tools/verify_apple_m1_capture.py": "20959ae75ac59ee3589d0f5b16ad69e40d1e62f6f5b9a29837740f7e5e83e7b2"
+  },
+  "coredevice_app_list_reference": "https://dart.googlesource.com/external/github.com/flutter/flutter/%2B/3c61c77bdaf2ad6aeb9d206014f4a647dcf6bd08/packages/flutter_tools/test/general.shard/ios/core_devices_test.dart#2388",
+  "device_attached": false,
+  "valid_apple_signing_identity_available": false,
+  "installed_binary_sha256_verified": false,
+  "physical_device_verified": false,
+  "m1_accepted": false
+}
