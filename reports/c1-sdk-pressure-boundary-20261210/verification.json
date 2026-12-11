@@ -1,0 +1,411 @@
+{
+  "status": "passed",
+  "scope": "Compatibility against the reviewed December 5 SDK candidate. Android javap observes JVM public/protected declarations, including Kotlin-generated implementation symbols, rather than a production allowlist. Apple compares full generated Objective-C headers and defined NCP class, metaclass and protocol symbols; typed contracts are exercised in independent consumers.",
+  "published_reference_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+  "candidate_source_commit": "8e7842aff9dab5a6a5a2968e8a642b74ae3df32c",
+  "pre_fix_source_commit": "921659ab3911e660552900052e87580bc5c1a732",
+  "before_fix_apple_export_diffs": {
+    "iosSimulatorArm64-before-isolation.diff": {
+      "exported_declarations": [
+        "+- (BOOL)requiresStagedPressureLayer:(NCPLayerId *)layer __attribute__((swift_name(\"requiresStagedPressure(layer:)\")));",
+        "+@property (readonly) BOOL requiresStagedPressure __attribute__((swift_name(\"requiresStagedPressure\")));"
+      ],
+      "sha256": "8517837ce400c8a08989992ceadd73e80540e9379e7f5ff4c0aa6767bb3d6726"
+    },
+    "iosArm64-before-isolation.diff": {
+      "exported_declarations": [
+        "+- (BOOL)requiresStagedPressureLayer:(NCPLayerId *)layer __attribute__((swift_name(\"requiresStagedPressure(layer:)\")));",
+        "+@property (readonly) BOOL requiresStagedPressure __attribute__((swift_name(\"requiresStagedPressure\")));"
+      ],
+      "sha256": "8b63aed2178f8cef516a9a7ca49e4b292dacd322e460f8782ee43604c1eec7c2"
+    }
+  },
+  "android_jvm_declarations": {
+    "canvas-core-android": {
+      "baseline_jar_classes": 129,
+      "current_jar_classes": 129,
+      "baseline_observed_types": 124,
+      "current_observed_types": 124,
+      "baseline_observed_members": 935,
+      "current_observed_members": 941,
+      "baseline_surface_sha256": "d419e83c7bb7442909ca8cb5ae9fa772d5cb9463d002fa64ecf14dcf4bfaa10f",
+      "current_surface_sha256": "8dd8a9b745b527d00f71623581c0cb338e2e87b8e8d7060b6324781eec5c5fa3",
+      "removed_types": [],
+      "added_types": [],
+      "changed_types": {
+        "dev.notecore.canvas.prototype.InputReplaySession": {
+          "removed": [],
+          "added": [
+            "public final dev.notecore.canvas.prototype.CompletedInput pressurePresentation$canvas_core_release(int, int); descriptor: (II)Ldev/notecore/canvas/prototype/CompletedInput;"
+          ]
+        },
+        "dev.notecore.canvas.prototype.SceneSnapshot": {
+          "removed": [],
+          "added": [
+            "public final boolean requiresStagedPressure$canvas_core_release(dev.notecore.canvas.prototype.LayerId); descriptor: (Ldev/notecore/canvas/prototype/LayerId;)Z",
+            "public final java.lang.Object getCacheIdentity$canvas_core_release(); descriptor: ()Ljava/lang/Object;"
+          ]
+        },
+        "dev.notecore.canvas.prototype.StrokeSamples$Builder": {
+          "removed": [],
+          "added": [
+            "public final dev.notecore.canvas.prototype.StrokeSamples snapshot(int, int); descriptor: (II)Ldev/notecore/canvas/prototype/StrokeSamples;",
+            "public static dev.notecore.canvas.prototype.StrokeSamples snapshot$default(dev.notecore.canvas.prototype.StrokeSamples$Builder, int, int, int, java.lang.Object); descriptor: (Ldev/notecore/canvas/prototype/StrokeSamples$Builder;IIILjava/lang/Object;)Ldev/notecore/canvas/prototype/StrokeSamples;"
+          ]
+        },
+        "dev.notecore.canvas.prototype.SweptDiscGeometryPoc": {
+          "removed": [],
+          "added": [
+            "public final int segmentCount(int); descriptor: (I)I"
+          ]
+        }
+      }
+    },
+    "shared-core-android": {
+      "baseline_jar_classes": 234,
+      "current_jar_classes": 236,
+      "baseline_observed_types": 227,
+      "current_observed_types": 229,
+      "baseline_observed_members": 2253,
+      "current_observed_members": 2268,
+      "baseline_surface_sha256": "ea03938829bf6cef5c53d85078b63f6ef54c1acc7edbca981a76e4b2acfeea90",
+      "current_surface_sha256": "4aabed91ee482bf428073e3213a597b6f03af171dc3e752fe80f88d52c6ef52c",
+      "removed_types": [],
+      "added_types": [
+        "dev.notecore.document.MixedStrokeHitResult",
+        "dev.notecore.document.PagedPreviewNotebookKt"
+      ],
+      "changed_types": {
+        "dev.notecore.document.PagedPreviewNotebook": {
+          "removed": [],
+          "added": [
+            "public final boolean requiresStagedPressure$shared_core_release(kotlin.jvm.functions.Function2); descriptor: (Lkotlin/jvm/functions/Function2;)Z",
+            "public final dev.notecore.canvas.prototype.InputReplaySession activePressureInput$shared_core_release(); descriptor: ()Ldev/notecore/canvas/prototype/InputReplaySession;",
+            "public final void installMixedStrokeHitQuery$shared_core_release(boolean, kotlin.jvm.functions.Function4<? super dev.notecore.canvas.prototype.SceneSnapshot, ? super dev.notecore.canvas.prototype.LayerId, ? super java.util.List<dev.notecore.canvas.prototype.PointD>, ? super java.lang.Double, dev.notecore.document.MixedStrokeHitResult>); descriptor: (ZLkotlin/jvm/functions/Function4;)V",
+            "public static void installMixedStrokeHitQuery$shared_core_release$default(dev.notecore.document.PagedPreviewNotebook, boolean, kotlin.jvm.functions.Function4, int, java.lang.Object); descriptor: (Ldev/notecore/document/PagedPreviewNotebook;ZLkotlin/jvm/functions/Function4;ILjava/lang/Object;)V"
+          ]
+        }
+      }
+    }
+  },
+  "android_maven": {
+    "canvas-core-android": {
+      "pom_exact_match": true,
+      "module_metadata_matches_excluding_file_content_digests_and_sizes": true,
+      "baseline_sha256": {
+        "aar": "94ef855069d3f91f1e504fe8fdbc2561b99fc0b5d682bc03d7773f17a1203675",
+        "pom": "a62bfff1ee5cbf6cc410db331d9fef0ba09bdb87632462abaafb62b168135184",
+        "module": "539b1881dff7487af17f7ec7fff5eca2eab70f3bbd66a17249f9b1d651fe6c2f"
+      },
+      "current_sha256": {
+        "aar": "cf833877d05cacabf4247f225edddc7042c583bb64372c67aba465d1ff65b513",
+        "pom": "a62bfff1ee5cbf6cc410db331d9fef0ba09bdb87632462abaafb62b168135184",
+        "module": "40f3549c993379e2d6a54ef13ee597d6f2e3ce3e442d77ca8c19f71f8799e370"
+      }
+    },
+    "shared-core-android": {
+      "pom_exact_match": true,
+      "module_metadata_matches_excluding_file_content_digests_and_sizes": true,
+      "baseline_sha256": {
+        "aar": "0468c36c50451bb53fb3a372242ea1d75bf64cd9ba25e642dd857af116c7d15d",
+        "pom": "786d04719a8e3703b0cbb293fcced881ad74661bb54f38f9d892956b72ab28b3",
+        "module": "d7e1835e76bc9b9ff35142aa9f2657e7847debe303452016bd5498b2ff18142a"
+      },
+      "current_sha256": {
+        "aar": "e61a0cf6dd243efa428bcdc94c53d6bd8a1946ef50ecdae84cd216cabb6ecb87",
+        "pom": "786d04719a8e3703b0cbb293fcced881ad74661bb54f38f9d892956b72ab28b3",
+        "module": "20a30f0f421fa9cdcb4e67da695296ac9e22092d1f6e765d5a2384c98ad10e53"
+      }
+    }
+  },
+  "apple_abi": {
+    "iosSimulatorArm64": {
+      "header_exact_match": true,
+      "baseline": {
+        "framework_sha256": "344494ba7eaa4799ee4dea7c44c78cfe50d50c06b25224457892ffc54bed35ef",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      },
+      "current": {
+        "framework_sha256": "1fe058e4be8a472944ac3ce68415c431730a2bbc52eccf1cf137a5004cd381e5",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      },
+      "defined_objc_symbols": 308,
+      "defined_objc_symbols_sha256": "5e85826358cff08b9b2a899126244e1117ff0e3dec05155be124f262330686b3",
+      "support_profile": {
+        "sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+        "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+        "selected_signatures_matched": true
+      }
+    },
+    "iosArm64": {
+      "header_exact_match": true,
+      "baseline": {
+        "framework_sha256": "49ea7bffcda686b99fc077ee2233d0f51e58fd76e593cd5246f5901beda8843f",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      },
+      "current": {
+        "framework_sha256": "af23f58f8e02e2fbffb6b402508b9473fc29210a0c4be72e599752283eec0db5",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      },
+      "defined_objc_symbols": 308,
+      "defined_objc_symbols_sha256": "5e85826358cff08b9b2a899126244e1117ff0e3dec05155be124f262330686b3",
+      "support_profile": {
+        "sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+        "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+        "selected_signatures_matched": true
+      }
+    }
+  },
+  "android_independent_consumer": {
+    "forbidden_port_audits": {
+      "aar_bytecode": true,
+      "maven_source_archives": true,
+      "external_compilation_refused": [
+        "AppPorts",
+        "RenderPort",
+        "LibraryPort",
+        "ExecutorPort",
+        "DenseScenePort",
+        "DenseNotebookPort"
+      ]
+    },
+    "recovery": {
+      "source_compiled_current_aar": true,
+      "historical_binary_current_aar": true,
+      "denied_bytes": 2247,
+      "admitted_bytes": 2248,
+      "strokes": 1,
+      "points": 4,
+      "revision": 2,
+      "repeat_completion_idempotent": true,
+      "files_byte_exact": true
+    },
+    "external_maven_consumer": {
+      "apk_assembled": true,
+      "transitive_canvas_core_resolved": true,
+      "apk_sha256": "38b2c57ab428931ac1de0ef6d871f08c59dba31d30def9c383fa497e6edfb07e",
+      "ui_verified": false,
+      "runtime_install_launch": true,
+      "runtime_api": "26"
+    },
+    "art": {
+      "status": "passed",
+      "runtime": {
+        "api": "26",
+        "fingerprint": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys",
+        "abi": "arm64-v8a",
+        "selinux": "Enforcing",
+        "kernel": "3.18.94+"
+      },
+      "selected_typed_channels_and_recovery": {
+        "budget_typed": "INPUT_BYTES",
+        "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT",
+        "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+        "recovery_refused_bytes": 2247,
+        "recovery_admitted_bytes": 2248,
+        "missing_index_is_nil": true,
+        "invalid_edit_preserved_pending": true,
+        "retry_preserved_checkpoint_bytes": true
+      },
+      "compatibility_exceptions": {
+        "budget_constructor_exception": "IllegalArgumentException",
+        "budget_copy_exception": "IllegalArgumentException",
+        "malformed_recovery_exception": "ContentRefusal"
+      },
+      "typed_observations_match_oracle": true,
+      "minimum_api26_verified": true
+    },
+    "consumer_dex_sha256": "525ca072d1d8a506fde2c22f51e002a3557c0c4edca7e71952e60176bff1096e"
+  },
+  "apple_independent_consumer": {
+    "runtime": {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "version": "27.0",
+      "build": "24A434"
+    },
+    "selected_typed_channels_and_recovery": {
+      "budget_typed": "INPUT_BYTES",
+      "invalid_edit_preserved_pending": true,
+      "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+      "missing_index_is_nil": true,
+      "pid": 14310,
+      "point_factory_invalid_values_refused": true,
+      "recovery_admitted_bytes": 2248,
+      "recovery_refused_bytes": 2247,
+      "retry_preserved_checkpoint_bytes": true,
+      "tool_commands_verified": true,
+      "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+    },
+    "compatibility_nserror_channels": {
+      "budget_constructor_nserror": "KotlinException",
+      "budget_copy_nserror": "KotlinException",
+      "malformed_recovery_nserror": "KotlinException"
+    },
+    "targets": {
+      "iosSimulatorArm64": {
+        "consumer_sha256": "beaecff9a7155c5a94cb08602b0f2cf17ac4168d7b919a4dc26efa57db961d22",
+        "framework_sha256": "1fe058e4be8a472944ac3ce68415c431730a2bbc52eccf1cf137a5004cd381e5",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "link_min_os": "17.0"
+      },
+      "iosArm64": {
+        "consumer_sha256": "3c3ed21961435104f476f91d6cefe487a4da0acb0bf9f16de9cb0becbb2ad781",
+        "framework_sha256": "af23f58f8e02e2fbffb6b402508b9473fc29210a0c4be72e599752283eec0db5",
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "link_min_os": "17.0"
+      }
+    }
+  },
+  "source_sha256": {
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "67783a184542834831d9bcfcd72fe79203f8806dfac49fdaacf63c887bd02acc",
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt": "331dfaac6e5fdc24c996b3208bf042cf7dd3c903518f083cd63b5762f9637f65",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "c2efc3837feab3cb00805b2726f8cfd23dddb825b0985a1c25e7d60a71bbf169",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/ControlledPressureInk.kt": "aae2de4b4fa36b63a6e94bbcbfd8548cea49cabe687c536e9fda15b7dd9e5312",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/Scene.kt": "986009830ee1e1783881a25f1522ee2d86b6184ecd8958d81b0ba15c018d1fa4",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "4a46ad06eba6ded91876c7c482a76aad852ef6534a010236fecb9c92d1359244",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "e984c14d36c8b4fee88acc40a0eae9a242a7815a744a3b20502596a311d0c55a",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "95748998eb5de2f15e9d1ad4392c8b247a330de376adb98c64b4baf8e1987e13",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ControlledMixedToolSession.kt": "1b70fbb0043d5a010ef9428568a3dcfa247c50c499b3630f2e4e65732e1ad9ff",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/PagedPreviewNotebook.kt": "6bd3a86a1022f8c1cd5e6994112a9b5763a101e4535d28ea83da6c45b8d4082f",
+    "tools/verify_android_sdk_candidate.py": "bbb18fa1cceab77d9d3e4812c5530433dc040ae39f9b756a1db8ea561430e3cb",
+    "tools/verify_c1_apple_failure_channels.py": "c50b0d7ad778d87a1f197bda7e9d6cd8394e24d3100059fb15b972304fab648c"
+  },
+  "raw_sha256": {
+    "compare_jvm.py": "0676cdd45c6b8d23a0260f015faac6ff0e401ccb8dc2ad751130b0c66333c85e",
+    "jvm-before-isolation.json": "1efe3b994395b34e60ce4ace6eb00d230388b588aadde79c5b65739416fb93ce",
+    "jvm-after-isolation.json": "71f2b40367e693cd097e96474acd71b2ea778b7291cf81499510881e0f09501d",
+    "maven.json": "bf83c4d07ed254e8c8e524daf0c3fc07bb3b6cf3eacdebb3e883b17d41bc2b29",
+    "apple-abi.json": "067d8873287b1b346699e450ec54d4c9909ba5d311547fd49b8f7dd4c1df3e4b",
+    "android-sdk.json": "fab4f4dea70de400f83c1b9a4bb441e1afee10b869f6bce9acd103c7f52ad6a2",
+    "apple-sdk/verification.json": "c5055bfc6bd905424616fc83e6b4fc9de0f0e9f3754ef0aecd74ec6ce69e63e7",
+    "android-before-compiler.txt": "b708f3b562d39c8eb3db694c393afbc7dbeab74269b43853b371b23d868d62aa",
+    "apple-host-zoom/verification.json": "3b8509a667ede956311655440d5aa3995532cd92101760b29920892af0302589",
+    "android-host-edit/verification.json": "6d103635247ad64055636a7191eddcebfbac9d2bc29074570a08e450c807c020",
+    "original-host-build.log": "a177ec460f64ac6f68ac2bcdca6fd0b4bf923c8d34521bfa140975c17868d93c"
+  },
+  "physical_device_verified": false,
+  "production_sdk_frozen": false,
+  "original_apple_host": {
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2ZoomDiscardsPendingPressureFrame",
+    "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 97584358,
+        "reason": "none"
+      },
+      {
+        "ack": "PUBLISHED",
+        "slices": 20855,
+        "work": 99318819,
+        "reason": "none"
+      }
+    ],
+    "profile": {
+      "width": 8,
+      "originals": 16,
+      "strokes": 10001,
+      "mixed": 100,
+      "publications": 2,
+      "resized": 0,
+      "thinColumns": 0,
+      "affineColumns": 0,
+      "charge": 0,
+      "files": 0
+    },
+    "provider_settlements": 2,
+    "zoom_during_append": {
+      "afterZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "beforeZoom": [
+        255,
+        34,
+        0,
+        255
+      ],
+      "revision": 2,
+      "waiting": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "obsolete_frame_cancelled_before_raster": true,
+    "xctest_summary_sha256": "17add6e93479fb8610cb84623d5cf24e16dfbe0be71b5c397ce8d337dad22b03",
+    "commands_sha256": "369fa6b12fe93f92ccf6dcbce16bb6a1c1710197b9de5af3134dca427ede419a"
+  },
+  "original_android_host": {
+    "api": 36,
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "editedRevision": 2,
+    "strokeCount": 10001,
+    "heldTransition": [
+      {
+        "afterCommitMs": 124,
+        "originalArgb": 4281946756,
+        "editArgb": 4294910464
+      },
+      {
+        "afterCommitMs": 241,
+        "originalArgb": 4281946756,
+        "editArgb": 4294910464
+      },
+      {
+        "afterCommitMs": 367,
+        "originalArgb": 4281946756,
+        "editArgb": 4294910464
+      }
+    ],
+    "stages": [
+      {
+        "ack": "PUBLISHED",
+        "slices": 13642,
+        "work": 97584358,
+        "reason": "null"
+      },
+      {
+        "ack": "PUBLISHED",
+        "slices": 13644,
+        "work": 97590071,
+        "reason": "null"
+      }
+    ],
+    "publications": 2,
+    "releases": 2,
+    "filesWritten": 0,
+    "rootPreserved": true,
+    "transition_continuity_at_probes": true,
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "47b598690a17c4a181483be5c3b35283287b36342879bccf9159dcda88667e86",
+      "androidTest/debug/android-app-debug-androidTest.apk": "cc6d97177bf25f0aad678b2089a7925a884165936ac081bd9405bf0153efa25e"
+    }
+  },
+  "jvm_tests": {
+    "canvas-core": {
+      "tests": 292,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared-core": {
+      "tests": 562,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android_negative_controls": [
+    "DenseScenePort accepted_before_isolation refused_after_isolation",
+    "DenseNotebookPort accepted_before_isolation refused_after_isolation"
+  ]
+}
