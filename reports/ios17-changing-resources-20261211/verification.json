@@ -1,0 +1,117 @@
+{
+  "status": "passed",
+  "source_commit": "921659ab3911e660552900052e87580bc5c1a732",
+  "workflow_run": 48567861947,
+  "artifact_id": 16418168662,
+  "artifact_sha256": "cf795c3dd5e3cf15ee9d0c7337d027bb0d3b225b3e308d4ac69f90f396d056ca",
+  "runtime": "17.0",
+  "runtime_build": "21A328",
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "scope": "Hosted arm64 iOS simulation of isolated system SQLite, independent SDK and original App on the same checkout.",
+  "sqlite": {
+    "sqlite": "3.39.5",
+    "write_connection": {
+      "journal_mode": "wal",
+      "synchronous": "FULL"
+    },
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    },
+    "cuts": {
+      "initial_first_segment": "empty",
+      "replacement_first_segment": 1,
+      "replacement_before_commit": 1,
+      "replacement_after_commit": 2
+    },
+    "historical_replay_changed_resources": {
+      "healthy": "REPLAYED",
+      "different_manifest": "OPERATION_CONFLICT",
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2,
+      "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c"
+    },
+    "source_sha256": {
+      "tools/verify_apple_sqlite_s2.py": "c317f0013e9145c7435195f0f82c82baa73867ce2611a8c9bec32391149e7bba",
+      "tools/mobile_sqlite_s2_fixture.py": "b44f44b6ea57f06dd4b7b4be70546f75f02246a7457875c16827a503f709d566",
+      "tools/probes/SqliteS2Apple.swift": "af8bdff0546a6f8344885ef6935632ad36853698800e98e8b215c54d3bac7890",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1"
+    },
+    "raw_commands_sha256": "7a842b0e7158da7d00764a665e250a3546261bbc77c7d2a0886ff99f2237fd6a",
+    "staging_recovery": {
+      "signal": "SIGKILL",
+      "first_segment_orphan_bytes": 262144,
+      "delivered_orphan_bytes": 29086022,
+      "reclaimed_each": 1,
+      "live_owner_refused_sweep": true,
+      "repeat_sweep_reclaimed": 0,
+      "unrelated_entries_preserved": true,
+      "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    }
+  },
+  "sdk": {
+    "targets": {
+      "iosSimulatorArm64": {
+        "consumer_sha256": "0019f0baa8e171403d3b6914528d653bd52b15666b9bbf66fdc8ad8d83d337d4",
+        "framework_sha256": "e1f5f6b1cf4b762d57c69c16d163a029ff7ab7d2b13a18a0d8a5ff7e17110f4b",
+        "header_sha256": "4ee2d24802de76bf7008336e3a9ad8c9a419f7391e722086ca7c27b87e4be5cb",
+        "link_min_os": "17.0"
+      },
+      "iosArm64": {
+        "consumer_sha256": "dc2b3ef217412cefd8ecec756a553d17f0b2ba1d633f27abd2ce35b9ab84651a",
+        "framework_sha256": "ddc1b3fdaa8606e9bdc1c0a7ec5ddf120061f140a474167ba2cbde286f35690e",
+        "header_sha256": "4ee2d24802de76bf7008336e3a9ad8c9a419f7391e722086ca7c27b87e4be5cb",
+        "link_min_os": "17.0"
+      }
+    },
+    "selected_typed_channels_and_recovery": {
+      "budget_typed": "INPUT_BYTES",
+      "invalid_edit_preserved_pending": true,
+      "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+      "missing_index_is_nil": true,
+      "pid": 23821,
+      "point_factory_invalid_values_refused": true,
+      "recovery_admitted_bytes": 2248,
+      "recovery_refused_bytes": 2247,
+      "retry_preserved_checkpoint_bytes": true,
+      "tool_commands_verified": true,
+      "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+    },
+    "compatibility_nserror_channels": {
+      "budget_constructor_nserror": "KotlinException",
+      "budget_copy_nserror": "KotlinException",
+      "malformed_recovery_nserror": "KotlinException"
+    }
+  },
+  "app": {
+    "framework_sha256": "cef08e538fe10512845469c061f9cbbda85cc184fce40f0f1374b82f3b47155f",
+    "native": {
+      "canvas-core": 266,
+      "shared-core": 541
+    },
+    "host_tests": 92,
+    "ordinary_ui_tests": 1,
+    "saved_note_sha256": "25f1785119e70040cbb20c61ff4dec4dc2ee84d2764006d746eb5d92145eb0ee"
+  },
+  "report_sha256": {
+    "ios17-preflight/report.json": "4e63ee27ad30a992e7730a8ed598323b6da7b91f0b3ca30ede7b09917ae4274e",
+    "ios17-sqlite-s2/verification.json": "77afc1f9dfec4b83a63d35dc49149205ee5cbc2bb59cad64193163a305d66dfd",
+    "apple-sdk-current/report.json": "ee54e2c93164190ec1081acf988d2c7de3128e5f5d945776f3e8ecc42fad8995",
+    "apple-sdk-current/consumer/verification.json": "6bf36ef5910a2ca4624514c52eabcf88ac8e6b661c4b0bbe74b0d2c0541833de",
+    "apple-candidate/report.json": "e85d9093fa1d4d94d14713e910050107fa29078dbc7307ec8dcb6fb062a244fb",
+    "apple-candidate/ui-summary.json": "f5b862991f0e53147d692d629c6a623351dac178d9ef2620a653446c216d7209",
+    "apple-candidate/xctest-summary.json": "00762e2f24f729769efd754834d862882b8fffbb59315b711aaa3dbff81240a6"
+  }
+}
