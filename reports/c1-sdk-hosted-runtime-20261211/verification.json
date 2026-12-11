@@ -1,0 +1,144 @@
+{
+  "status": "passed",
+  "source_commit": "6431c2bcd8b93b9a5deab2fb5a84d36ac23452c6",
+  "scope": "Independent hosted x86_64 Android API 26 ART and arm64 iOS 18.5 SDK and original App evidence.",
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "reports": {
+    "android-sdk": {
+      "workflow_run": 48796447219,
+      "artifact_id": 16528141800,
+      "artifact_sha256": "b2c414007562cac8d06cc95e6172458d577868edb26524cac673f419d9a8d639",
+      "report_sha256": "13f8fb9a22bbd97d253dd877736fe8d975ad67c26ebbf7acced0d7ef31b819f3",
+      "member_sha256": {
+        "candidate.json": "80bfb4430dad154cc0694c0ca416e6e726cec50e5d6ec7ce837c985b77b92479",
+        "published/canvas-core-android-0.0.0-c1.aar": "cf833877d05cacabf4247f225edddc7042c583bb64372c67aba465d1ff65b513",
+        "published/shared-core-android-0.0.0-c1.aar": "e61a0cf6dd243efa428bcdc94c53d6bd8a1946ef50ecdae84cd216cabb6ecb87",
+        "consumer/external-consumer.apk": "59ec889db6c533e6b9037c9006d355fb225c52df9da7cb2da4943101177e2979"
+      },
+      "art": {
+        "status": "passed",
+        "runtime": {
+          "api": "26",
+          "fingerprint": "Android/sdk_phone_x86_64/generic_x86_64:8.0.0/OSR1.180418.004/4931640:userdebug/test-keys",
+          "abi": "x86_64",
+          "selinux": "Enforcing",
+          "kernel": "3.18.91+"
+        },
+        "selected_typed_channels_and_recovery": {
+          "budget_typed": "INPUT_BYTES",
+          "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT",
+          "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+          "recovery_refused_bytes": 2247,
+          "recovery_admitted_bytes": 2248,
+          "missing_index_is_nil": true,
+          "invalid_edit_preserved_pending": true,
+          "retry_preserved_checkpoint_bytes": true
+        },
+        "compatibility_exceptions": {
+          "budget_constructor_exception": "IllegalArgumentException",
+          "budget_copy_exception": "IllegalArgumentException",
+          "malformed_recovery_exception": "ContentRefusal"
+        },
+        "typed_observations_match_oracle": true,
+        "minimum_api26_verified": true
+      },
+      "external_maven_consumer": {
+        "apk_assembled": true,
+        "transitive_canvas_core_resolved": true,
+        "apk_sha256": "59ec889db6c533e6b9037c9006d355fb225c52df9da7cb2da4943101177e2979",
+        "ui_verified": false,
+        "runtime_install_launch": true,
+        "runtime_api": "26"
+      },
+      "forbidden_port_audits": {
+        "aar_bytecode": true,
+        "maven_source_archives": true,
+        "external_compilation_refused": [
+          "AppPorts",
+          "RenderPort",
+          "LibraryPort",
+          "ExecutorPort",
+          "DenseScenePort",
+          "DenseNotebookPort"
+        ]
+      },
+      "recovery": {
+        "source_compiled_current_aar": true,
+        "historical_binary_current_aar": true,
+        "denied_bytes": 2247,
+        "admitted_bytes": 2248,
+        "strokes": 1,
+        "points": 4,
+        "revision": 2,
+        "repeat_completion_idempotent": true,
+        "files_byte_exact": true
+      }
+    },
+    "apple-sdk": {
+      "workflow_run": 48796447092,
+      "artifact_id": 16527549332,
+      "artifact_sha256": "e2207ff81fa329d0734472f2a2e598892611210c43f4cced83fe128f745e1d8b",
+      "report_sha256": "53eabba6723b25a6845f1b82d612d0535acde2b05954c0fc791ceeddadd2f88a",
+      "member_sha256": {
+        "consumer/verification.json": "d5a3f93ac17fc06187b97b14351f820c1ff76ceb8e92d026281b04aea7562081",
+        "iosSimulatorArm64.h": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "iosArm64.h": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648"
+      },
+      "runtime": {
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-18-5",
+        "version": "18.5",
+        "build": "22F77"
+      },
+      "selected_typed_channels_and_recovery": {
+        "budget_typed": "INPUT_BYTES",
+        "invalid_edit_preserved_pending": true,
+        "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+        "missing_index_is_nil": true,
+        "pid": 7684,
+        "point_factory_invalid_values_refused": true,
+        "recovery_admitted_bytes": 2248,
+        "recovery_refused_bytes": 2247,
+        "retry_preserved_checkpoint_bytes": true,
+        "tool_commands_verified": true,
+        "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+      },
+      "targets": {
+        "iosSimulatorArm64": {
+          "consumer_sha256": "205d968c3cc52302c34f7df10dbf47fece98227451af71455f41fd17aca3bdef",
+          "framework_sha256": "b0efb596ce9b006cc3d366e2644431224d006580b9419bce3bc179ad0a252f6c",
+          "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+          "link_min_os": "17.0"
+        },
+        "iosArm64": {
+          "consumer_sha256": "7d0e7b90f7c9d1870fb195cf5a6ff4de4b8a3162625a1e6db8ea3bd92787aea2",
+          "framework_sha256": "d87b06117610bf3c726c27c47fbb68d105975824b5b9deb51b47ad62f7a944df",
+          "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+          "link_min_os": "17.0"
+        }
+      }
+    },
+    "apple-candidate": {
+      "workflow_run": 48796447303,
+      "artifact_id": 16527529740,
+      "artifact_sha256": "140449aab2f337a4ff77815f0b1736228a89ab08940e008d49fa473db5ca1514",
+      "report_sha256": "42a503f72648b1011bb9820e406af7c415d3024324f4ea11d92e3091d7520e3c",
+      "member_sha256": {
+        "xctest-summary.json": "78f90414df1bf87bd9aa764d1fc3ac683b2d6262d4fe1db8dfcc49b8be7cbcdb",
+        "ui-summary.json": "0c0f825b3859018f597915971e35d9df8b54b31a91d0d906485a09a0c047b325",
+        "ordinary-ui-note.ncp": "aff6f25253770f3a8c6ca3f2bf1a0e19ad58d4fd348889e149479593a4409bb2"
+      },
+      "runtime": "18.5",
+      "runtime_build": "22F77",
+      "host_tests": 92,
+      "ordinary_ui_tests": 1,
+      "ordinary_ui_check": [
+        "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()"
+      ],
+      "native": {
+        "canvas-core": 266,
+        "shared-core": 541
+      }
+    }
+  }
+}
