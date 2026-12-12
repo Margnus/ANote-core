@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import time
 import uuid
 
 from capture_android_m1 import PACKAGES, PREVIEW_PACKAGE, require_package
@@ -36,7 +37,31 @@ def trace_config(seconds, package, profile):
     return config
 
 
-def capture(adb, serial, output, seconds=310, package=PREVIEW_PACKAGE, profile=FULL):
+def record_with_ack(command, config, directory, timeout, ready):
+    # The foreground client acknowledges the actual traced service connection on stderr.
+    stderr_path = directory / 'record.stderr.txt'
+    with (directory / 'record.stdout.txt').open('wb') as stdout, stderr_path.open('wb') as stderr:
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr) as process:
+            try:
+                process.stdin.write(config)
+                process.stdin.close()
+                deadline = time.monotonic() + min(30, timeout)
+                while not re.search(rb'Connected to the Perfetto traced service, TTL: [0-9]+s',
+                                    stderr_path.read_bytes()):
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError('Perfetto did not acknowledge recording; raw output retained')
+                    time.sleep(0.05)
+                if process.poll() is not None:
+                    raise RuntimeError('Perfetto stopped before the workload began')
+                ready()
+                process.wait(timeout=timeout)
+                return process.returncode
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
+
+def capture(adb, serial, output, seconds=310, package=PREVIEW_PACKAGE, profile=FULL, *, on_recording=None):
     config = trace_config(seconds, package, profile)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
@@ -79,8 +104,22 @@ def capture(adb, serial, output, seconds=310, package=PREVIEW_PACKAGE, profile=F
         if not fingerprint:
             raise ValueError('missing device fingerprint')
         # Never stream protobuf through adb shell stdout: Windows can translate LF bytes.
-        run('record', 'shell', 'perfetto', '--txt', '-c', '-', '-o', remote,
-            timeout=seconds + 30, data=config)
+        record_args = ('shell', 'perfetto', '--txt', '-c', '-', '-o', remote)
+        if on_recording is None:
+            run('record', *record_args, timeout=seconds + 30, data=config)
+        else:
+            code = None
+            try:
+                code = record_with_ack([adb, '-s', serial, *record_args], config, output,
+                                       seconds + 30, on_recording)
+            finally:
+                artifacts['record'] = {'returncode': code, **{
+                    key: hashlib.sha256(path.read_bytes()).hexdigest()
+                    for stream, key in (('stdout', 'sha256'), ('stderr', 'stderr_sha256'))
+                    if (path := output / f'record.{stream}.txt').is_file()
+                }}
+            if code:
+                raise RuntimeError('record failed; raw output retained')
         expected = digest('remote-sha256-before')
         trace = output / 'interaction.pftrace'
         run('pull', 'pull', remote, str(trace), timeout=120)

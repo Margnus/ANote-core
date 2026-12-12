@@ -1,0 +1,63 @@
+{
+  "status": "passed",
+  "scope": "automated full S2 capture with a non-debuggable Profile on Android API 36 ARM64 emulator",
+  "captured": {
+    "status": "s2-capture-verified",
+    "apk_sha256": "a480c8766301d5c7eeada4274188e05bd6d7bdfe9daa20b2dee45e474b5a44b6",
+    "test_apk_sha256": "56aca0494c8c94e02e61495d4947eb8ebcf7494aecc129627a441eef8dd18398",
+    "emulator_preflight": true,
+    "m1_accepted": false,
+    "process_identity": {
+      "pid": 2436,
+      "starttime_ticks": 2354
+    },
+    "after_observed_utc": "2026-12-12T13:10:04.087375+00:00",
+    "snapshot_sha256": {
+      "pre": "d447a0b531b7a5019e7ebbdbbd8f24e21bcee56f7e28ab810f0476ff8218824f",
+      "post": "13cd2f4e46004a5a2a7decc97158f99e63709fafb1bf3056d536d10b3e876a12"
+    },
+    "trace_sha256": "c00c536417c9cce106d0a20c4307a43cb34cb58800618a09120d46c770c68b02",
+    "trace_bytes": 9863655,
+    "recording_seconds": 60,
+    "trace_metrics_verified": false,
+    "instrumentation_sha256": "6fd05fda1d534b95a542a01e9767c975ce7139f9853fb46b93cf831f0d29b015",
+    "result": {
+      "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "beforeStrokes": 10000,
+      "afterStrokes": 10001,
+      "mixedObjects": 100,
+      "revision": 2,
+      "windowPublications": 3,
+      "releaseCallbacks": 3,
+      "resizedViewport": "960x720",
+      "resizedCommittedPixel": true,
+      "windowConnectedAtQueuedRetirement": false,
+      "connectedRemovalStayedQueued": false,
+      "windowDetachedAfterBufferQueued": false,
+      "activeOverlayPixel": true,
+      "legacyCaptureRejected": true,
+      "filesWritten": 0,
+      "profilePackage": "dev.notecore.preview.profile",
+      "profileProcessPid": 2436,
+      "packagedFixture": true
+    }
+  },
+  "process_frame_rows_diagnostic": 25,
+  "trace_processor_sha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4",
+  "frame_query_sha256": "7fe1660ada829680a4fb5186f33148f26054f0540c584658a0bcb1ca08e1c407",
+  "recorder_stderr_sha256": "3c598c15fbd45540f002ca0f24925a108c16ebd023b3c0966b7f254c0e52ddd9",
+  "run_receipt_sha256": "0fe7f803e3e83ab019300dbd045a2ac07784a50bcab40863efe7c7beb565e6e0",
+  "checked_result_sha256": {
+    "trace-protocol.json": "1eb0caa74fee711c9f98983a7221fa8fe82cb38d463e1eda37ce013d59738253",
+    "trace-quality.json": "5e6acdb68dd315408c5fadf02451e7272ff38484d3f7b9ad65a436914acf3e34",
+    "snapshot-protocol.json": "232d60decd8757742dbdcc5146600f39371b2bb582658d11af54b2e371f48ef9",
+    "architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+  },
+  "source_sha256": {
+    "tools/capture_android_m1_profile_s2.py": "ad31a221a9dc17882ffb725280d5e7a32f9ac47c7d7b50bbc7592ccaed4062f8",
+    "tools/capture_android_m1_trace.py": "385913213d95c6dff714cb384b2b483c00489751fa53b8d2f0cddadd427cb662",
+    "tools/verify_android_m1_trace.py": "50b54de1ace5aac37250b65d05cfa3b0c7dd8662f9ef0eecaaa9f7c3c97e7cf1"
+  },
+  "physical_device_verified": false,
+  "m1_accepted": false
+}
