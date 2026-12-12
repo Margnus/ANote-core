@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 import uuid
+import zipfile
 
 from mobile_sqlite_s2_fixture import pinned_bodies
 from sqlite_checkpoint_fixture import commit, open_store
@@ -22,7 +23,6 @@ PRESSURE_PAGE_CASES = {'mixed_s2_pressure_page_narrow': 4, 'mixed_s2_pressure_pa
                        'mixed_s2_pressure_page_wide_burst': 8,
                        'mixed_s2_pressure_page_wide_undo': 8,
                        'mixed_s2_pressure_page_thin_fallback': 16}
-APK_OUTPUTS = ('debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk')
 
 
 def image_properties(image):
@@ -43,10 +43,14 @@ def verify(args, work):
     api, abi, tag = image_properties(image)
     default_apk_directory = ROOT / 'android-app/build/outputs/apk'
     apk_directory = args.apk_dir.resolve() if args.apk_dir else default_apk_directory
-    apk_hashes = {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in APK_OUTPUTS}
+    profile = args.case == 'mixed_s2_profile_store'
+    variant = 'profile' if profile else 'debug'
+    apk_outputs = (f'{variant}/android-app-{variant}.apk',
+                   f'androidTest/{variant}/android-app-{variant}-androidTest.apk')
+    apk_hashes = {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in apk_outputs}
     serial = f'emulator-{args.port}'
     name = 'NoteCoreS2Surface-' + uuid.uuid4().hex
-    package = 'dev.notecore.preview'
+    package = 'dev.notecore.preview.profile' if profile else 'dev.notecore.preview'
     runner = package + '.test/dev.notecore.app.ViewportInstrumentation'
     bodies = pinned_bodies(args.input)
     originals = assets()
@@ -114,7 +118,7 @@ def verify(args, work):
             device('shell', 'wm', 'dismiss-keyguard')
             device('shell', 'wm', 'size', '1080x1040')
             device('shell', 'wm', 'density', '160')
-            for apk, installed_package in zip(APK_OUTPUTS, (package, package + '.test'), strict=True):
+            for apk, installed_package in zip(apk_outputs, (package, package + '.test')):
                 assert device('install', apk_directory / apk).endswith('Success')
                 installed_path = device('shell', 'pm', 'path', installed_package)
                 assert installed_path.startswith('package:') and '\n' not in installed_path
@@ -123,26 +127,35 @@ def verify(args, work):
                     capture_output=True, check=True, timeout=120,
                 ).stdout
                 assert hashlib.sha256(installed_bytes).hexdigest() == apk_hashes[apk]
-            device('shell', 'run-as', package, 'mkdir', '-p', 'cache/mixed-s2')
-            transfer_dir = '/data/local/tmp/' + name
-            device('shell', 'mkdir', transfer_dir)
             staged_hashes = {}
+            if profile:
+                with zipfile.ZipFile(apk_directory / apk_outputs[1]) as archive:
+                    fixture = {name.removeprefix('assets/m1-s2/'): hashlib.sha256(archive.read(name)).hexdigest()
+                               for name in archive.namelist() if name.startswith('assets/m1-s2/') and not name.endswith('/')}
+                assert fixture == {'body': bodies['before']['sha256'], **{key: key for key in originals}}
+                with zipfile.ZipFile(apk_directory / apk_outputs[0]) as archive:
+                    assert not any(name.startswith('assets/m1-s2/') for name in archive.namelist())
+                staged_hashes = fixture
+            else:
+                device('shell', 'run-as', package, 'mkdir', '-p', 'cache/mixed-s2')
+                transfer_dir = '/data/local/tmp/' + name
+                device('shell', 'mkdir', transfer_dir)
 
-            def stage(filename, source):
-                remote = transfer_dir + '/' + filename
-                target = 'cache/mixed-s2/' + filename
-                device('push', source, remote)
-                device('shell', 'run-as', package, 'cp', remote, target)
-                expected = hashlib.sha256(source.read_bytes()).hexdigest()
-                actual = device('shell', 'run-as', package, 'sha256sum', target).split()
-                assert actual == [expected, target], (filename, actual)
-                staged_hashes[filename] = expected
+                def stage(filename, source):
+                    remote = transfer_dir + '/' + filename
+                    target = 'cache/mixed-s2/' + filename
+                    device('push', source, remote)
+                    device('shell', 'run-as', package, 'cp', remote, target)
+                    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+                    actual = device('shell', 'run-as', package, 'sha256sum', target).split()
+                    assert actual == [expected, target], (filename, actual)
+                    staged_hashes[filename] = expected
 
-            stage('checkpoint.sqlite' if sqlite_handoff else 'body', body)
-            for digest, (_, entry) in originals.items():
-                # The asset bytes were verified by assets() before the emulator started.
-                source = ROOT / 'fixtures/image-orientation' / entry['file']
-                stage(digest, source)
+                stage('checkpoint.sqlite' if sqlite_handoff else 'body', body)
+                for digest, (_, entry) in originals.items():
+                    # The asset bytes were verified by assets() before the emulator started.
+                    source = ROOT / 'fixtures/image-orientation' / entry['file']
+                    stage(digest, source)
             try:
                 if pressure_page_width is not None:
                     observation_timeout = {4: 300, 8: 420, 16: 420}[pressure_page_width]
@@ -174,12 +187,17 @@ def verify(args, work):
                     emulator.kill()
                     emulator.wait()
 
-    assert apk_hashes == {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in APK_OUTPUTS}
+    assert apk_hashes == {name: hashlib.sha256((apk_directory / name).read_bytes()).hexdigest() for name in apk_outputs}
     report = {'status': 'passed', 'api': api, 'abi': abi, 'build': build, 'viewport': [1024, 768],
               'installed_apks_verified': True, 'staged_input_sha256': staged_hashes, **receipt,
               'scope': 'Full canonical S2 checkpoint in an instrumentation Activity using Android Canvas and the '
                        'existing AndroidInkFrameExperiment and SurfaceControl. No normal NoteStore adoption, '
                        'Apple host execution, device heap, or production storage evidence.'}
+    if profile:
+        assert receipt['profilePackage'] == package and receipt['profileProcessPid'] > 0 and receipt['packagedFixture']
+        assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3 and receipt['resizedCommittedPixel']
+        assert receipt['afterStrokes'] == 10001 and receipt['mixedObjects'] == 100 and receipt['filesWritten'] == 0
+        report['scope'] = 'Non-debuggable Android Profile app with packaged test fixture and original NoteStore/SurfaceControl; emulator control.'
     if args.case == 'mixed_s2_store':
         report['scope'] = ('Full typed S2 in the original Android NoteStore, InkSurfaceHost and InkCanvasView '
                            'using controlled in-memory admission. No production save, ordinary file opening, '
@@ -305,7 +323,7 @@ def verify(args, work):
                            'original NoteStore and InkSurfaceHost through controlled mixed-memory admission. '
                            'Resource collector eligibility verified before and after lease release.')
         report['seed_db_sha256'] = hashlib.sha256(body.read_bytes()).hexdigest()
-    if sqlite_handoff or pressure_page_width or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach',
+    if profile or sqlite_handoff or pressure_page_width or args.case in ('mixed_s2_connected_retirement', 'mixed_s2_detach',
                                                              'mixed_s2_highlighter', 'mixed_s2_pressure'):
         report['apk_sha256'] = apk_hashes
         tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
@@ -313,6 +331,8 @@ def verify(args, work):
         canvas = ROOT / 'canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype'
         inputs = (Path(__file__).resolve(), tests / 'MixedS2SurfaceChecks.kt', tests / 'ViewportInstrumentation.kt',
                   app / 'NoteStore.kt', app / 'InkSurfaceHost.kt', canvas / 'AndroidInkFrameExperiment.kt')
+        if profile:
+            inputs += (ROOT / 'tools/prepare_android_m1_s2_assets.py', ROOT / 'android-app/build.gradle.kts')
         if sqlite_handoff:
             inputs += (tests / 'MixedS2SnapshotHandoff.kt', ROOT / 'tools/sqlite_checkpoint_fixture.py',
                        ROOT / 'tools/sqlite_s2_segments.py')
@@ -336,7 +356,7 @@ if __name__ == '__main__':
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--apk-dir', type=Path, help='Directory containing the App and instrumentation APK layout')
-    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store',
+    parser.add_argument('--case', choices=('mixed_s2_surface', 'mixed_s2_store', 'mixed_s2_profile_store', 'mixed_s2_detach', 'mixed_s2_sqlite_store',
                                            'mixed_s2_connected_retirement', 'mixed_s2_highlighter', 'mixed_s2_pressure',
                                            *PRESSURE_PAGE_CASES),
                         default='mixed_s2_surface')

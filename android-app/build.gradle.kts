@@ -25,6 +25,11 @@ android {
             matchingFallbacks += "release"
         }
     }
+    val profileS2Assets = providers.gradleProperty("profileS2Assets").orNull
+    if (profileS2Assets != null) {
+        testBuildType = "profile"
+        sourceSets.getByName("androidTest").assets.srcDir(rootProject.file(profileS2Assets))
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     testOptions { unitTests.isIncludeAndroidResources = true }
     sourceSets.getByName("androidTest").assets.srcDir("../fixtures/geometry")

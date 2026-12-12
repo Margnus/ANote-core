@@ -54,6 +54,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedTileOnly = false
     private var mixedS2Only = false
     private var mixedS2StoreOnly = false
+    private var mixedS2ProfileOnly = false
     private var mixedS2DetachOnly = false
     private var mixedS2SqliteOnly = false
     private var mixedS2RetireOnly = false
@@ -78,6 +79,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedTileOnly = arguments?.getString("notecore_case") == "mixed_tile_dependencies"
         mixedS2Only = arguments?.getString("notecore_case") == "mixed_s2_surface"
         mixedS2StoreOnly = arguments?.getString("notecore_case") == "mixed_s2_store"
+        mixedS2ProfileOnly = arguments?.getString("notecore_case") == "mixed_s2_profile_store"
         mixedS2DetachOnly = arguments?.getString("notecore_case") == "mixed_s2_detach"
         mixedS2SqliteOnly = arguments?.getString("notecore_case") == "mixed_s2_sqlite_store"
         mixedS2RetireOnly = arguments?.getString("notecore_case") == "mixed_s2_connected_retirement"
@@ -177,11 +179,12 @@ class ViewportInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, result); return
             }
             val pressurePageWidth = mixedS2PressurePageWidth
-            if (mixedS2Only || mixedS2StoreOnly || mixedS2DetachOnly || mixedS2SqliteOnly || mixedS2RetireOnly ||
+            if (mixedS2Only || mixedS2StoreOnly || mixedS2ProfileOnly || mixedS2DetachOnly || mixedS2SqliteOnly || mixedS2RetireOnly ||
                 mixedS2HighlighterOnly || mixedS2PressureOnly || pressurePageWidth != null) {
                 val checks = MixedS2SurfaceChecks(this, host)
                 result.putString("mixed_s2", when {
                     mixedS2Only -> checks.verify()
+                    mixedS2ProfileOnly -> MixedS2SurfaceChecks.verifyPackagedProfile(this, host)
                     mixedS2SqliteOnly -> checks.verifySqliteStore()
                     pressurePageWidth != null -> checks.verifyPressurePage(
                         pressurePageWidth, mixedS2PressurePageEdit, mixedS2PressurePageUndo, mixedS2PressurePageBurst)

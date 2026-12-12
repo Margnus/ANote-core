@@ -1,6 +1,7 @@
 package dev.notecore.app
 
 import android.app.Activity
+import android.content.pm.ApplicationInfo
 import android.app.Instrumentation
 import android.graphics.*
 import android.os.Handler
@@ -15,6 +16,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.io.DataInputStream
 import java.io.File
+import java.nio.file.Files
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import org.json.JSONObject
@@ -22,12 +24,39 @@ import org.json.JSONObject
 /** Uses the pinned checkpoint fixture only; does not decode a user note or open its storage. */
 @OptIn(ExperimentalAndroidInkFrame::class)
 @android.annotation.TargetApi(33)
-internal class MixedS2SurfaceChecks(private val test: Instrumentation, private val activity: Activity) {
+internal class MixedS2SurfaceChecks(
+    private val test: Instrumentation,
+    private val activity: Activity,
+    private val directory: File = File(activity.cacheDir, "mixed-s2"),
+) {
     private val width = 1024
     private val height = 768
     private val layer = LayerId("ink")
-    private val directory = File(activity.cacheDir, "mixed-s2")
     private val fixtureSha = "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+
+    companion object {
+        fun verifyPackagedProfile(test: Instrumentation, activity: Activity): String {
+            check(activity.packageName == "dev.notecore.preview.profile")
+            check(activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0)
+            val assets = test.context.assets
+            val names = checkNotNull(assets.list("m1-s2")).toSet()
+            check("body" in names && names.size == 17)
+            check((names - "body").all { it.matches(Regex("[a-f0-9]{64}")) })
+            val folder = Files.createTempDirectory(activity.cacheDir.toPath(), "m1-s2-").toFile()
+            try {
+                for (name in names) {
+                    assets.open("m1-s2/$name").use { input ->
+                        File(folder, name).outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+                val result = MixedS2SurfaceChecks(test, activity, folder).verifyStore()
+                return JSONObject(result).put("profilePackage", activity.packageName)
+                    .put("profileProcessPid", android.os.Process.myPid()).put("packagedFixture", true).toString()
+            } finally {
+                check(folder.deleteRecursively())
+            }
+        }
+    }
 
     private fun sha() = MessageDigest.getInstance("SHA-256")
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
