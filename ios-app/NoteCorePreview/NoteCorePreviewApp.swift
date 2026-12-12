@@ -1049,6 +1049,7 @@ struct PreviewRoot: View {
                                         .foregroundStyle(Color(uiColor: inkColor(slot.argb)))
                                 }
                                 .accessibilityLabel("笔槽\(index + 1)")
+                                .accessibilityIdentifier("pen-slot-\(index + 1)")
                                 .accessibilityValue(index == Int(penState.activeIndex) ? "当前" : "")
                             }
                             Button("重置笔槽") {
@@ -1068,6 +1069,7 @@ struct PreviewRoot: View {
                             }.accessibilityLabel("荧光笔")
                         }.padding(.horizontal)
                     }.frame(height: 36)
+                    .accessibilityIdentifier("pen-slots")
                     HStack {
                         Button(tool == .pen ? "钢笔✓" : "钢笔") { window.cancelInput(); tool = .pen }.accessibilityLabel("钢笔工具")
                         Spacer()

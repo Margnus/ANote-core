@@ -39,6 +39,52 @@ final class PreviewJourneyUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
+    func testPenSlotSelectionPersistsAcrossProcessRestart() {
+        let title = "PenSlotUI-" + UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.buttons["新建笔记"].waitForExistence(timeout: 15))
+        app.buttons["新建笔记"].tap()
+        let titleButton = app.buttons["note-title"]
+        XCTAssertTrue(titleButton.waitForExistence(timeout: 15))
+        titleButton.tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let old = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + title)
+        value(field, title)
+        app.alerts.buttons["完成"].tap()
+        let renamed = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "note-title", title))
+        XCTAssertTrue(renamed.firstMatch.waitForExistence(timeout: 15))
+
+        let slot1 = app.buttons["pen-slot-1"]
+        XCTAssertTrue(slot1.waitForExistence(timeout: 10))
+        value(slot1, "当前")
+        tapPenSlot(4)
+        let slot4 = app.buttons["pen-slot-4"]
+        XCTAssertTrue(slot4.waitForExistence(timeout: 10))
+        value(slot4, "当前")
+
+        app.buttons["保存"].tap()
+        app.buttons["返回"].tap()
+        let saved = app.buttons.containing(.staticText, identifier: title).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 15))
+
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        app.launch()
+        XCTAssertTrue(saved.waitForExistence(timeout: 15))
+        saved.tap()
+        let reopenedSlot4 = app.buttons["pen-slot-4"]
+        XCTAssertTrue(reopenedSlot4.waitForExistence(timeout: 10))
+        value(reopenedSlot4, "当前")
+        screenshot("pen-slot-persisted")
+        tapPenSlot(1)
+        value(app.buttons["pen-slot-1"], "当前")
+        app.buttons["返回"].tap()
+        XCTAssertTrue(app.buttons["新建笔记"].waitForExistence(timeout: 15))
+    }
+
     func testTwoPageInkHistoryBackgroundSaveAndProcessReopen() {
         let title = "AppleUI-" + UUID().uuidString
         app.launch()
@@ -139,5 +185,15 @@ final class PreviewJourneyUITests: XCTestCase {
         screenshot("process-reopened-page-two")
         app.buttons["返回"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
+    }
+
+    private func tapPenSlot(_ index: Int) {
+        let slot = app.buttons["pen-slot-\(index)"]
+        XCTAssertTrue(slot.waitForExistence(timeout: 10))
+        if !slot.isHittable {
+            app.scrollViews["pen-slots"].swipeLeft()
+        }
+        XCTAssertTrue(slot.isHittable)
+        slot.tap()
     }
 }

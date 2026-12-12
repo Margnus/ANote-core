@@ -1,0 +1,47 @@
+{
+  "schema": "apple-pen-slot-ui-1",
+  "status": "passed",
+  "date": "2026-12-12",
+  "base_core": "1a261224",
+  "milestone": "E3f iOS UI assertion",
+  "scope": "iOS 27.0 NoteCorePreview simulator ordinary UI tests only",
+  "device": {
+    "name": "NoteCorePreview",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "runtime": "iOS 27.0",
+    "xcode_sdk": "iphonesimulator27.2"
+  },
+  "verified": {
+    "pen_slot_ui_test": {
+      "name": "testPenSlotSelectionPersistsAcrossProcessRestart",
+      "result": "passed",
+      "steps": [
+        "create and rename a note",
+        "assert pen slot 1 is current",
+        "select pen slot 4 and assert it is current",
+        "save, return to library, terminate the app",
+        "relaunch and reopen the same note",
+        "assert pen slot 4 remains current",
+        "restore pen slot 1 and return to library"
+      ]
+    },
+    "ordinary_ui_suite": {
+      "command": "xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build CODE_SIGNING_ALLOWED=NO -only-testing:NoteCorePreviewUITests",
+      "result": "TEST SUCCEEDED",
+      "tests": 2,
+      "failures": 0
+    }
+  },
+  "source_changes": [
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift"
+  ],
+  "limitations": [
+    "Simulator UI only; no physical iPad/iPhone or Pencil",
+    "Asserts active pen-slot selection persistence, not pen kind/color/width persistence",
+    "No production storage or document-format change"
+  ],
+  "ios_runtime_verified": true,
+  "physical_device_verified": false,
+  "real_stylus_verified": false
+}
