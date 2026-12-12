@@ -7,7 +7,7 @@ import tempfile
 from unittest.mock import patch
 
 from capture_android_m1 import PREVIEW_PACKAGE, PROFILE_PACKAGE, capture
-from verify_android_m1_session import verify
+from verify_android_m1_session import verify, verify_memory_series
 
 
 def checks():
@@ -231,6 +231,47 @@ def checks():
             return text
         _, report = case('timeout_retains_partial_output_and_hashes', timeout, 'timed out')
         assert report['artifacts']['frames']['timed_out']
+
+        case('pss_series_uses_every_raw_point', sample_count=21,
+             mutation=lambda args, text, count: text.replace('12345', str(count * 100))
+             if 'meminfo' in args else text)
+        series = root / 'pss_series_uses_every_raw_point'
+        metrics = verify_memory_series(series, apk)
+        assert [value['pss_kib'] for value in metrics['samples']] == list(range(100, 4200, 200))
+        assert metrics['sampled_pss_p95_kib'] == 3900 and metrics['sampled_pss_max_kib'] == 4100
+        assert metrics['max_command_start_gap_seconds'] > 0 and not metrics['m1_accepted']
+        receipt = series / 'snapshot.json'
+        original_receipt = receipt.read_bytes()
+        metric = series / 'sample-0001-memory.txt'
+        original_metric = metric.read_bytes()
+
+        def refuses_series(message):
+            try:
+                verify_memory_series(series, apk)
+            except ValueError as error:
+                assert message in str(error), error
+            else:
+                raise AssertionError(message)
+            receipt.write_bytes(original_receipt)
+            metric.write_bytes(original_metric)
+
+        for malformed in (b'TOTAL PSS: 0', b'TOTAL PSS: 10\nTOTAL PSS: 200', b'TOTAL RSS: 100',
+                          b'TOTAL PSS: 999999999'):
+            changed = original_metric.split(b'TOTAL PSS:')[0] + malformed
+            entry = json.loads(original_receipt)
+            entry['artifacts']['sample-0001-memory']['sha256'] = hashlib.sha256(changed).hexdigest()
+            metric.write_bytes(changed)
+            receipt.write_text(json.dumps(entry), encoding='utf-8')
+            refuses_series('one positive TOTAL PSS')
+        entry = json.loads(original_receipt)
+        entry['artifacts']['sample-0001-memory']['started_utc'] = entry['started_utc']
+        receipt.write_text(json.dumps(entry), encoding='utf-8')
+        refuses_series('outside their sample window')
+        entry = json.loads(original_receipt)
+        entry['samples'].pop()
+        receipt.write_text(json.dumps(entry), encoding='utf-8')
+        refuses_series('incomplete sample count')
+        results.append('pss_series_rejects_partial_ambiguous_and_misordered_points')
 
         calls, report = case('bounded_series_keeps_each_raw_sample_and_timing', sample_count=3)
         assert sum('meminfo' in args for args in calls) == 3

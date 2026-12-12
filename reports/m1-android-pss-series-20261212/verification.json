@@ -1,0 +1,86 @@
+{
+  "status": "passed",
+  "platform": "Android API 36 ARM64 emulator",
+  "physical_device_verified": false,
+  "series": {
+    "status": "memory-series-verified",
+    "origin": "emulator-preflight",
+    "serial": "emulator-5598",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "package": "dev.notecore.preview.profile",
+    "device_mem_total_kib": 4014920,
+    "process_identity": {
+      "pid": 2237,
+      "starttime_ticks": 2453
+    },
+    "apk_sha256": "d21b63ef59c11202f2c3f28db96afb71bb2db74dbc510fc5eb485497d229a0aa",
+    "snapshot_sha256": "9b5e77067d242aaed0090099a594ff88eb275c01c8689fd817da51ea109343f8",
+    "samples": [
+      {
+        "index": 0,
+        "command_started_utc": "2026-12-12T12:29:49.177809+00:00",
+        "command_finished_utc": "2026-12-12T12:29:49.342609+00:00",
+        "pss_kib": 23208
+      },
+      {
+        "index": 1,
+        "command_started_utc": "2026-12-12T12:29:50.104422+00:00",
+        "command_finished_utc": "2026-12-12T12:29:50.324012+00:00",
+        "pss_kib": 22878
+      },
+      {
+        "index": 2,
+        "command_started_utc": "2026-12-12T12:29:51.084792+00:00",
+        "command_finished_utc": "2026-12-12T12:29:51.274679+00:00",
+        "pss_kib": 22702
+      },
+      {
+        "index": 3,
+        "command_started_utc": "2026-12-12T12:29:52.096521+00:00",
+        "command_finished_utc": "2026-12-12T12:29:52.234417+00:00",
+        "pss_kib": 22407
+      },
+      {
+        "index": 4,
+        "command_started_utc": "2026-12-12T12:29:53.084868+00:00",
+        "command_finished_utc": "2026-12-12T12:29:53.168995+00:00",
+        "pss_kib": 23179
+      }
+    ],
+    "sampled_pss_p95_kib": 23208,
+    "sampled_pss_max_kib": 23208,
+    "max_command_start_gap_seconds": 1.011729,
+    "scope": "Point PSS observations; no continuous peak or workload acceptance",
+    "m1_accepted": false
+  },
+  "controls": {
+    "protocol.json": {
+      "sha256": "232d60decd8757742dbdcc5146600f39371b2bb582658d11af54b2e371f48ef9",
+      "checks": 34
+    },
+    "trace-protocol.json": {
+      "sha256": "41b4afcf7b62e2187cc39d29ec73f0fb42fdecf97087946bc4f6a6712cb63873",
+      "checks": 14
+    },
+    "trace-quality.json": {
+      "sha256": "5e6acdb68dd315408c5fadf02451e7272ff38484d3f7b9ad65a436914acf3e34",
+      "checks": 38
+    },
+    "architecture.json": {
+      "sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab",
+      "checks": 0
+    }
+  },
+  "raw_memory_sha256": {
+    "sample-0000-memory.txt": "cf24906155f2599f5c65503e442e8e0be0af862cd1f59696e52515126a407d01",
+    "sample-0001-memory.txt": "fcdc675f09e9fd3a2653b9305f0e9c423f7697f9ac601925127c1523e100c0e4",
+    "sample-0002-memory.txt": "595b211ac8f02ac3af8403e8fec21116eff32abe07281757d43945e68c369427",
+    "sample-0003-memory.txt": "62508bfb0181b7189d9f738adcaa8a1e408864a0675fa1bbc7fe31941b414132",
+    "sample-0004-memory.txt": "cf13a3194513ccf780b5101ac20c1c0b3c648657ddff24a55cbf5a2d6c2ea8cf"
+  },
+  "source_sha256": {
+    "tools/capture_android_m1.py": "9a06e9bc8e30cbc10c06257278736b648dd7d26a38ad83092c5ac4b93074dda8",
+    "tools/verify_android_m1_session.py": "b625d3af013a3e5b33be0a943ffd3978963d51f0d0d1c9ba0df7298749897b1d",
+    "tools/verify_android_m1_capture.py": "d15339187da6ddf8509b17a37fdb6f4a0cb8e0e64013a3e3afccff9af1505f97"
+  }
+}
