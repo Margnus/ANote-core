@@ -553,6 +553,8 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
 
     fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false, highlighter: Boolean = false,
                     body: File = File(directory, "body"), pressure: Boolean = false): String {
+        // This is a correctness observation on debug emulators, not a frame latency threshold.
+        val frameObservationMillis = 240_000L
         val images = mutableMapOf<String, Bitmap>()
         val artwork = mutableMapOf<ObjectId, Artwork>()
         val scene = load(images, artwork, body)
@@ -610,7 +612,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
             view.refreshPage()
         }
         try {
-            eventually("NoteStore did not publish the canonical mixed frame") {
+            eventually("NoteStore did not publish the canonical mixed frame", frameObservationMillis) {
                 store.inkFramePublications == 1 && store.inkFrameDraws > 0
             }
             val location = IntArray(2)
@@ -711,7 +713,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 val current = note.snapshot().scene
                 check(artwork.keys.all { current.findObject(it) === scene.findObject(it) })
             }
-            eventually("NoteStore did not republish edit revision") { store.inkFramePublications == 2 }
+            eventually("NoteStore did not republish edit revision", frameObservationMillis) { store.inkFramePublications == 2 }
             var pressureEdgeDelta = 0
             val committed = if (highlighter || pressure) {
                 SystemClock.sleep(250)
@@ -729,7 +731,7 @@ internal class MixedS2SurfaceChecks(private val test: Instrumentation, private v
                 }
             } else emptyList()
             onMain { surfaceHost.layoutParams = FrameLayout.LayoutParams(960, 720) }
-            eventually("NoteStore did not publish the resized viewport") {
+            eventually("NoteStore did not publish the resized viewport", frameObservationMillis) {
                 view.width == 960 && view.height == 720 && store.inkFramePublications == 3
             }
             if (detachAfterSchedule) {

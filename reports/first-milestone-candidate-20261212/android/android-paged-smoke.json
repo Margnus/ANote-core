@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "apk_sha256": "c7761c7219ea5f72d33b10e2ab3417a59bac81b47de42c2c49feaa3fa78517aa",
+  "serial": "emulator-5620",
+  "checks": [
+    "page_add",
+    "per_page_ink",
+    "selection_no_content_write",
+    "copy_fresh_ids",
+    "page_copy_undo_redo",
+    "page_delete_undo",
+    "move_forward_backward_stable_ids",
+    "all_pages_force_stop_reopen",
+    "whole_document_system_export_from_last_page",
+    "multi_page_import_fresh_ids_and_original_preserved"
+  ],
+  "document_sha256": "31325e69ccf987c28ce664a6c042ae9058b47ae8db30648c34d09d1f26bb0ff0",
+  "pages": 3,
+  "strokes": 3,
+  "screenshot": "reports/android-paged-preview.png",
+  "screenshot_sha256": "dc3e38b8b683b876292efe52f3dc57f7849dc4b6a0e39a3ac66af973d1d10e8d",
+  "event_source": "Android input taps/swipes through real native UI; dedicated emulator",
+  "device_performance_verified": false,
+  "ios_paged_ui_verified": false
+}

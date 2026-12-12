@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-12",
+  "candidate_commit": "991b6e15f24e26b94c279ddf298c3cce7bd748af",
+  "candidate_tree": "1dc0bf96b88c77010674567d8d32fa507393aa13",
+  "status": "simulator_candidate_passed",
+  "android": {
+    "s2": {
+      "mixed_s2_pressure_page_wide_burst": {
+        "receipt": "android/mixed_s2_pressure_page_wide_burst/verification.json",
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "c7761c7219ea5f72d33b10e2ab3417a59bac81b47de42c2c49feaa3fa78517aa",
+          "androidTest/debug/android-app-debug-androidTest.apk": "a46b03de2bf8f133da5d13299a283d3983a5d688178d26f2097f8575f9fb59ba"
+        },
+        "api": 36,
+        "abi": "arm64-v8a",
+        "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys"
+      },
+      "final-mixed_s2_detach": {
+        "receipt": "android/final-mixed_s2_detach/verification.json",
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "c7761c7219ea5f72d33b10e2ab3417a59bac81b47de42c2c49feaa3fa78517aa",
+          "androidTest/debug/android-app-debug-androidTest.apk": "478ed554267fcc24ff1531aca2a7c9ff08ffb37adc5d5e426aeb1175960cae5c"
+        },
+        "api": 36,
+        "abi": "arm64-v8a",
+        "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys"
+      },
+      "final-mixed_s2_pressure_page_wide_undo": {
+        "receipt": "android/final-mixed_s2_pressure_page_wide_undo/verification.json",
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "c7761c7219ea5f72d33b10e2ab3417a59bac81b47de42c2c49feaa3fa78517aa",
+          "androidTest/debug/android-app-debug-androidTest.apk": "478ed554267fcc24ff1531aca2a7c9ff08ffb37adc5d5e426aeb1175960cae5c"
+        },
+        "api": 36,
+        "abi": "arm64-v8a",
+        "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys"
+      },
+      "confirmed-mixed_s2_sqlite_store": {
+        "receipt": "android/confirmed-mixed_s2_sqlite_store/verification.json",
+        "apk_sha256": {
+          "debug/android-app-debug.apk": "c7761c7219ea5f72d33b10e2ab3417a59bac81b47de42c2c49feaa3fa78517aa",
+          "androidTest/debug/android-app-debug-androidTest.apk": "4998bf5c4792a65ebec8f2e69d7acfff8d2511db5e206ed915dfaa47bd1b10ce"
+        },
+        "api": 36,
+        "abi": "arm64-v8a",
+        "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys"
+      }
+    },
+    "ordinary": "android/android-paged-smoke.json",
+    "surface": "android/surface-frames.json"
+  },
+  "ios": {
+    "local": {
+      "runtime": "27.0 (24A434)",
+      "host_tests": 4,
+      "ordinary_ui_tests": 1,
+      "dense_summary": "ios/dense-summary.json",
+      "ordinary_summary": "ios/ordinary-summary.json"
+    },
+    "minimum_hosted": {
+      "runtime": "17.0 (21A328)",
+      "source": "6431c2bcd8b93b9a5deab2fb5a84d36ac23452c6",
+      "artifact_id": 16533730600,
+      "run_id": "48796447234",
+      "verified_source_and_build_inputs": 240,
+      "native_tests": 807,
+      "host_tests": 92,
+      "ordinary_ui_tests": 1,
+      "artifact_sha256": "4c211325f04364d41789032963ebcb98176b25f7007a11cf12d7480cf3802e55",
+      "run_url": "https://github.com/Margnus/ANote-core/actions/runs/48796447234"
+    }
+  },
+  "unit_regression": {
+    "architecture": "passed",
+    "shared_jvm": 854,
+    "android": 48
+  },
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "physical_device_verified": false,
+  "ios_signed_device_package": false,
+  "c1_complete": false,
+  "production_sqlite_verified": false,
+  "candidate_artifacts_sha256": {
+    "android/NoteCorePreview-Android-observation-test.apk": "478ed554267fcc24ff1531aca2a7c9ff08ffb37adc5d5e426aeb1175960cae5c",
+    "android/NoteCorePreview-Android-observation-v2-test.apk": "4998bf5c4792a65ebec8f2e69d7acfff8d2511db5e206ed915dfaa47bd1b10ce",
+    "android/NoteCorePreview-Android-test.apk": "a46b03de2bf8f133da5d13299a283d3983a5d688178d26f2097f8575f9fb59ba",
+    "android/NoteCorePreview-Android.apk": "c7761c7219ea5f72d33b10e2ab3417a59bac81b47de42c2c49feaa3fa78517aa",
+    "ios/NoteCorePreview-iOS-simulator-arm64.app.zip": "6084bb9e3017daa96af993fc37a54b81d9de0770aecb45e7afa1a0055ea363c1"
+  },
+  "local_delivery": {
+    "archive": "NoteCore-991b6e15-first-milestone.zip",
+    "archive_sha256": "64f35d7bbf114bcfb2ad83cbad962c3b2ee865289492d0b476d3cf7e67ca9621",
+    "bytes": 124055865
+  },
+  "scope": "同一固定应用源码的双端模拟器集成候选。完整 S2 使用受控会话或隔离 SQLite 暂存。普通 App 独立复验预览保存和进程重开。",
+  "android_observation": {
+    "original_timeout_seconds": 60,
+    "detach_and_undo_observer_seconds": 150,
+    "sqlite_handoff_observer_seconds": 240,
+    "raster_limit_work_units": 100000000,
+    "production_app_changed": false
+  }
+}

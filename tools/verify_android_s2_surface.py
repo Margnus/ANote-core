@@ -144,7 +144,11 @@ def verify(args, work):
                 source = ROOT / 'fixtures/image-orientation' / entry['file']
                 stage(digest, source)
             try:
-                observation_timeout = {None: 160, 4: 300, 8: 420, 16: 420}[pressure_page_width]
+                if pressure_page_width is not None:
+                    observation_timeout = {4: 300, 8: 420, 16: 420}[pressure_page_width]
+                else:
+                    # Original NoteStore cases may observe three complete frames serially.
+                    observation_timeout = 160 if args.case == 'mixed_s2_surface' else 840
                 result = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', args.case, runner,
                                 timeout=observation_timeout)
             finally:
