@@ -1,0 +1,436 @@
+{
+  "status": "passed",
+  "source_commit": "6431c2bcd8b93b9a5deab2fb5a84d36ac23452c6",
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "minimum_ios17": {
+    "workflow_run": 48796447234,
+    "artifact_id": 16533730600,
+    "artifact_sha256": "4c211325f04364d41789032963ebcb98176b25f7007a11cf12d7480cf3802e55",
+    "runtime": "17.0",
+    "runtime_build": "21A328",
+    "app": {
+      "native": {
+        "canvas-core": 266,
+        "shared-core": 541
+      },
+      "host_tests": 92,
+      "ui_tests": 1,
+      "framework_sha256": "dd670c4ccb8c345a7ca0032f4b567aba665e9aff44f6b0a046817569c0af5e31",
+      "saved_note_sha256": "07dbc9ae17a4e2f9e24cf6672005993b627fe26be05c056745487dbadbd57629"
+    },
+    "sdk": {
+      "targets": {
+        "iosSimulatorArm64": {
+          "consumer_sha256": "b7aa2595470339539b8159c06cf42ba28f5b4dc5a85774c629ade3a41050b482",
+          "framework_sha256": "62970074ed8955557906837a711355667bd9cba1af47eaefb605270694a76528",
+          "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+          "link_min_os": "17.0"
+        },
+        "iosArm64": {
+          "consumer_sha256": "038912fe41d1bd34f0d822a2b562d3a15a5a309fa8e31ab950df04f39ee78d5c",
+          "framework_sha256": "d59b087ae3151a6da5ea318a2ea01812373aa1739024107bd02cc3162d9ebcb8",
+          "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+          "link_min_os": "17.0"
+        }
+      },
+      "selected_typed_channels_and_recovery": {
+        "budget_typed": "INPUT_BYTES",
+        "invalid_edit_preserved_pending": true,
+        "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+        "missing_index_is_nil": true,
+        "pid": 31004,
+        "point_factory_invalid_values_refused": true,
+        "recovery_admitted_bytes": 2248,
+        "recovery_refused_bytes": 2247,
+        "retry_preserved_checkpoint_bytes": true,
+        "tool_commands_verified": true,
+        "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+      },
+      "compatibility_nserror_channels": {
+        "budget_constructor_nserror": "KotlinException",
+        "budget_copy_nserror": "KotlinException",
+        "malformed_recovery_nserror": "KotlinException"
+      }
+    },
+    "sqlite": {
+      "sqlite": "3.39.5",
+      "cuts": {
+        "initial_first_segment": "empty",
+        "replacement_first_segment": 1,
+        "replacement_before_commit": 1,
+        "replacement_after_commit": 2
+      },
+      "historical_replay_changed_resources": {
+        "healthy": "REPLAYED",
+        "different_manifest": "OPERATION_CONFLICT",
+        "damaged_current_resource": "REPAIR_REQUIRED",
+        "restored_current_resource": "REPLAYED",
+        "head_revision": 2,
+        "operation_rows": 2,
+        "resource_reference_rows": 2,
+        "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c"
+      },
+      "staging_recovery": {
+        "signal": "SIGKILL",
+        "first_segment_orphan_bytes": 262144,
+        "delivered_orphan_bytes": 29086022,
+        "reclaimed_each": 1,
+        "live_owner_refused_sweep": true,
+        "repeat_sweep_reclaimed": 0,
+        "unrelated_entries_preserved": true,
+        "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+      },
+      "source_sha256": {
+        "tools/verify_apple_sqlite_s2.py": "c317f0013e9145c7435195f0f82c82baa73867ce2611a8c9bec32391149e7bba",
+        "tools/mobile_sqlite_s2_fixture.py": "b44f44b6ea57f06dd4b7b4be70546f75f02246a7457875c16827a503f709d566",
+        "tools/probes/SqliteS2Apple.swift": "af8bdff0546a6f8344885ef6935632ad36853698800e98e8b215c54d3bac7890",
+        "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1"
+      }
+    },
+    "report_sha256": {
+      "ios17-preflight/report.json": "bb174a66bba1b705dc49e4357006ac338ceaafc50a9c8db90dda39fcb96f5cb5",
+      "ios17-sqlite-s2/verification.json": "6e1aa528daee0c5df8dfe886f939624084bda03585ed37a332b46a63fa3ffe02",
+      "apple-sdk-current/report.json": "ab4e53ba7fd7a1a2c1003ec28c08e3620f839110e44db2e46935c49cdff7a160",
+      "apple-sdk-current/consumer/verification.json": "9747188d5d00b46ba12f0483178da70ae6fc5fcf89229bbcc553fa88d65cf38a",
+      "apple-candidate/report.json": "ae8e4259232ea3b09965cebab187d9d99b9edd5db4b636aa57e3b8a9daa09b9c",
+      "apple-candidate/xctest-summary.json": "845065343e0d51c73755795fd57f8ef620c84d645db69a365c1f21d3bdf357bf",
+      "apple-candidate/ui-summary.json": "dfac638dbad6c0b520efe7cb0b620c7eda2a57317aa389f773167226064cb7b6"
+    }
+  },
+  "dense_pressure_ios18_5": {
+    "workflow_run": 48796447411,
+    "artifact_id": 16530547057,
+    "artifact_sha256": "8017663ae1907b494b414d1de9951816b6d9c457c879eba1a6a1c23252e4c038",
+    "cases": {
+      "pressure-page-wide": {
+        "status": "passed",
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "viewports": [
+          [
+            1024,
+            768
+          ],
+          [
+            960,
+            720
+          ]
+        ],
+        "framework_sha256": "6983851b61505494d66af076082340099c4bb68c472a14ce37e131ddd7980222",
+        "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2WidePressurePageThroughOriginalPreviewModel",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 97584358,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 12285,
+            "work": 89973828,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10000,
+          "mixed": 100,
+          "publications": 2,
+          "resized": 1,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "provider_settlements": 2,
+        "primary_budget_failure_work": [],
+        "xctest_summary_sha256": "89182db22307f61f66621041e7fe4f9f87e046f302db92295d7518db8f577834",
+        "commands_sha256": "524abd039e9d21b4ecfeee20d12e221ccd4ac8c751a7b945e1ac8c63fd66ed59",
+        "verification_sha256": "14adabe11851f4e20d9c45a87361494500c2fdec78586dc49324971e1c651b64"
+      },
+      "pressure-page-wide-edit": {
+        "status": "passed",
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "viewports": [
+          [
+            1024,
+            768
+          ],
+          [
+            1024,
+            768
+          ]
+        ],
+        "framework_sha256": "6983851b61505494d66af076082340099c4bb68c472a14ce37e131ddd7980222",
+        "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2EditsWidePressurePageThroughOriginalPreviewModel",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 97584358,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 13644,
+            "work": 97590071,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10001,
+          "mixed": 100,
+          "publications": 2,
+          "resized": 0,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "provider_settlements": 2,
+        "primary_budget_failure_work": [],
+        "dense_edit": {
+          "active": [
+            255,
+            34,
+            0,
+            255
+          ],
+          "baseline": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "committed": [
+            255,
+            34,
+            0,
+            255
+          ],
+          "probe": [
+            505,
+            354
+          ],
+          "revision": 2,
+          "sampleCount": 3
+        },
+        "xctest_summary_sha256": "1b72d2e7224ed13e6798b9fd4170eb4b59b57905e15e55a950e48ce4fe8f8d90",
+        "commands_sha256": "f4df8666dcfb4727add7a52dde72946fe332b9ec367a9fa27b8480103bdd2624",
+        "verification_sha256": "8c92740fab5988ccea78a50d57ecefcfdd8ac1e082464becf5678ff085e7a722"
+      },
+      "pressure-page-wide-burst": {
+        "status": "passed",
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "viewports": [
+          [
+            1024,
+            768
+          ],
+          [
+            1024,
+            768
+          ],
+          [
+            1024,
+            768
+          ]
+        ],
+        "framework_sha256": "6983851b61505494d66af076082340099c4bb68c472a14ce37e131ddd7980222",
+        "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsConsecutivePressureEditsVisible",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 97584358,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 13644,
+            "work": 97590071,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 13646,
+            "work": 97599483,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10003,
+          "mixed": 100,
+          "publications": 3,
+          "resized": 0,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "provider_settlements": 3,
+        "primary_budget_failure_work": [],
+        "burst": {
+          "afterFinal": [
+            [
+              255,
+              34,
+              0,
+              255
+            ],
+            [
+              255,
+              34,
+              0,
+              255
+            ],
+            [
+              255,
+              34,
+              0,
+              255
+            ]
+          ],
+          "afterPrefix": [
+            [
+              255,
+              34,
+              0,
+              255
+            ],
+            [
+              255,
+              34,
+              0,
+              255
+            ],
+            [
+              255,
+              34,
+              0,
+              255
+            ]
+          ],
+          "beforePrefix": [
+            [
+              255,
+              34,
+              0,
+              255
+            ],
+            [
+              255,
+              34,
+              0,
+              255
+            ],
+            [
+              255,
+              34,
+              0,
+              255
+            ]
+          ],
+          "revision": 4,
+          "rows": [
+            354,
+            408,
+            455
+          ]
+        },
+        "prefix_revision": 2,
+        "prefix_suffix_strokes": 2,
+        "xctest_summary_sha256": "f9878dadf23a929573897dc88ff7ecbc9ddf2601b7f466fdd9e0a253a3caa8b3",
+        "commands_sha256": "e6d504f5ab1b229e0892419afaa3cead3e5ff62eb0c1079c2fa04d8ebe58ff2e",
+        "verification_sha256": "896ed84d5cf925b1b2b29c872f60a41920c40ebc96405731abe286e87ca83b0b"
+      },
+      "pressure-page-thin-fallback": {
+        "status": "passed",
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "viewports": [
+          [
+            1024,
+            768
+          ]
+        ],
+        "framework_sha256": "6983851b61505494d66af076082340099c4bb68c472a14ce37e131ddd7980222",
+        "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2KeepsThinPressureInReducedSampling",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 16973,
+            "work": 94417273,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 16,
+          "originals": 16,
+          "strokes": 10002,
+          "mixed": 100,
+          "publications": 1,
+          "resized": 0,
+          "thinColumns": 64,
+          "affineColumns": 64,
+          "charge": 0,
+          "files": 0
+        },
+        "provider_settlements": 1,
+        "primary_budget_failure_work": [
+          99998525
+        ],
+        "affine_window": {
+          "minGreen": 213,
+          "maxGreen": 216,
+          "minNeighbor": 238,
+          "minContrast": 23
+        },
+        "affine_provider": {
+          "covered_columns": 64,
+          "blank_adjacent_pixels": 128
+        },
+        "affine_capture_comparison": {
+          "direct": {
+            "scale": 1.0,
+            "minGreen": 191,
+            "maxGreen": 191,
+            "minNeighbor": 255,
+            "minContrast": 64
+          },
+          "layer": {
+            "scale": 1.0,
+            "minGreen": 191,
+            "maxGreen": 191,
+            "minNeighbor": 255,
+            "minContrast": 64
+          },
+          "system": {
+            "scale": 2.0,
+            "minGreen": 207,
+            "maxGreen": 215,
+            "minNeighbor": 239,
+            "minContrast": 28
+          }
+        },
+        "xctest_summary_sha256": "a693d07066d00607ff3965cd5481ef13b69414b16f68950bc1709b58e2a2f622",
+        "simulator_screenshot_sha256": "bc9cdd3a82615b4a98265a5d399d803c212dabd011f2275e6cf2167e71280854",
+        "commands_sha256": "a667d58eaabdc761af50efabb152f358f11b7561a105e6f515ecce96424909b2",
+        "verification_sha256": "cc2231d9e4955033a4d1d4ffa3a2dc95c2a7ed9b26e4e3c87399a10e4f919e99"
+      }
+    }
+  }
+}
