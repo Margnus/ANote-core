@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "scope": "Local iPad simulator control of the new hosted verifier; checkout also contains parallel Swift app/UI test edits",
+  "verifier_commit": "061b028a0efdfaf04a765ac7dd598b2d13f4844b",
+  "hosted_ios17_workflow_run": 48973790222,
+  "hosted_ios17_evidence_included": false,
+  "physical_device_verified": false,
+  "production_connected": false,
+  "raw_verification_sha256": "37d713f9bf8f70775f57d8f20c75cc3238ac06fe25830523187bf6599a1a0a4f",
+  "xctest_runtime_binding_refused": [
+    "device",
+    "runtime",
+    "build",
+    "skipped"
+  ],
+  "local_handoff": {
+    "status": "passed",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "viewports": [
+      [
+        1024,
+        768
+      ],
+      [
+        1024,
+        768
+      ],
+      [
+        960,
+        720
+      ]
+    ],
+    "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+    "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "originals": 16,
+    "mixed": 100,
+    "strokes": 10001,
+    "revision": 2,
+    "publications": 3,
+    "initialWork": 97152944,
+    "updatedWork": 97157601,
+    "resizedWork": 91640157,
+    "windowDraws": 4,
+    "charge": 0,
+    "files": 0,
+    "provider_settlements": 3,
+    "active_overlay_pixel": true,
+    "resized_committed_pixel": true,
+    "legacy_export_unavailable": true,
+    "sqlite_handoff": {
+      "bytes": 29086022,
+      "segments": 111,
+      "walBeforeOpen": 0,
+      "pinnedWhileProviderHeld": 16,
+      "eligibleAfterRelease": 16,
+      "substitutedResourceRefused": 1
+    },
+    "seed_db_sha256": "6e15202a4b116864abc0fabfefe9af36bd11353b60fcca5f9b8326719bfd68f0",
+    "xctest_summary_sha256": "b27bcc22c8d017e5d3b37f1495f53188c308238177606b5ade5ebe7432b24599",
+    "commands_sha256": "7397f5ca5e29631391a430b3216e925f311f8eed5b1563e422e5b306bd44bbe1",
+    "source_sha256": {
+      "tools/verify_apple_s2_window.py": "26f4278afc531b8419cbaf86671695b3c8f69e717696e23a3bc370d02efe4552",
+      "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "f63c6ece8892fe8dc2f538f0f2798b3d2ed2d6afa5383dc99383c3ce293d0e0b",
+      "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "d0b89ff88a3a058dffd2f22e0b899880a9ede18e1cfb3659e54fed4e3661105b",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+      "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "c43c1355faa43fb1ad01402ec266d5e8358c1ca113d378a08dc646ea6dbb2fd2",
+      "tools/sqlite_checkpoint_fixture.py": "cb0b34b508564d517d9338e25cce9ba06d156ea561427fcaac86ff5fcfd20e39",
+      "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+    }
+  }
+}
