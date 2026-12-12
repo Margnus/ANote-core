@@ -1,0 +1,226 @@
+{
+  "status": "sqlite_handoff_verified_workflow_failed",
+  "source_commit": "061b028a0efdfaf04a765ac7dd598b2d13f4844b",
+  "minimum_ios17": {
+    "workflow_run": 48973790222,
+    "artifact_id": 16616924597,
+    "artifact_sha256": "02bf03efefa5314e7024b236ff92f06ed00c180379bb8fdc9cf3adb96c02a165",
+    "handoff_destination": {
+      "os": "17.0",
+      "build": "21A328",
+      "device": "iPad (10th generation)",
+      "passed_tests": 1
+    },
+    "handoff": {
+      "status": "passed",
+      "runtime": "17.0",
+      "runtime_build": "21A328",
+      "viewports": [
+        [
+          1024,
+          768
+        ],
+        [
+          1024,
+          768
+        ],
+        [
+          960,
+          720
+        ]
+      ],
+      "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+      "framework_sha256": "f4076a1114f6d84a053b01905a48be6f0d9e88ee47a945e524a5eb80cc862537",
+      "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+      "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "originals": 16,
+      "mixed": 100,
+      "strokes": 10001,
+      "revision": 2,
+      "publications": 3,
+      "initialWork": 97152944,
+      "updatedWork": 97157601,
+      "resizedWork": 91640157,
+      "windowDraws": 4,
+      "charge": 0,
+      "files": 0,
+      "provider_settlements": 3,
+      "active_overlay_pixel": true,
+      "resized_committed_pixel": true,
+      "legacy_export_unavailable": true,
+      "sqlite_handoff": {
+        "bytes": 29086022,
+        "segments": 111,
+        "walBeforeOpen": 0,
+        "pinnedWhileProviderHeld": 16,
+        "eligibleAfterRelease": 16,
+        "substitutedResourceRefused": 1
+      },
+      "seed_db_sha256": "4d9520443e522596c5758a9976dedf17a3965c8d4c76cc2cd183f1bfec5033ad",
+      "xctest_summary_sha256": "8fec25ef395d91523eed4c06e64910882232be2d5c9fb290ef6aad02fb22750b",
+      "commands_sha256": "23848480318e4985e3afd529c536151fcd4f69ce1e8d83b10480ea729b936601",
+      "source_sha256": {
+        "tools/verify_apple_s2_window.py": "26f4278afc531b8419cbaf86671695b3c8f69e717696e23a3bc370d02efe4552",
+        "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "f63c6ece8892fe8dc2f538f0f2798b3d2ed2d6afa5383dc99383c3ce293d0e0b",
+        "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "d0b89ff88a3a058dffd2f22e0b899880a9ede18e1cfb3659e54fed4e3661105b",
+        "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "c43c1355faa43fb1ad01402ec266d5e8358c1ca113d378a08dc646ea6dbb2fd2",
+        "tools/sqlite_checkpoint_fixture.py": "cb0b34b508564d517d9338e25cce9ba06d156ea561427fcaac86ff5fcfd20e39",
+        "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+      }
+    },
+    "app_native_build": {
+      "status": "failed",
+      "stage": "kotlin_native_build",
+      "reason": "duplicate KLIB unique names across user and workspace Kotlin/Native cache roots",
+      "duplicate_klib_diagnostics": 176,
+      "log_sha256": "6a15c52e329c968d006346d28dab74d79d603a399110b82ffc9b1dc2c738dae8"
+    },
+    "sdk_runtime": {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-17-0",
+      "version": "17.0",
+      "build": "21A328"
+    },
+    "sdk_typed_channels_and_recovery": {
+      "budget_typed": "INPUT_BYTES",
+      "invalid_edit_preserved_pending": true,
+      "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+      "missing_index_is_nil": true,
+      "pid": 44842,
+      "point_factory_invalid_values_refused": true,
+      "recovery_admitted_bytes": 2248,
+      "recovery_refused_bytes": 2247,
+      "retry_preserved_checkpoint_bytes": true,
+      "tool_commands_verified": true,
+      "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+    },
+    "system_sqlite": {
+      "version": "3.39.5",
+      "cuts": {
+        "initial_first_segment": "empty",
+        "replacement_first_segment": 1,
+        "replacement_before_commit": 1,
+        "replacement_after_commit": 2
+      },
+      "historical_replay_changed_resources": {
+        "healthy": "REPLAYED",
+        "different_manifest": "OPERATION_CONFLICT",
+        "damaged_current_resource": "REPAIR_REQUIRED",
+        "missing_current_reference": "REPAIR_REQUIRED",
+        "substituted_current_reference": "REPAIR_REQUIRED",
+        "restored_current_resource": "REPLAYED",
+        "head_revision": 2,
+        "operation_rows": 2,
+        "resource_reference_rows": 2,
+        "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c",
+        "head_manifest_sha256": "a72a41e19aebe480a08bbf042ca4b5df477e7c1e4d1fcd750af1be3b2673c7d4"
+      }
+    },
+    "source_inputs_rehashed": {
+      "handoff": 7,
+      "system_sqlite": 5,
+      "app": 240,
+      "sdk": 103
+    },
+    "report_sha256": {
+      "ios17-preflight/report.json": "5c39e16b10488f8dedec84a6f8bfe16cb8539fc53888932db2db7e75251dcf36",
+      "ios17-sqlite-s2/verification.json": "a8b850aec092b9f2930a049f1d2ea9916da277f13434da0d3dfdca150ceaccce",
+      "ios17-sqlite-original-app/verification.json": "58fc9624b7ba124ec4b3501c862a55e8996338fb37dbb06ea5ab651d112761c4",
+      "apple-candidate/report.json": "848a51b747495aed55d7ab81ba0ea3303cda3bce3f6db0828365c3cf6f5997d9",
+      "apple-sdk-current/report.json": "f431500371e6db9fee62626479cff66600a795ac50f5b74f56062033a3111be0",
+      "apple-sdk-current/consumer/verification.json": "1401b8dc4b295a0bf3dd6a4903aedc52869dc234719a5bf2cbeb97dd7fdd924c"
+    }
+  },
+  "ios18_5_pressure": {
+    "workflow_run": 48973790242,
+    "artifact_id": 16617945449,
+    "artifact_sha256": "90d15dc21375e72ef2294b3a13bf6ab768ef6462386dcea15b859d24e6af17fc",
+    "cases": {
+      "pressure-page-wide": {
+        "frames_settled": 2,
+        "framework_sha256": "e5d99147fe752197285de043ed241a2ef1cc20c0732bc911d0cbea5826d92e23",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "f3fed68b6eee572d22ecb804f32ec858b8ccf88439d12f71c6cf1b1946270aef",
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10000,
+          "mixed": 100,
+          "publications": 2,
+          "resized": 1,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        }
+      },
+      "pressure-page-wide-edit": {
+        "frames_settled": 2,
+        "framework_sha256": "e5d99147fe752197285de043ed241a2ef1cc20c0732bc911d0cbea5826d92e23",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "d946c69392ea9c8243e50b22c7bd6e7f8617002edbb92eb70604536c202ef175",
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10001,
+          "mixed": 100,
+          "publications": 2,
+          "resized": 0,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        }
+      },
+      "pressure-page-wide-burst": {
+        "frames_settled": 3,
+        "framework_sha256": "e5d99147fe752197285de043ed241a2ef1cc20c0732bc911d0cbea5826d92e23",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "e1f068e12cf90d3fa0339a546a93b80a7de68f31aae08a9e7a7037e81c867390",
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10003,
+          "mixed": 100,
+          "publications": 3,
+          "resized": 0,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        }
+      },
+      "pressure-page-thin-fallback": {
+        "frames_settled": 1,
+        "framework_sha256": "e5d99147fe752197285de043ed241a2ef1cc20c0732bc911d0cbea5826d92e23",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "24932e813ff977769af8cf093811d588c0ad3aadf83fdf41f96d8a4a1e8ca7d7",
+        "profile": {
+          "width": 16,
+          "originals": 16,
+          "strokes": 10002,
+          "mixed": 100,
+          "publications": 1,
+          "resized": 0,
+          "thinColumns": 64,
+          "affineColumns": 64,
+          "charge": 0,
+          "files": 0
+        }
+      }
+    }
+  },
+  "physical_device_verified": false,
+  "c1_complete": false,
+  "production_connected": false,
+  "cache_root_fix": {
+    "workflow_sha256": "77ed34113979c1b3a77921c4ec9ca864f3ca51e2cb4fb28b57bddb8d87d1eb95",
+    "gradle_user_home": "workspace/.gradle-user-home",
+    "konan_data_dir": "workspace/.konan",
+    "local_serial_build_passed": true,
+    "hosted_rerun_verified": false,
+    "local_scope": "macOS with one installed Kotlin/Native root, release framework then debug tests and framework",
+    "release_build_log_sha256": "45fb7380d661635a448799dd10ecf35f3ca5f1e2914a85f5bf8d2255d6ffb381",
+    "debug_build_log_sha256": "74dc49e92f26d355ce097825ad4de5422db24bed56940297e47683a4011e7793"
+  }
+}

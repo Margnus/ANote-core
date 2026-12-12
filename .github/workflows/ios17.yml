@@ -52,6 +52,8 @@ jobs:
     env:
       NOTECORE_REQUIRED_IOS_RUNTIME: ${{ inputs.runtime == '17.5' && 'com.apple.CoreSimulator.SimRuntime.iOS-17-5' || 'com.apple.CoreSimulator.SimRuntime.iOS-17-0' }}
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-user-home
+      KONAN_DATA_DIR: ${{ github.workspace }}/.konan
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
