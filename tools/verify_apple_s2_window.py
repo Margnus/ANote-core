@@ -38,7 +38,7 @@ PRESSURE_PAGE_WIDTHS = {'pressure-page-narrow': 4, 'pressure-page-wide': 8, 'pre
                         'pressure-page-thin-fallback': 16}
 
 
-def verify_pressure_summary(summary, device, runtime):
+def verify_window_summary(summary, device, runtime):
     destinations = [entry['device'] for entry in summary['devicesAndConfigurations']]
     assert len(destinations) == 1
     actual = destinations[0]
@@ -224,11 +224,13 @@ def verify(args, work):
                 assert ' skipped' not in re.search(r'Executed 1 test.*', completed)[0]
                 seed_sha = sha256(seed.read_bytes()).hexdigest()
         assert 'Executed 1 test, with 0 failures' in completed
-        if is_pressure_page:
+        if is_pressure_page or args.case == 'sqlite-owner':
             summary_text = run('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result_bundle)
             summary = json.loads(summary_text)
             (args.output / 'xctest-summary.json').write_text(summary_text + '\n', encoding='utf-8')
-            verify_pressure_summary(summary, device, runtime)
+            verify_window_summary(summary, device, runtime)
+            summary_sha = sha256((args.output / 'xctest-summary.json').read_bytes()).hexdigest()
+        if is_pressure_page:
             fields = {'sha': expected['sha256']}
             extra_evidence = pressure_page(completed, marker, expected, pressure_page_width,
                                            args.case == 'pressure-page-wide-edit',
@@ -244,7 +246,7 @@ def verify(args, work):
                       common / 'StagedBrushPagePoc.kt')
             extra_evidence['source_sha256'] = {path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
                                                for path in inputs}
-            extra_evidence['xctest_summary_sha256'] = sha256((args.output / 'xctest-summary.json').read_bytes()).hexdigest()
+            extra_evidence['xctest_summary_sha256'] = summary_sha
             if pressure_page_width == 16:
                 extra_evidence['simulator_screenshot_sha256'] = screen_sha
         else:
@@ -306,7 +308,7 @@ def verify(args, work):
         tests = ROOT / 'ios-app/NoteCorePreviewTests'
         evidence.update(scope='SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. '
                               'Resource eligibility verified while the last Core Graphics provider was held and after release.',
-                        sqlite_handoff=sqlite_fields, seed_db_sha256=seed_sha,
+                        sqlite_handoff=sqlite_fields, seed_db_sha256=seed_sha, xctest_summary_sha256=summary_sha,
                         commands_sha256=sha256(log.read_bytes()).hexdigest(),
                         source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
                                        for path in (Path(__file__).resolve(), tests / 'MixedS2SnapshotHandoff.swift',

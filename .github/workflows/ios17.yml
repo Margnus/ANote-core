@@ -29,6 +29,8 @@ on:
       - 'tools/sqlite_checkpoint_fixture.py'
       - 'tools/sqlite_s2_segments.py'
       - 'tools/verify_apple_sqlite_s2.py'
+      - 'tools/verify_apple_s2_window.py'
+      - 'ci/gradle_download_retry.py'
       - 'tools/verify_sqlite_s2_checkpoint.py'
       - 'tools/probes/SqliteS2Apple.swift'
       - 'tools/probes/SqliteProbeSupport.swift'
@@ -81,6 +83,27 @@ jobs:
             --runtime "$NOTECORE_REQUIRED_IOS_RUNTIME" \
             --device-type com.apple.CoreSimulator.SimDeviceType.iPhone-15 \
             --output build/ios17-sqlite-s2
+      - name: Verify original App SQLite S2 handoff on requested iOS17
+        id: sqlite_original_app
+        continue-on-error: true
+        run: |
+          PYTHONPATH=ci:tools python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          from gradle_download_retry import run_gradle
+          from mobile_sqlite_s2_fixture import pinned_bodies
+
+          output = Path('build/ios17-preflight')
+          run_gradle(['./gradlew', '--no-daemon', '--console=plain', '-PenableAppleTargets=true',
+                      ':shared-core:generateS2CheckpointFixtures', ':shared-core:linkReleaseFrameworkIosSimulatorArm64'],
+                     Path.cwd(), output / 's2-original-app.log', 1200, retry_delay=30)
+          generated = Path('build/s2-checkpoint-input')
+          pinned_bodies(generated)
+          shutil.copytree(generated, 'build/s2-checkpoint-input-20261202')
+          PY
+          python3 tools/verify_apple_s2_window.py --case sqlite-owner --runtime "$NOTECORE_REQUIRED_IOS_RUNTIME" \
+            --device-type com.apple.CoreSimulator.SimDeviceType.iPad-10th-generation \
+            --xctest-timeout 420 --output build/ios17-sqlite-original-app
       - name: Verify independent current SDK on requested iOS17
         run: python3 ci/verify_apple_sdk.py
       - name: Verify original App host and ordinary UI on requested iOS17
@@ -93,6 +116,8 @@ jobs:
           path: |
             build/ios17-preflight/**
             build/ios17-sqlite-s2/**
+            build/ios17-sqlite-original-app/*.json
+            build/ios17-sqlite-original-app/*.log
             build/apple-sdk-current/**
             build/apple-candidate/*.json
             build/apple-candidate/*.log
@@ -100,6 +125,6 @@ jobs:
             build/apple-candidate/ui-attachments/**
           if-no-files-found: error
           retention-days: 14
-      - name: Check SQLite S2 run outcome
-        if: always() && steps.sqlite_s2.outcome == 'failure'
+      - name: Check both SQLite S2 run outcomes
+        if: always() && (steps.sqlite_s2.outcome == 'failure' || steps.sqlite_original_app.outcome == 'failure')
         run: exit 1
