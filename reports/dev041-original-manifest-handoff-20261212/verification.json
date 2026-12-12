@@ -1,0 +1,123 @@
+{
+  "status": "passed",
+  "date": "2026-12-12",
+  "scope": "Original App test fixtures using synthetic S2 SQLite input",
+  "physical_device_verified": false,
+  "production_connected": false,
+  "baseline": {
+    "result": "ea41811a62bb648f6498dc8366710a62fbde43d6 FOREIGN KEY constraint failed",
+    "sha256": "ea295c08c5dfff740e95f2cb34f3265b254806520d31aa2cc7988d7514aa1213"
+  },
+  "android": {
+    "status": "passed",
+    "api": 36,
+    "abi": "arm64-v8a",
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "viewport": [
+      1024,
+      768
+    ],
+    "installed_apks_verified": true,
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "beforeStrokes": 10000,
+    "afterStrokes": 10001,
+    "mixedObjects": 100,
+    "revision": 2,
+    "windowPublications": 3,
+    "releaseCallbacks": 3,
+    "resizedViewport": "960x720",
+    "resizedCommittedPixel": true,
+    "windowConnectedAtQueuedRetirement": false,
+    "connectedRemovalStayedQueued": false,
+    "windowDetachedAfterBufferQueued": false,
+    "activeOverlayPixel": true,
+    "legacyCaptureRejected": true,
+    "filesWritten": 0,
+    "sqliteStagedBytes": 29086022,
+    "sqliteSegments": 111,
+    "substitutedResourceRefused": true,
+    "resourcesPinnedAfterCatalogRemoval": 16,
+    "walBytesBeforeHostOpen": 0,
+    "resourcesEligibleAfterHostRelease": 16,
+    "scope": "SQLite snapshot staged inside the instrumentation sandbox and consumed by the original NoteStore and InkSurfaceHost through controlled mixed-memory admission. Resource collector eligibility verified before and after lease release.",
+    "seed_db_sha256": "7bca2ed03e23cfe8bbf2735dc15d36f1de6f9aa150abb68f7981cc7ac81942ce",
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "47b598690a17c4a181483be5c3b35283287b36342879bccf9159dcda88667e86",
+      "androidTest/debug/android-app-debug-androidTest.apk": "7e44d0c323bf68440ebbebb4b814a4075157375196ebcbf216009612c6cfccb0"
+    },
+    "source_sha256": {
+      "tools/verify_android_s2_surface.py": "5becf5ee57349eb3af7d4cc995aeb4838953eeed3e58e7668d3b4db3e847b718",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "309fdb29532608a6a90dc4e6a7ec9d78ef7bee39cfd45c5ee615d242aaee6956",
+      "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "6e7a6771bc1832edb77f0f828abde2c06765374a5f4e0becd8fd76ddc8391863",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "c2efc3837feab3cb00805b2726f8cfd23dddb825b0985a1c25e7d60a71bbf169",
+      "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+      "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SnapshotHandoff.kt": "3cdddd673c10ebf1035481981883923b3e432d66412ba65e656f6d9e908c1f8b",
+      "tools/sqlite_checkpoint_fixture.py": "cbff099a0f4ec6548aa88bea9353cccf423a466b0bced22eb56e276d18820958",
+      "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+    },
+    "raw_sha256": {
+      "commands.log": "5b48138f86949a4ed9bc2913dc164e37d192d4632bdd586c177d3ef37afc88c2",
+      "emulator.log": "7e67f11ce84dc2ef9d7d5d825ac4c65faa929e99e597d0636fece15795200a56"
+    },
+    "verification_sha256": "64165d411203e83825ad858d72e1908a49b78265c5c4563d0e159acedbbb51a0"
+  },
+  "apple": {
+    "status": "passed",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "viewports": [
+      [
+        1024,
+        768
+      ],
+      [
+        1024,
+        768
+      ],
+      [
+        960,
+        720
+      ]
+    ],
+    "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+    "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "originals": 16,
+    "mixed": 100,
+    "strokes": 10001,
+    "revision": 2,
+    "publications": 3,
+    "initialWork": 97152944,
+    "updatedWork": 97157601,
+    "resizedWork": 91640157,
+    "windowDraws": 4,
+    "charge": 0,
+    "files": 0,
+    "provider_settlements": 3,
+    "active_overlay_pixel": true,
+    "resized_committed_pixel": true,
+    "legacy_export_unavailable": true,
+    "sqlite_handoff": {
+      "bytes": 29086022,
+      "segments": 111,
+      "walBeforeOpen": 0,
+      "pinnedWhileProviderHeld": 16,
+      "eligibleAfterRelease": 16,
+      "substitutedResourceRefused": 1
+    },
+    "seed_db_sha256": "7bca2ed03e23cfe8bbf2735dc15d36f1de6f9aa150abb68f7981cc7ac81942ce",
+    "commands_sha256": "bc09a1c805a49234a1d900534e2ca693e055ad190297c62bcdda80ccadfd0990",
+    "source_sha256": {
+      "tools/verify_apple_s2_window.py": "bf8cfac311ab8b6f479988e0ebaa4dcf7802fd8f8fae962481e2cd19db720307",
+      "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "f63c6ece8892fe8dc2f538f0f2798b3d2ed2d6afa5383dc99383c3ce293d0e0b",
+      "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "d0b89ff88a3a058dffd2f22e0b899880a9ede18e1cfb3659e54fed4e3661105b",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+      "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "c43c1355faa43fb1ad01402ec266d5e8358c1ca113d378a08dc646ea6dbb2fd2",
+      "tools/sqlite_checkpoint_fixture.py": "cbff099a0f4ec6548aa88bea9353cccf423a466b0bced22eb56e276d18820958",
+      "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+    },
+    "verification_sha256": "27e89a8d6275bb972a1510cb5eabf1ff5e149c1b813fe1f5c791e95d86ebd493"
+  }
+}

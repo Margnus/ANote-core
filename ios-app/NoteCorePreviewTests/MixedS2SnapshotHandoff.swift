@@ -16,6 +16,7 @@ struct MixedS2SnapshotHandoff {
     }
 
     private var database: URL { folder.appendingPathComponent("checkpoint.sqlite") }
+    private enum HandoffFailure: Error { case manifestMismatch }
 
     private struct Head: Equatable {
         let revision: Int
@@ -55,14 +56,28 @@ struct MixedS2SnapshotHandoff {
         guard let body = try db.boundedBlob("SELECT checkpoint FROM document WHERE id=? AND revision=?", keys, limit: 48),
               body.count == 48,
               try db.query("SELECT lower(hex(checkpoint_sha256)) FROM operation WHERE document_id=? AND revision=?", keys) == sha(body),
-              let manifest = try db.query("""
-                  SELECT group_concat(sha256,',') FROM (SELECT r.sha256 FROM operation o
+              let entries = try db.query("""
+                  SELECT group_concat(entry,',') FROM (
+                      SELECT r.sha256 || ':' || r.size AS entry FROM operation o
                       JOIN operation_resource x ON x.operation_id=o.id JOIN resource r ON r.sha256=x.sha256
                       WHERE o.document_id=? AND o.revision=? ORDER BY r.sha256)
                   """, keys)?.components(separatedBy: ","),
-              manifest.count == 16, manifest.allSatisfy({ $0.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil })
+              entries.count == 16
         else { throw ProbeFailure.invariant }
-        return Head(revision: revision, descriptor: body, manifest: manifest)
+        let refs = try entries.map { entry -> (String, Int) in
+            let fields = entry.components(separatedBy: ":")
+            guard fields.count == 2, fields[0].range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
+                  let size = Int(fields[1]), (1...1024 * 1024).contains(size)
+            else { throw ProbeFailure.invariant }
+            return (fields[0], size)
+        }
+        let encoded = "[" + refs.map { "[\"\($0.0)\",\($0.1)]" }.joined(separator: ",") + "]"
+        let committed = try db.query("""
+            SELECT lower(hex(m.sha256)) FROM operation o JOIN operation_manifest m ON m.operation_id=o.id
+            WHERE o.document_id=? AND o.revision=?
+            """, keys)
+        guard committed == sha(Data(encoded.utf8)) else { throw HandoffFailure.manifestMismatch }
+        return Head(revision: revision, descriptor: body, manifest: refs.map(\.0))
     }
 
     private func stage(_ body: URL) throws -> Head {
@@ -116,6 +131,18 @@ struct MixedS2SnapshotHandoff {
         let prepared = try stage(body)
         try connect { db in
             try write(db) {
+                // Keep the count fixed so only the committed manifest can detect this replacement.
+                let original = prepared.manifest[0]
+                let replacement = sha(Data("unrelated S2 attachment".utf8))
+                try db.exec("INSERT INTO resource VALUES(?,1)", [replacement])
+                try db.exec("UPDATE operation_resource SET sha256=? WHERE sha256=?", [replacement, original])
+                do {
+                    _ = try head(db)
+                    throw ProbeFailure.invariant
+                } catch HandoffFailure.manifestMismatch {
+                    try db.exec("UPDATE operation_resource SET sha256=? WHERE sha256=?", [original, replacement])
+                    try db.exec("DELETE FROM resource WHERE sha256=?", [replacement])
+                }
                 try require(head(db) == prepared)
                 try db.exec("CREATE TABLE fixture_reader(owner TEXT, sha256 TEXT REFERENCES resource(sha256), PRIMARY KEY(owner,sha256))")
                 for digest in prepared.manifest {
@@ -127,6 +154,7 @@ struct MixedS2SnapshotHandoff {
         try connect { db in
             try write(db) {
                 try db.exec("DELETE FROM operation_resource")
+                try db.exec("DELETE FROM operation_manifest")
                 try db.exec("DELETE FROM operation")
                 try db.exec("DELETE FROM checkpoint_segment")
                 try db.exec("DELETE FROM document")

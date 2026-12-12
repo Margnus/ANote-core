@@ -296,6 +296,7 @@ def verify(args, work):
             report['scope'] = ('Original Android host: three commits spanning a paused complete prefix and a paused '
                                'final revision, native probes and all buffer releases verified.')
     if sqlite_handoff:
+        assert receipt['substitutedResourceRefused'] is True
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
         assert receipt['walBytesBeforeHostOpen'] == 0

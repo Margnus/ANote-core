@@ -39,15 +39,16 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
     private data class Head(val revision: Long, val descriptor: ByteArray, val resources: Map<String, Long>)
 
     private fun head(db: SQLiteDatabase): Head {
-        val (revision, descriptor) = db.rawQuery("""
-            SELECT d.revision,d.checkpoint,lower(hex(o.checkpoint_sha256)) FROM document d
+        val (revision, descriptor, manifestSha) = db.rawQuery("""
+            SELECT d.revision,d.checkpoint,lower(hex(o.checkpoint_sha256)),lower(hex(m.sha256)) FROM document d
             JOIN operation o ON o.document_id=d.id AND o.revision=d.revision
+            JOIN operation_manifest m ON m.operation_id=o.id
             WHERE d.id=? AND typeof(d.checkpoint)='blob' AND length(d.checkpoint)=48
         """.trimIndent(), arrayOf(document)).use {
             check(it.moveToFirst())
             val bytes = it.getBlob(1)
             check(digest().digest(bytes).hex() == it.getString(2))
-            (it.getLong(0) to bytes).also { _ -> check(!it.moveToNext()) }
+            Triple(it.getLong(0), bytes, it.getString(3)).also { _ -> check(!it.moveToNext()) }
         }
         val resources = db.rawQuery("""
             SELECT r.sha256,r.size FROM operation o JOIN operation_resource x ON x.operation_id=o.id
@@ -58,6 +59,10 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
         check(resources.size == 16 && resources.all { (sha, size) ->
             sha.matches(Regex("[0-9a-f]{64}")) && size in 1..(1024L * 1024L)
         })
+        val encoded = resources.toSortedMap().entries.joinToString(",", "[", "]") { (sha, size) ->
+            "[\"$sha\",$size]"
+        }
+        check(digest().digest(encoded.encodeToByteArray()).hex() == manifestSha) { "S2 resource manifest mismatch" }
         return Head(revision, descriptor, resources)
     }
 
@@ -115,6 +120,15 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
             val prepared = stage(body)
             connect { db ->
                 transaction(db) {
+                    // A replacement with the same count must fail before the consumer registers any pins.
+                    val original = prepared.resources.keys.first()
+                    val replacement = digest().digest("unrelated S2 attachment".encodeToByteArray()).hex()
+                    db.execSQL("INSERT INTO resource VALUES(?,1)", arrayOf(replacement))
+                    db.execSQL("UPDATE operation_resource SET sha256=? WHERE sha256=?", arrayOf(replacement, original))
+                    val rejected = runCatching { head(db) }.exceptionOrNull()
+                    check(rejected is IllegalStateException && rejected.message == "S2 resource manifest mismatch")
+                    db.execSQL("UPDATE operation_resource SET sha256=? WHERE sha256=?", arrayOf(original, replacement))
+                    db.execSQL("DELETE FROM resource WHERE sha256=?", arrayOf(replacement))
                     val current = head(db)
                     check(current.revision == prepared.revision && current.descriptor.contentEquals(prepared.descriptor)
                         && current.resources == prepared.resources)
@@ -130,6 +144,7 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
                 transaction(db) {
                     check(scalar(db, "SELECT count(*) FROM document") == 1)
                     db.execSQL("DELETE FROM operation_resource")
+                    db.execSQL("DELETE FROM operation_manifest")
                     db.execSQL("DELETE FROM operation")
                     db.execSQL("DELETE FROM checkpoint_segment")
                     db.execSQL("DELETE FROM document")
@@ -154,6 +169,7 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
                 }
             }
             return receipt.put("sqliteStagedBytes", body.length()).put("sqliteSegments", 111)
+                .put("substitutedResourceRefused", true)
                 .put("resourcesPinnedAfterCatalogRemoval", 16).put("walBytesBeforeHostOpen", 0)
                 .put("resourcesEligibleAfterHostRelease", 16).toString()
         } finally {

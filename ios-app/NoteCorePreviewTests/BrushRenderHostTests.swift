@@ -2005,7 +2005,7 @@ extension BrushRenderHostTests {
         try await verifyMixedS2ThroughOriginalPreviewModel(body: body, originals: originals,
                                                          whileProviderHeld: handoff.verifyPinned)
         try handoff.release(originals)
-        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16")
+        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16 substitutedResourceRefused=1")
     }
 
     @MainActor private func verifyMixedS2ThroughOriginalPreviewModel(body: URL? = nil, originals: [String: URL]? = nil,
