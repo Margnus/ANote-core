@@ -12,6 +12,11 @@ import sqlite_s2_segments as segments
 # Matches the isolated JVM legacy fixture adapter, not the App's input allowance.
 MAX_SEGMENTED_ARCHIVE_BYTES = 4 * 1024 * 1024
 MAX_RESOURCE_BYTES = 1024 * 1024
+HOST_SEGMENTED_SCHEMA_VERSION = 4
+HOST_MANIFEST_SCHEMA = """CREATE TABLE operation_manifest (
+    operation_id TEXT PRIMARY KEY NOT NULL REFERENCES operation(id),
+    sha256 BLOB NOT NULL CHECK(typeof(sha256)='blob' AND length(sha256)=32)
+)"""
 
 SCHEMA = (
     """CREATE TABLE document (
@@ -97,13 +102,14 @@ def open_store(folder, *, initialize=False, segmented=False):
     try:
         db.execute('PRAGMA foreign_keys=ON')
         version, = db.execute('PRAGMA user_version').fetchone()
-        required = 3 if segmented else 2
+        required = HOST_SEGMENTED_SCHEMA_VERSION if segmented else 2
         if version == 0 and initialize:
             with immediate(db):
                 for statement in SCHEMA:
                     db.execute(statement)
                 if segmented:
                     db.execute(segments.SCHEMA)
+                    db.execute(HOST_MANIFEST_SCHEMA)
                 db.execute(f'PRAGMA user_version={required}')
         elif version != required:
             raise Rejected('UNSUPPORTED_SCHEMA')
@@ -165,6 +171,29 @@ def read_head(db, document_id, *, segmented=False):
     ).fetchone()
 
 
+def manifest_digest(manifest):
+    return digest(json.dumps(manifest, separators=(',', ':')).encode('ascii'))
+
+
+def recorded_manifest(db, operation_id, *, segmented):
+    manifest = db.execute(
+        """SELECT operation_resource.sha256,resource.size FROM operation_resource
+           LEFT JOIN resource USING (sha256)
+           WHERE operation_id=? ORDER BY operation_resource.sha256""", (operation_id,),
+    ).fetchall()
+    for sha, size in manifest:
+        if (not isinstance(sha, str) or len(sha) != 64
+                or any(char not in '0123456789abcdef' for char in sha)
+                or not isinstance(size, int) or not 0 < size <= MAX_RESOURCE_BYTES):
+            raise Rejected('REPAIR_REQUIRED')
+    if segmented:
+        expected = db.execute('SELECT sha256 FROM operation_manifest WHERE operation_id=?',
+                              (operation_id,)).fetchone()
+        if expected != (manifest_digest(manifest),):
+            raise Rejected('REPAIR_REQUIRED')
+    return manifest
+
+
 def verify_head(db, document_id, head, *, segmented):
     if head[1] is None or digest(head[1]) != head[2]:
         raise Rejected('REPAIR_REQUIRED')
@@ -173,6 +202,9 @@ def verify_head(db, document_id, head, *, segmented):
             segments.verify_segments(db, document_id, head[1])
         except segments.InvalidSegments as error:
             raise Rejected(str(error)) from error
+    operation, = db.execute('SELECT id FROM operation WHERE document_id=? AND revision=?',
+                            (document_id, head[0])).fetchone()
+    return recorded_manifest(db, operation, segmented=segmented)
 
 
 def archived_source_matches(db, document_id, expected, *, segmented):
@@ -203,34 +235,22 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
         (operation_id,),
     ).fetchone()
     if prior is not None:
-        saved_manifest = db.execute(
-            """SELECT resource.sha256,size FROM operation_resource JOIN resource USING (sha256)
-               WHERE operation_id=? ORDER BY resource.sha256""",
-            (operation_id,),
-        ).fetchall()
-        if prior != identity or saved_manifest != manifest:
+        if prior != identity:
+            raise Rejected('OPERATION_CONFLICT')
+        if recorded_manifest(db, operation_id, segmented=segmented) != manifest:
             raise Rejected('OPERATION_CONFLICT')
         head = read_head(db, document_id, segmented=segmented)
         if head is None or head[0] < revision:
             raise Rejected('REPAIR_REQUIRED')
-        verify_head(db, document_id, head, segmented=segmented)
+        head_manifest = verify_head(db, document_id, head, segmented=segmented)
         if source_sha is not None and not archived_source_matches(db, document_id, source_sha, segmented=segmented):
             raise Rejected('REPAIR_REQUIRED')
         replay_resources = set(manifest)
         if head[0] != revision:
             # A historical receipt and the current head may reference different originals.
-            replay_resources.update(db.execute(
-                """SELECT operation_resource.sha256,resource.size FROM operation
-                   JOIN operation_resource ON operation_resource.operation_id=operation.id
-                   LEFT JOIN resource ON resource.sha256=operation_resource.sha256
-                   WHERE operation.document_id=? AND operation.revision=?""",
-                (document_id, head[0]),
-            ))
+            replay_resources.update(head_manifest)
         for sha, size in replay_resources:
-            if (folder is None or not isinstance(size, int) or not 0 < size <= MAX_RESOURCE_BYTES
-                    or not isinstance(sha, str) or len(sha) != 64
-                    or any(char not in '0123456789abcdef' for char in sha)
-                    or not matches_resource(folder / 'resources' / sha, sha, size)):
+            if folder is None or not matches_resource(folder / 'resources' / sha, sha, size):
                 raise Rejected('REPAIR_REQUIRED')
         return Receipt('REPLAYED', revision)
 
@@ -309,6 +329,8 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
         if original is not None:
             db.execute('INSERT INTO legacy_source VALUES(?,?)', (checkpoint.document_id, original))
         db.execute('INSERT INTO operation VALUES(?,?,?,?,?,?)', (operation_id, *identity))
+        if segmented:
+            db.execute('INSERT INTO operation_manifest VALUES(?,?)', (operation_id, manifest_digest(manifest)))
         for sha, size in manifest:
             if not matches_resource(folder / 'resources' / sha, sha, size):
                 raise Rejected('REPAIR_REQUIRED')

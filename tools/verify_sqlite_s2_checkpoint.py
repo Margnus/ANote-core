@@ -11,7 +11,9 @@ import subprocess
 import sys
 import tempfile
 
-from sqlite_checkpoint_fixture import Rejected, commit, digest, matches_resource, open_store, read_head
+from sqlite_checkpoint_fixture import (
+    HOST_SEGMENTED_SCHEMA_VERSION, Rejected, commit, digest, manifest_digest, matches_resource, open_store, read_head,
+)
 from sqlite_s2_segments import CHUNK_BYTES, MAX_BODY_BYTES, InvalidSegments, SegmentedCheckpoint, fingerprint, verify_segments
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -155,6 +157,23 @@ def verify_historical_resource_replay(folder):
         assert db.execute('SELECT count(*) FROM operation_resource').fetchone() == (2,)
         assert db.execute('SELECT count(*) FROM import_task').fetchone() == (0,)
         current_asset.write_bytes(new_asset)
+        old_key, new_key = (digest(asset).hex() for asset in (old_asset, new_asset))
+        for condition, substitute in (('missing_current_reference', None), ('substituted_current_reference', old_key)):
+            db.execute("DELETE FROM operation_resource WHERE operation_id='second'")
+            if substitute is not None:
+                db.execute("INSERT INTO operation_resource VALUES ('second',?)", (substitute,))
+            try:
+                replay(db)
+            except Rejected as failure:
+                assert str(failure) == 'REPAIR_REQUIRED'
+                outcomes[condition] = str(failure)
+            else:
+                raise AssertionError(f'Historical replay accepted {condition}')
+            refs = db.execute("SELECT sha256 FROM operation_resource WHERE operation_id='second'").fetchall()
+            assert refs == ([] if substitute is None else [(substitute,)])
+            assert read_head(db, DOC, segmented=True) == head
+            assert current_asset.read_bytes() == new_asset
+        db.execute("UPDATE operation_resource SET sha256=? WHERE operation_id='second'", (new_key,))
         receipt = replay(db)
         assert receipt.status == 'REPLAYED' and receipt.revision == 1
         assert read_head(db, DOC, segmented=True) == head
@@ -196,6 +215,8 @@ def verify(inputs):
             with open_store(folder, segmented=True) as db:
                 db.execute('BEGIN')
                 head = read_head(db, DOC, segmented=True)
+                manifests = db.execute('SELECT count(*) FROM operation_manifest').fetchone()
+                assert manifests == (0 if name is None else LABELS[name],)
                 if name is None:
                     assert head is None
                     assert db.execute('SELECT count(*) FROM checkpoint_segment').fetchone() == (0,)
@@ -205,6 +226,8 @@ def verify(inputs):
                     JOIN operation_resource x ON x.operation_id=o.id JOIN resource r ON r.sha256=x.sha256
                     WHERE o.document_id=? AND o.revision=?''', (DOC, head[0])).fetchall()
                 assert dict(resources) == {key: len(body) for key, (body, _) in sources.items()}
+                stored = db.execute('SELECT sha256 FROM operation_manifest WHERE operation_id=?', (name,)).fetchone()
+                assert stored == (manifest_digest(sorted(resources)),)
                 assert all(matches_resource(folder / 'resources' / key, key, size) for key, size in resources)
                 with tempfile.TemporaryDirectory(dir=folder) as stage:
                     path = Path(stage) / 'read.bin'
@@ -314,6 +337,7 @@ def verify(inputs):
             raise AssertionError('Oversized checkpoint was accepted')
         historical_resources = verify_historical_resource_replay(folder / 'historical-resources')
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
+                'schema_version': HOST_SEGMENTED_SCHEMA_VERSION,
                 'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
                 'historical_replay_changed_resources': historical_resources,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}

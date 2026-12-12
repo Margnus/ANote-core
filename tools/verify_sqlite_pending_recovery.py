@@ -13,7 +13,7 @@ import sys
 import tempfile
 import zipfile
 
-from sqlite_checkpoint_fixture import Checkpoint, Rejected, commit, digest, open_store
+from sqlite_checkpoint_fixture import HOST_SEGMENTED_SCHEMA_VERSION, Checkpoint, Rejected, commit, digest, open_store
 from sqlite_s2_segments import CHUNK_BYTES, SegmentedCheckpoint, verify_segments
 from verify_sqlite_checkpoint_fixture import OFFLINE, codec_environment
 
@@ -233,7 +233,7 @@ def verify(stdlib, *, current_highlighter=False, segmented=False):
         'source_sha256': {path.relative_to(ROOT).as_posix(): sha(path) for path in tool_inputs},
     }
     if segmented:
-        report.update({'schema_version': 3, 'pending_points': DENSE_POINTS, 'source_bytes': len(original),
+        report.update({'schema_version': HOST_SEGMENTED_SCHEMA_VERSION, 'pending_points': DENSE_POINTS, 'source_bytes': len(original),
                        'canonical_bytes': len(expected), 'segment_bytes': CHUNK_BYTES,
                        'segments': (len(expected) + CHUNK_BYTES - 1) // CHUNK_BYTES})
     return report
@@ -245,7 +245,7 @@ if __name__ == '__main__':
     decoder.add_argument('--stdlib', type=Path, help='Use the fixed C1 AARs')
     decoder.add_argument('--current-highlighter', action='store_true', help='Use a verified current offline JVM build')
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--segmented', action='store_true', help='Use schema v3 and a dense current HIGHLIGHTER fixture')
+    parser.add_argument('--segmented', action='store_true', help='Use the segmented host schema and a dense HIGHLIGHTER fixture')
     parser.add_argument('--worker', nargs=5, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
