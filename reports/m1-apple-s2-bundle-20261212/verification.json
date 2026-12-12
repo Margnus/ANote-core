@@ -1,0 +1,81 @@
+{
+  "status": "passed",
+  "scope": "arm64 unsigned test build and iPad simulator using bundled S2 inputs; no physical device or signed test",
+  "physical_device_verified": false,
+  "signed_device_test_verified": false,
+  "simulator": {
+    "status": "passed",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "viewports": [
+      [
+        1024,
+        768
+      ],
+      [
+        1024,
+        768
+      ],
+      [
+        960,
+        720
+      ]
+    ],
+    "scope": "Controlled memory notebook through the original PreviewModel, UIKit canvas and tracked provider. Synthetic canvas pen samples, no file writes. Physical-device metrics and minimum iOS are pending.",
+    "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2ThroughOriginalPreviewModel",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "originals": 16,
+    "mixed": 100,
+    "strokes": 10001,
+    "revision": 2,
+    "publications": 3,
+    "initialWork": 97152944,
+    "updatedWork": 97157601,
+    "resizedWork": 91640157,
+    "windowDraws": 4,
+    "charge": 0,
+    "files": 0,
+    "provider_settlements": 3,
+    "active_overlay_pixel": true,
+    "resized_committed_pixel": true,
+    "legacy_export_unavailable": true
+  },
+  "device_test_minimum_ios": "17.0",
+  "device_test_arch": "arm64",
+  "device_app_sha256": "c88483d2e565d570ba6a4e1420a599a2c3a8b5aaa5ee95262c8f0772e8981371",
+  "device_test_bundle_executable_sha256": "c8d89f5954e9d5873f2fc66d4d9028440fb2586e4f3eca8bba06317f427dab85",
+  "fixture_sha256": {
+    "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650": "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650",
+    "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e": "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e",
+    "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369": "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369",
+    "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384": "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384",
+    "body": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df": "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df",
+    "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044": "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044",
+    "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e": "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e",
+    "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120": "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120",
+    "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47": "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47",
+    "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83": "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83",
+    "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71": "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71",
+    "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c": "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c",
+    "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98": "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98",
+    "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693": "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693",
+    "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb": "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb",
+    "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a": "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a"
+  },
+  "default_fixture_excluded": true,
+  "raw_sha256": {
+    "simulator_commands": "a90caa697f1ec05e73e28c52a00066bc590eb39844788dc07917e32a94dc1784",
+    "simulator_xctest_summary": "9164354baf554039e81eb808ac552962a39421dc58533fb063859c44ef65ca06",
+    "device_build": "02782d65131c52406039353659345e77ef7bbcc499b6f1f3f5656680823c0dc5",
+    "default_build": "ed8e7bb7c753de7f73951689fc711109a22a665e4f4c4b7bb56352dfe8365d67"
+  },
+  "source_sha256": {
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "49de9406418ad69b886939d8bedf1ea17ee66d9721b5d9e0a3e1966a1e751f5e",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "979d2ded3b7577103b55992f0c80fae46f9dff42f391e6b06049d82e24accf07",
+    "tools/verify_apple_s2_window.py": "89b0efbd2460999213a0bea4478dfdc14957702571635081af646a34b3d51999",
+    "tools/prepare_android_m1_s2_assets.py": "acd08bee2d772ffb44f7fbdcf133275da78292fe02a18ca29c975c113f53adef"
+  },
+  "local_app_built_with_parallel_worktree_edits": true
+}

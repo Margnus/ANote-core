@@ -186,6 +186,8 @@ def verify(args, work):
     command = ('xcodebuild', '-project', ROOT / 'ios-app/NoteCorePreview.xcodeproj', '-scheme', 'NoteCorePreview',
                '-derivedDataPath', work / 'derived', 'CODE_SIGNING_ALLOWED=NO', 'ARCHS=arm64',
                'FRAMEWORK_SEARCH_PATHS=' + str(framework))
+    if args.fixture_assets is not None:
+        command += ('NOTECORE_M1_S2_ASSETS=' + str(args.fixture_assets.resolve()), 'NOTECORE_M1_S2_EXCLUDED=')
     run(*command, '-destination', 'generic/platform=iOS Simulator', 'build-for-testing', timeout=180)
     device = run(*SIMCTL, 'create', 'NoteCore-MixedS2-' + uuid.uuid4().hex, args.device_type, args.runtime)
     uuid.UUID(device)
@@ -224,6 +226,9 @@ def verify(args, work):
                 assert ' skipped' not in re.search(r'Executed 1 test.*', completed)[0]
                 seed_sha = sha256(seed.read_bytes()).hexdigest()
         assert 'Executed 1 test, with 0 failures' in completed
+        if args.fixture_assets is not None:
+            assert 'NOTECORE_APPLE_S2_FIXTURE source=bundle' in completed
+
         if is_pressure_page or args.case == 'sqlite-owner':
             summary_text = run('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result_bundle)
             summary = json.loads(summary_text)
@@ -343,9 +348,12 @@ if __name__ == '__main__':
     parser.add_argument('--case', choices=TESTS, default='provider')
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-27-0')
     parser.add_argument('--device-type', default='com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB')
+    parser.add_argument('--fixture-assets', type=Path, help='Package the m1-s2 directory in XCTest')
     parser.add_argument('--xctest-timeout', type=int, default=240,
                         help='Wall-clock seconds for XCTest launch, execution and result collection')
     args = parser.parse_args()
+    if args.fixture_assets is not None and args.case == 'sqlite-owner':
+        parser.error('--fixture-assets is for the canonical S2 body, not the SQLite seed')
     if args.xctest_timeout <= 0:
         parser.error('--xctest-timeout must be positive')
     args.output = args.output.resolve()

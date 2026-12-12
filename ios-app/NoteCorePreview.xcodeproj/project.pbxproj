@@ -566,6 +566,10 @@
 			<string>Debug</string>
 			<key>buildSettings</key>
 			<dict>
+				<key>EXCLUDED_SOURCE_FILE_NAMES</key>
+				<string>$(inherited) $(NOTECORE_M1_S2_EXCLUDED)</string>
+				<key>NOTECORE_M1_S2_EXCLUDED</key>
+				<string>m1-s2</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>dev.notecore.preview.host-tests</string>
 				<key>PRODUCT_NAME</key>
@@ -605,6 +609,10 @@
 			<string>Release</string>
 			<key>buildSettings</key>
 			<dict>
+				<key>EXCLUDED_SOURCE_FILE_NAMES</key>
+				<string>$(inherited) $(NOTECORE_M1_S2_EXCLUDED)</string>
+				<key>NOTECORE_M1_S2_EXCLUDED</key>
+				<string>m1-s2</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>dev.notecore.preview.host-tests</string>
 				<key>PRODUCT_NAME</key>
@@ -649,6 +657,26 @@
 			<integer>0</integer>
 			<key>defaultConfigurationName</key>
 			<string>Debug</string>
+		</dict>
+		<key>0000000000000000000000FD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>folder</string>
+			<key>name</key>
+			<string>m1-s2</string>
+			<key>path</key>
+			<string>$(NOTECORE_M1_S2_ASSETS)/m1-s2</string>
+			<key>sourceTree</key>
+			<string>&lt;absolute&gt;</string>
+		</dict>
+		<key>0000000000000000000000FE</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>0000000000000000000000FD</string>
 		</dict>
 		<key>00000000000000000000003B</key>
 		<dict>
@@ -703,6 +731,7 @@
 			<integer>2147483647</integer>
 			<key>files</key>
 			<array>
+				<string>0000000000000000000000FE</string>
 				<string>000000000000000000000041</string>
 				<string>000000000000000000000044</string>
 				<string>00000000000000000000006C</string>

@@ -1401,7 +1401,9 @@ extension BrushRenderHostTests {
         throws -> (DocumentRoot, [String: S2Artwork], Int, Int64, String) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let file = bodyURL ?? root.appendingPathComponent("build/s2-checkpoint-input-20261202/s2-before.bin")
+        let bundled = Bundle(for: BrushRenderHostTests.self).url(forResource: "m1-s2", withExtension: nil)
+        let file = bodyURL ?? bundled?.appendingPathComponent("body")
+            ?? root.appendingPathComponent("build/s2-checkpoint-input-20261202/s2-before.bin")
         let body = try Data(contentsOf: file, options: .mappedIfSafe)
         let hash = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
         guard hash == "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
@@ -1418,7 +1420,15 @@ extension BrushRenderHostTests {
               try reader.text() == "BLANK", try reader.integer(Int64.self) == revision,
               try reader.integer(UInt32.self) == 10100 else { throw S2BodyReader.Failure.fixture }
         var originals = originalURLs ?? [:]
-        if originalURLs == nil {
+        if originalURLs == nil, let bundled {
+            let names = try FileManager.default.contentsOfDirectory(atPath: bundled.path)
+            let assetNames = names.filter { $0 != "body" }
+            guard assetNames.count == 16 && assetNames.allSatisfy({
+                $0.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil
+            }) else { throw S2BodyReader.Failure.fixture }
+            originals = Dictionary(uniqueKeysWithValues: assetNames.map { ($0, bundled.appendingPathComponent($0)) })
+            print("NOTECORE_APPLE_S2_FIXTURE source=bundle")
+        } else if originalURLs == nil {
             let assetRoot = root.appendingPathComponent("fixtures/image-orientation", isDirectory: true)
             let manifestData = try Data(contentsOf: assetRoot.appendingPathComponent("manifest.json"))
             let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
