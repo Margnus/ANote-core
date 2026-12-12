@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "scope": "Replay of two actual macOS Instruments archives and synthetic iPad protocol cases",
+  "xcode": "27.2 (27B52)",
+  "real_macos_controls": {
+    "attach": {
+      "original_toc_sha256": "742654124234feebf7f3e3102fb515b351aa19827191999d124c82fe46dd2ab7",
+      "replayed_toc_sha256": "742654124234feebf7f3e3102fb515b351aa19827191999d124c82fe46dd2ab7"
+    },
+    "local": {
+      "original_toc_sha256": "5c98729663d7c8d64885094f0419f043f283a05e9306d209199fd2a49f638611",
+      "replayed_toc_sha256": "5c98729663d7c8d64885094f0419f043f283a05e9306d209199fd2a49f638611"
+    }
+  },
+  "cross_recording_toc_refused": true,
+  "tests": [
+    "test_legacy_capture_keeps_metadata_unverified",
+    "test_matching_executable_name_in_another_install_is_refused",
+    "test_missing_executable_refuses_before_contacting_device",
+    "test_modified_trace_store_fails_offline_verification",
+    "test_offline_verification_rejects_another_ipa_with_same_bundle_metadata",
+    "test_offline_verification_rejects_inconsistent_record_device",
+    "test_old_installed_build_is_refused_before_recording",
+    "test_package_replaced_during_capture_is_incomplete",
+    "test_rehashed_install_receipt_still_has_to_match_the_ipa",
+    "test_rehashed_trace_target_path_still_has_to_match_the_install",
+    "test_replaced_install_location_invalidates_the_trace",
+    "test_replayed_toc_binds_archive_to_the_recorded_output",
+    "test_successful_export_without_tables_is_incomplete",
+    "test_successful_recorder_without_trace_data_is_incomplete",
+    "test_trace_binds_both_digests_to_the_supplied_candidate",
+    "test_trace_from_a_different_pid_is_incomplete",
+    "test_trace_from_mac_is_incomplete"
+  ],
+  "source_sha256": {
+    "tools/capture_apple_m1.py": "b66d998bdf990562facfc68116fe35ce714ec39bedcbd4faf1ead61a78ca4325",
+    "tools/verify_apple_m1_session.py": "3bdd748f84d9949905b61b4ac80e51c8162aa48851518decad1c9a1ed7b24556",
+    "tools/verify_apple_m1_capture.py": "652f1fb0dc3823bf6c79a8e0fa0543d5dc65eaa56f5dac3701364996bb6444a2"
+  },
+  "physical_device_verified": false,
+  "trace_metrics_verified": false,
+  "m1_accepted": false
+}

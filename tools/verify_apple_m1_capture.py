@@ -106,6 +106,28 @@ class AppleCaptureTest(unittest.TestCase):
         self.assertFalse(checked['trace_metrics_verified'])
         self.assertFalse(checked['m1_accepted'])
 
+    def test_replayed_toc_binds_archive_to_the_recorded_output(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner():
+            capture(self.args)
+        export = ['xcrun', 'xctrace', 'export', '--input', str(self.output / 'recording.trace'), '--toc']
+        original = self.toc()
+        reformatted = original.replace(b'><', b'>\n  <')
+        with patch('verify_apple_m1_session.subprocess.run',
+                   return_value=subprocess.CompletedProcess(export, 0, reformatted)) as run:
+            self.assertTrue(verify(self.output, self.ipa, replay_toc=True)['trace_toc_replayed'])
+            run.assert_called_once_with(export, capture_output=True, check=True, timeout=120)
+        # A different archived recording can have fresh manifest hashes and the original saved TOC.
+        (self.output / 'recording.trace' / 'trace-store').write_bytes(b'other trace bytes')
+        receipt = self.report()
+        receipt['artifact_sha256'] = capture_artifacts(self.output)
+        (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
+        self.assertFalse(verify(self.output, self.ipa)['trace_toc_replayed'])
+        with patch('verify_apple_m1_session.subprocess.run',
+                   return_value=subprocess.CompletedProcess(export, 0, self.toc(pid=18))):
+            with self.assertRaisesRegex(ValueError, 'archived trace TOC differs'):
+                verify(self.output, self.ipa, replay_toc=True)
+
     def test_old_installed_build_is_refused_before_recording(self):
         self.write_ipa(b'fixture executable')
         with self.runner(installed_build='41'):

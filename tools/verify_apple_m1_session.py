@@ -3,6 +3,8 @@ import argparse
 from datetime import datetime
 import json
 from pathlib import Path
+import subprocess
+import xml.etree.ElementTree as ET
 
 from capture_apple_m1 import (
     CAPTURE_FILES, LEGACY_CAPTURE_FILES, HARDWARE_UDID, capture_artifacts, installed_executable,
@@ -10,7 +12,20 @@ from capture_apple_m1 import (
 )
 
 
-def verify(directory, ipa):
+def verify_replayed_toc(trace, recorded):
+    command = ['xcrun', 'xctrace', 'export', '--input', str(trace), '--toc']
+    try:
+        replayed = subprocess.run(command, capture_output=True, check=True, timeout=120).stdout
+    except subprocess.SubprocessError as error:
+        raise ValueError('could not re-export the Instruments trace TOC') from error
+    try:
+        if ET.canonicalize(replayed, strip_text=True) != ET.canonicalize(recorded, strip_text=True):
+            raise ValueError('archived trace TOC differs from the recorded TOC')
+    except ET.ParseError as error:
+        raise ValueError('trace TOC contains invalid XML') from error
+
+
+def verify(directory, ipa, *, replay_toc=False):
     receipt = directory / 'capture.json'
     if receipt.is_symlink():
         raise ValueError('capture receipt must be a regular file')
@@ -67,10 +82,14 @@ def verify(directory, ipa):
     if not checked_install and before != after:
         raise ValueError('preview executable changed during trace')
     validate_trace(directory, expected_pid=data['pid'] if checked_target else None, expected_path=location)
+    if replay_toc:
+        verify_replayed_toc(directory / 'recording.trace', (directory / 'trace-toc.stdout').read_bytes())
+        if capture_artifacts(directory) != artifacts:
+            raise ValueError('capture changed while replaying the trace TOC')
     return {'status': 'trace-evidence-verified', 'capture_sha256': sha256(receipt),
             'ipa_sha256': candidate['ipa_sha256'], 'artifact_count': len(artifacts),
             'installed_app_metadata_verified': checked_install,
-            'trace_target_verified': checked_target,
+            'trace_target_verified': checked_target, 'trace_toc_replayed': replay_toc,
             'installed_binary_sha256_verified': False, 'trace_metrics_verified': False, 'm1_accepted': False}
 
 
@@ -78,8 +97,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--capture', type=Path, required=True)
     parser.add_argument('--ipa', type=Path, required=True)
+    parser.add_argument('--replay-toc', action='store_true',
+                        help='re-export the TOC from recording.trace using the selected local Xcode')
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.capture, args.ipa), indent=2))
+        print(json.dumps(verify(args.capture, args.ipa, replay_toc=args.replay_toc), indent=2))
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f'{error}\n')
