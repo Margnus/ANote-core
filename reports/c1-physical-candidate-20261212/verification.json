@@ -1,0 +1,62 @@
+{
+  "status": "candidate-preflight-verified",
+  "simulator_application_source_commit": "991b6e15f24e26b94c279ddf298c3cce7bd748af",
+  "android_profile_source_commit": "64b7145e0261e509f41f01a2dc7c3ce48357f8c7",
+  "ios_release_source_commit": "3c3022f609f60c944fcc178275d9298108329db9",
+  "matched_app_build_input_paths": [
+    "android-app/src/main",
+    "android-app/src/profile",
+    "android-app/build.gradle.kts",
+    "ios-app/NoteCorePreview",
+    "ios-app/NoteCorePreview.xcodeproj",
+    "shared-core/src",
+    "canvas-core/src",
+    "build.gradle.kts",
+    "settings.gradle.kts",
+    "gradle.properties",
+    "shared-core/build.gradle.kts",
+    "canvas-core/build.gradle.kts",
+    "gradle/wrapper"
+  ],
+  "app_build_inputs_match_across_checked_commits": true,
+  "android_profile": {
+    "apk_sha256": "d21b63ef59c11202f2c3f28db96afb71bb2db74dbc510fc5eb485497d229a0aa",
+    "certificate_sha256": "d21f0be13a26cf99fa45e647648fe05798f563bb3b827d449f8d60b5bb1b0f86",
+    "package": "dev.notecore.preview.profile",
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "debuggable": false,
+    "profileable_by_shell": true,
+    "emulator_install_and_launch_verified": true,
+    "device_fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "process_identity": {
+      "pid": 2189,
+      "starttime_ticks": 2628
+    },
+    "capture_seconds": 5,
+    "trace_bytes": 1166016,
+    "trace_sha256": "8e25018b027281cf9a91d31fd612d21cf29bb2850867ba9a48794e33357da454",
+    "raw_sha256": {
+      "pre/snapshot.json": "da56e9dfa3c7627c80cdea356b9faa75047a84b35e54a709896cae1dee77bd72",
+      "post/snapshot.json": "5afe11dbdf0e4438015cf3d330c36e011637415fb7a00386d1ea790cdf4b8a92",
+      "trace/trace.json": "312b7b3cb6e9e151b667f99c1bc1cfc4629b8fa474b88d3bb035be8b8a6457f4",
+      "android-build.log": "73f19f01c6a473cd7a51d330d788f872f72a49a17c7c96bdfa3ab391e6090e5d",
+      "android-preflight-final.log": "5b82c702723934177edef9144e049f9e70059c225417b9989fa61edc85a99e01"
+    }
+  },
+  "ios_release": {
+    "status": "unsigned-device-archive-verified",
+    "build": "5307.91.11",
+    "version": "0.1.0",
+    "source_inputs_sha256": "a08550c19f21a24717bf4866d31d4a39b06d3f05d85fd934c200bbaf77b96352",
+    "framework_sha256": "9b4f5d8fec8abb952d500d8a94f6dc186250c6cc3eb5723f0e736abb14e381c0",
+    "archive_executable_sha256": "344735a16251bbed134227301bddec37eef7f7b0434b3e945589f4f5c30f4eff",
+    "signed_ipa_verified": false
+  },
+  "first_milestone_receipt_sha256": "ab433436fb18dfda0b90095726f969ec1c2dd69c20198c8793b447846b6a3de0",
+  "ios_unsigned_archive_receipt_sha256": "99669832bcb26c70a9c2b55525168ff3a5acc7626811c123966885462ff459f7",
+  "scope": "Android Profile artifact and emulator capture setup; iPad unsigned archive; no physical M-1 workload or release acceptance.",
+  "physical_device_verified": false,
+  "m1_accepted": false,
+  "c1_complete": false
+}
