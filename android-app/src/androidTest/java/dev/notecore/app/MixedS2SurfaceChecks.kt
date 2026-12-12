@@ -1,9 +1,14 @@
 package dev.notecore.app
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.app.Instrumentation
 import android.graphics.*
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,6 +19,8 @@ import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.io.DataInputStream
 import java.io.File
 import java.nio.file.Files
@@ -35,9 +42,34 @@ internal class MixedS2SurfaceChecks(
     private val fixtureSha = "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
 
     companion object {
-        fun verifyPackagedProfile(test: Instrumentation, activity: Activity): String {
+        private fun awaitProfileCapture(test: Instrumentation, token: String?, phase: String) {
+            if (token == null) return
+            val action = "dev.notecore.app.M1_S2_$phase"
+            val resume = CountDownLatch(1)
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.getStringExtra("token") == token) resume.countDown()
+                }
+            }
+            val target = test.targetContext
+            target.registerReceiver(receiver, IntentFilter(action), "android.permission.DUMP", null,
+                Context.RECEIVER_EXPORTED)
+            try {
+                test.sendStatus(0, Bundle().apply {
+                    putString("m1_s2_capture_phase", phase)
+                    putInt("m1_s2_capture_pid", android.os.Process.myPid())
+                })
+                check(resume.await(10, TimeUnit.MINUTES)) { "Profile S2 capture timed out at $phase" }
+            } finally {
+                target.unregisterReceiver(receiver)
+            }
+        }
+
+        fun verifyPackagedProfile(test: Instrumentation, activity: Activity, captureToken: String?): String {
             check(activity.packageName == "dev.notecore.preview.profile")
             check(activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0)
+            require(captureToken == null || captureToken.matches(Regex("[a-f0-9]{32}")))
+            awaitProfileCapture(test, captureToken, "BEFORE")
             val assets = test.context.assets
             val names = checkNotNull(assets.list("m1-s2")).toSet()
             check("body" in names && names.size == 17)
@@ -50,6 +82,7 @@ internal class MixedS2SurfaceChecks(
                     }
                 }
                 val result = MixedS2SurfaceChecks(test, activity, folder).verifyStore()
+                awaitProfileCapture(test, captureToken, "AFTER")
                 return JSONObject(result).put("profilePackage", activity.packageName)
                     .put("profileProcessPid", android.os.Process.myPid()).put("packagedFixture", true).toString()
             } finally {

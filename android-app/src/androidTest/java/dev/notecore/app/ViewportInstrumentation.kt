@@ -55,6 +55,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var mixedS2Only = false
     private var mixedS2StoreOnly = false
     private var mixedS2ProfileOnly = false
+    private var mixedS2CaptureToken: String? = null
     private var mixedS2DetachOnly = false
     private var mixedS2SqliteOnly = false
     private var mixedS2RetireOnly = false
@@ -80,6 +81,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedS2Only = arguments?.getString("notecore_case") == "mixed_s2_surface"
         mixedS2StoreOnly = arguments?.getString("notecore_case") == "mixed_s2_store"
         mixedS2ProfileOnly = arguments?.getString("notecore_case") == "mixed_s2_profile_store"
+        mixedS2CaptureToken = arguments?.getString("notecore_capture_token")
         mixedS2DetachOnly = arguments?.getString("notecore_case") == "mixed_s2_detach"
         mixedS2SqliteOnly = arguments?.getString("notecore_case") == "mixed_s2_sqlite_store"
         mixedS2RetireOnly = arguments?.getString("notecore_case") == "mixed_s2_connected_retirement"
@@ -184,7 +186,7 @@ class ViewportInstrumentation : Instrumentation() {
                 val checks = MixedS2SurfaceChecks(this, host)
                 result.putString("mixed_s2", when {
                     mixedS2Only -> checks.verify()
-                    mixedS2ProfileOnly -> MixedS2SurfaceChecks.verifyPackagedProfile(this, host)
+                    mixedS2ProfileOnly -> MixedS2SurfaceChecks.verifyPackagedProfile(this, host, mixedS2CaptureToken)
                     mixedS2SqliteOnly -> checks.verifySqliteStore()
                     pressurePageWidth != null -> checks.verifyPressurePage(
                         pressurePageWidth, mixedS2PressurePageEdit, mixedS2PressurePageUndo, mixedS2PressurePageBurst)

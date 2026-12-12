@@ -1,0 +1,59 @@
+{
+  "status": "passed",
+  "platform": "Android API 36 ARM64 emulator",
+  "same_process": {
+    "pid": 2488,
+    "starttime_ticks": 2509
+  },
+  "package": "dev.notecore.preview.profile",
+  "apk_sha256": "a480c8766301d5c7eeada4274188e05bd6d7bdfe9daa20b2dee45e474b5a44b6",
+  "test_apk_sha256": "56aca0494c8c94e02e61495d4947eb8ebcf7494aecc129627a441eef8dd18398",
+  "snapshot_sha256": {
+    "pre": "83d92205ba5e0e43fcdde39ee5537af9c7771fc9a52c4dcf6401f74de1e78712",
+    "post": "f99c27014e60a11d29096a3011a295d5777d34abd00787884e8ef3d7b8ab8e06"
+  },
+  "trace_sha256": "7455ce0a8ac057578312ed18f5d86b146d3073c10229ee7e24c79a1085dc16dc",
+  "trace_bytes": 8515919,
+  "trace_seconds": 45,
+  "trace_bounded_by_snapshots": true,
+  "diagnostic_perfetto_frame_rows": 25,
+  "source_sha256": {
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "25f0afc6dc554da6bd21ec006d3908adf4ecd8d54628d8396b6b4164845663ba",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "8c32fd541751d2ee7c4602a7b79bf8dc83574d78c4df84a7c589c6adb5070bf8",
+    "tools/capture_android_m1.py": "9a06e9bc8e30cbc10c06257278736b648dd7d26a38ad83092c5ac4b93074dda8",
+    "tools/capture_android_m1_trace.py": "348ea5f8a21128e6d707a5e117f7e0751068d9169f977e5f189b5b0e4015df7b"
+  },
+  "raw_sha256": {
+    "commands.log": "b479b53153534edcf6eb8e1322cc7dea811ef7e5fa8aafa06850fcf8fc5cb281",
+    "instrumentation.log": "189a0f815066b6ff84287bcab430d25692a7a52eee09a0442ae551a620d1657b",
+    "handoff.json": "2dddd1f27970bb4b2ccef078bdbaca6350b60361141532f3bdc9f212f813e187",
+    "process-frames.csv": "dd30fc8f809f1f3b8aaef500f02753a324030447eeb517d5bebdd1d9f757edbb",
+    "trace/trace.json": "d6d25839bac154677b58fadd136b9c48d141a6809ab1e004e709f9b53e308d4a"
+  },
+  "instrumented_s2": {
+    "wrong_token_held": true,
+    "result": {
+      "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "beforeStrokes": 10000,
+      "afterStrokes": 10001,
+      "mixedObjects": 100,
+      "revision": 2,
+      "windowPublications": 3,
+      "releaseCallbacks": 3,
+      "resizedViewport": "960x720",
+      "resizedCommittedPixel": true,
+      "windowConnectedAtQueuedRetirement": false,
+      "connectedRemovalStayedQueued": false,
+      "windowDetachedAfterBufferQueued": false,
+      "activeOverlayPixel": true,
+      "legacyCaptureRejected": true,
+      "filesWritten": 0,
+      "profilePackage": "dev.notecore.preview.profile",
+      "profileProcessPid": 2488,
+      "packagedFixture": true
+    }
+  },
+  "physical_device_verified": false,
+  "trace_metrics_verified": false,
+  "m1_accepted": false
+}
