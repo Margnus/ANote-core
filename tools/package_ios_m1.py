@@ -35,6 +35,14 @@ def check_device_binary(binary):
     return sha256(binary)
 
 
+def candidate_build_number(report):
+    inputs = [report[key] for key in ('source_inputs_sha256', 'framework_sha256', 'xcode')]
+    digest = hash_bytes(json.dumps(inputs, separators=(',', ':')).encode()).digest()
+    major, remainder = divmod(int.from_bytes(digest, 'big') % 90_000_000, 10_000)
+    minor, patch = divmod(remainder, 100)
+    return f'{major + 1000}.{minor}.{patch}'
+
+
 def package(output, team_id=None):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -58,18 +66,22 @@ def package(output, team_id=None):
         if set(re.findall(r'(?m)^\s*platform (\S+)\s*$', framework_load)) != {'2'}:
             raise ValueError('expected an arm64 iPhoneOS static framework')
         report['framework_sha256'] = sha256(framework)
+        build_number = candidate_build_number(report)
+        report['expected_build'] = build_number
 
         archive = output / (NAME + '.xcarchive')
         signing = (f'DEVELOPMENT_TEAM={team_id}',) if team_id else ('CODE_SIGNING_ALLOWED=NO',)
         run('app-archive', 'xcodebuild', '-project', ROOT / 'ios-app/NoteCorePreview.xcodeproj', '-scheme', NAME,
             '-configuration', 'Release', '-sdk', 'iphoneos', '-destination', 'generic/platform=iOS',
             '-derivedDataPath', output / 'derived', '-archivePath', archive,
-            f'FRAMEWORK_SEARCH_PATHS={search}', *signing, 'archive')
+            f'FRAMEWORK_SEARCH_PATHS={search}', f'CURRENT_PROJECT_VERSION={build_number}', *signing, 'archive')
         app = archive / f'Products/Applications/{NAME}.app'
         info = plistlib.loads((app / 'Info.plist').read_bytes())
         if (info['CFBundleIdentifier'], info['CFBundleSupportedPlatforms'], info['CFBundleExecutable']) != (
                 BUNDLE, ['iPhoneOS'], NAME) or list(app.rglob('*.xctest')):
             raise ValueError('expected the original device App without XCTest bundles')
+        if info['CFBundleVersion'] != build_number:
+            raise ValueError('archive does not contain its assigned M-1 build number')
         report.update(archive_executable_sha256=check_device_binary(app / NAME),
                       bundle=BUNDLE, build=info['CFBundleVersion'], version=info['CFBundleShortVersionString'])
         if sha256(framework) != report['framework_sha256']:
@@ -83,6 +95,8 @@ def package(output, team_id=None):
                 '-exportOptionsPlist', options, '-exportPath', output / 'export')
             ipa, = (output / 'export').glob('*.ipa')
             _, candidate = read_candidate(ipa)
+            if (candidate['build'], candidate['version']) != (build_number, report['version']):
+                raise ValueError('IPA export changed the M-1 build number or version')
             with TemporaryDirectory(dir=output) as extracted:
                 run('ipa-extract', 'ditto', '-x', '-k', ipa, extracted)
                 exported = Path(extracted) / f'Payload/{NAME}.app'

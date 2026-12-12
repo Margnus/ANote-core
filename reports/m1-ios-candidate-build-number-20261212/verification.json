@@ -1,0 +1,31 @@
+{
+  "status": "unsigned-device-archive-verified",
+  "configuration": "Release",
+  "platform": "iPhoneOS",
+  "signed_ipa_verified": false,
+  "physical_device_verified": false,
+  "m1_accepted": false,
+  "source_commit": "3c3022f609f60c944fcc178275d9298108329db9",
+  "source_inputs_sha256": "a08550c19f21a24717bf4866d31d4a39b06d3f05d85fd934c200bbaf77b96352",
+  "xcode": "Xcode 27.2\nBuild version 27B52",
+  "framework_sha256": "9b4f5d8fec8abb952d500d8a94f6dc186250c6cc3eb5723f0e736abb14e381c0",
+  "expected_build": "5307.91.11",
+  "archive_executable_sha256": "344735a16251bbed134227301bddec37eef7f7b0434b3e945589f4f5c30f4eff",
+  "bundle": "dev.notecore.preview",
+  "build": "5307.91.11",
+  "version": "0.1.0",
+  "log_sha256": {
+    "app-archive.log": "3e4fcd2c2f0e02a2449c4c434a630847f4e04f47a26512cd7533883a68dd34ea",
+    "framework-build.log": "788355d61140018ab55bc2f3ef8d90f849b3a5d0a2d57d5ccf99ecfb0c3e4c85"
+  },
+  "archive_info_plist_sha256": "6238234ef517953ae8398d44e77c3b764fabf3520f09143b5628475544436738",
+  "raw_verification_sha256": "99669832bcb26c70a9c2b55525168ff3a5acc7626811c123966885462ff459f7",
+  "packaging_source_sha256": "dbe746dc14eb31c0bcbd13a6d7f02880fd72b0082ad4b5b121fd4a9dda9ee32c",
+  "distinct_input_controls": [
+    "source_inputs_sha256",
+    "framework_sha256",
+    "xcode"
+  ],
+  "build_number_format_reference": "https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleversion",
+  "scope": "Unsigned iPhoneOS archive and distinct input controls. Signed export and device recording remain pending."
+}
