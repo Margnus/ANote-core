@@ -1,0 +1,145 @@
+{
+  "status": "passed",
+  "date": "2026-12-12",
+  "scope": "Synthetic host SQLite; no production or physical validation",
+  "baseline": {
+    "commit": "1a26122423bd2f60f298591afaa274aa1538fcc8",
+    "damaged_base_resource": true,
+    "replacement": "COMMITTED",
+    "revision": 2
+  },
+  "full_s2": {
+    "status": "passed",
+    "sqlite_version": "3.54.0",
+    "segment_bytes": 262144,
+    "schema_version": 4,
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    },
+    "operation_observations": {
+      "initial_first_segment_cut": {
+        "cut": "first-segment"
+      },
+      "initial_commit_receipt_lost": {
+        "cut": "after-commit"
+      },
+      "initial_replay": {
+        "status": "REPLAYED",
+        "revision": 1
+      },
+      "corrupt_base_overwrite_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "mid_replacement_cut": {
+        "cut": "first-segment"
+      },
+      "before_commit_cut": {
+        "cut": "before-commit"
+      },
+      "replacement_receipt_lost": {
+        "cut": "after-commit"
+      },
+      "replacement_replay": {
+        "status": "REPLAYED",
+        "revision": 2
+      },
+      "conflicting_operation": {
+        "status": "OPERATION_CONFLICT"
+      },
+      "corrupt_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "missing_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "damaged_original_replay_refused": {
+        "status": "REPAIR_REQUIRED"
+      },
+      "one_byte_past_body_cap": {
+        "status": "SEGMENT_CAPACITY"
+      }
+    },
+    "overlapping_read": {
+      "fresh_reader": {
+        "revision": 2,
+        "segments": 111,
+        "max_transfer_bytes": 262144,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "resources": 16
+      },
+      "cross_snapshot_read": "REPAIR_REQUIRED",
+      "pinned_wal": {
+        "log_pages": 7131,
+        "checkpointed_pages": 0
+      },
+      "open_reader": {
+        "revision": 1,
+        "segments": 111,
+        "max_transfer_bytes": 262144,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "resources": 16
+      },
+      "wal_bytes_after_reader_closed": 0
+    },
+    "historical_replay_changed_resources": {
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "missing_current_reference": "REPAIR_REQUIRED",
+      "substituted_current_reference": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2
+    },
+    "replacement_damaged_base_resources": {
+      "replacement_without_resources": "REPAIR_REQUIRED",
+      "replacement_before_reservation": "REPAIR_REQUIRED",
+      "replacement_after_publication": "REPAIR_REQUIRED",
+      "after_repair": "COMMITTED",
+      "retry": "REPLAYED",
+      "head_revision": 2
+    },
+    "scope": "Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence."
+  },
+  "legacy_migration": {
+    "original_fixtures_preserved": true,
+    "unsegmented_events": 17,
+    "segmented_v1": {
+      "points": 18000,
+      "archive_bytes": 276964,
+      "archive_sha256": "5a278498ec6556e38357838c5dcf32f13e9eebb22c6b70d4edd7ea0694c8efad",
+      "canonical_bytes": 349040,
+      "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+      "segments": 2
+    },
+    "segmented_resource_events": 14
+  },
+  "pending_recovery": {
+    "original_fixture_preserved": true,
+    "events": 8,
+    "segments": 2
+  },
+  "raw_sha256": {
+    "baseline.json": "8d3a2b8f5fb2569d740855c8a92036d86040db571b49acc6a95933be9389e051",
+    "full-s2.json": "df0b064fec68696f6ae1eeee1198a4208753320ec311a9cbba490ac418a096f1",
+    "legacy.json": "b151dbf9c8c67ed881f6cf00007e5debb249a74fd9c5b4746407c0db63ae804f",
+    "legacy-segmented.json": "bc4de1b786f10dd6ca22bb53dfb1991561a204f38d5fbac6c07f86bdd0a4a162",
+    "pending-segmented.json": "e89013ed493f7e2b70885d8693cbe17b26cbc77f709897befe42adf0909fcf2c",
+    "offline-jvm-verification.json": "e97ff4230ea7bc53f0d27b24ebee5e9bb7eb0cecdac83a0f5abc31b13e8b5f20"
+  },
+  "source_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "cb0b34b508564d517d9338e25cce9ba06d156ea561427fcaac86ff5fcfd20e39",
+    "tools/verify_sqlite_s2_checkpoint.py": "537272b7989edd54415f0af0ffc731d7775785774d4b91924744a99525c2b47d",
+    "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+  },
+  "production_connected": false,
+  "physical_device_verified": false
+}

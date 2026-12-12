@@ -181,6 +181,66 @@ def verify_historical_resource_replay(folder):
     return {**outcomes, 'head_revision': 2, 'operation_rows': 2, 'resource_reference_rows': 2}
 
 
+def verify_replacement_preserves_damaged_base(folder):
+    folder.mkdir()
+    before, after = (folder / f'{name}.bin' for name in ('before', 'after'))
+    before.write_bytes(b'first checkpoint')
+    after.write_bytes(b'replacement checkpoint')
+    old = SegmentedCheckpoint.from_file(DOC, 1, before)
+    new = SegmentedCheckpoint.from_file(DOC, 2, after)
+    original, replacement = b'first revision resource', b'different resource for revision two'
+    old_key, new_key = (digest(asset).hex() for asset in (original, replacement))
+    old_asset, new_asset = (folder / 'resources' / key for key in (old_key, new_key))
+    damaged = bytes(len(original))
+
+    with open_store(folder, initialize=True, segmented=True) as db:
+        assert commit(db, 'first', None, old, resources=(original,), folder=folder).status == 'COMMITTED'
+        base = read_head(db, DOC, segmented=True)
+
+    def assert_refused(resources, *, pending, **options):
+        with open_store(folder, segmented=True) as db:
+            try:
+                commit(db, 'second', 1, new, resources=resources, folder=folder, **options)
+            except Rejected as error:
+                assert str(error) == 'REPAIR_REQUIRED'
+            else:
+                raise AssertionError('Replacement consumed a base revision with a damaged original')
+            assert old_asset.read_bytes() == damaged
+            assert read_head(db, DOC, segmented=True) == base
+            assert verify_segments(db, DOC, base[1]) == before.stat().st_size
+            assert db.execute('SELECT id FROM operation').fetchall() == [('first',)]
+            assert db.execute('SELECT operation_id FROM operation_manifest').fetchall() == [('first',)]
+            assert db.execute('SELECT operation_id,sha256 FROM operation_resource').fetchall() == [('first', old_key)]
+            holds = db.execute('SELECT operation_id,sha256,size FROM import_task_resource').fetchall()
+            assert holds == ([('second', new_key, len(replacement))] if pending else [])
+            assert db.execute('SELECT operation_id FROM import_task').fetchall() == ([('second',)] if pending else [])
+
+    old_asset.write_bytes(damaged)
+    assert_refused((), pending=False)
+    assert_refused((replacement,), pending=False)
+    assert not new_asset.exists()
+    old_asset.write_bytes(original)
+
+    def damage_after_publication(phase):
+        assert phase == 'resource-published'
+        assert new_asset.read_bytes() == replacement
+        old_asset.write_bytes(damaged)
+
+    assert_refused((replacement,), pending=True, phase=damage_after_publication)
+    assert new_asset.read_bytes() == replacement
+    old_asset.write_bytes(original)
+    with open_store(folder, segmented=True) as db:
+        receipt = commit(db, 'second', 1, new, resources=(replacement,), folder=folder)
+        assert receipt.status == 'COMMITTED' and receipt.revision == 2
+        assert db.execute('SELECT count(*) FROM import_task').fetchone() == (0,)
+        assert read_head(db, DOC, segmented=True)[0] == 2
+        assert commit(db, 'second', 1, new, resources=(replacement,), folder=folder).status == 'REPLAYED'
+    return {'replacement_without_resources': 'REPAIR_REQUIRED',
+            'replacement_before_reservation': 'REPAIR_REQUIRED',
+            'replacement_after_publication': 'REPAIR_REQUIRED',
+            'after_repair': 'COMMITTED', 'retry': 'REPLAYED', 'head_revision': 2}
+
+
 def verify(inputs):
     sources = assets()
     bodies = {}
@@ -336,10 +396,12 @@ def verify(inputs):
         else:
             raise AssertionError('Oversized checkpoint was accepted')
         historical_resources = verify_historical_resource_replay(folder / 'historical-resources')
+        replacement_resources = verify_replacement_preserves_damaged_base(folder / 'damaged-base-resources')
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
                 'schema_version': HOST_SEGMENTED_SCHEMA_VERSION,
                 'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
                 'historical_replay_changed_resources': historical_resources,
+                'replacement_damaged_base_resources': replacement_resources,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
 
 

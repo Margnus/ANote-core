@@ -133,6 +133,12 @@ def matches_resource(target, sha, size):
         return False
 
 
+def verify_resources(folder, manifest):
+    for sha, size in manifest:
+        if folder is None or not matches_resource(folder / 'resources' / sha, sha, size):
+            raise Rejected('REPAIR_REQUIRED')
+
+
 def publish_resource(folder, sha, payload):
     """Validate a closed stage, then use the host fixture's atomic no-clobber link."""
     target = folder / 'resources' / sha
@@ -249,9 +255,7 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
         if head[0] != revision:
             # A historical receipt and the current head may reference different originals.
             replay_resources.update(head_manifest)
-        for sha, size in replay_resources:
-            if folder is None or not matches_resource(folder / 'resources' / sha, sha, size):
-                raise Rejected('REPAIR_REQUIRED')
+        verify_resources(folder, replay_resources)
         return Receipt('REPLAYED', revision)
 
     task_identity = json.dumps([*identity[:3], identity[3].hex(), source_sha.hex() if source_sha else None])
@@ -269,7 +273,8 @@ def check_operation(db, operation_id, identity, manifest, folder, *, reserve=Fal
     if (head is None and base_revision is not None) or (head is not None and head[0] != base_revision):
         raise Rejected('STALE_BASE')
     if head is not None:
-        verify_head(db, document_id, head, segmented=segmented)
+        base_manifest = verify_head(db, document_id, head, segmented=segmented)
+        verify_resources(folder, base_manifest)
     if task is None and manifest:
         if not reserve:
             raise Rejected('REPAIR_REQUIRED')

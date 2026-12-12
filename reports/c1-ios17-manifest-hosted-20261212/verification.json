@@ -1,0 +1,242 @@
+{
+  "status": "passed",
+  "source_commit": "9a237b9a067581ac10f75abde40d06ee8253aa5a",
+  "minimum_ios17": {
+    "workflow_run": 48948918031,
+    "artifact_id": 16606414751,
+    "artifact_sha256": "0973cd69ab9daa2ab9b817d5aaf18b0f7b126033b6b80d46b6a800a118487052",
+    "runtime": "17.0",
+    "build": "21A328",
+    "sqlite_version": "3.39.5",
+    "native_tests": {
+      "canvas-core": {
+        "tests": 266,
+        "binary_sha256": "f8e4496ec1d1bf70d06a194f0473942b74d281b645ae9c41e1215e4f376664ed"
+      },
+      "shared-core": {
+        "tests": 541,
+        "binary_sha256": "adf597a062a72901ecbe14c78bdd6d12b9a3b11af2b9cb8a94f080a822584e2e"
+      }
+    },
+    "xctest_passed": {
+      "apple-candidate/xctest-summary.json": 92,
+      "apple-candidate/ui-summary.json": 1
+    },
+    "ordinary_ui_pages": 2,
+    "sdk_selected_typed_channels_and_recovery": {
+      "budget_typed": "INPUT_BYTES",
+      "invalid_edit_preserved_pending": true,
+      "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+      "missing_index_is_nil": true,
+      "pid": 20538,
+      "point_factory_invalid_values_refused": true,
+      "recovery_admitted_bytes": 2248,
+      "recovery_refused_bytes": 2247,
+      "retry_preserved_checkpoint_bytes": true,
+      "tool_commands_verified": true,
+      "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+    },
+    "sdk_compatibility_nserror_channels": {
+      "budget_constructor_nserror": "KotlinException",
+      "budget_copy_nserror": "KotlinException",
+      "malformed_recovery_nserror": "KotlinException"
+    },
+    "historical_replay": {
+      "healthy": "REPLAYED",
+      "different_manifest": "OPERATION_CONFLICT",
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "missing_current_reference": "REPAIR_REQUIRED",
+      "substituted_current_reference": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2,
+      "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c",
+      "head_manifest_sha256": "a72a41e19aebe480a08bbf042ca4b5df477e7c1e4d1fcd750af1be3b2673c7d4"
+    },
+    "cuts": {
+      "initial_first_segment": "empty",
+      "replacement_first_segment": 1,
+      "replacement_before_commit": 1,
+      "replacement_after_commit": 2
+    },
+    "staging_recovery": {
+      "signal": "SIGKILL",
+      "first_segment_orphan_bytes": 262144,
+      "delivered_orphan_bytes": 29086022,
+      "reclaimed_each": 1,
+      "live_owner_refused_sweep": true,
+      "repeat_sweep_reclaimed": 0,
+      "unrelated_entries_preserved": true,
+      "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    },
+    "source_inputs_rehashed": {
+      "app": 240,
+      "sdk": 103,
+      "sqlite": 5
+    },
+    "report_sha256": {
+      "ios17-preflight/report.json": "d2ac23bbff26ae475ac31d452bda3a3204ec3c2fcc7c862ef52c509fcd3860b3",
+      "apple-candidate/report.json": "53bbc20e3324492097f2d38089d8fec07b442a4d725174949d55204b1cf7502e",
+      "apple-sdk-current/report.json": "1048a9776977098a3de93130d99a25540c11cb311e51e5478a3740e1d5ed2bec",
+      "apple-sdk-current/consumer/verification.json": "95f817e14ef591a7153eb5f04c4e3d7f396012cdb9a89ab52e92ca23b16473cc",
+      "ios17-sqlite-s2/verification.json": "bbcd8ced3d378e6e3d7660fe19cf302a85e07ea435e11f1f44ba0ddbbd7063fb",
+      "apple-candidate/xctest-summary.json": "cb0c7b6258f260a3cc13c3ea6adedb3f66613121c2358ec3e32a8c529732742e",
+      "apple-candidate/ui-summary.json": "1849eb498bc2a24392df7a7ef738d8bcf760eacb2b0cf32307aedf348e9e488e"
+    }
+  },
+  "ios18_5_pressure": {
+    "workflow_run": 48948918050,
+    "artifact_id": 16607188859,
+    "artifact_sha256": "03ddd02f33d2ffbb69bf18f494cfc61d760ea10d7e8904b7aa6b2f33f67c0450",
+    "cases": {
+      "pressure-page-wide": {
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "framework_sha256": "7bc4a776b64738eb875b5962dbf9c52a174e336bbe5867b45637ca5205ce578d",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "provider_settlements": 2,
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 97584358,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 12285,
+            "work": 89973828,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10000,
+          "mixed": 100,
+          "publications": 2,
+          "resized": 1,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "xctest_summary_sha256": "522669c9e4b7983ff38f8743cb4333d17a783d9898ee1ce9d66c2f665453fd95",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "f4e82d9813b496f8805c0177bfb3c3ceaa090260321f24ad64e0e2e5057d9476"
+      },
+      "pressure-page-wide-edit": {
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "framework_sha256": "7bc4a776b64738eb875b5962dbf9c52a174e336bbe5867b45637ca5205ce578d",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "provider_settlements": 2,
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 97584358,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 13644,
+            "work": 97590071,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10001,
+          "mixed": 100,
+          "publications": 2,
+          "resized": 0,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "xctest_summary_sha256": "c7fff5a0f183c77534968dda0c1754af1232d3f7156e413c9205dc7fb69cc041",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "8cccf18c673eb69e520628b9557b9f0a9683ede5f1a19d53c9e15f20bed1e0ab"
+      },
+      "pressure-page-wide-burst": {
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "framework_sha256": "7bc4a776b64738eb875b5962dbf9c52a174e336bbe5867b45637ca5205ce578d",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "provider_settlements": 3,
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 13642,
+            "work": 97584358,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 13644,
+            "work": 97590071,
+            "reason": "none"
+          },
+          {
+            "ack": "PUBLISHED",
+            "slices": 13646,
+            "work": 97599483,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 8,
+          "originals": 16,
+          "strokes": 10003,
+          "mixed": 100,
+          "publications": 3,
+          "resized": 0,
+          "thinColumns": 0,
+          "affineColumns": 0,
+          "charge": 0,
+          "files": 0
+        },
+        "xctest_summary_sha256": "0e8bf66c222c7d097ab1127a9110384976593f4155edb8fbe27bc4991ea8de87",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "18e32c7d9f5827cc24255d8d73f0e1f100977d5cb399e3c26dca4626cc9ed1de"
+      },
+      "pressure-page-thin-fallback": {
+        "runtime": "18.5",
+        "runtime_build": "22F77",
+        "framework_sha256": "7bc4a776b64738eb875b5962dbf9c52a174e336bbe5867b45637ca5205ce578d",
+        "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "provider_settlements": 1,
+        "stages": [
+          {
+            "ack": "PUBLISHED",
+            "slices": 16973,
+            "work": 94417273,
+            "reason": "none"
+          }
+        ],
+        "profile": {
+          "width": 16,
+          "originals": 16,
+          "strokes": 10002,
+          "mixed": 100,
+          "publications": 1,
+          "resized": 0,
+          "thinColumns": 64,
+          "affineColumns": 64,
+          "charge": 0,
+          "files": 0
+        },
+        "xctest_summary_sha256": "cd526ff7d25e0c2761485ada82befed4e76b19f37febea3c7019924e59216a38",
+        "source_inputs_rehashed": 9,
+        "report_sha256": "9190e1ac472133606517b0b2bf18d4600d47b29600fcb9086bfa389067b15a5d"
+      }
+    }
+  },
+  "c1_complete": false,
+  "physical_device_verified": false,
+  "production_connected": false
+}
