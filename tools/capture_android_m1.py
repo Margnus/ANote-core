@@ -21,6 +21,18 @@ def require_package(package):
     return package
 
 
+def is_emulator_device(serial, qemu, boot_qemu):
+    return serial.startswith('emulator-') or qemu == '1' or boot_qemu == '1'
+
+
+def device_memory_kib(meminfo):
+    totals = [line for line in meminfo.splitlines() if line.startswith('MemTotal:')]
+    match = re.fullmatch(r'MemTotal:[ \t]+([1-9][0-9]{0,11})[ \t]+kB[ \t]*', totals[0]) if len(totals) == 1 else None
+    if match is None:
+        raise ValueError('expected one positive MemTotal in /proc/meminfo')
+    return int(match.group(1))
+
+
 def process_identity(stat, pid):
     # comm is parenthesized and may itself contain spaces or ')' characters.
     head, separator, fields = stat.rpartition(') ')
@@ -77,7 +89,7 @@ def capture(adb, serial, output, emulator_preflight=False, apk=None,
             raise RuntimeError(f'{name} failed; raw output retained')
         return data.decode('utf-8', errors='replace').strip()
 
-    report = {'schema': 2, 'status': 'incomplete', 'physical_verified': False,
+    report = {'schema': 3, 'status': 'incomplete', 'physical_verified': False,
               'm1_accepted': False, 'artifacts': artifacts,
               'serial': serial, 'package': package, 'requested_samples': sample_count,
               'interval_seconds': interval_seconds, 'samples': [],
@@ -90,7 +102,7 @@ def capture(adb, serial, output, emulator_preflight=False, apk=None,
             raise ValueError('device is not ready')
         qemu = read('qemu', 'shell', 'getprop', 'ro.kernel.qemu')
         boot_qemu = read('boot-qemu', 'shell', 'getprop', 'ro.boot.qemu')
-        is_emulator = serial.startswith('emulator-') or qemu == '1' or boot_qemu == '1'
+        is_emulator = is_emulator_device(serial, qemu, boot_qemu)
         report['emulator_detected'] = is_emulator
         if is_emulator and not emulator_preflight:
             raise ValueError('emulator rejected; use --emulator-preflight only for collector checks')
@@ -100,6 +112,7 @@ def capture(adb, serial, output, emulator_preflight=False, apk=None,
                            ('sdk', 'ro.build.version.sdk'), ('abi', 'ro.product.cpu.abi'),
                            ('fingerprint', 'ro.build.fingerprint')]:
             read(name, 'shell', 'getprop', prop)
+        report['device_mem_total_kib'] = device_memory_kib(read('device-meminfo', 'shell', 'cat', '/proc/meminfo'))
         read('features', 'shell', 'pm', 'list', 'features')
         read('screen-size', 'shell', 'wm', 'size')
         read('screen-density', 'shell', 'wm', 'density')

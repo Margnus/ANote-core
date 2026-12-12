@@ -30,6 +30,7 @@ def checks():
                 calls.append(args)
                 replies = {
                     ('get-state',): 'device',
+                    ('shell', 'cat', '/proc/meminfo'): 'MemTotal:       3912456 kB\nMemAvailable:   1210100 kB',
                     ('shell', 'getprop', 'ro.kernel.qemu'): '1' if emulator else '0',
                     ('shell', 'getprop', 'ro.boot.qemu'): '1' if emulator else '0',
                     ('shell', 'pm', 'path', package): 'package:' + remote,
@@ -90,6 +91,7 @@ def checks():
         trace.write_bytes(b'synthetic trace bytes')
         bound = verify(pre, post, apk, trace)
         assert bound['status'] == 'snapshot-pair-verified'
+        assert bound['device_mem_total_kib'] == 3912456
         assert bound['process_identity'] == {'pid': 101, 'starttime_ticks': 999}
         assert bound['trace_sha256'] == hashlib.sha256(trace.read_bytes()).hexdigest()
         assert not bound['trace_metrics_verified'] and not bound['m1_accepted']
@@ -157,6 +159,43 @@ def checks():
             path = post / (label + '.txt')
             path.write_bytes(path.read_bytes().removesuffix(b'1000') + b'999')
         receipt.write_bytes(original)
+        for label in ('qemu', 'boot-qemu'):
+            path = post / (label + '.txt')
+            original_property = path.read_bytes()
+            replacement = json.loads(original)
+            path.write_bytes(b'1')
+            replacement['artifacts'][label]['sha256'] = hashlib.sha256(b'1').hexdigest()
+            receipt.write_text(json.dumps(replacement), encoding='utf-8')
+            refused(pre, post, 'raw snapshot identifies an emulator')
+            path.write_bytes(original_property)
+            receipt.write_bytes(original)
+        results.append('snapshot_pair_refuses_rehashed_emulator_properties')
+
+        replacement = json.loads(original)
+        replacement['device_mem_total_kib'] += 1
+        receipt.write_text(json.dumps(replacement), encoding='utf-8')
+        refused(pre, post, 'MemTotal differs from raw snapshot')
+        receipt.write_bytes(original)
+        case('other_memory_capacity', lambda args, text, count: text.replace('3912456', '6012345')
+             if args == ('shell', 'cat', '/proc/meminfo') else text)
+        refused(pre, root / 'other_memory_capacity', 'changed between snapshots')
+        case('ambiguous_memtotal_refused', lambda args, text, count: text + '\nMemTotal: 3912456 kB'
+             if args == ('shell', 'cat', '/proc/meminfo') else text, 'expected one positive MemTotal')
+        results.append('snapshot_pair_requires_unchanged_raw_memtotal')
+
+        pre_receipt = pre / 'snapshot.json'
+        original_pre = pre_receipt.read_bytes()
+        for path, contents in ((pre_receipt, original_pre), (receipt, original)):
+            legacy = json.loads(contents)
+            legacy['schema'] = 2
+            legacy.pop('device_mem_total_kib')
+            legacy['artifacts'].pop('device-meminfo')
+            path.write_text(json.dumps(legacy), encoding='utf-8')
+        assert verify(pre, post, apk, trace)['device_mem_total_kib'] is None
+        pre_receipt.write_bytes(original_pre)
+        receipt.write_bytes(original)
+        results.append('legacy_snapshot_pair_keeps_memtotal_unavailable')
+
         trace.write_bytes(b'')
         refused(pre, post, 'trace file is empty')
         results.append('paired_snapshots_refuse_mismatch_tampering_and_empty_trace')
@@ -205,13 +244,13 @@ def checks():
                        'exactly one PID')
         assert not any('gfxinfo' in args for args in calls)
         case('malformed_stat_refused',
-             lambda args, text, count: 'truncated stat' if 'cat' in args else text,
+             lambda args, text, count: 'truncated stat' if args == ('shell', 'cat', '/proc/101/stat') else text,
              'invalid process stat')
         case('pid_reuse_within_sample_refused',
-             lambda args, text, count: text[:-3] + '1000' if 'cat' in args and count == 2 else text,
+             lambda args, text, count: text[:-3] + '1000' if args == ('shell', 'cat', '/proc/101/stat') and count == 2 else text,
              'PID reused')
         _, report = case('pid_reuse_between_samples_retains_first_sample',
-             lambda args, text, count: text[:-3] + '1000' if 'cat' in args and count >= 3 else text,
+             lambda args, text, count: text[:-3] + '1000' if args == ('shell', 'cat', '/proc/101/stat') and count >= 3 else text,
              'between samples', sample_count=3)
         assert report['samples'][0]['status'] == 'snapshot-collected'
         assert report['samples'][1]['status'] == 'incomplete'

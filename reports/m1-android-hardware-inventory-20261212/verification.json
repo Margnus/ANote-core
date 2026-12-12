@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "scope": "API 36 ARM64 emulator collector preflight and synthetic offline protocol controls",
+  "device_mem_total_kib": 4014920,
+  "apk_sha256": "d21b63ef59c11202f2c3f28db96afb71bb2db74dbc510fc5eb485497d229a0aa",
+  "trace_sha256": "0c35a2134a35a2f06aa71c6e78cc4019a3b4172b9483317a681f16c2ea4b9a25",
+  "raw_sha256": {
+    "pre/snapshot.json": "239bb9cab4d314dc929972d5e37dd0c4c80eec254014c3df6752aa229dcc7f6c",
+    "post/snapshot.json": "7515298d97448e41b209049a186e27447402e027f5923085d604ceb3208718d1",
+    "pre/device-meminfo.txt": "7c4e3b184c2d6500c054746f8684beefa7b14f1899d80e81bbbd07e5a137931f",
+    "post/device-meminfo.txt": "4adf8aae2b9da3dc29e002604df8b9dc441b615e8f3fc264370d07e90b0ddd42",
+    "pre/qemu.txt": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "pre/boot-qemu.txt": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "post/qemu.txt": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "post/boot-qemu.txt": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "trace/trace.json": "c36dc506004decc8a632f9464d24437da5da7eca550bcf5794d914c6add4a7f0",
+    "legacy-control.json": "b13bf047e8549a2ce98089fe644714e6cf233c00f588ef254c599641fbac61f4",
+    "current-refusal.txt": "f3ebae5d32d2300677bcc17040459c8bc76951957b5238771b73777717259c57"
+  },
+  "control": {
+    "baseline_commit": "9a237b9a067581ac10f75abde40d06ee8253aa5a",
+    "previous_result": "snapshot-pair-verified for relabeled emulator snapshots",
+    "current_result": "raw snapshot identifies an emulator"
+  },
+  "checks": {
+    "verify_android_m1_capture.py": 32,
+    "verify_android_m1_trace.py": 14,
+    "verify_android_m1_trace_quality.py": 38
+  },
+  "source_sha256": {
+    "verify_android_m1_capture.py": "b334eb27c47c19632df58c1b6c136d5183eda338472dce354d807f5b81ddf674",
+    "verify_android_m1_trace.py": "78da1718ec061a77683c5ee095a0eb44f128b499183e382d2d6c6d4cccebb32e",
+    "verify_android_m1_trace_quality.py": "f9eb8cd39f0367412999485ccb327f722519c47f70f6385158a2dc461230171e",
+    "capture_android_m1.py": "9a06e9bc8e30cbc10c06257278736b648dd7d26a38ad83092c5ac4b93074dda8",
+    "verify_android_m1_session.py": "8c2c1c32926b1de4175a3e1626aa0dd6f070e1cb83d0e3453fb6ae1c4a699321"
+  },
+  "physical_device_verified": false,
+  "m1_accepted": false
+}
