@@ -2,11 +2,12 @@
 from hashlib import sha256
 import json
 
-from sqlite_checkpoint_fixture import SCHEMA
+from sqlite_checkpoint_fixture import OPERATION_MANIFEST_SCHEMA, SCHEMA as CHECKPOINT_SCHEMA, manifest_digest
 from sqlite_s2_segments import CHUNK_BYTES, SCHEMA as SEGMENTS, fingerprint
 from verify_sqlite_s2_checkpoint import ROOT
 
 PIN = ROOT / 'reports/c1-s2-segmented-checkpoint-20261202/verification.json'
+SCHEMA = (*CHECKPOINT_SCHEMA, OPERATION_MANIFEST_SCHEMA)
 
 
 def pinned_bodies(folder):
@@ -22,15 +23,18 @@ def exercise_changed_resources(probe):
     lines = probe('verify-historical-resources', ';'.join((*SCHEMA, SEGMENTS))).splitlines()
     prefix = 'HISTORICAL_RESOURCES '
     marker, = [line[len(prefix):] for line in lines if line.startswith(prefix)]
-    healthy, conflict, damaged, restored, head, operations, references, checksum = marker.split()
-    assert (healthy, conflict, damaged, restored) == (
-        'REPLAYED', 'OPERATION_CONFLICT', 'REPAIR_REQUIRED', 'REPLAYED')
+    healthy, conflict, damaged, missing, substituted, restored, head, operations, references, checksum, manifest = marker.split()
+    assert (healthy, conflict, damaged, missing, substituted, restored) == (
+        'REPLAYED', 'OPERATION_CONFLICT', 'REPAIR_REQUIRED', 'REPAIR_REQUIRED', 'REPAIR_REQUIRED', 'REPLAYED')
     assert (head, operations, references) == ('2', '2', '2')
     assert checksum == sha256(b'checkpoint with replacement image').hexdigest()
+    asset = b'replacement image in revision two'
+    assert manifest == manifest_digest([(sha256(asset).hexdigest(), len(asset))]).hex()
     return {'healthy': healthy, 'different_manifest': conflict, 'damaged_current_resource': damaged,
+            'missing_current_reference': missing, 'substituted_current_reference': substituted,
             'restored_current_resource': restored, 'head_revision': int(head),
             'operation_rows': int(operations), 'resource_reference_rows': int(references),
-            'head_sha256': checksum}
+            'head_sha256': checksum, 'head_manifest_sha256': manifest}
 
 
 def exercise(probe, expected):

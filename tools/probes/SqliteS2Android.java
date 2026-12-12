@@ -16,6 +16,7 @@ import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -26,6 +27,7 @@ import java.security.MessageDigest;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.Locale;
+import java.util.StringJoiner;
 import java.util.concurrent.TimeUnit;
 
 public final class SqliteS2Android {
@@ -121,13 +123,32 @@ public final class SqliteS2Android {
         }
     }
 
-    private static Map<String, Long> recordedReferences(SQLiteDatabase db, int revision) {
+    private static byte[] manifestDigest(Map<String, Long> manifest) throws Exception {
+        StringJoiner encoded = new StringJoiner(",", "[", "]");
+        for (Map.Entry<String, Long> entry : new TreeMap<>(manifest).entrySet()) {
+            String key = entry.getKey();
+            Long size = entry.getValue();
+            if (!key.matches("[0-9a-f]{64}") || size == null || size <= 0 || size > MAX_RESOURCE) {
+                throw new RepairRequired();
+            }
+            encoded.add("[\"" + key + "\"," + size + "]");
+        }
+        return sha().digest(encoded.toString().getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static Map<String, Long> recordedReferences(SQLiteDatabase db, int revision) throws Exception {
         Map<String, Long> actual = new TreeMap<>();
         try (Cursor refs = db.rawQuery(
                 "SELECT operation_resource.sha256,resource.size FROM operation_resource "
                 + "LEFT JOIN resource ON resource.sha256=operation_resource.sha256 WHERE operation_id=?",
                 new String[]{"s2-" + revision})) {
             while (refs.moveToNext()) actual.put(refs.getString(0), refs.isNull(1) ? null : refs.getLong(1));
+        }
+        try (Cursor stored = db.rawQuery("SELECT sha256 FROM operation_manifest WHERE operation_id=?",
+                new String[]{"s2-" + revision})) {
+            if (!stored.moveToFirst() || !MessageDigest.isEqual(manifestDigest(actual), stored.getBlob(0))) {
+                throw new RepairRequired();
+            }
         }
         return actual;
     }
@@ -253,6 +274,7 @@ public final class SqliteS2Android {
             db.execSQL("INSERT INTO operation VALUES(?,?,?,?,?,NULL)",
                     new Object[]{operation, DOCUMENT, revision == 1 ? null : revision - 1,
                             revision, sha().digest(descriptor)});
+            db.execSQL("INSERT INTO operation_manifest VALUES(?,?)", new Object[]{operation, manifestDigest(resources)});
             for (Map.Entry<String, Long> entry : resources.entrySet()) {
                 db.execSQL("INSERT OR IGNORE INTO resource VALUES(?,?)",
                         new Object[]{entry.getKey(), entry.getValue()});
@@ -330,10 +352,25 @@ public final class SqliteS2Android {
             require(count(db, "SELECT count(*) FROM operation") == 2, "Operation ledger changed");
             require(count(db, "SELECT count(*) FROM operation_resource") == 2, "Reference ledger changed");
             Files.write(currentAsset, newAsset);
+            for (boolean substitute : new boolean[]{false, true}) {
+                db.execSQL("DELETE FROM operation_resource WHERE operation_id='s2-2'");
+                if (substitute) db.execSQL("INSERT INTO operation_resource VALUES('s2-2',?)", new Object[]{oldKey});
+                try {
+                    write(db, root, first, oldRefs);
+                    throw new AssertionError("Historical replay accepted a changed current reference ledger");
+                } catch (RepairRequired expected) {
+                    require(count(db, "SELECT count(*) FROM operation_resource WHERE operation_id='s2-2'") ==
+                            (substitute ? 1 : 0), "Damaged reference ledger changed on rejection");
+                    require(newHash.equals(hex(verifyHeadBody(db, 2, (ordinal, part) -> {}))),
+                            "Current body changed on reference rejection");
+                }
+            }
+            db.execSQL("UPDATE operation_resource SET sha256=? WHERE operation_id='s2-2'", new Object[]{newKey});
             require(!write(db, root, first, oldRefs), "Repair did not restore historical replay");
             require(newHash.equals(hex(verifyRecordedHead(db, root, 2))), "Historical replay rewound the head");
         }
-        System.out.println("HISTORICAL_RESOURCES REPLAYED OPERATION_CONFLICT REPAIR_REQUIRED REPLAYED 2 2 2 " + newHash);
+        System.out.println("HISTORICAL_RESOURCES REPLAYED OPERATION_CONFLICT REPAIR_REQUIRED REPAIR_REQUIRED "
+                + "REPAIR_REQUIRED REPLAYED 2 2 2 " + newHash + " " + hex(manifestDigest(newRefs)));
     }
 
     private static void verifyOverlap(File folder, String schema, String before, String after) throws Exception {
@@ -644,6 +681,7 @@ public final class SqliteS2Android {
                     db.beginTransactionNonExclusive();
                     try {
                         require(count(db, "SELECT count(*) FROM operation") == revision, "Wrong operation count");
+                        require(count(db, "SELECT count(*) FROM operation_manifest") == revision, "Wrong manifest count");
                         require(count(db, "SELECT count(*) FROM operation_resource") == revision * 16L,
                                 "Wrong resource reference count");
                         if (revision == 0) {

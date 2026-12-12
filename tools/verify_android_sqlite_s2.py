@@ -139,7 +139,7 @@ def verify(args, work):
                     raw_commands_sha256=sha256(log.read_bytes()).hexdigest(),
                     source_sha256={name: sha256((ROOT / name).read_bytes()).hexdigest() for name in (
                         'tools/verify_android_sqlite_s2.py', 'tools/mobile_sqlite_s2_fixture.py',
-                        'tools/probes/SqliteS2Android.java')},
+                        'tools/probes/SqliteS2Android.java', 'tools/sqlite_checkpoint_fixture.py')},
                     scope='Framework SQLiteDatabase and one-row CursorWindow queries in fresh app_processes. '
                           'Original resources are prestaged. No App integration, physical device, or heap evidence.')
     (args.output / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')

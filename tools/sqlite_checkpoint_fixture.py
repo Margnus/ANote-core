@@ -13,7 +13,7 @@ import sqlite_s2_segments as segments
 MAX_SEGMENTED_ARCHIVE_BYTES = 4 * 1024 * 1024
 MAX_RESOURCE_BYTES = 1024 * 1024
 HOST_SEGMENTED_SCHEMA_VERSION = 4
-HOST_MANIFEST_SCHEMA = """CREATE TABLE operation_manifest (
+OPERATION_MANIFEST_SCHEMA = """CREATE TABLE operation_manifest (
     operation_id TEXT PRIMARY KEY NOT NULL REFERENCES operation(id),
     sha256 BLOB NOT NULL CHECK(typeof(sha256)='blob' AND length(sha256)=32)
 )"""
@@ -109,7 +109,7 @@ def open_store(folder, *, initialize=False, segmented=False):
                     db.execute(statement)
                 if segmented:
                     db.execute(segments.SCHEMA)
-                    db.execute(HOST_MANIFEST_SCHEMA)
+                    db.execute(OPERATION_MANIFEST_SCHEMA)
                 db.execute(f'PRAGMA user_version={required}')
         elif version != required:
             raise Rejected('UNSUPPORTED_SCHEMA')

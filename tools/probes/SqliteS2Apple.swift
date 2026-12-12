@@ -71,6 +71,15 @@ private func operationDigest(_ db: DB, revision: Int) throws -> String? {
         """, ["s2-\(revision)", doc])
 }
 
+private func manifestDigest(_ refs: [(String, Int)]) throws -> Data {
+    let rows = try refs.sorted { $0.0 < $1.0 }.map { key, size in
+        guard key.utf8.count == 64, key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              size > 0, size <= maximumResource else { throw ReplayError.repairRequired }
+        return "[\"\(key)\",\(size)]"
+    }
+    return Data(SHA256.hash(data: Data(("[" + rows.joined(separator: ",") + "]").utf8)))
+}
+
 private func recordedReferences(_ db: DB, revision: Int) throws -> [(String, Int)] {
     let rows = try db.query("""
         SELECT coalesce(group_concat(entry, ','), '') FROM (
@@ -79,11 +88,14 @@ private func recordedReferences(_ db: DB, revision: Int) throws -> [(String, Int
             WHERE operation_id=? ORDER BY operation_resource.sha256
         )
         """, ["s2-\(revision)"])
-    return try (rows ?? "").split(separator: ",").map { entry in
+    let manifest = try (rows ?? "").split(separator: ",").map { entry in
         let fields = entry.split(separator: ":", omittingEmptySubsequences: false)
         guard fields.count == 2, let size = Int(fields[1]) else { throw ReplayError.repairRequired }
         return (String(fields[0]), size)
     }
+    let stored = try db.query("SELECT lower(hex(sha256)) FROM operation_manifest WHERE operation_id=?", ["s2-\(revision)"])
+    guard try stored == hex(manifestDigest(manifest)) else { throw ReplayError.repairRequired }
+    return manifest
 }
 
 private func verifyRecordedHead(_ db: DB, _ root: URL, _ revision: Int) throws -> String {
@@ -203,6 +215,7 @@ private func write(_ db: DB, _ root: URL, _ revision: Int, _ expected: String, _
     let baseRevision = revision == 1 ? "NULL" : String(revision - 1)
     try db.exec("INSERT INTO operation VALUES(?,?,\(baseRevision),?,?,NULL)",
                 [operation, doc, String(revision)], blobs: [Data(SHA256.hash(data: descriptor))])
+    try db.exec("INSERT INTO operation_manifest VALUES(?,?)", [operation], blobs: [manifestDigest(refs)])
     for (key, size) in refs {
         try db.exec("INSERT OR IGNORE INTO resource VALUES(?,?)", [key, String(size)])
         try require(try db.query("SELECT size FROM resource WHERE sha256=?", [key]) == String(size))
@@ -355,9 +368,23 @@ private func verifyHistoricalResources(_ folder: URL, schema: String) throws {
     try require(try reopened.number("SELECT count(*) FROM operation") == 2)
     try require(try reopened.number("SELECT count(*) FROM operation_resource") == 2)
     try newAsset.write(to: currentResource)
+    for substitute in [false, true] {
+        try reopened.exec("DELETE FROM operation_resource WHERE operation_id='s2-2'")
+        if substitute { try reopened.exec("INSERT INTO operation_resource VALUES('s2-2',?)", [oldKey]) }
+        do {
+            try write(reopened, root, 1, oldHash, "none", oldHash, manifest: oldRefs)
+            throw ProbeFailure.invariant
+        } catch ReplayError.repairRequired {
+            try require(try reopened.number("SELECT count(*) FROM operation_resource WHERE operation_id='s2-2'") ==
+                        (substitute ? 1 : 0))
+            try require(try verifyHeadBody(reopened, 2) == newHash)
+        }
+    }
+    try reopened.exec("UPDATE operation_resource SET sha256=? WHERE operation_id='s2-2'", [newKey])
     try write(reopened, root, 1, oldHash, "none", oldHash, manifest: oldRefs)
     try require(try verifyRecordedHead(reopened, root, 2) == newHash)
-    print("HISTORICAL_RESOURCES REPLAYED OPERATION_CONFLICT REPAIR_REQUIRED REPLAYED 2 2 2 \(newHash)")
+    let manifest = try hex(manifestDigest(newRefs))
+    print("HISTORICAL_RESOURCES REPLAYED OPERATION_CONFLICT REPAIR_REQUIRED REPAIR_REQUIRED REPAIR_REQUIRED REPLAYED 2 2 2 \(newHash) \(manifest)")
 }
 
 private func stageSnapshot(_ reader: DB, directory: URL, revision: Int, refs: [(String, Int)],
@@ -580,6 +607,7 @@ enum SqliteS2Apple {
             try db.exec("BEGIN")
             defer { try? db.exec("ROLLBACK") }
             try require(try db.number("SELECT count(*) FROM operation") == revision)
+            try require(try db.number("SELECT count(*) FROM operation_manifest") == revision)
             try require(try db.number("SELECT count(*) FROM operation_resource") == 16 * revision)
             if revision == 0 {
                 try require(try db.number("SELECT count(*) FROM document") == 0)
