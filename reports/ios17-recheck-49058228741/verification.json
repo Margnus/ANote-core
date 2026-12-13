@@ -1,0 +1,61 @@
+{
+  "status": "passed",
+  "source_commit": "998fa6ac44bb6b10e69f58ba1d738c8f89243ae8",
+  "workflow_run": 49058228741,
+  "runtime": "17.0",
+  "runtime_build": "21A328",
+  "artifacts": {
+    "ordinary": {
+      "id": 16655680527,
+      "sha256": "c1d90d9907ee6c892a4babe84ae8f21f7053de62235c87f0f55a29cf6977eee4"
+    },
+    "storage": {
+      "id": 16655765644,
+      "sha256": "e6de6427a508a584dc5422c9705395087919d3867bb269493da06667432aead8"
+    }
+  },
+  "native_tests": {
+    "canvas-core": 266,
+    "shared-core": 541
+  },
+  "host_xctest_passed": 92,
+  "ordinary_ui_cases": [
+    "testPenSlotAttributesPersistAcrossProcessRestart()",
+    "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()"
+  ],
+  "notes": {
+    "note": {
+      "sha256": "1199b440996971837262f60df95e1df100e56f512ebe5b02c803532bc1282367",
+      "pages": 2
+    },
+    "pen-note": {
+      "sha256": "b71a0b74dad147a2af39493a0e616597c987de2f21ed6734d0cf755399d82da8",
+      "pages": 1
+    }
+  },
+  "strokes_per_page": [
+    2,
+    1
+  ],
+  "isolated_system_sqlite": "passed",
+  "original_app_handoff": {
+    "bytes": 29086022,
+    "segments": 111,
+    "walBeforeOpen": 0,
+    "pinnedWhileProviderHeld": 16,
+    "eligibleAfterRelease": 16,
+    "substitutedResourceRefused": 1,
+    "damagedOriginalRefused": 1
+  },
+  "provider_settlements": 3,
+  "independent_sdk": "passed",
+  "checked_source_sha256": {
+    "ci/verify_apple_candidate.py": "88409abe305df96059ef399ffce754c5b932e1fc7b2e4d52e0cb980ef0bbfae1",
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift": "20c71cbd721cfa87be636dd0872d9c4502074ff3499e36250e6b6ae4dcd06f2d",
+    "tools/verify_apple_s2_window.py": "a830d6e54de4e443f7a7ce4fe50eb9e62a7d0f7f734064e2a652a0223de3216b",
+    "tools/verify_apple_sqlite_s2.py": "06df2df9653f10e28632ccc2ca6c2e40a53765970463e89598d08531b6dcac1c",
+    "tools/verify_c1_apple_failure_channels.py": "c50b0d7ad778d87a1f197bda7e9d6cd8394e24d3100059fb15b972304fab648c"
+  },
+  "physical_device_verified": false,
+  "production_connected": false
+}
