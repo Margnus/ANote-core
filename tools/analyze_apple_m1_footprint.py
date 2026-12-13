@@ -102,6 +102,7 @@ def analyze(capture, ipa, xml_output):
         raise ValueError('capture changed during memory export')
     return {'status': 'sampled-footprint-verified', 'pid': pid, 'source_table': SCHEMA,
             'capture_sha256': provenance['capture_sha256'], 'ipa_sha256': provenance['ipa_sha256'],
+            'trace_hardware_udid_verified': provenance['trace_hardware_udid_verified'],
             'raw_xml_sha256': sha256(xml_output), **metrics,
             'scope': 'Sampled physical footprint for the attached process across the exported trace.',
             'continuous_peak_verified': False, 'm1_accepted': False}

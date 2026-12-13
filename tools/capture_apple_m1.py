@@ -41,7 +41,7 @@ def capture_artifacts(directory):
     return artifacts
 
 
-def validate_trace(directory, *, expected_pid=None, expected_path=None):
+def validate_trace(directory, *, expected_pid=None, expected_path=None, expected_device=None):
     trace = directory / 'recording.trace'
     if not trace.is_dir() or trace.is_symlink() or not any(
         path.is_file() and not path.is_symlink() and path.stat().st_size > 0 for path in trace.rglob('*')
@@ -63,6 +63,10 @@ def validate_trace(directory, *, expected_pid=None, expected_path=None):
     if (len(devices) != 1 or devices[0].get('platform') not in ('iOS', 'iPadOS')
             or not devices[0].get('model', '').startswith('iPad')):
         raise ValueError('Instruments trace does not report an iPad target')
+    if expected_device is not None:
+        actual_device = devices[0].get('uuid', '')
+        if not HARDWARE_UDID.fullmatch(actual_device) or actual_device.lower() != expected_device.lower():
+            raise ValueError('Instruments trace hardware UDID does not match the selected iPad')
     targets = run.findall('./info/target/process')
     pid = str(expected_pid)
     if len(targets) != 1 or targets[0].get('type') != 'attached' or targets[0].get('pid') != pid:
@@ -148,7 +152,7 @@ def read_candidate(path):
 def capture(args):
     args.output.mkdir(parents=True, exist_ok=False)
     report = {
-        'schema': 4, 'status': 'incomplete', 'm1_accepted': False,
+        'schema': 5, 'status': 'incomplete', 'm1_accepted': False,
         'device_udid': args.device, 'pid': args.pid, 'steps': {},
         'installed_binary_sha256_verified': False,
         'started_utc': datetime.now(timezone.utc).isoformat(),
@@ -196,7 +200,7 @@ def capture(args):
         run('trace-toc', 'xcrun', 'xctrace', 'export', '--input', str(trace), '--toc')
         if sha256(args.ipa) != candidate['ipa_sha256']:
             raise ValueError('candidate IPA changed during trace')
-        validate_trace(args.output, expected_pid=args.pid, expected_path=location)
+        validate_trace(args.output, expected_pid=args.pid, expected_path=location, expected_device=args.device)
         report['artifact_sha256'] = capture_artifacts(args.output)
         report['status'] = 'trace-collected'
     except (OSError, ValueError, KeyError, plistlib.InvalidFileException,

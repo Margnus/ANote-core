@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "scope": "Recorded macOS Instruments TOC field and synthetic iPad evidence binding",
+  "baseline_different_ipad_accepted": true,
+  "version_5_different_ipad_refused": true,
+  "version_5_missing_hardware_udid_refused": true,
+  "version_4_archive_retains_previous_scope": true,
+  "local_macos_toc_uuid_matches_xctrace_inventory": true,
+  "local_macos_toc_sha256": "742654124234feebf7f3e3102fb515b351aa19827191999d124c82fe46dd2ab7",
+  "capture_tests_passed": 20,
+  "source_sha256": {
+    "tools/capture_apple_m1.py": "275c33ead4ca536d7b69571a8195ff31aa560ed65a2465d24fd551b8d21677f3",
+    "tools/verify_apple_m1_session.py": "8c8cea6b9522e899a02ec62b9d23d026c6c5581cff171e8917fe96719e0b811d",
+    "tools/analyze_apple_m1_footprint.py": "a7bb1abe2f5303749d5157820d2d820dfb700134d252709101511bbfba41e559",
+    "tools/verify_apple_m1_capture.py": "999ddd80c3c1ed2596cc69e1068e0b6505ccfd5cb2a761d35ecd4ac37bee0d82"
+  },
+  "physical_ipad_verified": false,
+  "m1_accepted": false
+}

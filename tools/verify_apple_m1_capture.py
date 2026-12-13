@@ -37,7 +37,8 @@ class AppleCaptureTest(unittest.TestCase):
 
     def toc(self, *, pid=17, platform='iOS', app_directory='test-install'):
         app = f'/private/var/containers/Bundle/Application/{app_directory}/NoteCorePreview.app/NoteCorePreview'
-        return (f'<trace-toc><run number="1"><info><target><device platform="{platform}" model="iPad Pro"/>'
+        return (f'<trace-toc><run number="1"><info><target><device platform="{platform}" model="iPad Pro" '
+                f'uuid="{self.args.device.lower()}"/>'
                 f'<process type="attached" pid="{pid}"/></target></info>'
                 f'<processes><process pid="{pid}" path="{app}"/></processes>'
                 '<data><table schema="time-profile"/></data></run></trace-toc>').encode()
@@ -104,6 +105,7 @@ class AppleCaptureTest(unittest.TestCase):
         self.assertEqual(checked['status'], 'trace-evidence-verified')
         self.assertTrue(checked['installed_app_metadata_verified'])
         self.assertTrue(checked['trace_target_verified'])
+        self.assertTrue(checked['trace_hardware_udid_verified'])
         self.assertFalse(checked['trace_metrics_verified'])
         self.assertFalse(checked['m1_accepted'])
 
@@ -236,6 +238,32 @@ class AppleCaptureTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'iPad target'):
                 capture(self.args)
         self.assertEqual(self.report()['status'], 'incomplete')
+
+    def test_trace_from_another_ipad_is_incomplete(self):
+        self.write_ipa(b'fixture executable')
+        altered = self.toc().replace(self.args.device.lower().encode(), b'00008112-FEDCBA0987654321')
+        with self.runner(toc=altered):
+            with self.assertRaisesRegex(ValueError, 'hardware UDID'):
+                capture(self.args)
+        self.assertEqual(self.report()['status'], 'incomplete')
+        self.assertTrue((self.output / 'trace-toc.stdout').is_file())
+
+    def test_legacy_toc_needs_no_hardware_field_but_new_schema_does(self):
+        self.write_ipa(b'fixture executable')
+        with self.runner():
+            capture(self.args)
+        receipt = self.report()
+        (self.output / 'trace-toc.stdout').write_bytes(
+            self.toc().replace(f'uuid="{self.args.device.lower()}"'.encode(), b''))
+        receipt['artifact_sha256'] = capture_artifacts(self.output)
+        (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'hardware UDID'):
+            verify(self.output, self.ipa)
+        receipt['schema'] = 4
+        (self.output / 'capture.json').write_text(json.dumps(receipt), encoding='utf-8')
+        checked = verify(self.output, self.ipa)
+        self.assertTrue(checked['trace_target_verified'])
+        self.assertFalse(checked['trace_hardware_udid_verified'])
 
     def test_rehashed_trace_target_path_still_has_to_match_the_install(self):
         self.write_ipa(b'fixture executable')
