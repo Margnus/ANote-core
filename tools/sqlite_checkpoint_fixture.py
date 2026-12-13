@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import os
+from pathlib import Path
 import sqlite3
 import tempfile
 import time
@@ -170,20 +171,26 @@ def publish_resource(folder, sha, payload):
     target.parent.mkdir(exist_ok=True)
     staging = folder / 'staging'
     staging.mkdir(exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=staging, delete=False) as output:
-        output.write(payload)
-        output.flush()
-        os.fsync(output.fileno())
-        stage = staging / os.path.basename(output.name)
-    if not matches_resource(stage, sha, len(payload)):
-        raise Rejected('STAGING_FAILED')
+    stage = None
     try:
-        os.link(stage, target)
-    except FileExistsError:
-        pass  # Another writer can only have published through the same no-clobber boundary.
-    if not matches_resource(target, sha, len(payload)):
-        raise Rejected('REPAIR_REQUIRED')
-    stage.unlink()
+        with tempfile.NamedTemporaryFile(dir=staging, delete=False) as output:
+            stage = Path(output.name)
+            output.write(payload)
+            output.flush()
+            os.fsync(output.fileno())
+        if not matches_resource(stage, sha, len(payload)):
+            raise Rejected('STAGING_FAILED')
+        try:
+            os.link(stage, target)
+        except FileExistsError:
+            pass  # Another writer can only have published through the same no-clobber boundary.
+        if not matches_resource(target, sha, len(payload)):
+            raise Rejected('REPAIR_REQUIRED')
+    except OSError as error:
+        raise Rejected('STAGING_FAILED') from error
+    finally:
+        if stage is not None:
+            stage.unlink(missing_ok=True)
 
 
 def sync_published_resource_directory(folder):

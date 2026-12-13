@@ -243,13 +243,12 @@ def verify_replacement_preserves_damaged_base(folder):
             'after_repair': 'COMMITTED', 'retry': 'REPLAYED', 'head_revision': 2}
 
 
-def verify_directory_sync_failure(parent):
-    if os.name != 'posix':
-        return {'status': 'not-run', 'reason': 'host directory fsync requires POSIX'}
+def verify_resource_sync_failures(parent):
     parent.mkdir()
     observations = {}
-    for failed_directory in ('resources', 'store'):
-        folder = parent / failed_directory
+    directories = ['resources', 'store'] if os.name == 'posix' else []
+    for failure in ['file', *directories]:
+        folder = parent / failure
         folder.mkdir()
         first = folder / 'first.bin'
         second = folder / 'second.bin'
@@ -268,28 +267,34 @@ def verify_directory_sync_failure(parent):
         real_sync = os.fsync
         calls = []
 
-        def observe(fd, *, failure=None):
-            directory = directory_ids.get(os.fstat(fd).st_ino)
-            if directory is not None:
-                calls.append(directory)
+        def observe(fd, *, fail_at=None):
+            location = directory_ids.get(os.fstat(fd).st_ino, 'file')
+            calls.append(location)
+            if location != 'file':
                 assert resource.read_bytes() == new_asset
-                if directory == failure:
-                    raise OSError(errno.EIO, 'injected directory fsync failure')
+            if location == fail_at:
+                raise OSError(errno.EIO, 'injected resource fsync failure')
             real_sync(fd)
 
+        status = 'STAGING_FAILED' if failure == 'file' else 'RESOURCE_DIRECTORY_SYNC_FAILED'
         with open_store(folder, segmented=True) as db, patch(
-                'sqlite_checkpoint_fixture.os.fsync', side_effect=lambda fd: observe(fd, failure=failed_directory)):
+                'sqlite_checkpoint_fixture.os.fsync', side_effect=lambda fd: observe(fd, fail_at=failure)):
             try:
                 commit(db, 'next', 1, replacement, resources=(new_asset,), folder=folder)
             except Rejected as error:
-                assert str(error) == 'RESOURCE_DIRECTORY_SYNC_FAILED'
+                assert str(error) == status
             else:
-                raise AssertionError('SQLite acknowledged an unsynchronized resource directory')
+                raise AssertionError('SQLite acknowledged an unsynchronized resource')
 
-        expected_calls = ['resources'] if failed_directory == 'resources' else ['resources', 'store']
-        assert calls == expected_calls
-        staged_inode = resource.stat().st_ino
-        assert matches_resource(resource, new_key, len(new_asset))
+        sync_order = ['file', *directories]
+        assert calls == sync_order[:sync_order.index(failure) + 1]
+        assert not list((folder / 'staging').iterdir())
+        if failure == 'file':
+            assert not resource.exists()
+            published_inode = None
+        else:
+            assert matches_resource(resource, new_key, len(new_asset))
+            published_inode = resource.stat().st_ino
         assert matches_resource(folder / 'resources' / old_key, old_key, len(old_asset))
 
         with open_store(folder, segmented=True) as db:
@@ -301,11 +306,19 @@ def verify_directory_sync_failure(parent):
             with patch('sqlite_checkpoint_fixture.os.fsync', side_effect=observe):
                 receipt = commit(db, 'next', 1, replacement, resources=(new_asset,), folder=folder)
             assert receipt.status == 'COMMITTED' and receipt.revision == 2
-            assert resource.stat().st_ino == staged_inode and calls == ['resources', 'store']
+            assert matches_resource(resource, new_key, len(new_asset))
+            assert not list((folder / 'staging').iterdir())
+            if published_inode is None:
+                assert calls == sync_order
+            else:
+                assert resource.stat().st_ino == published_inode and calls == directories
             assert db.execute('SELECT count(*) FROM import_task').fetchone() == (0,)
             assert commit(db, 'next', 1, replacement, resources=(new_asset,), folder=folder).status == 'REPLAYED'
-        observations[failed_directory] = {'status': 'RESOURCE_DIRECTORY_SYNC_FAILED', 'head_preserved': True,
-                                          'pending_reference_preserved': True, 'retry_synced_and_reused_inode': True}
+        observations[failure] = {'status': status, 'head_preserved': True, 'pending_reference_preserved': True,
+                                 'private_stage_removed': True, 'published_before_retry': published_inode is not None,
+                                 'retry_sync_order': calls}
+        if published_inode is not None:
+            observations[failure]['retry_reused_inode'] = True
     return {'status': 'passed', 'observations': observations}
 
 
@@ -494,13 +507,13 @@ def verify(inputs):
             raise AssertionError('Oversized checkpoint was accepted')
         historical_resources = verify_historical_resource_replay(folder / 'historical-resources')
         replacement_resources = verify_replacement_preserves_damaged_base(folder / 'damaged-base-resources')
-        directory_sync = verify_directory_sync_failure(folder / 'directory-sync')
+        resource_sync = verify_resource_sync_failures(folder / 'resource-sync')
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
                 'schema_version': HOST_SEGMENTED_SCHEMA_VERSION,
                 'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
                 'historical_replay_changed_resources': historical_resources,
                 'replacement_damaged_base_resources': replacement_resources,
-                'resource_directory_sync': directory_sync,
+                'resource_sync_failures': resource_sync,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
 
 

@@ -1,0 +1,92 @@
+{
+  "status": "passed",
+  "scope": "Synthetic host SQLite resource staging and retry using real files and injected fsync errors",
+  "baseline_commit": "c7322133b979a1a6ac4be2e56ec2881fae47f8be",
+  "baseline": {
+    "error": "OSError",
+    "errno": 5,
+    "private_stages_left": 1,
+    "resource_published": false
+  },
+  "sqlite_version": "3.54.0",
+  "injected_failures": {
+    "file": {
+      "status": "STAGING_FAILED",
+      "head_preserved": true,
+      "pending_reference_preserved": true,
+      "private_stage_removed": true,
+      "published_before_retry": false,
+      "retry_sync_order": [
+        "file",
+        "resources",
+        "store"
+      ]
+    },
+    "resources": {
+      "status": "RESOURCE_DIRECTORY_SYNC_FAILED",
+      "head_preserved": true,
+      "pending_reference_preserved": true,
+      "private_stage_removed": true,
+      "published_before_retry": true,
+      "retry_sync_order": [
+        "resources",
+        "store"
+      ],
+      "retry_reused_inode": true
+    },
+    "store": {
+      "status": "RESOURCE_DIRECTORY_SYNC_FAILED",
+      "head_preserved": true,
+      "pending_reference_preserved": true,
+      "private_stage_removed": true,
+      "published_before_retry": true,
+      "retry_sync_order": [
+        "resources",
+        "store"
+      ],
+      "retry_reused_inode": true
+    }
+  },
+  "full_s2": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "regressions": {
+    "s2": "passed",
+    "legacy": "passed",
+    "segmented-migration": "passed",
+    "retirement": "passed",
+    "initialization": "passed",
+    "architecture": "passed",
+    "offline-jvm": "passed"
+  },
+  "offline_jvm_tests": 854,
+  "ci_unit_tests": 25,
+  "source_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4",
+    "tools/verify_sqlite_s2_checkpoint.py": "d34fc4a4fc4b4241977c2797fcd0f9c328be7de59eda962adea11f80eb348c18"
+  },
+  "raw_sha256": {
+    "architecture.txt": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab",
+    "baseline.json": "51cfdbd80872b1ee1c71a66d10f17b23ab78cf32b6be075a846fed479a34eabe",
+    "ci.txt": "767abba917b0703b923b1cfd363aca8b8bd0099147fdd5b845a75aed671f72a0",
+    "initialization.txt": "50dd840695bdd23a070671d8405d0a477d7f55a67ed05c7dc51ec6dbab93167f",
+    "legacy.txt": "2179a78e421b2f0ef37ae5de5dfb708a79dd9a94694dab18ea402ffd8162d62b",
+    "offline-jvm-verification.json": "769f0402831073e4d8d963b15fbd45b4692acb007b4f0a68b73960c48b6ed75c",
+    "offline-jvm.txt": "fcb99a08e8d0d9c82b4d31d8915c0dc4dd9444065990f4d362165d80ebc8aa75",
+    "retirement.txt": "92c0d925c43c1d1a5f37a6f2f0561b8a642b2026f97cb5c5b951458f5740203f",
+    "s2.txt": "5c570244568654f0b54859fac6ba80927480d62ee706f4070384de6e4660f2b3",
+    "segmented-migration.txt": "966b6dc677c8f824e75f2559a45b2825d9f4bd2484929f17074544cf960d2485"
+  },
+  "physical_device_verified": false,
+  "power_loss_verified": false,
+  "production_connected": false
+}
