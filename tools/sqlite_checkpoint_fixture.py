@@ -186,6 +186,22 @@ def publish_resource(folder, sha, payload):
     stage.unlink()
 
 
+def sync_published_resource_directory(folder):
+    # Windows retains the process-recovery fixture; POSIX can also validate
+    # directory synchronization before SQLite makes the attachments visible.
+    if os.name != 'posix':
+        return
+    try:
+        for path in (folder / 'resources', folder):
+            fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+    except OSError as error:
+        raise Rejected('RESOURCE_DIRECTORY_SYNC_FAILED') from error
+
+
 def read_head(db, document_id, *, segmented=False):
     checkpoint = ("CASE WHEN typeof(checkpoint)='blob' AND length(checkpoint)<=? THEN checkpoint ELSE NULL END"
                   if segmented else 'checkpoint')
@@ -336,6 +352,7 @@ def commit(db, operation_id, base_revision, checkpoint, *, original=None, resour
         for sha, _ in manifest:
             publish_resource(folder, sha, payloads[sha])
             phase('resource-published')
+        sync_published_resource_directory(folder)
 
     with immediate(db):
         replay = check_operation(db, operation_id, identity, manifest, folder, segmented=segmented)

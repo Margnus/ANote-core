@@ -1,5 +1,6 @@
 """Run a full mixed S2 authority checkpoint through the isolated DEV-041 transaction."""
 import argparse
+import errno
 from hashlib import sha256
 import json
 import os
@@ -10,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 from sqlite_checkpoint_fixture import (
     HOST_SEGMENTED_SCHEMA_VERSION, Rejected, commit, digest, manifest_digest, matches_resource, open_store, read_head,
@@ -241,6 +243,72 @@ def verify_replacement_preserves_damaged_base(folder):
             'after_repair': 'COMMITTED', 'retry': 'REPLAYED', 'head_revision': 2}
 
 
+def verify_directory_sync_failure(parent):
+    if os.name != 'posix':
+        return {'status': 'not-run', 'reason': 'host directory fsync requires POSIX'}
+    parent.mkdir()
+    observations = {}
+    for failed_directory in ('resources', 'store'):
+        folder = parent / failed_directory
+        folder.mkdir()
+        first = folder / 'first.bin'
+        second = folder / 'second.bin'
+        first.write_bytes(b'previous committed body')
+        second.write_bytes(b'new complete body')
+        prior = SegmentedCheckpoint.from_file(DOC, 1, first)
+        replacement = SegmentedCheckpoint.from_file(DOC, 2, second)
+        old_asset, new_asset = b'old complete original', b'new complete original'
+        old_key, new_key = (digest(payload).hex() for payload in (old_asset, new_asset))
+
+        with open_store(folder, initialize=True, segmented=True) as db:
+            assert commit(db, 'prior', None, prior, resources=(old_asset,), folder=folder).status == 'COMMITTED'
+            initial = read_head(db, DOC, segmented=True)
+        resource = folder / 'resources' / new_key
+        directory_ids = {(folder / 'resources').stat().st_ino: 'resources', folder.stat().st_ino: 'store'}
+        real_sync = os.fsync
+        calls = []
+
+        def observe(fd, *, failure=None):
+            directory = directory_ids.get(os.fstat(fd).st_ino)
+            if directory is not None:
+                calls.append(directory)
+                assert resource.read_bytes() == new_asset
+                if directory == failure:
+                    raise OSError(errno.EIO, 'injected directory fsync failure')
+            real_sync(fd)
+
+        with open_store(folder, segmented=True) as db, patch(
+                'sqlite_checkpoint_fixture.os.fsync', side_effect=lambda fd: observe(fd, failure=failed_directory)):
+            try:
+                commit(db, 'next', 1, replacement, resources=(new_asset,), folder=folder)
+            except Rejected as error:
+                assert str(error) == 'RESOURCE_DIRECTORY_SYNC_FAILED'
+            else:
+                raise AssertionError('SQLite acknowledged an unsynchronized resource directory')
+
+        expected_calls = ['resources'] if failed_directory == 'resources' else ['resources', 'store']
+        assert calls == expected_calls
+        staged_inode = resource.stat().st_ino
+        assert matches_resource(resource, new_key, len(new_asset))
+        assert matches_resource(folder / 'resources' / old_key, old_key, len(old_asset))
+
+        with open_store(folder, segmented=True) as db:
+            assert read_head(db, DOC, segmented=True) == initial
+            assert db.execute('SELECT id FROM operation').fetchall() == [('prior',)]
+            assert db.execute('SELECT operation_id,sha256 FROM operation_resource').fetchall() == [('prior', old_key)]
+            assert db.execute('SELECT operation_id,sha256 FROM import_task_resource').fetchall() == [('next', new_key)]
+            calls.clear()
+            with patch('sqlite_checkpoint_fixture.os.fsync', side_effect=observe):
+                receipt = commit(db, 'next', 1, replacement, resources=(new_asset,), folder=folder)
+            assert receipt.status == 'COMMITTED' and receipt.revision == 2
+            assert resource.stat().st_ino == staged_inode and calls == ['resources', 'store']
+            assert db.execute('SELECT count(*) FROM import_task').fetchone() == (0,)
+            assert commit(db, 'next', 1, replacement, resources=(new_asset,), folder=folder).status == 'REPLAYED'
+        observations[failed_directory] = {'status': 'RESOURCE_DIRECTORY_SYNC_FAILED', 'head_preserved': True,
+                                          'pending_reference_preserved': True, 'retry_synced_and_reused_inode': True}
+    return {'status': 'passed', 'observations': observations}
+
+
 def verify(inputs):
     sources = assets()
     bodies = {}
@@ -426,11 +494,13 @@ def verify(inputs):
             raise AssertionError('Oversized checkpoint was accepted')
         historical_resources = verify_historical_resource_replay(folder / 'historical-resources')
         replacement_resources = verify_replacement_preserves_damaged_base(folder / 'damaged-base-resources')
+        directory_sync = verify_directory_sync_failure(folder / 'directory-sync')
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
                 'schema_version': HOST_SEGMENTED_SCHEMA_VERSION,
                 'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
                 'historical_replay_changed_resources': historical_resources,
                 'replacement_damaged_base_resources': replacement_resources,
+                'resource_directory_sync': directory_sync,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
 
 

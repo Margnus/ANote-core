@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "scope": "Synthetic host SQLite and POSIX filesystem directory synchronization",
+  "baseline_commit": "b6b401de05b6a3b2a55da7e326ffcbb52e763db2",
+  "baseline": {
+    "sync_calls": [
+      "file"
+    ],
+    "receipt": "COMMITTED"
+  },
+  "sqlite_version": "3.54.0",
+  "injected_failures": {
+    "resources": {
+      "status": "RESOURCE_DIRECTORY_SYNC_FAILED",
+      "head_preserved": true,
+      "pending_reference_preserved": true,
+      "retry_synced_and_reused_inode": true
+    },
+    "store": {
+      "status": "RESOURCE_DIRECTORY_SYNC_FAILED",
+      "head_preserved": true,
+      "pending_reference_preserved": true,
+      "retry_synced_and_reused_inode": true
+    }
+  },
+  "full_s2": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "retirement_regression": "passed",
+  "initialization_regression": "passed",
+  "source_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "3ad04b8740af8f360c969127e2eda7d6270d29d4beaf0f244289e1d0fd682c67",
+    "tools/verify_sqlite_s2_checkpoint.py": "48c9b70bdf1629026215d8995984cff0f824d881da1b67ccaa695d50264cefb0"
+  },
+  "raw_sha256": {
+    "baseline.json": "833dc7ad9b39c40a424c78ced8714f08277af27dfd5a12468ec76a61abd92dbf",
+    "s2.json": "41397541f01191f3aa4cefeee5854e87e975785a574215b02f4745aadad88915",
+    "retirement.json": "81468d30f0f7478ed35a0d357751989ddd26e2b3cb4b323b8741b8485e0e7e39",
+    "initialization.json": "50dd840695bdd23a070671d8405d0a477d7f55a67ed05c7dc51ec6dbab93167f"
+  },
+  "physical_device_verified": false,
+  "power_loss_verified": false,
+  "production_connected": false
+}
