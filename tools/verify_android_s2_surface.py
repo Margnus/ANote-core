@@ -315,6 +315,7 @@ def verify(args, work):
                                'final revision, native probes and all buffer releases verified.')
     if sqlite_handoff:
         assert receipt['substitutedResourceRefused'] is True and receipt['damagedOriginalRefused'] is True
+        assert receipt['damagedStageRefused'] is True
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
         assert receipt['walBytesBeforeHostOpen'] == 0

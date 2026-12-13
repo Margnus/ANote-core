@@ -2,6 +2,7 @@ package dev.notecore.app
 
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -77,7 +78,6 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
             check(bytes == 29_086_022L)
             val hash = ByteArray(32).also { descriptor.get(it) }
             check(hash.hex() == expectedSha)
-            val actual = digest()
             body.outputStream().use { output ->
                 var remaining = bytes
                 var ordinal = 0
@@ -91,13 +91,11 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
                         it.getBlob(0)
                     }
                     output.write(part)
-                    actual.update(part)
                     remaining -= count
                     ordinal++
                 }
                 check(ordinal == 111 && scalar(db, "SELECT count(*) FROM checkpoint_segment") == ordinal)
             }
-            check(actual.digest().contentEquals(hash))
             current
         }
     }
@@ -117,25 +115,40 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
     }
 
     private class OriginalMismatch : IllegalStateException("S2 original file mismatch")
+    private class StagedBodyMismatch : IllegalStateException("S2 staged body mismatch")
+
+    private fun matchesFile(file: File, bytes: Long, sha: String, buffer: ByteArray): Boolean {
+        val path = file.toPath()
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) != bytes) return false
+        val hash = digest()
+        return Files.newInputStream(path).use { input ->
+            var remaining = bytes
+            while (remaining > 0) {
+                val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                if (count <= 0) return@use false
+                hash.update(buffer, 0, count)
+                remaining -= count
+            }
+            input.read() == -1 && hash.digest().hex() == sha
+        }
+    }
 
     private fun verifyOriginals(resources: Map<String, Long>) {
         val buffer = ByteArray(8192)
         for ((sha, bytes) in resources) {
-            val asset = File(folder, sha).toPath()
-            if (!Files.isRegularFile(asset, LinkOption.NOFOLLOW_LINKS)
-                || Files.size(asset) != bytes) throw OriginalMismatch()
-            val hash = digest()
-            Files.newInputStream(asset).use { input ->
-                var remaining = bytes.toInt()
-                while (remaining > 0) {
-                    val count = input.read(buffer, 0, minOf(buffer.size, remaining))
-                    if (count <= 0) throw OriginalMismatch()
-                    hash.update(buffer, 0, count)
-                    remaining -= count
-                }
-                if (input.read() != -1 || hash.digest().hex() != sha) throw OriginalMismatch()
-            }
+            if (!matchesFile(File(folder, sha), bytes, sha, buffer)) throw OriginalMismatch()
         }
+    }
+
+    private fun verifyRefusalPreservesSnapshot(initial: Head) {
+        connect { db ->
+            val current = head(db)
+            check(current.revision == initial.revision && current.descriptor.contentEquals(initial.descriptor)
+                && current.resources == initial.resources
+                && scalar(db, "SELECT count(*) FROM checkpoint_segment") == 111
+                && scalar(db, "SELECT count(*) FROM sqlite_master WHERE name='fixture_reader'") == 0)
+        }
+        check(folder.listFiles().orEmpty().none { it.name.startsWith("verified-s2-") })
     }
 
     fun verify(render: (File) -> String): String {
@@ -148,23 +161,29 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
         try {
             val refused = runCatching { handoff { error("Damaged original reached the consumer") } }.exceptionOrNull()
             check(refused is OriginalMismatch)
-            connect { db ->
-                val current = head(db)
-                check(current.revision == initial.revision && current.descriptor.contentEquals(initial.descriptor)
-                    && current.resources == initial.resources
-                    && scalar(db, "SELECT count(*) FROM checkpoint_segment") == 111
-                    && scalar(db, "SELECT count(*) FROM sqlite_master WHERE name='fixture_reader'") == 0)
-            }
+            verifyRefusalPreservesSnapshot(initial)
             check(original.readBytes().contentEquals(damaged))
-            check(folder.listFiles().orEmpty().none { it.name.startsWith("verified-s2-") })
         } finally { original.writeBytes(payload) }
-        return JSONObject(handoff(render)).put("damagedOriginalRefused", true).toString()
+        val stageRefusal = runCatching {
+            handoff(afterStage = { body ->
+                RandomAccessFile(body, "rw").use { it.writeByte(0) }
+                check(body.length() == 29_086_022L)
+            }) { error("Damaged stage reached the consumer") }
+        }.exceptionOrNull()
+        check(stageRefusal is StagedBodyMismatch)
+        verifyRefusalPreservesSnapshot(initial)
+        verifyOriginals(initial.resources)
+        return JSONObject(handoff(render = render))
+            .put("damagedOriginalRefused", true).put("damagedStageRefused", true).toString()
     }
 
-    private fun handoff(render: (File) -> String): String {
+    private fun handoff(afterStage: (File) -> Unit = {}, render: (File) -> String): String {
         val body = File.createTempFile("verified-s2-", ".part", folder)
         try {
             val prepared = stage(body)
+            afterStage(body)
+            val bytes = ByteBuffer.wrap(prepared.descriptor).getLong(8)
+            if (!matchesFile(body, bytes, expectedSha, ByteArray(chunkBytes))) throw StagedBodyMismatch()
             verifyOriginals(prepared.resources)
             connect { db ->
                 transaction(db) {

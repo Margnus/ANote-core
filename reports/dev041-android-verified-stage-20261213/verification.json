@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "abi": "arm64-v8a",
+  "api": 36,
+  "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+  "scope": "SQLite snapshot staged inside the instrumentation sandbox and consumed by the original NoteStore and InkSurfaceHost through controlled mixed-memory admission. Resource collector eligibility verified before and after lease release.",
+  "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "revision": 2,
+  "damagedStageRefused": true,
+  "damagedOriginalRefused": true,
+  "substitutedResourceRefused": true,
+  "sqliteSegments": 111,
+  "sqliteStagedBytes": 29086022,
+  "resourcesPinnedAfterCatalogRemoval": 16,
+  "resourcesEligibleAfterHostRelease": 16,
+  "windowPublications": 3,
+  "releaseCallbacks": 3,
+  "installed_apks_verified": true,
+  "apk_sha256": {
+    "debug/android-app-debug.apk": "47b598690a17c4a181483be5c3b35283287b36342879bccf9159dcda88667e86",
+    "androidTest/debug/android-app-debug-androidTest.apk": "646cfe18cfdce3bf7ddafd45edf569b52930741e3d1ad6c6d5e04790c076684b"
+  },
+  "source_sha256": {
+    "tools/verify_android_s2_surface.py": "06d1a8b3454c9a88067d5ecd8e53f88f3e0099cddc4797098842a27f5ac93657",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "25f0afc6dc554da6bd21ec006d3908adf4ecd8d54628d8396b6b4164845663ba",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "8c32fd541751d2ee7c4602a7b79bf8dc83574d78c4df84a7c589c6adb5070bf8",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "c2efc3837feab3cb00805b2726f8cfd23dddb825b0985a1c25e7d60a71bbf169",
+    "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+    "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9",
+    "android-app/src/androidTest/java/dev/notecore/app/MixedS2SnapshotHandoff.kt": "12f1432e16c37dc6b78aceff7ff761b85558f2b548156caafe1b5aa30627ee6c",
+    "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4",
+    "tools/sqlite_s2_segments.py": "b7d1196b2e6b01f74a911af8b239dfb7555aa685b6b017b34018e18edc0c4138"
+  },
+  "raw_sha256": {
+    "commands.log": "b8357a8c3d6cf1a13cd63afd34cf477341f4b519998e7a0a5104de0e6c30897f",
+    "emulator.log": "afe4aac5c73210aa0d4f1bdd2f365ba936fb2ecdd38b783e558ac728ca9a94bd"
+  },
+  "staged_corruption": "first byte changed, length unchanged",
+  "refusal_before_reader_registration": true,
+  "private_stage_removed": true,
+  "head_segments_and_originals_preserved": true,
+  "raw_report_sha256": "7093ed98bc3c740676d8f847cf7e1e39a2a89a2cfc2d0c423c06de30785bb7ec",
+  "physical_device_verified": false,
+  "production_connected": false
+}
