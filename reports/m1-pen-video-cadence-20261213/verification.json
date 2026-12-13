@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "scope": "Synthetic ffprobe JSON responses and pen annotation regressions",
+  "tests_passed": 8,
+  "decoded_integer_cadence": "passed",
+  "decoded_fractional_rounded_cadence": "passed",
+  "dropped_frame_and_duplicate_timestamp": "refused",
+  "raw_sha256": "c9c98d65aeb18206356f48781823bdced344786fe7be08f1b81296179ca838f7",
+  "source_sha256": {
+    "tools/summarize_m1_pen_video.py": "0023e66d8e1a92e59a6cd070f07a5caed23dc7a9d2d8f10a411204cc4a5f7964",
+    "tools/verify_m1_pen_video.py": "880a1a59d91f966679929ac50ab0a40f6e35ce9a3f72c0558e86bae202ea18ef"
+  },
+  "actual_camera_video_verified": false,
+  "m1_accepted": false
+}

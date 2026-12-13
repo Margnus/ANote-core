@@ -63,6 +63,51 @@ def decoded_frame_count(ffprobe, path):
     return int(count)
 
 
+def decoded_cadence(ffprobe, path, fps):
+    try:
+        result = subprocess.run(
+            [ffprobe, '-v', 'error', '-select_streams', 'V', '-show_frames', '-show_streams',
+             '-show_entries', 'stream=index,time_base:frame=stream_index,pts',
+             '-of', 'json', str(path)],
+            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ValueError('ffprobe timed out checking video timestamps') from error
+    if result.returncode or result.stderr.strip():
+        raise ValueError('ffprobe could not decode the video: ' + result.stderr.strip())
+    output = json.loads(result.stdout)
+    streams = output.get('streams', [])
+    if len(streams) != 1:
+        raise ValueError('expected one video stream for unambiguous frame numbering')
+    index = streams[0].get('index')
+    time_base = Fraction(streams[0].get('time_base', '0'))
+    if type(index) is not int or not 0 < time_base <= 1 / fps:
+        raise ValueError('video time base cannot resolve the declared cadence')
+    rows = output.get('frames', [])
+    if len(rows) < 2:
+        raise ValueError('expected at least two timestamped video frames')
+    timestamps = []
+    for row in rows:
+        value = row.get('pts')
+        if row.get('stream_index') != index or type(value) not in (int, str) or not re.fullmatch(r'-?\d+', str(value)):
+            raise ValueError('missing timestamp or unexpected video stream')
+        timestamps.append(int(value))
+    period = 1 / (fps * time_base)
+    tolerance = int(period.denominator != 1)
+    if tolerance and period < 2:
+        raise ValueError('video time base cannot distinguish dropped frames at the declared cadence')
+    origin = timestamps[0]
+    errors = []
+    for ordinal, (previous, current) in enumerate(zip(timestamps, timestamps[1:]), 1):
+        step = current - previous
+        error = abs(current - origin - ordinal * period)
+        if step <= 0 or abs(step - period) > tolerance or error > tolerance:
+            raise ValueError(f'video timestamp cadence differs at decoded frame {ordinal}')
+        errors.append(error)
+    return {'frames': len(timestamps), 'time_base': str(time_base),
+            'max_timestamp_error_ticks': str(max(errors))}
+
+
 def read_run(manifest_bytes):
     run = json.loads(manifest_bytes)
     if not isinstance(run, dict):
@@ -82,14 +127,17 @@ def read_run(manifest_bytes):
     return run, fps
 
 
-def summarize(manifest, annotations, ffprobe=None):
+def summarize(manifest, annotations, ffprobe=None, *, verify_cadence=False):
     manifest_bytes = manifest.read_bytes()
     annotation_bytes = annotations.read_bytes()
     run, fps = read_run(manifest_bytes)
+    if verify_cadence and ffprobe is None:
+        raise ValueError('video cadence verification requires ffprobe')
     frame_ms = 1000 / fps
     base = annotations.resolve().parent
     clip_hashes = {}
     frame_counts = {}
+    cadences = {}
     ranges = defaultdict(list)
     excluded = Counter()
     delays, predictions = [], []
@@ -111,9 +159,13 @@ def summarize(manifest, annotations, ffprobe=None):
                         raise ValueError('clip is missing or empty')
                     digest = file_digest(path)
                     if ffprobe is not None and digest not in frame_counts:
-                        frame_counts[digest] = decoded_frame_count(ffprobe, path)
+                        if verify_cadence:
+                            cadences[digest] = decoded_cadence(ffprobe, path, fps)
+                            frame_counts[digest] = cadences[digest]['frames']
+                        else:
+                            frame_counts[digest] = decoded_frame_count(ffprobe, path)
                         if file_digest(path) != digest:
-                            raise ValueError('clip changed while counting video frames')
+                            raise ValueError('clip changed while decoding video frames')
                     clip_hashes[clip] = digest
                 first, last = frame(row['first_frame']), frame(row['last_frame'])
                 if first > last:
@@ -160,6 +212,7 @@ def summarize(manifest, annotations, ffprobe=None):
         'decoded_frame_counts': (
             {clip: frame_counts[digest] for clip, digest in clip_hashes.items()} if ffprobe is not None else None
         ),
+        'decoded_cadence': {clip: cadences[digest] for clip, digest in clip_hashes.items()} if verify_cadence else None,
         'valid_samples': len(delays),
         'excluded_samples': sum(excluded.values()),
         'exclusion_reasons': dict(excluded),
@@ -181,9 +234,11 @@ def main():
     parser.add_argument('--annotations', type=Path, required=True)
     parser.add_argument('--ffprobe', nargs='?', const='ffprobe', metavar='EXECUTABLE',
                         help='Decode referenced clips and check every annotated range against the video frame count')
+    parser.add_argument('--verify-cadence', action='store_true',
+                        help='require every decoded frame timestamp to match the declared camera cadence')
     args = parser.parse_args()
     try:
-        result = summarize(args.manifest, args.annotations, args.ffprobe)
+        result = summarize(args.manifest, args.annotations, args.ffprobe, verify_cadence=args.verify_cadence)
     except (OSError, KeyError, TypeError, ValueError, ZeroDivisionError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=True, indent=2))

@@ -1,6 +1,7 @@
 """Regression checks for the M-1 optical annotation calculator."""
 
 import csv
+from fractions import Fraction
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from summarize_m1_pen_video import FIELDS, decoded_frame_count, summarize
+from summarize_m1_pen_video import FIELDS, decoded_cadence, decoded_frame_count, summarize
 
 
 class PenVideoTest(unittest.TestCase):
@@ -120,6 +121,30 @@ class PenVideoTest(unittest.TestCase):
                 )
                 with self.assertRaisesRegex(ValueError, message):
                     decoded_frame_count('ffprobe', self.clip)
+
+    @patch('summarize_m1_pen_video.subprocess.run')
+    def test_cadence_checks_frame_intervals_before_latency(self, run):
+        self.write(self.samples([2]))
+        def frames(time_base, timestamps):
+            return subprocess.CompletedProcess([], 0, json.dumps({
+                'streams': [{'index': 0, 'time_base': time_base}],
+                'frames': [{'stream_index': 0, 'pts': timestamp} for timestamp in timestamps],
+            }), '')
+        run.return_value = frames('1/24000', [100 * frame for frame in range(50)])
+        summary = summarize(self.manifest, self.annotations, ffprobe='ffprobe', verify_cadence=True)
+        self.assertEqual(summary['decoded_frame_counts'], {self.clip.name: 50})
+        self.assertEqual(summary['decoded_cadence'][self.clip.name]['max_timestamp_error_ticks'], '0')
+        for timestamps, time_base in (([0, 100, 300], '1/24000'),
+                                      ([0, 100, 100], '1/24000'), ([0, 1, 3], '1/240')):
+            with self.subTest(timestamps=timestamps):
+                run.return_value = frames(time_base, timestamps)
+                with self.assertRaisesRegex(ValueError, 'cadence differs'):
+                    summarize(self.manifest, self.annotations, ffprobe='ffprobe', verify_cadence=True)
+        run.return_value = frames('1/1000', [0, 4, 8, 13, 17])
+        sample = decoded_cadence('ffprobe', self.clip, Fraction(240000, 1001))
+        self.assertGreater(Fraction(sample['max_timestamp_error_ticks']), 0)
+        with self.assertRaisesRegex(ValueError, 'requires ffprobe'):
+            summarize(self.manifest, self.annotations, verify_cadence=True)
 
     def test_rejects_invalid_frames_link_and_refresh_mode(self):
         rows = list(self.samples([2]))
