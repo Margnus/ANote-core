@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "scope": "Two original App UI XCTest cases and their saved synthetic files on a fresh local iOS simulator.",
+  "source_commit": "653c9a5b4c794dffac27c74d932c16cc93a86185",
+  "xcode": [
+    "Xcode 27.2",
+    "Build version 27B52"
+  ],
+  "simulator": {
+    "modelName": "iPhone 17",
+    "architecture": "arm64",
+    "osVersion": "27.0",
+    "osBuildNumber": "24A434"
+  },
+  "framework_sha256": "2d9893ae839a52d2bd18b9dcb1dc50854d5d094363f5422c1c699d9eec923353",
+  "test_cases": {
+    "testPenSlotAttributesPersistAcrossProcessRestart()": "Passed",
+    "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()": "Passed"
+  },
+  "screenshots": 6,
+  "journey_note": {
+    "sha256": "34c6d0080868e84b94c392276095ae7cccf4a0df82f3112585c0fa07b6efd635",
+    "pages": 2,
+    "strokes_per_page": [
+      2,
+      1
+    ],
+    "minimum_samples_per_stroke": 17
+  },
+  "pen_note": {
+    "sha256": "99684969aab729742037a233cc1ee180add9a5ee2db44b46e65ee97287d6e228",
+    "pages": 1
+  },
+  "preexisting_notes_in_fresh_simulator": 0,
+  "raw_sha256": {
+    "ui-summary.json": "7d51f2462c1b4fc811758ca24b846b4d1c34766fc3a5f29051743a689c07ccd1",
+    "ui-tests.json": "a51b9180025afaebb50e39515ea240b0454b33a1ed7b4270ffd891e9380edc3a",
+    "ui.log": "2600951f6997b554b5f318c69a8c310171b9317fd89fbea05b0bc66ff87add31",
+    "94DA2062-C285-4887-B748-32DE1DBFF9E1.png": "39f8a8ebe21de276f17f107457b87aef67538b6a80cac9a2c362a0374015c591",
+    "828B2CB2-8ED3-4AC6-AA75-041BD239B93E.png": "c57a4a6e8c8a1cee91a7ca0288bbdd1e0b8fa1e004fa988e93151d7fdc22cc77",
+    "14F29046-9011-43D5-BAAB-3F7EB2A0E4D3.png": "a5dad6d1694139b006cfcdcc2b874015ec90b9525e6f860624568296e6e8bf37",
+    "9B9580B9-1898-475D-8A88-3DD92DAEC664.png": "a4b6ef91f0a47f2c0f8b5bac2d939b1273cb4e0fab8d6b3fac7d8632ebb9120f",
+    "40344626-7B86-4259-8392-E5DD2D684F7D.png": "579ac656835453833c04c221ed31aaa20610f1d64892b0c3bd00b4ec1744f27f",
+    "AE2E2D6E-8A25-496E-AFED-FF4B5DCD7B78.png": "84dc0b4dde6cad070d077d2f1814ec369f9f21e9ebc89a90f2e6cece6d5d5f27"
+  },
+  "minimum_ios_rechecked": false,
+  "physical_device_verified": false
+}
