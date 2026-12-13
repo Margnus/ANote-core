@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "scope": "Synthetic ffprobe JSON responses and pen annotation regressions",
+  "scope": "Synthetic protocol regressions plus actual ffprobe decoding of generated H.264 MOV controls",
   "tests_passed": 8,
   "decoded_integer_cadence": "passed",
   "decoded_fractional_rounded_cadence": "passed",
@@ -11,5 +11,30 @@
     "tools/verify_m1_pen_video.py": "880a1a59d91f966679929ac50ab0a40f6e35ce9a3f72c0558e86bae202ea18ef"
   },
   "actual_camera_video_verified": false,
-  "m1_accepted": false
+  "m1_accepted": false,
+  "real_decoder_control": {
+    "ffprobe_version": "7.1.6",
+    "ffmpeg_source": "https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz",
+    "clip_generator": "Apple AVFoundation H.264 MOV with assigned timestamps",
+    "frames_in_each_clip": 400,
+    "samples_in_each_annotation": 200,
+    "declared_fps": 240,
+    "steady_cadence": {
+      "frames": 400,
+      "time_base": "1/240000",
+      "max_timestamp_error_ticks": "0"
+    },
+    "gap_count_only": "passed frame count",
+    "gap_cadence": "rejected at decoded frame 100",
+    "source_tar_sha256": "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f",
+    "ffprobe_sha256": "ad0cb5517be1c7c9e0c8749c1119d9ff7dd173199c844662b501754a0bd857fa",
+    "raw_sha256": {
+      "write-clips.swift": "23fa5b1f1b5cdcc34ea9f8f53979b729659abb11dfb75b7ed32139e79aea7deb",
+      "steady.mov": "57fe3eb702ff668007ac6353f563845c94028a33895127ca71643f3cf0fa54f0",
+      "gap.mov": "23eacac68c7649f2bf4702b902d4a5d36e7c6784bf00396564a53eee51642b53",
+      "steady.json": "892cc65683745df1b41ab7ad66890d464cc482b082ebcbe288fce9fb8a7b570d",
+      "gap-count-only.json": "b51a2e0e39f7bcf63ee130b622710bc4f7a5a4404d5cface13a6e2a73f271669",
+      "gap-strict.stderr": "47a79460ff3702af1641a1046866b761185d3f94dc8c8bf89590b2bca1405139"
+    }
+  }
 }
