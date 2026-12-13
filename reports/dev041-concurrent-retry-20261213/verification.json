@@ -1,0 +1,38 @@
+{
+  "status": "passed",
+  "scope": "Two independent host SQLite connections in threads, with the first writer paused at the actual no-clobber link.",
+  "sqlite_version": "3.54.0",
+  "concurrent_retry": {
+    "status": "passed",
+    "first_attempt": "REPLAYED",
+    "retry": "COMMITTED",
+    "no_clobber_collision": true,
+    "published_inode_preserved": true,
+    "conflicting_attempts": {
+      "next": "OPERATION_CONFLICT",
+      "other": "DOCUMENT_RESERVED"
+    },
+    "committed_revision": 2,
+    "segments": 111
+  },
+  "full_s2": {
+    "before": {
+      "bytes": 29086022,
+      "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "segments": 111
+    },
+    "after": {
+      "bytes": 29086022,
+      "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "segments": 111
+    }
+  },
+  "source_sha256": {
+    "tools/verify_sqlite_s2_checkpoint.py": "d745c3dc219bb337cd1b5fda605998766f129a326932c9626d6b6f5bc5eb3a2b",
+    "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4",
+    "tools/sqlite_s2_segments.py": "b7d1196b2e6b01f74a911af8b239dfb7555aa685b6b017b34018e18edc0c4138"
+  },
+  "raw_report_sha256": "f02f1f07132f8c337150453369c0bf94665ccaa78ffa40e061727fd0894aae5a",
+  "physical_device_verified": false,
+  "production_connected": false
+}

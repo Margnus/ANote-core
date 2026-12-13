@@ -1,5 +1,6 @@
 """Run a full mixed S2 authority checkpoint through the isolated DEV-041 transaction."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import errno
 from hashlib import sha256
 import json
@@ -11,6 +12,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from threading import Event, get_ident
 from unittest.mock import patch
 
 from sqlite_checkpoint_fixture import (
@@ -322,6 +324,82 @@ def verify_resource_sync_failures(parent):
     return {'status': 'passed', 'observations': observations}
 
 
+def verify_concurrent_retry(folder, before, after, original, attachment):
+    folder.mkdir()
+    old_key, new_key = (digest(payload).hex() for payload in (original, attachment))
+    target = folder / 'resources' / new_key
+    with open_store(folder, initialize=True, segmented=True) as db:
+        assert commit(db, 'prior', None, before, resources=(original,), folder=folder).status == 'COMMITTED'
+        initial = read_head(db, DOC, segmented=True)
+    parked, resume = Event(), Event()
+    owner = get_ident()
+    real_link = os.link
+    collisions = []
+
+    def link(stage, destination):
+        retrying = get_ident() != owner and destination == target
+        if retrying:
+            parked.set()
+            assert resume.wait(30), 'competing writer did not finish'
+        try:
+            return real_link(stage, destination)
+        except FileExistsError:
+            if retrying:
+                collisions.append(destination.name)
+            raise
+
+    def first_attempt():
+        with open_store(folder, segmented=True) as db:
+            return commit(db, 'next', 1, after, resources=(attachment,), folder=folder)
+
+    refused = {}
+    with ThreadPoolExecutor(max_workers=1) as pool, patch('sqlite_checkpoint_fixture.os.link', side_effect=link):
+        future = pool.submit(first_attempt)
+        try:
+            assert parked.wait(15), 'first writer did not reach resource publication'
+            assert not target.exists()
+            with open_store(folder, segmented=True) as db:
+                assert read_head(db, DOC, segmented=True) == initial
+                assert db.execute('SELECT operation_id,sha256 FROM import_task_resource').fetchall() == [
+                    ('next', new_key)]
+                for operation, payload, status in (
+                    ('next', b'different manifest', 'OPERATION_CONFLICT'),
+                    ('other', attachment, 'DOCUMENT_RESERVED'),
+                ):
+                    try:
+                        commit(db, operation, 1, after, resources=(payload,), folder=folder)
+                    except Rejected as error:
+                        assert str(error) == status
+                        refused[operation] = status
+                    else:
+                        raise AssertionError(f'published a conflicting operation {operation}')
+                accepted = commit(db, 'next', 1, after, resources=(attachment,), folder=folder)
+                assert accepted.status == 'COMMITTED' and accepted.revision == 2
+                published_inode = target.stat().st_ino
+        finally:
+            resume.set()
+        replay = future.result(timeout=30)
+    assert replay.status == 'REPLAYED' and replay.revision == 2
+    assert collisions == [new_key] and target.stat().st_ino == published_inode
+    assert target.read_bytes() == attachment and (target.parent / old_key).read_bytes() == original
+    assert {path.name for path in target.parent.iterdir()} == {old_key, new_key}
+    assert not any((folder / 'staging').iterdir())
+    with open_store(folder, segmented=True) as db:
+        head = read_head(db, DOC, segmented=True)
+        assert head == (2, after.canonical, digest(after.canonical))
+        assert verify_segments(db, DOC, head[1]) == 29_086_022
+        assert db.execute('SELECT ordinal FROM checkpoint_segment ORDER BY ordinal').fetchall() == [
+            (ordinal,) for ordinal in range(111)]
+        assert db.execute('SELECT id FROM operation ORDER BY id').fetchall() == [('next',), ('prior',)]
+        assert db.execute('SELECT operation_id,sha256 FROM operation_resource ORDER BY operation_id').fetchall() == [
+            ('next', new_key), ('prior', old_key)]
+        assert db.execute('SELECT count(*) FROM import_task').fetchone() == (0,)
+        assert db.execute('PRAGMA foreign_key_check').fetchall() == []
+    return {'status': 'passed', 'first_attempt': 'REPLAYED', 'retry': 'COMMITTED',
+            'no_clobber_collision': True, 'published_inode_preserved': True,
+            'conflicting_attempts': refused, 'committed_revision': 2, 'segments': 111}
+
+
 def verify(inputs):
     sources = assets()
     bodies = {}
@@ -508,12 +586,20 @@ def verify(inputs):
         historical_resources = verify_historical_resource_replay(folder / 'historical-resources')
         replacement_resources = verify_replacement_preserves_damaged_base(folder / 'damaged-base-resources')
         resource_sync = verify_resource_sync_failures(folder / 'resource-sync')
+        original, attachment = [payload for payload, _ in sources.values()][:2]
+        retry_race = verify_concurrent_retry(
+            folder / 'concurrent-retry',
+            SegmentedCheckpoint.from_file(DOC, 1, folder / 's2-before.bin'),
+            SegmentedCheckpoint.from_file(DOC, 2, folder / 's2-after.bin'),
+            original, attachment,
+        )
         return {'status': 'passed', 'sqlite_version': sqlite3.sqlite_version, 'segment_bytes': CHUNK_BYTES,
                 'schema_version': HOST_SEGMENTED_SCHEMA_VERSION,
                 'bodies': bodies, 'operation_observations': observations, 'overlapping_read': overlapping,
                 'historical_replay_changed_resources': historical_resources,
                 'replacement_damaged_base_resources': replacement_resources,
                 'resource_sync_failures': resource_sync,
+                'concurrent_retry': retry_race,
                 'scope': 'Host SQLite WAL/FULL, synthetic S2, exact binary reopen and 16 original resources. Segment transfer limit is not physical heap or production storage evidence.'}
 
 
