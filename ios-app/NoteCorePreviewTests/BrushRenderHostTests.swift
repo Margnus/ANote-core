@@ -2011,11 +2011,12 @@ extension BrushRenderHostTests {
         try FileManager.default.copyItem(at: seed, to: folder)
         let handoff = MixedS2SnapshotHandoff(folder: folder,
             sha: "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524")
+        try handoff.verifyRefusesDamagedOriginal()
         let (body, originals) = try handoff.open()
         try await verifyMixedS2ThroughOriginalPreviewModel(body: body, originals: originals,
                                                          whileProviderHeld: handoff.verifyPinned)
         try handoff.release(originals)
-        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16 substitutedResourceRefused=1")
+        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16 substitutedResourceRefused=1 damagedOriginalRefused=1")
     }
 
     @MainActor private func verifyMixedS2ThroughOriginalPreviewModel(body: URL? = nil, originals: [String: URL]? = nil,

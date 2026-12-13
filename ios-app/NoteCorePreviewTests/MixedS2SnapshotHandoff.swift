@@ -16,12 +16,12 @@ struct MixedS2SnapshotHandoff {
     }
 
     private var database: URL { folder.appendingPathComponent("checkpoint.sqlite") }
-    private enum HandoffFailure: Error { case manifestMismatch }
+    private enum HandoffFailure: Error { case manifestMismatch, originalMismatch }
 
     private struct Head: Equatable {
         let revision: Int
         let descriptor: Data
-        let manifest: [String]
+        let manifest: [String: Int]
     }
 
     private func connect<T>(_ read: (DB) throws -> T) throws -> T {
@@ -77,7 +77,7 @@ struct MixedS2SnapshotHandoff {
             WHERE o.document_id=? AND o.revision=?
             """, keys)
         guard committed == sha(Data(encoded.utf8)) else { throw HandoffFailure.manifestMismatch }
-        return Head(revision: revision, descriptor: body, manifest: refs.map(\.0))
+        return Head(revision: revision, descriptor: body, manifest: Dictionary(uniqueKeysWithValues: refs))
     }
 
     private func stage(_ body: URL) throws -> Head {
@@ -126,13 +126,62 @@ struct MixedS2SnapshotHandoff {
         }
     }
 
+    private func original(_ digest: String) -> URL {
+        folder.appendingPathComponent("resources").appendingPathComponent(digest)
+    }
+
+    private func verifyOriginals(_ manifest: [String: Int]) throws {
+        for (digest, size) in manifest {
+            let url = original(digest)
+            let metadata = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard metadata.isRegularFile == true, metadata.isSymbolicLink == false, metadata.fileSize == size else {
+                throw HandoffFailure.originalMismatch
+            }
+            let input = try FileHandle(forReadingFrom: url)
+            defer { try? input.close() }
+            guard let bytes = try input.read(upToCount: size + 1), bytes.count == size, sha(bytes) == digest else {
+                throw HandoffFailure.originalMismatch
+            }
+        }
+    }
+
+    func verifyRefusesDamagedOriginal() throws {
+        let initial = try connect(head)
+        guard let key = initial.manifest.keys.sorted().first else { throw ProbeFailure.invariant }
+        let path = original(key)
+        let bytes = try Data(contentsOf: path)
+        let damaged = Data(repeating: 0, count: bytes.count)
+        try require(damaged != bytes)
+        try damaged.write(to: path)
+        do {
+            do {
+                _ = try open()
+                throw ProbeFailure.invariant
+            } catch HandoffFailure.originalMismatch {
+                try connect { db in
+                    try require(head(db) == initial && db.number("SELECT count(*) FROM checkpoint_segment") == 111
+                        && db.number("SELECT count(*) FROM sqlite_master WHERE name='fixture_reader'") == 0)
+                }
+                try require(Data(contentsOf: path) == damaged
+                    && !FileManager.default.fileExists(atPath: folder.appendingPathComponent("verified-s2.part").path))
+            }
+        } catch {
+            try bytes.write(to: path)
+            throw error
+        }
+        try bytes.write(to: path)
+    }
+
     func open() throws -> (URL, [String: URL]) {
         let body = folder.appendingPathComponent("verified-s2.part")
+        var delivered = false
+        defer { if !delivered { try? FileManager.default.removeItem(at: body) } }
         let prepared = try stage(body)
+        try verifyOriginals(prepared.manifest)
         try connect { db in
             try write(db) {
                 // Keep the count fixed so only the committed manifest can detect this replacement.
-                let original = prepared.manifest[0]
+                let original = prepared.manifest.keys.sorted()[0]
                 let replacement = sha(Data("unrelated S2 attachment".utf8))
                 try db.exec("INSERT INTO resource VALUES(?,1)", [replacement])
                 try db.exec("UPDATE operation_resource SET sha256=? WHERE sha256=?", [replacement, original])
@@ -145,7 +194,7 @@ struct MixedS2SnapshotHandoff {
                 }
                 try require(head(db) == prepared)
                 try db.exec("CREATE TABLE fixture_reader(owner TEXT, sha256 TEXT REFERENCES resource(sha256), PRIMARY KEY(owner,sha256))")
-                for digest in prepared.manifest {
+                for digest in prepared.manifest.keys {
                     try db.exec("INSERT INTO fixture_reader VALUES(?,?)", [owner, digest])
                 }
             }
@@ -164,10 +213,8 @@ struct MixedS2SnapshotHandoff {
             let wal = database.path + "-wal"
             try require((FileManager.default.attributesOfItem(atPath: wal)[.size] as? NSNumber)?.intValue == 0)
         }
-        let originalFolder = folder.appendingPathComponent("resources")
-        return (body, Dictionary(uniqueKeysWithValues: prepared.manifest.map {
-            ($0, originalFolder.appendingPathComponent($0))
-        }))
+        delivered = true
+        return (body, Dictionary(uniqueKeysWithValues: prepared.manifest.keys.map { ($0, original($0)) }))
     }
 
     func release(_ originals: [String: URL]) throws {

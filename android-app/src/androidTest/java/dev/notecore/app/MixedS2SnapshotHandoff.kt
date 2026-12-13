@@ -3,6 +3,8 @@ package dev.notecore.app
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.security.MessageDigest
 import java.util.UUID
 import org.json.JSONObject
@@ -114,10 +116,56 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
         buildSet { while (rows.moveToNext()) add(rows.getString(0)) }
     }
 
+    private class OriginalMismatch : IllegalStateException("S2 original file mismatch")
+
+    private fun verifyOriginals(resources: Map<String, Long>) {
+        val buffer = ByteArray(8192)
+        for ((sha, bytes) in resources) {
+            val asset = File(folder, sha).toPath()
+            if (!Files.isRegularFile(asset, LinkOption.NOFOLLOW_LINKS)
+                || Files.size(asset) != bytes) throw OriginalMismatch()
+            val hash = digest()
+            Files.newInputStream(asset).use { input ->
+                var remaining = bytes.toInt()
+                while (remaining > 0) {
+                    val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                    if (count <= 0) throw OriginalMismatch()
+                    hash.update(buffer, 0, count)
+                    remaining -= count
+                }
+                if (input.read() != -1 || hash.digest().hex() != sha) throw OriginalMismatch()
+            }
+        }
+    }
+
     fun verify(render: (File) -> String): String {
+        val initial = connect(::head)
+        val original = File(folder, initial.resources.keys.min())
+        val payload = original.readBytes()
+        val damaged = ByteArray(payload.size)
+        check(!payload.contentEquals(damaged))
+        original.writeBytes(damaged)
+        try {
+            val refused = runCatching { handoff { error("Damaged original reached the consumer") } }.exceptionOrNull()
+            check(refused is OriginalMismatch)
+            connect { db ->
+                val current = head(db)
+                check(current.revision == initial.revision && current.descriptor.contentEquals(initial.descriptor)
+                    && current.resources == initial.resources
+                    && scalar(db, "SELECT count(*) FROM checkpoint_segment") == 111
+                    && scalar(db, "SELECT count(*) FROM sqlite_master WHERE name='fixture_reader'") == 0)
+            }
+            check(original.readBytes().contentEquals(damaged))
+            check(folder.listFiles().orEmpty().none { it.name.startsWith("verified-s2-") })
+        } finally { original.writeBytes(payload) }
+        return JSONObject(handoff(render)).put("damagedOriginalRefused", true).toString()
+    }
+
+    private fun handoff(render: (File) -> String): String {
         val body = File.createTempFile("verified-s2-", ".part", folder)
         try {
             val prepared = stage(body)
+            verifyOriginals(prepared.resources)
             connect { db ->
                 transaction(db) {
                     // A replacement with the same count must fail before the consumer registers any pins.

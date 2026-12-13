@@ -1,0 +1,131 @@
+{
+  "status": "passed",
+  "scope": "Original app test fixtures and synthetic SQLite inputs on Android and iPad simulators",
+  "before_catalog_retirement": {
+    "equal_length_damage_refused": true,
+    "same_revision_and_references_preserved": true,
+    "reader_table_absent_after_refusal": true,
+    "staging_cleaned_before_retry": true
+  },
+  "android": {
+    "status": "passed",
+    "api": 36,
+    "abi": "arm64-v8a",
+    "build": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "viewport": [
+      1024,
+      768
+    ],
+    "installed_apks_verified": true,
+    "checkpointSha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "beforeStrokes": 10000,
+    "afterStrokes": 10001,
+    "mixedObjects": 100,
+    "revision": 2,
+    "windowPublications": 3,
+    "releaseCallbacks": 3,
+    "resizedViewport": "960x720",
+    "resizedCommittedPixel": true,
+    "windowConnectedAtQueuedRetirement": false,
+    "connectedRemovalStayedQueued": false,
+    "windowDetachedAfterBufferQueued": false,
+    "activeOverlayPixel": true,
+    "legacyCaptureRejected": true,
+    "filesWritten": 0,
+    "sqliteStagedBytes": 29086022,
+    "sqliteSegments": 111,
+    "substitutedResourceRefused": true,
+    "resourcesPinnedAfterCatalogRemoval": 16,
+    "walBytesBeforeHostOpen": 0,
+    "resourcesEligibleAfterHostRelease": 16,
+    "damagedOriginalRefused": true,
+    "scope": "SQLite snapshot staged inside the instrumentation sandbox and consumed by the original NoteStore and InkSurfaceHost through controlled mixed-memory admission. Resource collector eligibility verified before and after lease release.",
+    "seed_db_sha256": "6e15202a4b116864abc0fabfefe9af36bd11353b60fcca5f9b8326719bfd68f0",
+    "apk_sha256": {
+      "debug/android-app-debug.apk": "47b598690a17c4a181483be5c3b35283287b36342879bccf9159dcda88667e86",
+      "androidTest/debug/android-app-debug-androidTest.apk": "dabed32e133656796eeb026f8603d527cd6b78e6d58d8e6f547c6e0db763b399"
+    },
+    "source_sha256": {
+      "tools/verify_android_s2_surface.py": "648ffe1170b391d8a2e61b444b4fcd96dc5737582f3041bd077c068c225c2710",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SurfaceChecks.kt": "25f0afc6dc554da6bd21ec006d3908adf4ecd8d54628d8396b6b4164845663ba",
+      "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "8c32fd541751d2ee7c4602a7b79bf8dc83574d78c4df84a7c589c6adb5070bf8",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "c2efc3837feab3cb00805b2726f8cfd23dddb825b0985a1c25e7d60a71bbf169",
+      "android-app/src/main/java/dev/notecore/app/InkSurfaceHost.kt": "96515e50606d5a3a5f5d742d851c2492bc6c103227c067d02b6c497ee566ad2f",
+      "canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt": "f7f4853c28d4c50840cebf4b22bdd85fe9a6bdc7c7b7463caa98e4d6dad0fcf9",
+      "android-app/src/androidTest/java/dev/notecore/app/MixedS2SnapshotHandoff.kt": "b588beaf019937690b8ef1e3f3721fbf39aacfdd65cebfdd7956cfd0c1983617",
+      "tools/sqlite_checkpoint_fixture.py": "cb0b34b508564d517d9338e25cce9ba06d156ea561427fcaac86ff5fcfd20e39",
+      "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+    },
+    "raw_sha256": {
+      "commands.log": "e759014868d48ba73a29d0aaa81971100ecca9e51b221c3552ced0345aac328e",
+      "emulator.log": "b0e1d3edbe26c090b956e6224453e49b17ea9d4fd8ce268f2c260fb613e22aec"
+    }
+  },
+  "apple": {
+    "status": "passed",
+    "runtime": "27.0",
+    "runtime_build": "24A434",
+    "viewports": [
+      [
+        1024,
+        768
+      ],
+      [
+        1024,
+        768
+      ],
+      [
+        960,
+        720
+      ]
+    ],
+    "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+    "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+    "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+    "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "originals": 16,
+    "mixed": 100,
+    "strokes": 10001,
+    "revision": 2,
+    "publications": 3,
+    "initialWork": 97152944,
+    "updatedWork": 97157601,
+    "resizedWork": 91640157,
+    "windowDraws": 4,
+    "charge": 0,
+    "files": 0,
+    "provider_settlements": 3,
+    "active_overlay_pixel": true,
+    "resized_committed_pixel": true,
+    "legacy_export_unavailable": true,
+    "sqlite_handoff": {
+      "bytes": 29086022,
+      "segments": 111,
+      "walBeforeOpen": 0,
+      "pinnedWhileProviderHeld": 16,
+      "eligibleAfterRelease": 16,
+      "substitutedResourceRefused": 1,
+      "damagedOriginalRefused": 1
+    },
+    "seed_db_sha256": "6e15202a4b116864abc0fabfefe9af36bd11353b60fcca5f9b8326719bfd68f0",
+    "xctest_summary_sha256": "9942cc3b290aa1ed72215963e024267e0dad9350fe87b9c268a1c5b077102a9b",
+    "commands_sha256": "515f60cdfa74495c063dcc5478614f56dc6c667ba6abdc88f4f84b91c8035c2a",
+    "source_sha256": {
+      "tools/verify_apple_s2_window.py": "a830d6e54de4e443f7a7ce4fe50eb9e62a7d0f7f734064e2a652a0223de3216b",
+      "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "f32a670ee270dbaae348fb12762586cee57cec48c49cae8ad660f91da43a08c0",
+      "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "b1a7c15fa72c687682ce074acb2d022ee31d46ddbe41aa173e96d34491043a6c",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+      "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "49de9406418ad69b886939d8bedf1ea17ee66d9721b5d9e0a3e1966a1e751f5e",
+      "tools/sqlite_checkpoint_fixture.py": "cb0b34b508564d517d9338e25cce9ba06d156ea561427fcaac86ff5fcfd20e39",
+      "tools/sqlite_s2_segments.py": "2d731bba1399d75463e85cbb25d5d266da6e6d477519547ccb4a43d855bc1cd7"
+    }
+  },
+  "raw_sha256": {
+    "android-build.log": "c1974e8f3bba56040fbf4c3e11b43961bd07ecdb703f9c93ca886944b7121e3e",
+    "android/verification.json": "2812523a5368cc97315d9413016b1046b0a7e707923b56a4ef401d6759fde078",
+    "apple/verification.json": "2031eff2f2b86f1633643a540b27c3686729c24e3200fe8102f706e94c1e1546"
+  },
+  "local_apple_build_includes_parallel_app_and_ui_test_edits": true,
+  "production_connected": false,
+  "physical_device_verified": false
+}
