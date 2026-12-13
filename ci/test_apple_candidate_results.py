@@ -1,4 +1,4 @@
-"""Host-result retention protocol only; no Xcode or native execution claim."""
+"""Host-result retention and ordinary UI evidence checks."""
 import json
 from pathlib import Path
 import subprocess
@@ -7,7 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from verify_apple_candidate import run_host_tests
+from verify_apple_candidate import (
+    JOURNEY_TEST, expected_ordinary_ui_tests, ordinary_ui_notes, run_host_tests, sha, verify_ordinary_ui_tests,
+)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from verify_ios_host import expected_host_tests
 from unittest.mock import patch
@@ -29,6 +31,38 @@ class HostCatalogTest(unittest.TestCase):
                 with patch('verify_ios_host.ROOT', root), patch('verify_ios_host.EXPECTED', expected):
                     with self.assertRaises(ValueError):
                         expected_host_tests()
+
+
+class OrdinaryUIEvidenceTest(unittest.TestCase):
+    def test_both_source_cases_are_required_and_must_pass(self):
+        expected = expected_ordinary_ui_tests()
+        success = [{'name': name, 'nodeType': 'Test Case', 'result': 'Passed'} for name in sorted(expected)]
+        summary = {'result': 'Passed', 'totalTestCount': 2, 'failedTests': 0, 'skippedTests': 0, 'expectedFailures': 0}
+        verify_ordinary_ui_tests(summary, {'testNodes': [{'children': success}]}, expected)
+        missing = [case for case in success if case['name'] == JOURNEY_TEST]
+        for invalid in (missing, missing * 2, [*success, *missing], [success[0], {**success[1], 'result': 'Skipped'}]):
+            with self.assertRaises(AssertionError):
+                verify_ordinary_ui_tests(summary, {'testNodes': invalid}, expected)
+
+    def test_saved_notes_are_matched_by_title_and_originals_preserved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            notes = Path(temporary)
+            original = notes / 'original.ncp'
+            original.write_text('existing note', encoding='utf-8')
+            originals = {original.name: sha(original)}
+            pen = notes / 'a.ncp'
+            journey = notes / 'b.ncp'
+            pen.write_text('NCPREVIEW\t2\nD\ta\tPenSlotUI-synthetic\n', encoding='utf-8')
+            journey.write_text('NCPREVIEW\t2\nD\tb\tAppleUI-synthetic\n', encoding='utf-8')
+            _, added = ordinary_ui_notes(notes, originals)
+            self.assertEqual(added['AppleUI'][0], journey)
+            self.assertEqual(added['PenSlotUI'][0], pen)
+            journey.write_text(pen.read_text(encoding='utf-8'), encoding='utf-8')
+            with self.assertRaises(AssertionError):
+                ordinary_ui_notes(notes, originals)
+            original.write_text('modified note', encoding='utf-8')
+            with self.assertRaisesRegex(AssertionError, 'Original files changed'):
+                ordinary_ui_notes(notes, originals)
 
 
 class HostResultRetentionTest(unittest.TestCase):

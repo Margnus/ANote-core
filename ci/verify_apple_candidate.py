@@ -14,6 +14,7 @@ from apple_runtime import select_runtime, verify_test_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/apple-candidate'
+JOURNEY_TEST = 'testTwoPageInkHistoryBackgroundSaveAndProcessReopen()'
 
 
 def sha(path):
@@ -52,6 +53,47 @@ def expected_native(module):
             expected.update(package.group(1) + '.' + classes[0] + '.' + method for method in methods)
     assert expected
     return expected
+
+
+def expected_ordinary_ui_tests():
+    source = (ROOT / 'ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift').read_text(encoding='utf-8')
+    methods = re.findall(r'^    func (test\w+)\(\)', source, re.MULTILINE)
+    expected = {method + '()' for method in methods}
+    pen_test = r'testPenSlot\w+Persists?AcrossProcessRestart\(\)'
+    assert len(methods) == len(expected) == 2 and JOURNEY_TEST in expected
+    assert any(re.fullmatch(pen_test, test) for test in expected)
+    return expected
+
+
+def test_cases(nodes):
+    for node in nodes:
+        if node.get('nodeType') == 'Test Case':
+            yield node
+        yield from test_cases(node.get('children', []))
+
+
+def verify_ordinary_ui_tests(summary, tree, expected):
+    cases = list(test_cases(tree['testNodes']))
+    assert len(cases) == len(expected) and {case['name'] for case in cases} == expected, cases
+    assert all(case['result'] == 'Passed' for case in cases), cases
+    assert summary['result'] == 'Passed' and summary['totalTestCount'] == len(expected)
+    assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
+
+
+def ordinary_ui_notes(notes, originals):
+    after = {path.name: sha(path) for path in notes.glob('*.ncp')}
+    assert all(after.get(name) == digest for name, digest in originals.items()), 'Original files changed'
+    added = set(after) - set(originals)
+    assert len(added) == 2, added
+    by_title_prefix = {}
+    for name in sorted(added):
+        path = notes / name
+        lines = [line.split('\t') for line in path.read_text(encoding='utf-8').splitlines()]
+        assert lines[0] == ['NCPREVIEW', '2'] and lines[1][0] == 'D', name
+        prefix, _, suffix = lines[1][2].partition('-')
+        assert prefix in ('AppleUI', 'PenSlotUI') and suffix and prefix not in by_title_prefix, name
+        by_title_prefix[prefix] = (path, lines)
+    return after, by_title_prefix
 
 
 def capture_ui_result(capture, result, output):
@@ -118,6 +160,7 @@ def main():
         sys.path.insert(0, str(ROOT / 'tools'))
         from verify_ios_host import expected_host_tests, host_test_selection
         expected_host = expected_host_tests()
+        expected_ui = expected_ordinary_ui_tests()
         report.update(commit=capture('git', 'rev-parse', 'HEAD').strip(), run_id=os.environ['GITHUB_RUN_ID'],
                       xcode=capture('xcodebuild', '-version').strip(), os=capture('sw_vers').strip(),
                       source_and_build_input_sha256=before)
@@ -158,12 +201,7 @@ def main():
             '-derivedDataPath', str(OUTPUT / 'xcode'), 'CODE_SIGNING_ALLOWED=NO',
             '-resultBundlePath', str(result), '-collect-test-diagnostics', 'never',
             *host_test_selection(), '-parallel-testing-enabled', 'NO', 'test'], result, OUTPUT, report)
-        def cases(nodes):
-            for node in nodes:
-                if node.get('nodeType') == 'Test Case':
-                    yield node
-                yield from cases(node.get('children', []))
-        actual = list(cases(tree['testNodes']))
+        actual = list(test_cases(tree['testNodes']))
         assert {node['name'] for node in actual} == expected_host and all(node['result'] == 'Passed' for node in actual)
         assert summary['result'] == 'Passed' and summary['totalTestCount'] == len(expected_host)
         assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
@@ -189,32 +227,26 @@ def main():
                     report['ui_result_capture_error'] = repr(capture_error)
             raise
         ui_summary, ui_tree = capture_ui_result(capture, ui_result, OUTPUT)
-        ui_cases = list(cases(ui_tree['testNodes']))
-        ui_expected = {'testTwoPageInkHistoryBackgroundSaveAndProcessReopen()'}
-        assert {c['name'] for c in ui_cases} == ui_expected and all(c['result'] == 'Passed' for c in ui_cases)
-        assert ui_summary['result'] == 'Passed' and ui_summary['totalTestCount'] == 1
-        assert ui_summary['failedTests'] == ui_summary['skippedTests'] == ui_summary['expectedFailures'] == 0
+        verify_ordinary_ui_tests(ui_summary, ui_tree, expected_ui)
         verify_test_runtime(ui_summary, device, runtime_info)
         assert list((OUTPUT / 'ui-attachments').rglob('*.png')), 'No UI screenshots retained'
         # Re-resolve the installed container rather than assuming its path survived launch.
         container = Path(capture('xcrun', 'simctl', 'get_app_container', device, 'dev.notecore.preview', 'data').strip())
         notes = container / 'Documents/PreviewNotes'
-        after = {p.name: sha(p) for p in notes.glob('*.ncp')}
-        assert all(after.get(name) == digest for name, digest in originals.items()), 'Original files changed'
-        added = set(after) - set(originals)
-        assert len(added) == 1, added
-        actual_file = notes / next(iter(added))
-        lines = [line.split('\t') for line in actual_file.read_text(encoding='utf-8').splitlines()]
-        assert lines[0] == ['NCPREVIEW', '2'] and lines[1][0] == 'D' and lines[1][2].startswith('AppleUI-')
+        after, added_notes = ordinary_ui_notes(notes, originals)
+        actual_file, lines = added_notes['AppleUI']
+        pen_note, _ = added_notes['PenSlotUI']
         pages = [line for line in lines if line[0] == 'G']
         strokes = [line for line in lines if line[0] == 'S']
         assert len(pages) == 2 and len(strokes) == 3
         assert [sum(s[2] == page[2] for s in strokes) for page in pages] == [2, 1]
         assert all(int(s[8]) > 1 for s in strokes), 'No real dragged sample sequences'
         (OUTPUT / 'ordinary-ui-note.ncp').write_bytes(actual_file.read_bytes())
-        report['ordinary_ui'] = {'tests': 1, 'checks': sorted(ui_expected), 'summary': ui_summary,
+        (OUTPUT / 'ordinary-ui-pen-note.ncp').write_bytes(pen_note.read_bytes())
+        report['ordinary_ui'] = {'tests': len(expected_ui), 'checks': sorted(expected_ui), 'summary': ui_summary,
             'original_files_sha256': originals, 'final_files_sha256': after,
-            'saved_note_sha256': sha(actual_file), 'pages': 2, 'strokes_per_page': [2, 1],
+            'saved_note_sha256': sha(actual_file), 'pen_note_sha256': sha(pen_note),
+            'pages': 2, 'strokes_per_page': [2, 1],
             'scope': 'Separate XCUITest process, ordinary App UI, simulated finger input; saved-write process reopen only. No Pencil, in-flight IO kill or physical performance claim.'}
         report['ordinary_ui_verified'] = True
         report['ios17_runtime_verified'] = runtime_info['version'].split('.')[0] == '17'

@@ -1,0 +1,50 @@
+{
+  "status": "partial",
+  "source_commit": "52dcdd4af05fb389b5031a747f25e36bb4564061",
+  "workflow_run": 49055664756,
+  "runtime": "17.0",
+  "runtime_build": "21A328",
+  "ordinary_app": {
+    "job_id": 150895003198,
+    "conclusion": "failure",
+    "artifact_id": 16651459346,
+    "artifact_sha256": "93acc26baa52ecbb20eab93ce35a900131904ced4777bbd9bcb1d791b613892e",
+    "native_tests": {
+      "canvas-core": 266,
+      "shared-core": 541
+    },
+    "host_xctest_passed": 92,
+    "ordinary_ui_cases": {
+      "testPenSlotSelectionPersistsAcrossProcessRestart()": "Passed",
+      "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()": "Passed"
+    },
+    "result_rejection": "The verifier expected one case although both XCTest cases passed.",
+    "saved_note_archive_and_byte_checks": "not reached"
+  },
+  "storage_sdk": {
+    "job_id": 150895002968,
+    "conclusion": "success",
+    "artifact_id": 16652238906,
+    "artifact_sha256": "60b6dc91424de37ac9e6b9a13d177e266829e0a328f5cfcf36e99590a0ac0e4b",
+    "system_sqlite": "passed",
+    "original_app_handoff": {
+      "bytes": 29086022,
+      "segments": 111,
+      "walBeforeOpen": 0,
+      "pinnedWhileProviderHeld": 16,
+      "eligibleAfterRelease": 16,
+      "substitutedResourceRefused": 1
+    },
+    "provider_settlements": 3,
+    "independent_sdk": "passed"
+  },
+  "checked_source_sha256": {
+    "ci/verify_apple_candidate.py": "3f388f60058dca1a7a6891f825ffb823ab1622c26600bb9f587c58c764375467",
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift": "dec09959da7df9428de66b1781895590d1d980e38a22291e9e36388433d046c8",
+    "tools/verify_apple_sqlite_s2.py": "06df2df9653f10e28632ccc2ca6c2e40a53765970463e89598d08531b6dcac1c",
+    "tools/verify_apple_s2_window.py": "89b0efbd2460999213a0bea4478dfdc14957702571635081af646a34b3d51999",
+    "tools/verify_c1_apple_failure_channels.py": "c50b0d7ad778d87a1f197bda7e9d6cd8394e24d3100059fb15b972304fab648c"
+  },
+  "physical_device_verified": false,
+  "production_connected": false
+}
