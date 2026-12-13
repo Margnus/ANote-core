@@ -79,7 +79,10 @@ def write_segments(db, checkpoint, phase):
 
 
 def verify_segments(db, document_id, data, *, output=None):
-    """Read under the caller's SQL snapshot. Any output is caller-owned private staging."""
+    """Read under the caller's SQL snapshot into caller-owned private staging.
+
+    The sink must return the number of bytes written. A failed stage must be discarded.
+    """
     size, expected = descriptor(data)
     rows = db.execute('''SELECT ordinal, CASE WHEN typeof(payload)='blob' AND length(payload)<=? THEN payload ELSE NULL END
                          FROM checkpoint_segment WHERE document_id=? ORDER BY ordinal''',
@@ -92,8 +95,8 @@ def verify_segments(db, document_id, data, *, output=None):
             if row is None or row[0] != ordinal or row[1] is None or len(row[1]) != length:
                 raise InvalidSegments('REPAIR_REQUIRED')
             sha.update(row[1])
-            if output is not None:
-                output.write(row[1])
+            if output is not None and output.write(row[1]) != length:
+                raise InvalidSegments('STAGING_WRITE_INCOMPLETE')
         if rows.fetchone() is not None or sha.digest() != expected:
             raise InvalidSegments('REPAIR_REQUIRED')
     finally:

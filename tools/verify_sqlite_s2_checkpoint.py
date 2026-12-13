@@ -302,6 +302,7 @@ def verify(inputs):
                                 largest = max(largest, len(segment))
                                 if count == 1 and after_first_segment is not None:
                                     after_first_segment(head[1])
+                                return len(segment)
 
                         size = verify_segments(db, DOC, head[1], output=StagingSink())
                     assert size == bodies[name]['bytes'] and fingerprint(path)[1].hex() == bodies[name]['sha256']
@@ -316,6 +317,34 @@ def verify(inputs):
         observations['initial_commit_receipt_lost'] = invoke('before', None, cut='after-commit')
         read('before')
         observations['initial_replay'] = invoke('before', 'REPLAYED')
+
+        with open_store(folder, segmented=True) as db:
+            db.execute('BEGIN')
+            original = read_head(db, DOC, segmented=True)
+            for bytes_accepted in (0, CHUNK_BYTES - 1, None):
+                calls = []
+                with tempfile.TemporaryFile(dir=folder) as staged:
+                    class ShortStage:
+                        def write(self, segment):
+                            assert len(segment) == CHUNK_BYTES
+                            calls.append(len(segment))
+                            if bytes_accepted is None:
+                                return None
+                            return staged.write(segment[:bytes_accepted])
+
+                    try:
+                        verify_segments(db, DOC, original[1], output=ShortStage())
+                    except InvalidSegments as error:
+                        assert str(error) == 'STAGING_WRITE_INCOMPLETE'
+                    else:
+                        raise AssertionError('short staging write delivered a successful read')
+                    assert calls == [CHUNK_BYTES] and staged.tell() == (bytes_accepted or 0)
+                assert read_head(db, DOC, segmented=True) == original
+                assert db.execute('SELECT count(*) FROM operation').fetchone() == (1,)
+                assert db.execute('SELECT count(*) FROM operation_resource').fetchone() == (16,)
+        observations['short_stage_write_refused'] = {'status': 'STAGING_WRITE_INCOMPLETE',
+                                                      'attempted_writes_per_case': 1, 'cases': 3}
+        read('before')
         with open_store(folder, segmented=True) as db:
             original_segment, = db.execute('SELECT payload FROM checkpoint_segment WHERE ordinal=1').fetchone()
             db.execute('UPDATE checkpoint_segment SET payload=zeroblob(length(payload)) WHERE ordinal=1')

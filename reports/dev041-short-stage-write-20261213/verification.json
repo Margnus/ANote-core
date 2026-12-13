@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "scope": "Synthetic host SQLite full S2 staging and recovery with caller-owned private output",
+  "baseline_commit": "9fa9ea88288afb8e350a1ca67b2aaaac749c2bab",
+  "baseline": {
+    "reported_verified_bytes": 21,
+    "actual_staged_bytes": 20
+  },
+  "negative_cases": [
+    "zero bytes",
+    "one byte short",
+    "no byte count"
+  ],
+  "caller_output_refusal": {
+    "status": "STAGING_WRITE_INCOMPLETE",
+    "attempted_writes_per_case": 1,
+    "cases": 3
+  },
+  "body": {
+    "bytes": 29086022,
+    "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "segments": 111
+  },
+  "committed_head_resources_preserved": 16,
+  "successful_retry_verified": true,
+  "retirement_regression": "passed",
+  "initialization_regression": "passed",
+  "source_sha256": {
+    "tools/sqlite_s2_segments.py": "b7d1196b2e6b01f74a911af8b239dfb7555aa685b6b017b34018e18edc0c4138",
+    "tools/verify_sqlite_s2_checkpoint.py": "aff2226d5af1c046f94fd282225b5167e981557a89027657ec5c15c623857fb2"
+  },
+  "raw_sha256": {
+    "baseline.json": "f815dbb7fa7773ed288be0bdf1b732d44ddcc28f06db869a8a2ffe47df237543",
+    "s2.json": "a76bfd343556ae1d749db57b86006b94963ba208dfd31e812c3775b7a3c27d72",
+    "retirement.json": "569d2ca40964236e28d1b3e39ef36e06562e0cd245714ecc080189bc3cc3d61a",
+    "initialization.json": "ad3517cae173cf17f2967e8d56ae32d5f7edd6727c03214ef6248abdfaa4682c"
+  },
+  "physical_device_verified": false,
+  "production_connected": false
+}
