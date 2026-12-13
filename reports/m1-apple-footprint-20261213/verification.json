@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "scope": "Real local macOS Activity Monitor recording of a synthetic memory-allocation process and synthetic iPad provenance tests.",
+  "xcode": {
+    "version": "27.2",
+    "build": "27B52"
+  },
+  "recording_seconds": 14,
+  "controlled_allocations_bytes": [
+    33554432,
+    67108864
+  ],
+  "footprints_at_observed_steps_bytes": [
+    4899152,
+    38502760,
+    105677208
+  ],
+  "metrics": {
+    "samples": 6,
+    "first_ns": 139960041,
+    "last_ns": 8394681833,
+    "max_sample_gap_ns": 3032416042,
+    "p95_bytes": 105677208,
+    "max_sample_bytes": 105677208
+  },
+  "raw_export_replay_byte_identical": true,
+  "capture_unit_tests": 18,
+  "trace_file_manifest_sha256": "95b8df2a8931046dead186062262c7b14552cbabc733ae35f5b4bd86570654b7",
+  "raw_sha256": {
+    "sysmon-process.xml": "521210e474244eeccb988336a96480147f8e49d83bfb7922ced827aac75bcc06",
+    "replayed.xml": "521210e474244eeccb988336a96480147f8e49d83bfb7922ced827aac75bcc06",
+    "toc.xml": "bbe0666e9130522ba21c048a80b21f6e19d14f8062dc45dead23a20de0d71b1a",
+    "record.log": "04076a087b977eafd068ceb597ac378b486c87a7e76677c26982e0ebe742aaee"
+  },
+  "source_sha256": {
+    "tools/analyze_apple_m1_footprint.py": "946332b426a0cacc2b0fcaa0233ce3a43b332bc81b6b5cfd61a5d2853cd542f7",
+    "tools/verify_apple_m1_capture.py": "cd2a1fbfbd296f29a896928ba45bdfe3d5dcd9febf877beccf48963a7d5f449d"
+  },
+  "physical_ipad_verified": false,
+  "continuous_peak_verified": false,
+  "m1_accepted": false
+}

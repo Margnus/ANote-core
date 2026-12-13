@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+from analyze_apple_m1_footprint import FIELDS, analyze, sampled_footprint
 from capture_apple_m1 import capture, capture_artifacts
 from verify_apple_m1_session import verify
 
@@ -127,6 +128,49 @@ class AppleCaptureTest(unittest.TestCase):
                    return_value=subprocess.CompletedProcess(export, 0, self.toc(pid=18))):
             with self.assertRaisesRegex(ValueError, 'archived trace TOC differs'):
                 verify(self.output, self.ipa, replay_toc=True)
+
+    def test_footprint_replays_trace_and_requires_one_live_process(self):
+        self.write_ipa(b'fixture executable')
+        toc = self.toc().replace(b'schema="time-profile"', b'schema="sysmon-process" target-pid="SINGLE"')
+        with self.runner(toc=toc):
+            capture(self.args)
+        columns = ''.join(f'<col><mnemonic>{name}</mnemonic><engineering-type>{kind}</engineering-type></col>'
+                          for name, kind in FIELDS.items())
+        raw = (f'<trace-query-result><node><schema name="sysmon-process">{columns}</schema>'
+               '<row><start-time>1</start-time><process id="10"><pid id="20">17</pid></process>'
+               '<boolean id="30">0</boolean><size-in-bytes>1024</size-in-bytes><pid ref="20"/></row>'
+               '<row><start-time>8</start-time><process ref="10"/><boolean ref="30"/>'
+               '<size-in-bytes>4096</size-in-bytes><pid ref="20"/></row>'
+               '</node></trace-query-result>').encode()
+
+        def replay(command, **kwargs):
+            if '--toc' in command:
+                return subprocess.CompletedProcess(command, 0, toc)
+            self.assertIn('--xpath', command)
+            kwargs['stdout'].write(raw)
+            return subprocess.CompletedProcess(command, 0)
+
+        output = self.ipa.with_name('footprint.xml')
+        with patch('analyze_apple_m1_footprint.subprocess.run', side_effect=replay) as run:
+            result = analyze(self.output, self.ipa, output)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(output.read_bytes(), raw)
+        self.assertEqual((result['samples'], result['max_sample_gap_ns'], result['p95_bytes'], result['max_sample_bytes']),
+                         (2, 7, 4096, 4096))
+        self.assertFalse(result['continuous_peak_verified'])
+        self.assertFalse(result['m1_accepted'])
+        for wrong, expected in (
+            (raw.replace(b'>17</pid>', b'>18</pid>'), 'one live target process'),
+            (raw.replace(b'<process ref="10"/>', b'<process><pid ref="20"/></process>'), 'one live target process'),
+            (raw.replace(b'<boolean ref="30"/>', b'<boolean>1</boolean>'), 'one live target process'),
+            (raw.replace(b'<process ref="10"/>', b'<process ref="20"/>'), 'invalid Instruments process reference'),
+            (raw.replace(b'<start-time>8</start-time>', b'<start-time>1</start-time>'), 'time order'),
+            (raw.replace(b'memory-physical-footprint', b'memory-resident-size'), 'unrecognized column'),
+        ):
+            with self.subTest(refusal=expected):
+                output.write_bytes(wrong)
+                with self.assertRaisesRegex(ValueError, expected):
+                    sampled_footprint(output, 17)
 
     def test_old_installed_build_is_refused_before_recording(self):
         self.write_ipa(b'fixture executable')
