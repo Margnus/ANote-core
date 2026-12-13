@@ -1,0 +1,82 @@
+{
+  "status": "passed",
+  "source_commit": "585fa3cfdb6ae5dbf5a76e7a0c07f13e3094367e",
+  "workflow_run": 49084290386,
+  "runtime": "17.0",
+  "runtime_build": "21A328",
+  "handoff_device": "iPad (10th generation)",
+  "scope": "Hosted simulator phase samples, original App handoff, ordinary UI and independent SDK",
+  "artifacts": {
+    "ordinary": {
+      "id": 16664412421,
+      "sha256": "521f42339ed010a955ee5b4302ea5044b3eea2c57187089720ea9457241e1408"
+    },
+    "storage": {
+      "id": 16663874317,
+      "sha256": "e4a82d42c6b061047da20ac80af0462e1e633b3a5773e14496c2543d9241e89a"
+    }
+  },
+  "handoff": {
+    "bytes": 29086022,
+    "segments": 111,
+    "walBeforeOpen": 0,
+    "pinnedWhileProviderHeld": 16,
+    "eligibleAfterRelease": 16,
+    "substitutedResourceRefused": 1,
+    "damagedOriginalRefused": 1
+  },
+  "provider_settlements": 3,
+  "memory_phase_samples": [
+    {
+      "phase": "before-stage",
+      "pid": 35347,
+      "uptime_ns": 1602946165041,
+      "footprint_bytes": 34705280,
+      "resident_bytes": 176865280
+    },
+    {
+      "phase": "staged",
+      "pid": 35347,
+      "uptime_ns": 1603079639750,
+      "footprint_bytes": 34787200,
+      "resident_bytes": 177012736
+    },
+    {
+      "phase": "provider-held",
+      "pid": 35347,
+      "uptime_ns": 1630285981416,
+      "footprint_bytes": 166072640,
+      "resident_bytes": 357924864
+    },
+    {
+      "phase": "provider-released",
+      "pid": 35347,
+      "uptime_ns": 1630305579916,
+      "footprint_bytes": 160452864,
+      "resident_bytes": 341360640
+    },
+    {
+      "phase": "reader-released",
+      "pid": 35347,
+      "uptime_ns": 1630329022500,
+      "footprint_bytes": 160452864,
+      "resident_bytes": 341377024
+    }
+  ],
+  "host_xctests_passed": 92,
+  "ordinary_ui_passed": 2,
+  "ordinary_ui_notes_sha256": {
+    "ordinary-ui-note.ncp": "00d116420c9834f2086baf60e1300568f188cffade6a3408197c92e8e5009b39",
+    "ordinary-ui-pen-note.ncp": "4c42722f411bdfc153a35638e7603d9427d04f6f0d1e17765a8f2d163d8072bb"
+  },
+  "isolated_system_sqlite": "passed",
+  "independent_sdk": "passed",
+  "checked_source_sha256": {
+    "tools/verify_apple_s2_window.py": "bfb4bef373a62deb2198c3af5e5551ee6c0dda379ef281470524160a33f3813e",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "a7b6d112fca5b6b9f9fc964a8e72644920323d58a808b42611443053bdb40149",
+    "ci/verify_apple_candidate.py": "88409abe305df96059ef399ffce754c5b932e1fc7b2e4d52e0cb980ef0bbfae1"
+  },
+  "physical_device_verified": false,
+  "continuous_memory_peak_verified": false,
+  "production_connected": false
+}
