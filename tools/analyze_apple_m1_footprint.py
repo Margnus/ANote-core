@@ -1,5 +1,6 @@
 """Re-export sampled physical footprint from a verified iPad Instruments capture."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -14,7 +15,7 @@ FIELDS = {'time': 'start-time', 'process': 'process', 'recently-died': 'boolean'
           'memory-physical-footprint': 'size-in-bytes', 'pid': 'pid'}
 
 
-def sampled_footprint(xml, pid):
+def footprint_samples(xml, pid):
     root = ET.parse(xml).getroot()
     tables = root.findall('node')
     if root.tag != 'trace-query-result' or len(tables) != 1:
@@ -72,7 +73,10 @@ def sampled_footprint(xml, pid):
         samples.append((timestamp, footprint))
     if len(samples) < 2:
         raise ValueError('expected at least two physical footprint samples')
+    return samples
 
+
+def summarize_samples(samples):
     footprints = sorted(footprint for _, footprint in samples)
     gaps = [right[0] - left[0] for left, right in zip(samples, samples[1:])]
     return {'samples': len(samples), 'first_ns': samples[0][0], 'last_ns': samples[-1][0],
@@ -80,7 +84,30 @@ def sampled_footprint(xml, pid):
             'max_sample_bytes': footprints[-1]}
 
 
-def analyze(capture, ipa, xml_output):
+def sampled_footprint(xml, pid):
+    return summarize_samples(footprint_samples(xml, pid))
+
+
+def summarize_window(samples, annotation, capture_sha):
+    if not isinstance(annotation, dict) or annotation.get('capture_sha256') != capture_sha:
+        raise ValueError('workload window does not match the capture receipt')
+    workload = annotation.get('workload')
+    start, end = annotation.get('start_ns'), annotation.get('end_ns')
+    if (not isinstance(workload, str) or not workload.strip() or type(start) is not int
+            or type(end) is not int or not 0 <= start < end):
+        raise ValueError('expected a named workload and increasing trace-relative nanoseconds')
+    if not samples[0][0] <= start < end <= samples[-1][0]:
+        raise ValueError('workload window is not bracketed by footprint samples')
+    selected = [row for row in samples if start <= row[0] <= end]
+    if len(selected) < 2:
+        raise ValueError('expected at least two footprint samples inside the workload window')
+    metrics = summarize_samples(selected)
+    return {'workload': workload, 'start_ns': start, 'end_ns': end, **metrics,
+            'start_to_first_sample_ns': metrics['first_ns'] - start,
+            'last_sample_to_end_ns': end - metrics['last_ns']}
+
+
+def analyze(capture, ipa, xml_output, *, window=None):
     capture = capture.resolve(strict=True)
     if xml_output.resolve().is_relative_to(capture):
         raise ValueError('write the derived XML outside the capture directory')
@@ -97,7 +124,12 @@ def analyze(capture, ipa, xml_output):
     with xml_output.open('xb') as output:
         subprocess.run(['xcrun', 'xctrace', 'export', '--input', str(capture / 'recording.trace'),
                         '--xpath', XPATH], stdout=output, check=True, timeout=120)
-    metrics = sampled_footprint(xml_output, pid)
+    samples = footprint_samples(xml_output, pid)
+    metrics = summarize_samples(samples)
+    if window is not None:
+        raw = window.read_bytes()
+        metrics['workload_window'] = summarize_window(samples, json.loads(raw), provenance['capture_sha256'])
+        metrics['workload_annotation_sha256'] = hashlib.sha256(raw).hexdigest()
     if sha256(receipt) != provenance['capture_sha256'] or capture_artifacts(capture) != data['artifact_sha256']:
         raise ValueError('capture changed during memory export')
     return {'status': 'sampled-footprint-verified', 'pid': pid, 'source_table': SCHEMA,
@@ -113,8 +145,9 @@ if __name__ == '__main__':
     parser.add_argument('--capture', type=Path, required=True)
     parser.add_argument('--ipa', type=Path, required=True)
     parser.add_argument('--xml-output', type=Path, required=True)
+    parser.add_argument('--window', type=Path, help='summarize a capture-bound workload interval in trace-relative ns')
     args = parser.parse_args()
     try:
-        print(json.dumps(analyze(args.capture, args.ipa, args.xml_output), indent=2))
+        print(json.dumps(analyze(args.capture, args.ipa, args.xml_output, window=args.window), indent=2))
     except (OSError, KeyError, TypeError, ValueError, ET.ParseError, subprocess.SubprocessError) as error:
         parser.exit(1, f'{error}\n')

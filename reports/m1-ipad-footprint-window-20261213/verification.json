@@ -1,0 +1,41 @@
+{
+  "trace_table_sha256": "521210e474244eeccb988336a96480147f8e49d83bfb7922ced827aac75bcc06",
+  "local_control_uses_toc_as_binding": true,
+  "whole_trace": {
+    "samples": 6,
+    "first_ns": 139960041,
+    "last_ns": 8394681833,
+    "max_sample_gap_ns": 3032416042,
+    "p95_bytes": 105677208,
+    "max_sample_bytes": 105677208
+  },
+  "workload_window": {
+    "workload": "32 MiB allocation plateau",
+    "start_ns": 2000000000,
+    "end_ns": 6000000000,
+    "samples": 2,
+    "first_ns": 3286507666,
+    "last_ns": 4290913583,
+    "max_sample_gap_ns": 1004405917,
+    "p95_bytes": 38502760,
+    "max_sample_bytes": 38502760,
+    "start_to_first_sample_ns": 1286507666,
+    "last_sample_to_end_ns": 1709086417
+  },
+  "rejected_controls": {
+    "unrelated_capture": "workload window does not match the capture receipt",
+    "outside_sample_bounds": "workload window is not bracketed by footprint samples",
+    "only_one_sample": "expected at least two footprint samples inside the workload window",
+    "invalid_time": "expected a named workload and increasing trace-relative nanoseconds"
+  },
+  "status": "passed",
+  "scope": "Local macOS Instruments recording and synthetic iPad capture protocol",
+  "raw_report_sha256": "784c92912b04695eeecb03ea4e437f489a98f72cf669122eadb46be282b87c9b",
+  "physical_ipad_verified": false,
+  "continuous_memory_peak_verified": false,
+  "m1_accepted": false,
+  "source_sha256": {
+    "tools/analyze_apple_m1_footprint.py": "21b6ed83024a6aa683e115c58b6e52930b64c9fc8019a5a23d23f3703729f827",
+    "tools/verify_apple_m1_capture.py": "4c9a2f908c820728c1aa920ab05f0e961bd29d38a38185262d426663fac04604"
+  }
+}

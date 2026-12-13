@@ -12,7 +12,7 @@ from unittest.mock import patch
 import zipfile
 
 from analyze_apple_m1_footprint import FIELDS, analyze, sampled_footprint
-from capture_apple_m1 import capture, capture_artifacts
+from capture_apple_m1 import capture, capture_artifacts, sha256
 from verify_apple_m1_session import verify
 
 
@@ -153,14 +153,20 @@ class AppleCaptureTest(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         output = self.ipa.with_name('footprint.xml')
+        window = self.ipa.with_name('workload-window.json')
+        window.write_text(json.dumps({'workload': 'S2', 'start_ns': 1, 'end_ns': 8,
+                                      'capture_sha256': sha256(self.output / 'capture.json')}), encoding='utf-8')
         with patch('analyze_apple_m1_footprint.subprocess.run', side_effect=replay) as run:
-            result = analyze(self.output, self.ipa, output)
+            result = analyze(self.output, self.ipa, output, window=window)
         self.assertEqual(run.call_count, 2)
         self.assertEqual(output.read_bytes(), raw)
         self.assertEqual((result['samples'], result['max_sample_gap_ns'], result['p95_bytes'], result['max_sample_bytes']),
                          (2, 7, 4096, 4096))
         self.assertFalse(result['continuous_peak_verified'])
         self.assertFalse(result['m1_accepted'])
+        self.assertEqual(result['workload_window']['samples'], 2)
+        self.assertEqual(result['workload_window']['last_sample_to_end_ns'], 0)
+        self.assertEqual(result['workload_annotation_sha256'], sha256(window))
         for wrong, expected in (
             (raw.replace(b'>17</pid>', b'>18</pid>'), 'one live target process'),
             (raw.replace(b'<process ref="10"/>', b'<process><pid ref="20"/></process>'), 'one live target process'),
