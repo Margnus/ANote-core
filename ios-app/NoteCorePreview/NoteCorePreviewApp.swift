@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 import NoteCanvasPrototype
@@ -1008,7 +1009,17 @@ struct PreviewRoot: View {
     @State private var viewportRequest = 0
     @State private var viewportRatio = 0.0
     private let penStore = PenSlotStore()
+    private let colorControls: [(raw: UInt32, id: String)] = [
+        (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
+    ]
+    private let widthControls: [(value: Double, id: String)] = [
+        (2.5, "fine"), (5.0, "medium"), (9.0, "coarse"),
+    ]
     private var activePen: PenSlot { penState.slots[Int(penState.activeIndex)] }
+    private func accessibilitySummary(_ slot: PenSlot) -> String {
+        let hex = String(format: "%08x", UInt32(bitPattern: slot.argb))
+        return "\(slot.kind) #\(hex) \(slot.width)"
+    }
     private func updateActivePen(kind: BrushKind? = nil, argb: Int32? = nil, width: Double? = nil) {
         let slot = activePen
         guard let next = PenSlotRules.shared.update(state: penState, index: penState.activeIndex,
@@ -1050,23 +1061,31 @@ struct PreviewRoot: View {
                                 }
                                 .accessibilityLabel("笔槽\(index + 1)")
                                 .accessibilityIdentifier("pen-slot-\(index + 1)")
-                                .accessibilityValue(index == Int(penState.activeIndex) ? "当前" : "")
+                                .accessibilityValue(index == Int(penState.activeIndex) ? "当前 \(accessibilitySummary(slot))" : "")
                             }
                             Button("重置笔槽") {
                                 if let next = PenSlotRules.shared.reset(state: penState) { commitPenState(next) }
                             }
-                            ForEach([UInt32(0xff253247), 0xff3568be, 0xffce4d52, 0xff21816b], id: \.self) { raw in
-                                Button { updateActivePen(argb: Int32(bitPattern: raw)) } label: {
-                                    Circle().fill(Color(uiColor: inkColor(Int32(bitPattern: raw)))).frame(width: 25, height: 25)
-                                        .overlay(Circle().stroke(activePen.argb == Int32(bitPattern: raw) ? .gray : .clear, lineWidth: 3))
-                                }.accessibilityLabel("笔颜色")
+                            .accessibilityIdentifier("reset-pen-slots")
+                            ForEach(colorControls, id: \.id) { control in
+                                Button { updateActivePen(argb: Int32(bitPattern: control.raw)) } label: {
+                                    Circle().fill(Color(uiColor: inkColor(Int32(bitPattern: control.raw)))).frame(width: 25, height: 25)
+                                        .overlay(Circle().stroke(activePen.argb == Int32(bitPattern: control.raw) ? .gray : .clear, lineWidth: 3))
+                                }
+                                .accessibilityLabel("笔颜色")
+                                .accessibilityIdentifier("pen-color-\(control.id)")
                             }
-                            ForEach([2.5, 5.0, 9.0], id: \.self) { value in
-                                Button(value == 2.5 ? "细" : value == 5 ? "中" : "粗") { updateActivePen(width: value) }
+                            ForEach(widthControls, id: \.id) { control in
+                                Button(control.value == 2.5 ? "细" : control.value == 5 ? "中" : "粗") {
+                                    updateActivePen(width: control.value)
+                                }
+                                .accessibilityIdentifier("pen-width-\(control.id)")
                             }
                             Button(activePen.kind == .highlighter ? "荧光✓" : "荧光") {
                                 updateActivePen(kind: activePen.kind == .highlighter ? .monoline : .highlighter)
-                            }.accessibilityLabel("荧光笔")
+                            }
+                            .accessibilityLabel("荧光笔")
+                            .accessibilityIdentifier("pen-kind-highlighter")
                         }.padding(.horizontal)
                     }.frame(height: 36)
                     .accessibilityIdentifier("pen-slots")

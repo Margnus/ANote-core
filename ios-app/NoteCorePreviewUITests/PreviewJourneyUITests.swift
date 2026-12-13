@@ -39,7 +39,7 @@ final class PreviewJourneyUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    func testPenSlotSelectionPersistsAcrossProcessRestart() {
+    func testPenSlotAttributesPersistAcrossProcessRestart() {
         let title = "PenSlotUI-" + UUID().uuidString
         app.launch()
         XCTAssertTrue(app.buttons["新建笔记"].waitForExistence(timeout: 15))
@@ -59,11 +59,20 @@ final class PreviewJourneyUITests: XCTestCase {
 
         let slot1 = app.buttons["pen-slot-1"]
         XCTAssertTrue(slot1.waitForExistence(timeout: 10))
-        value(slot1, "当前")
-        tapPenSlot(4)
+        tapPenControl("reset-pen-slots")
+        value(slot1, "当前 MONOLINE #ff000000 2.0")
+        tapPenControl("pen-slot-4")
         let slot4 = app.buttons["pen-slot-4"]
         XCTAssertTrue(slot4.waitForExistence(timeout: 10))
-        value(slot4, "当前")
+        value(slot4, "当前 MONOLINE #ff16a34a 2.0")
+        app.scrollViews.firstMatch.swipeLeft()
+
+        tapPenControl("pen-color-red")
+        value(slot4, "当前 MONOLINE #ffce4d52 2.0")
+        tapPenControl("pen-width-coarse")
+        value(slot4, "当前 MONOLINE #ffce4d52 9.0")
+        tapPenControl("pen-kind-highlighter")
+        value(slot4, "当前 HIGHLIGHTER #ffce4d52 9.0")
 
         app.buttons["保存"].tap()
         app.buttons["返回"].tap()
@@ -77,10 +86,10 @@ final class PreviewJourneyUITests: XCTestCase {
         saved.tap()
         let reopenedSlot4 = app.buttons["pen-slot-4"]
         XCTAssertTrue(reopenedSlot4.waitForExistence(timeout: 10))
-        value(reopenedSlot4, "当前")
+        value(reopenedSlot4, "当前 HIGHLIGHTER #ffce4d52 9.0")
         screenshot("pen-slot-persisted")
-        tapPenSlot(1)
-        value(app.buttons["pen-slot-1"], "当前")
+        tapPenControl("pen-slot-1")
+        value(app.buttons["pen-slot-1"], "当前 MONOLINE #ff000000 2.0")
         app.buttons["返回"].tap()
         XCTAssertTrue(app.buttons["新建笔记"].waitForExistence(timeout: 15))
     }
@@ -187,13 +196,19 @@ final class PreviewJourneyUITests: XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
     }
 
-    private func tapPenSlot(_ index: Int) {
-        let slot = app.buttons["pen-slot-\(index)"]
-        XCTAssertTrue(slot.waitForExistence(timeout: 10))
-        if !slot.isHittable {
-            app.scrollViews["pen-slots"].swipeLeft()
+    private func tapPenControl(_ identifier: String) {
+        let button = app.buttons[identifier]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        let scroll = app.scrollViews.firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
+        let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+        var swipes = 0
+        while !button.isHittable && swipes < 4 {
+            start.press(forDuration: 0.05, thenDragTo: end)
+            swipes += 1
         }
-        XCTAssertTrue(slot.isHittable)
-        slot.tap()
+        XCTAssertTrue(button.isHittable)
+        button.tap()
     }
 }

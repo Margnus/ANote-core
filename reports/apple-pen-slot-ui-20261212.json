@@ -1,9 +1,9 @@
 {
-  "schema": "apple-pen-slot-ui-1",
+  "schema": "apple-pen-slot-ui-2",
   "status": "passed",
-  "date": "2026-12-12",
-  "base_core": "1a261224",
-  "milestone": "E3f iOS UI assertion",
+  "date": "2026-12-13",
+  "base_core": "c7322133",
+  "milestone": "E3f iOS UI attribute assertion",
   "scope": "iOS 27.0 NoteCorePreview simulator ordinary UI tests only",
   "device": {
     "name": "NoteCorePreview",
@@ -13,15 +13,17 @@
   },
   "verified": {
     "pen_slot_ui_test": {
-      "name": "testPenSlotSelectionPersistsAcrossProcessRestart",
+      "name": "testPenSlotAttributesPersistAcrossProcessRestart",
       "result": "passed",
       "steps": [
         "create and rename a note",
-        "assert pen slot 1 is current",
-        "select pen slot 4 and assert it is current",
+        "reset pen slots to defaults",
+        "assert pen slot 1 is MONOLINE #ff000000 2.0",
+        "select pen slot 4 and assert MONOLINE #ff16a34a 2.0",
+        "set red color, coarse width, and highlighter kind",
         "save, return to library, terminate the app",
         "relaunch and reopen the same note",
-        "assert pen slot 4 remains current",
+        "assert pen slot 4 remains HIGHLIGHTER #ffce4d52 9.0",
         "restore pen slot 1 and return to library"
       ]
     },
@@ -38,7 +40,6 @@
   ],
   "limitations": [
     "Simulator UI only; no physical iPad/iPhone or Pencil",
-    "Asserts active pen-slot selection persistence, not pen kind/color/width persistence",
     "No production storage or document-format change"
   ],
   "ios_runtime_verified": true,
