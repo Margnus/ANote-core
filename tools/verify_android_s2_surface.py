@@ -318,6 +318,14 @@ def verify(args, work):
         assert receipt['damagedStageRefused'] is True
         assert receipt['sqliteStagedBytes'] == bodies['before']['bytes'] and receipt['sqliteSegments'] == 111
         assert receipt['resourcesPinnedAfterCatalogRemoval'] == receipt['resourcesEligibleAfterHostRelease'] == 16
+        assert receipt['resourcesPinnedWhileBufferHeld'] == 16
+        samples = receipt['memoryPhaseSamples']
+        assert [row['phase'] for row in samples] == [
+            'before-stage', 'staged', 'buffer-held', 'buffer-released', 'reader-released']
+        assert len({row['pid'] for row in samples}) == 1
+        assert all(row['totalPssKiB'] > 0 and row['javaUsedBytes'] > 0 and row['nativeAllocatedBytes'] > 0 for row in samples)
+        assert all(first['uptimeNs'] < second['uptimeNs'] for first, second in zip(samples, samples[1:]))
+        report['continuous_memory_peak_verified'] = False
         assert receipt['walBytesBeforeHostOpen'] == 0
         assert receipt['releaseCallbacks'] == receipt['windowPublications'] == 3 and receipt['resizedCommittedPixel']
         report['scope'] = ('SQLite snapshot staged inside the instrumentation sandbox and consumed by the '

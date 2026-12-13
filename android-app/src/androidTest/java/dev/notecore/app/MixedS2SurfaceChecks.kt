@@ -323,7 +323,9 @@ internal class MixedS2SurfaceChecks(
     }
 
     fun verifySqliteStore(): String =
-        MixedS2SnapshotHandoff(directory, fixtureSha).verify { body -> verifyStore(body = body) }
+        MixedS2SnapshotHandoff(directory, fixtureSha).verify { body, whileBufferHeld ->
+            verifyStore(body = body, whileBufferHeld = whileBufferHeld)
+        }
 
     fun verifyPressurePage(brushWidth: Double, edit: Boolean = false, undoDuringEdit: Boolean = false,
                            appendBurst: Boolean = false): String {
@@ -614,7 +616,8 @@ internal class MixedS2SurfaceChecks(
     }
 
     fun verifyStore(detachAfterSchedule: Boolean = false, retireAfterSchedule: Boolean = false, highlighter: Boolean = false,
-                    body: File = File(directory, "body"), pressure: Boolean = false): String {
+                    body: File = File(directory, "body"), pressure: Boolean = false,
+                    whileBufferHeld: (() -> Unit)? = null): String {
         // This is a correctness observation on debug emulators, not a frame latency threshold.
         val frameObservationMillis = 240_000L
         val images = mutableMapOf<String, Bitmap>()
@@ -845,6 +848,10 @@ internal class MixedS2SurfaceChecks(
             }
             if (!retireAfterSchedule) {
                 onMain {
+                    if (whileBufferHeld != null) {
+                        check(store.inkOwnerRetained && store.inkChargedBytes > 0 && store.inkReleaseCallbacks == 2)
+                        whileBufferHeld()
+                    }
                     handedBack = checkNotNull(store.finishMixedMemory(note))
                     check(store.activeDocumentId == null && handedBack?.revision == 2L)
                 }

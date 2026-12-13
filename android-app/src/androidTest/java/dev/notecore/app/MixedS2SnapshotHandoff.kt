@@ -1,6 +1,9 @@
 package dev.notecore.app
 
 import android.database.sqlite.SQLiteDatabase
+import android.os.Debug
+import android.os.Process
+import android.os.SystemClock
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -9,6 +12,7 @@ import java.nio.file.LinkOption
 import java.security.MessageDigest
 import java.util.UUID
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** A disposable S2 fixture. The ordinary NoteStore paths never open this database. */
 internal class MixedS2SnapshotHandoff(private val folder: File, private val expectedSha: String) {
@@ -151,7 +155,7 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
         check(folder.listFiles().orEmpty().none { it.name.startsWith("verified-s2-") })
     }
 
-    fun verify(render: (File) -> String): String {
+    fun verify(render: (File, () -> Unit) -> String): String {
         val initial = connect(::head)
         val original = File(folder, initial.resources.keys.min())
         val payload = original.readBytes()
@@ -173,11 +177,34 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
         check(stageRefusal is StagedBodyMismatch)
         verifyRefusalPreservesSnapshot(initial)
         verifyOriginals(initial.resources)
-        return JSONObject(handoff(render = render))
+        val samples = JSONArray()
+        fun sample(phase: String) {
+            val info = Debug.MemoryInfo()
+            Debug.getMemoryInfo(info)
+            val runtime = Runtime.getRuntime()
+            samples.put(JSONObject().put("phase", phase).put("pid", Process.myPid())
+                .put("uptimeNs", SystemClock.elapsedRealtimeNanos()).put("totalPssKiB", info.totalPss)
+                .put("javaUsedBytes", runtime.totalMemory() - runtime.freeMemory())
+                .put("nativeAllocatedBytes", Debug.getNativeHeapAllocatedSize()))
+        }
+        sample("before-stage")
+        val result = handoff(afterVerifiedStage = { sample("staged") }) { body ->
+            val rendered = render(body) {
+                sample("buffer-held")
+                connect { db ->
+                    check(eligible(db).isEmpty() && scalar(db, "SELECT count(*) FROM fixture_reader") == 16)
+                }
+            }
+            sample("buffer-released")
+            rendered
+        }
+        sample("reader-released")
+        return JSONObject(result).put("memoryPhaseSamples", samples).put("resourcesPinnedWhileBufferHeld", 16)
             .put("damagedOriginalRefused", true).put("damagedStageRefused", true).toString()
     }
 
-    private fun handoff(afterStage: (File) -> Unit = {}, render: (File) -> String): String {
+    private fun handoff(afterStage: (File) -> Unit = {}, afterVerifiedStage: () -> Unit = {},
+                        render: (File) -> String): String {
         val body = File.createTempFile("verified-s2-", ".part", folder)
         try {
             val prepared = stage(body)
@@ -185,6 +212,7 @@ internal class MixedS2SnapshotHandoff(private val folder: File, private val expe
             val bytes = ByteBuffer.wrap(prepared.descriptor).getLong(8)
             if (!matchesFile(body, bytes, expectedSha, ByteArray(chunkBytes))) throw StagedBodyMismatch()
             verifyOriginals(prepared.resources)
+            afterVerifiedStage()
             connect { db ->
                 transaction(db) {
                     // A replacement with the same count must fail before the consumer registers any pins.
