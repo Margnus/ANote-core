@@ -1,0 +1,126 @@
+{
+  "status": "partial",
+  "source_commit": "0db9553afb75771a09931bd2c8422eb23bef2fbe",
+  "workflow_run": 48977541358,
+  "artifact_id": 16620814716,
+  "artifact_sha256": "f3259917e17b9f5aced32c8f38cb953ed6fd9191f215f82c6ffc0425763bcbea",
+  "job": {
+    "id": 150642384964,
+    "started_at": "2026-12-12T13:03:52Z",
+    "completed_at": "2026-12-12T14:20:11Z",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "elapsed_seconds": 4579.0,
+    "steps": [
+      {
+        "name": "Set up job",
+        "started_at": "2026-12-12T13:03:53Z",
+        "completed_at": "2026-12-12T13:03:54Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "started_at": "2026-12-12T13:03:54Z",
+        "completed_at": "2026-12-12T13:04:02Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify host test catalog before downloading runtime",
+        "started_at": "2026-12-12T13:04:02Z",
+        "completed_at": "2026-12-12T13:04:02Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Acquire and boot requested iOS17 runtime",
+        "started_at": "2026-12-12T13:04:02Z",
+        "completed_at": "2026-12-12T13:11:49Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Select bundled JDK 17",
+        "started_at": "2026-12-12T13:11:49Z",
+        "completed_at": "2026-12-12T13:11:51Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify exact runtime selection and evidence checks",
+        "started_at": "2026-12-12T13:11:51Z",
+        "completed_at": "2026-12-12T13:11:52Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify complete S2 using the selected iOS system SQLite",
+        "started_at": "2026-12-12T13:11:52Z",
+        "completed_at": "2026-12-12T13:19:00Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify original App SQLite S2 handoff on requested iOS17",
+        "started_at": "2026-12-12T13:19:00Z",
+        "completed_at": "2026-12-12T13:35:01Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify independent current SDK on requested iOS17",
+        "started_at": "2026-12-12T13:35:01Z",
+        "completed_at": "2026-12-12T14:03:09Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify original App host and ordinary UI on requested iOS17",
+        "started_at": "2026-12-12T14:03:09Z",
+        "completed_at": "2026-12-12T14:19:12Z",
+        "conclusion": "cancelled"
+      },
+      {
+        "name": "Retain actual runtime results, including failures",
+        "started_at": "2026-12-12T14:19:12Z",
+        "completed_at": "2026-12-12T14:19:41Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Check both SQLite S2 run outcomes",
+        "started_at": "2026-12-12T14:19:41Z",
+        "completed_at": "2026-12-12T14:19:41Z",
+        "conclusion": "failure"
+      },
+      {
+        "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "started_at": "2026-12-12T14:19:41Z",
+        "completed_at": "2026-12-12T14:19:43Z",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "started_at": "2026-12-12T14:19:43Z",
+        "completed_at": "2026-12-12T14:20:09Z",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "runtime": "17.0",
+  "runtime_build": "21A328",
+  "ordinary_app_native_build": "passed",
+  "native_tests_passed": {
+    "canvas-core": 266,
+    "shared-core": 541
+  },
+  "original_app_host_xctest_passed": 92,
+  "ordinary_ui": "cancelled_before_receipt",
+  "isolated_system_sqlite": "passed",
+  "independent_sdk": "passed",
+  "sqlite_original_app": "xctest_observer_timed_out_without_receipt",
+  "previous_verified_sqlite_original_app": "../ios17-original-handoff-hosted-20261212/verification.json",
+  "report_sha256": {
+    "ios17-preflight/report.json": "fc7cd4ac8f2e48a7626078cbf76aa29e175851f66eff19001bc30251a7f8ca09",
+    "ios17-sqlite-s2/verification.json": "553e9cf386c049a3df4340d97c1e395710d73fa3d162bdc784a9b5c80382fe15",
+    "ios17-sqlite-original-app/commands.log": "5e89551e999552a0475c6ec99e84423157e39911b4c741d6d8c7c7889ba5f4ae",
+    "apple-sdk-current/report.json": "e145bc2bdc7da0036898be98ff6c79dea3ebacadeb552939cf9c4b21bd04ee95",
+    "apple-candidate/xctest-summary.json": "c06a87a07e3acb9d4909fda2dd6f14164d170317bccb3d2ce1020dfd7eb22e48",
+    "apple-candidate/native-build.log": "21f5decdf0c10b80797a73c7a5020e233fc488f1f1f49287d3fd44f8eda116e1",
+    "apple-candidate/ordinary-ui.log": "3adf59cf36ff780dc6a7ec8ae82429b908aec6cd1f2ade15b0849ea331fe6f19"
+  },
+  "next_workflow_sha256": "a5e031e3ab627c4f831315b8bb844a2b626a203972f67d666b909243b9674290",
+  "physical_device_verified": false,
+  "c1_complete": false
+}

@@ -46,8 +46,13 @@ on:
 permissions:
   contents: read
 jobs:
-  prepare:
+  verify:
+    name: Minimum iOS / ${{ matrix.scope }}
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [storage-sdk, ordinary-app]
     timeout-minutes: 75
     env:
       NOTECORE_REQUIRED_IOS_RUNTIME: ${{ inputs.runtime == '17.5' && 'com.apple.CoreSimulator.SimRuntime.iOS-17-5' || 'com.apple.CoreSimulator.SimRuntime.iOS-17-0' }}
@@ -70,6 +75,7 @@ jobs:
       - name: Verify exact runtime selection and evidence checks
         run: python3 -m unittest discover -s ci -p 'test_*.py'
       - name: Verify complete S2 using the selected iOS system SQLite
+        if: matrix.scope == 'storage-sdk'
         id: sqlite_s2
         continue-on-error: true
         run: |
@@ -86,6 +92,7 @@ jobs:
             --device-type com.apple.CoreSimulator.SimDeviceType.iPhone-15 \
             --output build/ios17-sqlite-s2
       - name: Verify original App SQLite S2 handoff on requested iOS17
+        if: matrix.scope == 'storage-sdk'
         id: sqlite_original_app
         continue-on-error: true
         run: |
@@ -107,14 +114,16 @@ jobs:
             --device-type com.apple.CoreSimulator.SimDeviceType.iPad-10th-generation \
             --xctest-timeout 420 --output build/ios17-sqlite-original-app
       - name: Verify independent current SDK on requested iOS17
+        if: matrix.scope == 'storage-sdk'
         run: python3 ci/verify_apple_sdk.py
       - name: Verify original App host and ordinary UI on requested iOS17
+        if: matrix.scope == 'ordinary-app'
         run: python3 ci/verify_apple_candidate.py
       - name: Retain actual runtime results, including failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ios17-verification-${{ github.sha }}${{ inputs.runtime != '17.5' && '-17.0' || '' }}
+          name: ios17-verification-${{ github.sha }}${{ inputs.runtime != '17.5' && '-17.0' || '' }}-${{ matrix.scope }}
           path: |
             build/ios17-preflight/**
             build/ios17-sqlite-s2/**
@@ -128,5 +137,5 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Check both SQLite S2 run outcomes
-        if: always() && (steps.sqlite_s2.outcome == 'failure' || steps.sqlite_original_app.outcome == 'failure')
+        if: always() && matrix.scope == 'storage-sdk' && (steps.sqlite_s2.outcome == 'failure' || steps.sqlite_original_app.outcome == 'failure')
         run: exit 1
