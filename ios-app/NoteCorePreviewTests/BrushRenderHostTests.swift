@@ -2,6 +2,7 @@ import XCTest
 import CoreGraphics
 import CoreText
 import CryptoKit
+import Darwin
 import ImageIO
 import UIKit
 import NoteCanvasPrototype
@@ -2012,11 +2013,34 @@ extension BrushRenderHostTests {
         let handoff = MixedS2SnapshotHandoff(folder: folder,
             sha: "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524")
         try handoff.verifyRefusesDamagedOriginal()
+        try recordSQLiteHandoffMemory("before-stage")
         let (body, originals) = try handoff.open()
+        try recordSQLiteHandoffMemory("staged")
         try await verifyMixedS2ThroughOriginalPreviewModel(body: body, originals: originals,
-                                                         whileProviderHeld: handoff.verifyPinned)
+            whileProviderHeld: {
+                try handoff.verifyPinned()
+                try recordSQLiteHandoffMemory("provider-held")
+            })
+        try recordSQLiteHandoffMemory("provider-released")
         try handoff.release(originals)
+        try recordSQLiteHandoffMemory("reader-released")
         print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16 substitutedResourceRefused=1 damagedOriginalRefused=1")
+    }
+
+    private func recordSQLiteHandoffMemory(_ phase: String) throws {
+        var info = task_vm_info_data_t()
+        let capacity = MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
+        var count = mach_msg_type_number_t(capacity)
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: capacity) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        let offset = try XCTUnwrap(MemoryLayout<task_vm_info_data_t>.offset(of: \.phys_footprint))
+        try require(status == KERN_SUCCESS && Int(count) * MemoryLayout<integer_t>.size >= offset + MemoryLayout<UInt64>.size
+                    && info.phys_footprint > 0)
+        print("NOTECORE_APPLE_SQLITE_MEMORY phase=\(phase) pid=\(getpid()) uptimeNs=\(DispatchTime.now().uptimeNanoseconds) " +
+              "footprint=\(info.phys_footprint) resident=\(info.resident_size)")
     }
 
     @MainActor private func verifyMixedS2ThroughOriginalPreviewModel(body: URL? = nil, originals: [String: URL]? = nil,

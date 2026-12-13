@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+  "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "sqlite_handoff": {
+    "bytes": 29086022,
+    "segments": 111,
+    "walBeforeOpen": 0,
+    "pinnedWhileProviderHeld": 16,
+    "eligibleAfterRelease": 16,
+    "substitutedResourceRefused": 1,
+    "damagedOriginalRefused": 1
+  },
+  "provider_settlements": 3,
+  "memory_phase_samples": [
+    {
+      "phase": "before-stage",
+      "pid": 4083,
+      "uptime_ns": 9905534628583,
+      "footprint_bytes": 24529248,
+      "resident_bytes": 264421376
+    },
+    {
+      "phase": "staged",
+      "pid": 4083,
+      "uptime_ns": 9905593821250,
+      "footprint_bytes": 24545632,
+      "resident_bytes": 264536064
+    },
+    {
+      "phase": "provider-held",
+      "pid": 4083,
+      "uptime_ns": 9925238376541,
+      "footprint_bytes": 183470624,
+      "resident_bytes": 408567808
+    },
+    {
+      "phase": "provider-released",
+      "pid": 4083,
+      "uptime_ns": 9925255268000,
+      "footprint_bytes": 177801736,
+      "resident_bytes": 393412608
+    },
+    {
+      "phase": "reader-released",
+      "pid": 4083,
+      "uptime_ns": 9925263772666,
+      "footprint_bytes": 177834504,
+      "resident_bytes": 393822208
+    }
+  ],
+  "commands_sha256": "6e9e0a9c766058feeaa2b27f82851d24e484b754e67667b495d08ed8c6064a0f",
+  "source_sha256": {
+    "tools/verify_apple_s2_window.py": "bfb4bef373a62deb2198c3af5e5551ee6c0dda379ef281470524160a33f3813e",
+    "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "f32a670ee270dbaae348fb12762586cee57cec48c49cae8ad660f91da43a08c0",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "a7b6d112fca5b6b9f9fc964a8e72644920323d58a808b42611443053bdb40149",
+    "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "49de9406418ad69b886939d8bedf1ea17ee66d9721b5d9e0a3e1966a1e751f5e",
+    "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4",
+    "tools/sqlite_s2_segments.py": "b7d1196b2e6b01f74a911af8b239dfb7555aa685b6b017b34018e18edc0c4138"
+  },
+  "host": "iPad (A16) simulator, original App XCTest",
+  "sampling_start": "after the damaged-original refusal control and before the successful SQLite stage",
+  "raw_report_sha256": "4873d95bb11bcdde259e05562bbe0aa1b18fddc7bdae3e557833f8283081b2ee",
+  "continuous_memory_peak_verified": false,
+  "physical_device_verified": false,
+  "parser_refused": [
+    "missing stage",
+    "out-of-order stage",
+    "different process"
+  ]
+}

@@ -38,6 +38,23 @@ PRESSURE_PAGE_WIDTHS = {'pressure-page-narrow': 4, 'pressure-page-wide': 8, 'pre
                         'pressure-page-thin-fallback': 16}
 
 
+SQLITE_MEMORY_PHASES = ('before-stage', 'staged', 'provider-held', 'provider-released', 'reader-released')
+
+
+def sqlite_memory_samples(log):
+    rows = re.findall(r'^NOTECORE_APPLE_SQLITE_MEMORY phase=([\w-]+) pid=(\d+) uptimeNs=(\d+) '
+                      r'footprint=(\d+) resident=(\d+)$', log, re.MULTILINE)
+    if tuple(phase for phase, *_ in rows) != SQLITE_MEMORY_PHASES:
+        raise ValueError('missing, repeated, or out-of-order SQLite handoff memory samples')
+    samples = [dict(phase=phase, pid=int(pid), uptime_ns=int(timestamp), footprint_bytes=int(footprint),
+                    resident_bytes=int(resident)) for phase, pid, timestamp, footprint, resident in rows]
+    if (len({row['pid'] for row in samples}) != 1
+            or any(min(row['pid'], row['uptime_ns'], row['footprint_bytes'], row['resident_bytes']) <= 0 for row in samples)
+            or any(left['uptime_ns'] >= right['uptime_ns'] for left, right in zip(samples, samples[1:]))):
+        raise ValueError('SQLite handoff memory samples require one process, positive values, and monotonic time')
+    return samples
+
+
 def verify_window_summary(summary, device, runtime):
     destinations = [entry['device'] for entry in summary['devicesAndConfigurations']]
     assert len(destinations) == 1
@@ -314,7 +331,9 @@ def verify(args, work):
         tests = ROOT / 'ios-app/NoteCorePreviewTests'
         evidence.update(scope='SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. '
                               'Resource eligibility verified while the last Core Graphics provider was held and after release.',
-                        sqlite_handoff=sqlite_fields, seed_db_sha256=seed_sha, xctest_summary_sha256=summary_sha,
+                        sqlite_handoff=sqlite_fields, memory_phase_samples=sqlite_memory_samples(completed),
+                        continuous_memory_peak_verified=False,
+                        seed_db_sha256=seed_sha, xctest_summary_sha256=summary_sha,
                         commands_sha256=sha256(log.read_bytes()).hexdigest(),
                         source_sha256={path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
                                        for path in (Path(__file__).resolve(), tests / 'MixedS2SnapshotHandoff.swift',
