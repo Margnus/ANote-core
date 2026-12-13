@@ -6,12 +6,14 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
 
 import sqlite_s2_segments as segments
 
 # Matches the isolated JVM legacy fixture adapter, not the App's input allowance.
 MAX_SEGMENTED_ARCHIVE_BYTES = 4 * 1024 * 1024
 MAX_RESOURCE_BYTES = 1024 * 1024
+SQLITE_LOCK_WAIT_SECONDS = 5
 HOST_SEGMENTED_SCHEMA_VERSION = 4
 OPERATION_MANIFEST_SCHEMA = """CREATE TABLE operation_manifest (
     operation_id TEXT PRIMARY KEY NOT NULL REFERENCES operation(id),
@@ -94,27 +96,46 @@ def immediate(db):
         raise
 
 
+def enable_wal(db):
+    deadline = time.monotonic() + SQLITE_LOCK_WAIT_SECONDS
+    while True:
+        try:
+            mode = db.execute('PRAGMA journal_mode=WAL').fetchone()
+        except sqlite3.OperationalError as error:
+            # SQLite may refuse a concurrent journal-mode transition without
+            # invoking the connection's busy handler.
+            if str(error) != 'database is locked' or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.025)
+        else:
+            if mode != ('wal',):
+                raise Rejected('WAL_REQUIRED')
+            return
+
+
 @contextmanager
 def open_store(folder, *, initialize=False, segmented=False):
     path = folder / 'checkpoint.sqlite'
     mode = 'rwc' if initialize else 'rw'
-    db = sqlite3.connect(f'{path.as_uri()}?mode={mode}', timeout=5, isolation_level=None, uri=True)
+    db = sqlite3.connect(f'{path.as_uri()}?mode={mode}', timeout=SQLITE_LOCK_WAIT_SECONDS, isolation_level=None, uri=True)
     try:
         db.execute('PRAGMA foreign_keys=ON')
-        version, = db.execute('PRAGMA user_version').fetchone()
         required = HOST_SEGMENTED_SCHEMA_VERSION if segmented else 2
-        if version == 0 and initialize:
+        if initialize:
             with immediate(db):
-                for statement in SCHEMA:
-                    db.execute(statement)
-                if segmented:
-                    db.execute(segments.SCHEMA)
-                    db.execute(OPERATION_MANIFEST_SCHEMA)
-                db.execute(f'PRAGMA user_version={required}')
-        elif version != required:
+                version, = db.execute('PRAGMA user_version').fetchone()
+                if version == 0:
+                    for statement in SCHEMA:
+                        db.execute(statement)
+                    if segmented:
+                        db.execute(segments.SCHEMA)
+                        db.execute(OPERATION_MANIFEST_SCHEMA)
+                    db.execute(f'PRAGMA user_version={required}')
+                elif version != required:
+                    raise Rejected('UNSUPPORTED_SCHEMA')
+        elif db.execute('PRAGMA user_version').fetchone() != (required,):
             raise Rejected('UNSUPPORTED_SCHEMA')
-        if db.execute('PRAGMA journal_mode=WAL').fetchone() != ('wal',):
-            raise Rejected('WAL_REQUIRED')
+        enable_wal(db)
         db.execute('PRAGMA synchronous=FULL')
         if db.execute('PRAGMA synchronous').fetchone() != (2,):
             raise Rejected('FULL_REQUIRED')

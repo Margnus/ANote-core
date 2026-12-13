@@ -1,0 +1,87 @@
+{
+  "status": "passed",
+  "scope": "Host SQLite on disposable DEV-041 stores using independent processes",
+  "baseline_commit": "839eeb194caf18a61417f0d3f64e367ebd6661a4",
+  "baseline_outcomes": [
+    [
+      "OperationalError",
+      "table document already exists"
+    ],
+    [
+      "opened",
+      4
+    ]
+  ],
+  "secondary_regression_before_wal_retry": "Concurrent fresh v2 initialization returned database is locked",
+  "sqlite_version": "3.54.0",
+  "attempts": 20,
+  "last_round": {
+    "segmented_wal_before_schema": {
+      "outcomes": [
+        [
+          "opened",
+          4
+        ],
+        [
+          "opened",
+          4
+        ]
+      ],
+      "version": 4
+    },
+    "segmented_fresh_file": {
+      "outcomes": [
+        [
+          "opened",
+          4
+        ],
+        [
+          "opened",
+          4
+        ]
+      ],
+      "version": 4
+    },
+    "legacy_fresh_file": {
+      "outcomes": [
+        [
+          "opened",
+          2
+        ],
+        [
+          "opened",
+          2
+        ]
+      ],
+      "version": 2
+    },
+    "mixed_schema_requests": {
+      "outcomes": [
+        [
+          "Rejected",
+          "UNSUPPORTED_SCHEMA"
+        ],
+        [
+          "opened",
+          2
+        ]
+      ],
+      "version": 2
+    }
+  },
+  "full_s2_sha256": "df0b064fec68696f6ae1eeee1198a4208753320ec311a9cbba490ac418a096f1",
+  "source_sha256": {
+    "tools/sqlite_checkpoint_fixture.py": "e30114df747e96b24d616368314a4cfdff33596cd626f02ec20cd6938137f213",
+    "tools/verify_sqlite_checkpoint_initialization.py": "48aa68345c80db90e304f17dcde0ca374144ba5b1fa6d7d18b027da8e0a8dc45"
+  },
+  "raw_sha256": {
+    "baseline.json": "dff732602ff3ba3453e568a9e55f7dffc94985077a200dc7c1b1d051c80adfba",
+    "round-1.json": "50dd840695bdd23a070671d8405d0a477d7f55a67ed05c7dc51ec6dbab93167f",
+    "round-2.json": "ad3517cae173cf17f2967e8d56ae32d5f7edd6727c03214ef6248abdfaa4682c",
+    "round-3.json": "50dd840695bdd23a070671d8405d0a477d7f55a67ed05c7dc51ec6dbab93167f",
+    "round-4.json": "50dd840695bdd23a070671d8405d0a477d7f55a67ed05c7dc51ec6dbab93167f",
+    "round-5.json": "50dd840695bdd23a070671d8405d0a477d7f55a67ed05c7dc51ec6dbab93167f"
+  },
+  "physical_device_verified": false,
+  "production_connected": false
+}
