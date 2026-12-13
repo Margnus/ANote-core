@@ -1,0 +1,25 @@
+{
+  "status": "s2-capture-replayed",
+  "capture_sha256": "0fe7f803e3e83ab019300dbd045a2ac07784a50bcab40863efe7c7beb565e6e0",
+  "process_identity": {
+    "pid": 2436,
+    "starttime_ticks": 2354
+  },
+  "emulator_preflight": true,
+  "trace_sha256": "c00c536417c9cce106d0a20c4307a43cb34cb58800618a09120d46c770c68b02",
+  "trace_metrics_verified": false,
+  "m1_accepted": false,
+  "rejected_controls": {
+    "mismatched_phase_pid": "expected one ordered BEFORE and AFTER for the recorded PID",
+    "rehashed_incomplete_workload": "S2 result does not match the fixed workload and recorded Profile process",
+    "mismatched_raw_test_apk": "raw installed Profile test APK hashes differ",
+    "out_of_window_completion": "Profile trace does not match the recording and observed workload window"
+  },
+  "scope": "Offline replay of archived real Android API 36 emulator Profile capture and modified archive controls",
+  "raw_report_sha256": "bdd912380c2cc2749067e278264382df4eb9f7abeee72446d1b346f14a957319",
+  "source_sha256": {
+    "tools/capture_android_m1_profile_s2.py": "b71f299afb65b89c15c5420ab987f9960870b28d0526c9735bca2e1e3c1bab2a",
+    "tools/verify_android_m1_session.py": "0f8f2e47df4ffce6f679fb5bb1f4a7d3b97689cf738bb91ec2d176279b11a394",
+    "tools/analyze_android_m1_trace.py": "961b1257f06af199f2191450b7bf8c0af2dac03d54e5ad40e9892705ce68ddb0"
+  }
+}

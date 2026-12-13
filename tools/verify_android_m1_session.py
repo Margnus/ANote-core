@@ -104,7 +104,7 @@ def read_sample(raw, sample, prefix, package, index):
     identity = sample['process_identity']
     if (not re.fullmatch(r'[1-9][0-9]{0,9}', pid) or raw(prefix + 'pid-after') != pid
             or any(process_identity(raw(prefix + label), pid) != identity for label in ('stat-before', 'stat-after'))):
-        raise ValueError(f'{directory}: process identity does not match the raw snapshot')
+        raise ValueError('process identity does not match the raw snapshot')
     for label in ('frames', 'memory'):
         verify_metric_identity(raw(prefix + label), pid, label, package)
     return identity
