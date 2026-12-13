@@ -1,0 +1,53 @@
+{
+  "status": "candidate-preflight-verified",
+  "source_commit": "20d411b4c35110efcc0026446ae2653c94e3fdf9",
+  "scope": "Current builds on one source revision. Android Profile emulator capture and unsigned arm64 iPhoneOS archive.",
+  "android_profile": {
+    "apk_sha256": "0903f7feb5dd5ad36a8c4ab7418d537389e047298dca5222f564f3eb3462dcdb",
+    "test_apk_sha256": "68c1e5a2ac9970eb4c0befab966c4b900dbd388dc9ed066073b03a79a67ef898",
+    "certificate_sha256": "d21f0be13a26cf99fa45e647648fe05798f563bb3b827d449f8d60b5bb1b0f86",
+    "profileable_by_shell": true,
+    "test_fixture_asset_sha256": {
+      "assets/m1-s2/04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120": "04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120",
+      "assets/m1-s2/0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693": "0a50a6778dc877af2ff530e4bdbeaad55356a16a9f5e1d94245ad00c3bfe5693",
+      "assets/m1-s2/27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71": "27a573e768b617e3de4dd5a15cf4602cfdd8f921e7107d525a8add45403e5d71",
+      "assets/m1-s2/3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83": "3043bb2fd7a7cb42d4d0de2d66f05acfa29cb602ff6f165b099d97567a207f83",
+      "assets/m1-s2/3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb": "3ed6cdd7e64753f953ccf861beaf66ace4a45af9c82376a2ae5b59f1a1e142eb",
+      "assets/m1-s2/412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df": "412ffbe3aaba59487ad997f2eca456d40da3df3573b3754d738b96d19f1596df",
+      "assets/m1-s2/45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384": "45b64daedcf60bad5b89ef55bfd35c72e60261b9440af70ffd58762e8ae78384",
+      "assets/m1-s2/5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a": "5aa84c9c20ab43c8e603cefee881882504f57f82843d9d19bf24023eb1bcfc4a",
+      "assets/m1-s2/66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e": "66e21e6043e48ec83a0939a98cd025322053eed0927d32b213c401ab0675e43e",
+      "assets/m1-s2/920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369": "920491168bf9d5091d08ba4cf00ec177ebd41ba2dec41ca4aec08a7d69338369",
+      "assets/m1-s2/b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650": "b7533f2d8103f8c79cafb0ec107ad7de27f8033349e7b40c6352169317b5b650",
+      "assets/m1-s2/body": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "assets/m1-s2/ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98": "ccabe5cc6ae4bb03df96a37331fb4d4f81fe895a6cec46646aed380e65dd9c98",
+      "assets/m1-s2/d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044": "d366fe02220a2c1529c4ed200cdef331ebabbdb6b8b0b9c802e50b0435337044",
+      "assets/m1-s2/d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e": "d40bff6c3e4283f51f49c7e50f5e744d4e4f396597d6a8cf5da927983d1d0b8e",
+      "assets/m1-s2/d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47": "d9251546ef24a39b419c604e42ffddcc878e1bfc42e21635f999d20084779e47",
+      "assets/m1-s2/fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c": "fee5a63e33219d78462f60fc984a3b181c349059c82700184034b4cf11916f0c"
+    },
+    "capture_sha256": "103e8e4ec0f8061013b98a8ee2026b7e7c4d519e4fd38f3e8a4a1fb09d6ceaaf",
+    "trace_sha256": "c8f8ff35ea97a63417e10fcba426abb541f66c2461295dedb29ac222169d4f17",
+    "trace_bytes": 10128575,
+    "diagnostic_process_frame_count": 24,
+    "window_publications_and_releases": 3,
+    "record_seconds": 60,
+    "process_identity": {
+      "pid": 2558,
+      "starttime_ticks": 2372
+    },
+    "build_log_sha256": "5cbcc288a5dbdbb9640aea53d8ccccc3580ac884b7deaf317e432643cf9b7b69"
+  },
+  "ios_release": {
+    "build": "5042.32.56",
+    "status": "unsigned-device-archive-verified",
+    "source_inputs_sha256": "1ea61191f05ffd6409d00d969e31e0781ee25569eba76a872c9db3cac0910513",
+    "framework_sha256": "9b4f5d8fec8abb952d500d8a94f6dc186250c6cc3eb5723f0e736abb14e381c0",
+    "archive_executable_sha256": "e7601b7d188c7b40f27735e2ebb26c261963bc3a07a2456581caecc2820a8bf5",
+    "signed_ipa_verified": false
+  },
+  "ios_unsigned_archive_receipt_sha256": "62a8e857c0fc0a69fe13f762c97ad92bb2c9d3a06b7c31cb7804eb2c92b08eb6",
+  "physical_device_verified": false,
+  "m1_accepted": false,
+  "c1_complete": false
+}
