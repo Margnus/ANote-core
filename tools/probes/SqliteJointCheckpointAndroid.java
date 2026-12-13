@@ -16,6 +16,7 @@ import android.system.StructStat;
 import dev.notecore.document.PagedPreviewCodec;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileLock;
@@ -47,6 +48,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
     private static final class Refused extends Exception {
         final String status;
         Refused(String status) { super(status); this.status = status; }
+        Refused(String status, Throwable cause) { super(status, cause); this.status = status; }
     }
 
     private static void require(boolean value, String message) {
@@ -126,18 +128,26 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                     || !Arrays.equals(Files.readAllBytes(target), contents)) throw new Refused("REPAIR_REQUIRED");
         }
 
-        void publish(Path folder, AtomicPromoteProbe port) throws Exception {
+        void publish(Path folder, AtomicPromoteProbe port, boolean failSync) throws Exception {
             if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                 validate();
                 return;
             }
             Path staged = folder.resolve("stage-" + UUID.randomUUID());
-            AtomicPromoteProbe.write(staged, contents);
-            require(Arrays.equals(Files.readAllBytes(staged), contents), "closed stage bytes");
-            int errno = port.promote(staged, target);
-            if (errno != 0 && errno != OsConstants.EEXIST) throw new IllegalStateException("publish errno " + errno);
-            validate();
-            if (errno == OsConstants.EEXIST) Files.delete(staged);
+            try {
+                AtomicPromoteProbe.write(staged, contents, descriptor -> {
+                    if (failSync) Os.fsync(new FileDescriptor());
+                    else descriptor.sync();
+                });
+                require(Arrays.equals(Files.readAllBytes(staged), contents), "closed stage bytes");
+                int errno = port.promote(staged, target);
+                if (errno != 0 && errno != OsConstants.EEXIST) throw new IllegalStateException("publish errno " + errno);
+                validate();
+            } catch (IOException | ErrnoException failure) {
+                throw new Refused("STAGING_FAILED", failure);
+            } finally {
+                Files.deleteIfExists(staged);
+            }
         }
     }
 
@@ -312,7 +322,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
 
         AtomicPromoteProbe port = new AtomicPromoteProbe();
         for (Resource resource : resources) {
-            resource.publish(folder, port);
+            resource.publish(folder, port, stage.equals("resource-file-sync-failure"));
             // Retry also synchronizes directories for a file published by a prior attempt.
             syncDirectory(resource.target.getParent());
             syncDirectory(folder);
@@ -625,7 +635,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
         Bundle output = new Bundle();
         try {
             Path folder = fixtureFolder(getTargetContext(), scope);
-            require(stage.matches("init|resource-published|first-segment|archive-alias|archive-corrupt|before-commit|after-commit|replay|conflict|cancel-request|cancel-stale|cancel-live"
+            require(stage.matches("init|resource-published|resource-file-sync-failure|first-segment|archive-alias|archive-corrupt|before-commit|after-commit|replay|conflict|cancel-request|cancel-stale|cancel-live"
                     + "|retire|retire-(pin|release|stale-release|reserved|moved|delete-pending|unlinked|move-sync-failure|unlink-sync-failure)"
                     + "|reader-(cut|recover)"), "stage");
             Path path = folder.resolve("checkpoint.sqlite");
@@ -633,6 +643,7 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
             require(Files.exists(path) != initial, "fixture database lifecycle");
             int flags = SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING | (initial ? SQLiteDatabase.CREATE_IF_NECESSARY : 0);
             String status, sqlite;
+            Integer stageSyncErrno = null;
             try (SQLiteDatabase db = openWriter(path, flags)) {
                 if (initial) {
                     Path lock = Files.createFile(folder.resolve(READER_LOCK));
@@ -682,13 +693,17 @@ public final class SqliteJointCheckpointAndroid extends Instrumentation {
                         } else {
                             status = importCheckpoint(db, folder, value, resources);
                         }
-                    } catch (Refused refusal) { status = refusal.status; }
+                    } catch (Refused refusal) {
+                        status = refusal.status;
+                        if (status.equals("STAGING_FAILED") && refusal.getCause() instanceof ErrnoException)
+                            stageSyncErrno = ((ErrnoException) refusal.getCause()).errno;
+                    }
                 }
                 sqlite = text(db, "SELECT sqlite_version()");
             }
             output.putString("joint", new JSONObject().put("status", status).put("stage", stage)
                     .put("pid", Process.myPid()).put("sqlite", sqlite).put("domain", domain())
-                    .put("directory_sync_errno", directorySyncErrno).toString());
+                    .put("directory_sync_errno", directorySyncErrno).put("stage_sync_errno", stageSyncErrno).toString());
             finish(Activity.RESULT_OK, output);
         } catch (Exception | AssertionError failure) {
             output.putString("failure", android.util.Log.getStackTraceString(failure));

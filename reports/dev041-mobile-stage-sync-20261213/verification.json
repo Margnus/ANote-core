@@ -1,0 +1,68 @@
+{
+  "status": "passed",
+  "scope": "Isolated mobile App sandboxes, segmented legacy migration, invalid-descriptor file synchronization injection.",
+  "pinned_codec_source_commit": "b2997428d4d3953bfc2a94f11a05205360bc01bf",
+  "canonical_bytes": 349040,
+  "canonical_sha256": "b60624b047c6cf3cc9b75698e01ea2f957a68b498484f048ade87b2a0d3b735e",
+  "android": {
+    "sqlite": "3.18.2",
+    "platform": {
+      "api": "26",
+      "fingerprint": "Android/sdk_phone_arm64/generic_arm64:8.0.0/OSR1.180418.028.A2/10042266:userdebug/test-keys",
+      "abi": "arm64-v8a",
+      "selinux": "Enforcing",
+      "kernel": "3.18.94+"
+    },
+    "stages_passed": 28,
+    "status_on_file_sync_failure": "STAGING_FAILED",
+    "injected_errno": 9,
+    "old_document_and_pending_manifest_preserved": true,
+    "private_stage_and_unpublished_targets_absent": true,
+    "processes": {
+      "resource_file_sync_failed": 2765,
+      "partial_publish": 2809,
+      "committed_without_receipt": 3110,
+      "replayed": 3270
+    },
+    "canonical_and_source_bytes_preserved": true,
+    "source_sha256": {
+      "tools/verify_android_sqlite_joint_checkpoint.py": "5ffab386126badfbf144d8377a8a02c9bb71c6542a5058fac12889d9e57bb250",
+      "tools/probes/AtomicPromoteProbe.java": "2e69417768a332e9428bbee60b8e04e38d109a6c5f09e6730082660d557765bf",
+      "tools/probes/SqliteJointCheckpointAndroid.java": "5bd420c55619a744537f478441c127273d2127bacdc0d83e248d01bebed770b8"
+    },
+    "raw_report_sha256": "68dd27ae29de03ff1554f484f08f734cfdadf0f6c0aeffb9dd6d2b4b6620ec84",
+    "emulator_launch_partition_mib": 768
+  },
+  "apple": {
+    "sqlite": "3.54.0",
+    "platform": {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "version": "27.0",
+      "build": "24A434",
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPad-A16",
+      "sqlite": "3.54.0"
+    },
+    "stages_passed": 28,
+    "status_on_file_sync_failure": "STAGING_FAILED",
+    "injected_errno": 9,
+    "old_document_and_pending_manifest_preserved": true,
+    "private_stage_and_unpublished_targets_absent": true,
+    "processes": {
+      "resource_file_sync_failed": 15337,
+      "first_resource_published": 15357,
+      "committed_before_receipt": 15434,
+      "exact_replay": 15485
+    },
+    "canonical_and_source_bytes_preserved": true,
+    "source_sha256": {
+      "tools/verify_apple_sqlite_joint_checkpoint.py": "1b5dfadee89f385a2c502a82a5689254239d647405499594768056c44e3d09fe",
+      "tools/probes/SqliteJointCheckpoint.swift": "40838732b925fb730112a0bb876e8360e103cd17f808775036378f6ba6b22229"
+    },
+    "raw_report_sha256": "198b955b895bc206386baa0715618c0d70faf432e3a84c4f38ae81bceea402d4",
+    "prior_dev038_stages_retested": 25
+  },
+  "minimum_ios_reverified": false,
+  "physical_device_verified": false,
+  "power_loss_verified": false,
+  "production_connected": false
+}

@@ -281,6 +281,10 @@ def verify(args, work):
             assert installed.startswith('/data/app/') and installed.endswith('/base.apk')
             assert sha(device('exec-out', 'cat', installed, binary=True)) == sha(apk.read_bytes())
             seed('seeded')
+            step('resource_file_sync_failed', 'resource-file-sync-failure', expected='STAGING_FAILED')
+            assert observations['resource_file_sync_failed']['stage_sync_errno'] == errno.EBADF
+            assert state('resource_file_sync_failed') == (pending, {})
+            assert not any(name.startswith('stage-') for name in app('ls', '-1', scope).splitlines())
             step('partial_publish', 'resource-published')
             database, first = state('partial_publish')
             assert database == pending and list(first) == resource_ids[:1]

@@ -8,6 +8,7 @@ import SQLite3
 private enum Admission: Error {
     case conflict, repairRequired
     case directorySyncFailed(Int32)
+    case fileStageSyncFailed(Int32?)
 }
 
 private func syncDirectory(_ directory: URL) throws {
@@ -57,7 +58,7 @@ private struct Resource {
         else { throw Admission.repairRequired }
     }
 
-    func publish(in folder: URL) throws {
+    func publish(in folder: URL, failSync: Bool) throws {
         let files = FileManager.default
         if (try? files.attributesOfItem(atPath: target.path)) != nil {
             try validate()
@@ -65,23 +66,35 @@ private struct Resource {
         }
         let stage = folder.appendingPathComponent("stage-" + UUID().uuidString)
         try require(files.createFile(atPath: stage.path, contents: nil))
-        let handle = try FileHandle(forWritingTo: stage)
         do {
-            try handle.write(contentsOf: payload)
-            try handle.synchronize()
+            let handle = try FileHandle(forWritingTo: stage)
+            do {
+                try handle.write(contentsOf: payload)
+                if failSync {
+                    let status = fsync(-1)
+                    let code = errno
+                    try require(status == -1)
+                    throw Admission.fileStageSyncFailed(code)
+                }
+                do { try handle.synchronize() }
+                catch { throw Admission.fileStageSyncFailed(nil) }
+            } catch {
+                try? handle.close()
+                throw error
+            }
+            try handle.close()
+            try require(Data(contentsOf: stage) == payload)
+            do { try files.linkItem(at: stage, to: target) }
+            catch let error as NSError where error.domain == NSCocoaErrorDomain
+                && error.code == NSFileWriteFileExistsError {
+                // A concurrent publisher may already own the target. Verify it below.
+            }
+            try validate()
+            try files.removeItem(at: stage)
         } catch {
-            try? handle.close()
+            try? files.removeItem(at: stage)
             throw error
         }
-        try handle.close()
-        try require(Data(contentsOf: stage) == payload)
-        do { try files.linkItem(at: stage, to: target) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain
-            && error.code == NSFileWriteFileExistsError {
-            // A concurrent publisher may already own the target. Verify it below.
-        }
-        try validate()
-        try files.removeItem(at: stage)
     }
 }
 
@@ -298,7 +311,7 @@ private func importCheckpoint(_ db: DB, _ folder: URL, _ checkpoint: Checkpoint,
     }
     if let initialStatus { return initialStatus }
     for resource in resources {
-        try resource.publish(in: folder)
+        try resource.publish(in: folder, failSync: stage == "resource-file-sync-failure")
         // An earlier process may have published the file without synchronizing its directory.
         try syncDirectory(resource.target.deletingLastPathComponent())
         try syncDirectory(folder)
@@ -550,7 +563,7 @@ struct SqliteJointCheckpoint {
 #endif
 
     private static func run(folder: URL, stage: String) throws -> [String: Any] {
-        try require(["init", "first-segment", "archive-alias", "archive-corrupt", "resource-published", "before-commit", "after-commit", "replay", "conflict",
+        try require(["init", "first-segment", "archive-alias", "archive-corrupt", "resource-published", "resource-file-sync-failure", "before-commit", "after-commit", "replay", "conflict",
                      "cancel-request", "cancel-stale", "cancel-live", "retire", "retire-pin", "retire-release",
                      "retire-stale-release", "retire-reserved", "retire-moved", "retire-delete-pending",
                      "retire-unlinked", "retire-move-sync-failure", "retire-unlink-sync-failure",
@@ -611,6 +624,10 @@ struct SqliteJointCheckpoint {
             catch Admission.directorySyncFailed(let code) {
                 result["status"] = "DIRECTORY_SYNC_FAILED"
                 result["directory_sync_errno"] = code
+            }
+            catch Admission.fileStageSyncFailed(let code) {
+                result["status"] = "STAGING_FAILED"
+                if let code { result["stage_sync_errno"] = code }
             }
         }
         return result

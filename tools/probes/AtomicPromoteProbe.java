@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Process;
 import android.system.Os;
 import android.system.OsConstants;
+import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,9 +30,14 @@ public final class AtomicPromoteProbe extends Instrumentation {
         return value;
     }
     static void write(Path path, byte[] value) throws Exception {
+        write(path, value, FileDescriptor::sync);
+    }
+    interface FileSync { void sync(FileDescriptor descriptor) throws Exception; }
+    static void write(Path path, byte[] value, FileSync fileSync) throws Exception {
         check(!Files.exists(path), "fresh fixture only");
         try (FileOutputStream file = new FileOutputStream(path.toFile())) {
-            file.write(value); file.getFD().sync();
+            file.write(value);
+            fileSync.sync(file.getFD());
         }
     }
     static JSONObject facts(Path path) throws Exception {

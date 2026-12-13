@@ -272,10 +272,14 @@ def verify(framework, runtime, device_type, output, *, fixed_stdlib=None, app_sa
                 **({'segments': segment_rows(existing)} if segmented else {}),
             }
             assert db_state() == previous
-            step('first_resource_published', 'resource-published', cut=True)
             task_identity = json.dumps([imported.document_id, None, imported.revision, sha(stored_body(imported)), sha(v1)])
             task = ('attach-legacy', imported.document_id, task_identity, 'first')
             pending = {**previous, 'tasks': [(*task, 'active')], 'pins': manifest}
+            step('resource_file_sync_failed', 'resource-file-sync-failure', expected='STAGING_FAILED')
+            assert observations['resource_file_sync_failed']['stage_sync_errno'] == errno.EBADF
+            assert db_state('resource_file_sync_failed') == pending and file_state() == {}
+            assert not list(root.glob('stage-*')), 'a failed publication retained a private stage'
+            step('first_resource_published', 'resource-published', cut=True)
             assert db_state() == pending
             first, second = (item[0] for item in manifest)
             target = root / 'resources' / first
