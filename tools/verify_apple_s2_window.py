@@ -240,7 +240,7 @@ def verify(args, work):
                 assert sqlite_fields == {'bytes': expected['bytes'], 'segments': expected['segments'],
                                          'walBeforeOpen': 0, 'pinnedWhileProviderHeld': 16,
                                          'eligibleAfterRelease': 16, 'substitutedResourceRefused': 1,
-                                         'damagedOriginalRefused': 1}
+                                         'damagedOriginalRefused': 1, 'damagedStageRefused': 1}
                 assert ' skipped' not in re.search(r'Executed 1 test.*', completed)[0]
                 seed_sha = sha256(seed.read_bytes()).hexdigest()
         assert 'Executed 1 test, with 0 failures' in completed

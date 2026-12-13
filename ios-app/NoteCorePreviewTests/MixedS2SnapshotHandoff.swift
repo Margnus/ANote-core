@@ -16,7 +16,7 @@ struct MixedS2SnapshotHandoff {
     }
 
     private var database: URL { folder.appendingPathComponent("checkpoint.sqlite") }
-    private enum HandoffFailure: Error { case manifestMismatch, originalMismatch }
+    private enum HandoffFailure: Error { case manifestMismatch, originalMismatch, stagedBodyMismatch }
 
     private struct Head: Equatable {
         let revision: Int
@@ -92,7 +92,6 @@ struct MixedS2SnapshotHandoff {
                                                      attributes: [.posixPermissions: 0o600]))
             let output = try FileHandle(forWritingTo: body)
             defer { try? output.close() }
-            var digest = SHA256()
             for (ordinal, offset) in stride(from: 0, to: size, by: chunkBytes).enumerated() {
                 let count = min(size - offset, chunkBytes)
                 guard let part = try db.boundedBlob("""
@@ -101,12 +100,29 @@ struct MixedS2SnapshotHandoff {
                     """, [document, String(ordinal), String(count)], limit: count), part.count == count
                 else { throw ProbeFailure.invariant }
                 try output.write(contentsOf: part)
-                digest.update(data: part)
             }
-            try require(Data(digest.finalize()) == expected
-                        && expected.map { String(format: "%02x", $0) }.joined() == expectedSha)
+            try output.close()
+            try require(expected.map { String(format: "%02x", $0) }.joined() == expectedSha)
             try db.exec("COMMIT")
             return pinned
+        }
+    }
+
+    private func verifyStagedBody(_ body: URL, head: Head) throws {
+        let input = try FileHandle(forReadingFrom: body)
+        defer { try? input.close() }
+        let size = head.descriptor[8..<16].reduce(0) { ($0 << 8) | Int($1) }
+        var digest = SHA256()
+        for offset in stride(from: 0, to: size, by: chunkBytes) {
+            let count = min(size - offset, chunkBytes)
+            guard let part = try input.read(upToCount: count), part.count == count else {
+                throw HandoffFailure.stagedBodyMismatch
+            }
+            digest.update(data: part)
+        }
+        guard try (input.read(upToCount: 1)?.isEmpty ?? true),
+              Data(digest.finalize()) == head.descriptor.suffix(32) else {
+            throw HandoffFailure.stagedBodyMismatch
         }
     }
 
@@ -172,11 +188,36 @@ struct MixedS2SnapshotHandoff {
         try bytes.write(to: path)
     }
 
-    func open() throws -> (URL, [String: URL]) {
+    func verifyRefusesDamagedStage() throws {
+        let initial = try connect(head)
+        do {
+            _ = try open { body in
+                let file = try FileHandle(forWritingTo: body)
+                defer { try? file.close() }
+                try file.write(contentsOf: Data([0]))
+                try file.close()
+                try require(body.resourceValues(forKeys: [.fileSizeKey]).fileSize == 29_086_022)
+            }
+            throw ProbeFailure.invariant
+        } catch HandoffFailure.stagedBodyMismatch {
+            try connect { db in
+                try require(head(db) == initial && db.number("SELECT count(*) FROM checkpoint_segment") == 111
+                    && db.number("SELECT count(*) FROM sqlite_master WHERE name='fixture_reader'") == 0)
+            }
+            try verifyOriginals(initial.manifest)
+            try require(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("verified-s2.part").path))
+        }
+    }
+
+    func open() throws -> (URL, [String: URL]) { try open(afterStage: { _ in }) }
+
+    private func open(afterStage: (URL) throws -> Void) throws -> (URL, [String: URL]) {
         let body = folder.appendingPathComponent("verified-s2.part")
         var delivered = false
         defer { if !delivered { try? FileManager.default.removeItem(at: body) } }
         let prepared = try stage(body)
+        try afterStage(body)
+        try verifyStagedBody(body, head: prepared)
         try verifyOriginals(prepared.manifest)
         try connect { db in
             try write(db) {

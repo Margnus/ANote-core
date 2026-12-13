@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "runtime": "27.0",
+  "runtime_build": "24A434",
+  "scope": "SQLite snapshot staged inside XCTest sandbox and consumed by the original PreviewModel. Resource eligibility verified while the last Core Graphics provider was held and after release.",
+  "test": "NoteCorePreviewTests/BrushRenderHostTests/testMixedS2SQLiteThroughOriginalPreviewModel",
+  "framework_sha256": "cdabc5a12db6b52aaba4365324b8e67e77dc41ae806951be56b5cbd35e04c28a",
+  "checkpoint_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+  "sqlite_handoff": {
+    "bytes": 29086022,
+    "segments": 111,
+    "walBeforeOpen": 0,
+    "pinnedWhileProviderHeld": 16,
+    "eligibleAfterRelease": 16,
+    "substitutedResourceRefused": 1,
+    "damagedOriginalRefused": 1,
+    "damagedStageRefused": 1
+  },
+  "provider_settlements": 3,
+  "seed_db_sha256": "6e15202a4b116864abc0fabfefe9af36bd11353b60fcca5f9b8326719bfd68f0",
+  "xctest_summary_sha256": "5629a63c3a593a966602849ad695017dd432d59531362616d60cc46271657283",
+  "commands_sha256": "38a671c4a3eac7b7647315f98ee00bafac7eb410aa8cce9560f717a149eb39aa",
+  "source_sha256": {
+    "tools/verify_apple_s2_window.py": "4f8db31486cc1a1f88c3c506a0701d75d0ad189687c721d7b79e1c2868569725",
+    "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "824b897833f2fd1bb47bee50d968b5a2f0a25f8f273442ebcf53e1cd4efb78b4",
+    "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "a772ca44f2b1b1229ec81369d6d73e62ae6420bf6219e0233bf4517db37521d5",
+    "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "49de9406418ad69b886939d8bedf1ea17ee66d9721b5d9e0a3e1966a1e751f5e",
+    "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4",
+    "tools/sqlite_s2_segments.py": "b7d1196b2e6b01f74a911af8b239dfb7555aa685b6b017b34018e18edc0c4138"
+  },
+  "device": "iPad (A16) simulator",
+  "staged_corruption": "first byte changed, length unchanged",
+  "rejection_before_reader_registration": true,
+  "staged_file_removed_on_refusal": true,
+  "durable_head_segments_and_originals_preserved": true,
+  "current_change_verified_on_minimum_ios": false,
+  "physical_device_verified": false,
+  "production_connected": false,
+  "raw_report_sha256": "ba63ece134d145fb82631e9fdef81b4e73c1f507970776bd38e4ca3470c2f629"
+}

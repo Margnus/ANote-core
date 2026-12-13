@@ -2013,6 +2013,7 @@ extension BrushRenderHostTests {
         let handoff = MixedS2SnapshotHandoff(folder: folder,
             sha: "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524")
         try handoff.verifyRefusesDamagedOriginal()
+        try handoff.verifyRefusesDamagedStage()
         try recordSQLiteHandoffMemory("before-stage")
         let (body, originals) = try handoff.open()
         try recordSQLiteHandoffMemory("staged")
@@ -2024,7 +2025,7 @@ extension BrushRenderHostTests {
         try recordSQLiteHandoffMemory("provider-released")
         try handoff.release(originals)
         try recordSQLiteHandoffMemory("reader-released")
-        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16 substitutedResourceRefused=1 damagedOriginalRefused=1")
+        print("NOTECORE_APPLE_SQLITE_OWNER bytes=29086022 segments=111 walBeforeOpen=0 pinnedWhileProviderHeld=16 eligibleAfterRelease=16 substitutedResourceRefused=1 damagedOriginalRefused=1 damagedStageRefused=1")
     }
 
     private func recordSQLiteHandoffMemory(_ phase: String) throws {
