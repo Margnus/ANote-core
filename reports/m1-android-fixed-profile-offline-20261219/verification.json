@@ -1,0 +1,83 @@
+{
+  "status": "offline-candidate-checks-complete",
+  "scope": "Original API 36 emulator capture replay. Candidate pair verified before device access. No physical device connected.",
+  "adb_devices_detected": 0,
+  "candidate_receipt": "reports/c1-device-candidate-20d411b4/verification.json",
+  "candidate_local_directory": "build/m1-candidate-refresh-20d411b4",
+  "replay": {
+    "status": "s2-capture-replayed",
+    "capture_sha256": "103e8e4ec0f8061013b98a8ee2026b7e7c4d519e4fd38f3e8a4a1fb09d6ceaaf",
+    "process_identity": {
+      "pid": 2558,
+      "starttime_ticks": 2372
+    },
+    "emulator_preflight": true,
+    "trace_sha256": "c8f8ff35ea97a63417e10fcba426abb541f66c2461295dedb29ac222169d4f17",
+    "trace_metrics_verified": false,
+    "m1_accepted": false,
+    "fixed_candidate": {
+      "source_commit": "20d411b4c35110efcc0026446ae2653c94e3fdf9",
+      "receipt_sha256": "6cccf3a3cd31835a8678d371f424f682eafaf7dd02ee7c3246e2b327b36d9a31",
+      "apk_sha256": "0903f7feb5dd5ad36a8c4ab7418d537389e047298dca5222f564f3eb3462dcdb",
+      "test_apk_sha256": "68c1e5a2ac9970eb4c0befab966c4b900dbd388dc9ed066073b03a79a67ef898"
+    },
+    "fixed_candidate_recorded": false
+  },
+  "trace_analysis": {
+    "status": "window-rejected",
+    "processor_version": "Perfetto v59.1-1e9c61e98 (1e9c61e9844affd7dccd3d42d9ea9f3a3d10cf6d)\nTrace Processor RPC API version: 14",
+    "processor_sha256": "8488edbefadfc4be152cda1d42d9bfcede8b47638295eb85eb3bad8cd148fdf4",
+    "app_frames": 24,
+    "complete_app_frames": 24,
+    "raw_parsed_projection_matches": true,
+    "window_rejection_reasons": [
+      "ftrace-configuration-incomplete",
+      "trace-health-blockers"
+    ],
+    "health_blockers": [
+      {
+        "name": "ftrace_setup_errors",
+        "idx": "[NULL]",
+        "value": 37,
+        "severity": "notice",
+        "source": "trace"
+      }
+    ],
+    "service_stats_snapshots": [
+      {
+        "chunks_discarded": 0,
+        "patches_discarded": 0,
+        "invalid_packets": 0,
+        "flushes_failed": 0
+      }
+    ],
+    "rss": {
+      "status": "raw-parsed-rss-consistent",
+      "raw_samples": 120,
+      "parsed_samples": 120,
+      "continuous_peak_verified": false,
+      "total_memory_verified": false,
+      "first_sample_ns": 26360639970,
+      "last_sample_ns": 85501690707,
+      "sampled_peak_bytes": 548298752,
+      "max_sample_gap_ns": 506824833
+    },
+    "unknown_ftrace_event_count": 37,
+    "capture_seconds": 60,
+    "analysis_receipt_sha256": "b0447c8e4e9c0e8d7a920374e860eafd21cc806e2c8727759899c9bbe07fa5e9"
+  },
+  "rejected_controls": {
+    "wrong_app_apk": "APK pair differs from the fixed Android Profile candidate",
+    "wrong_test_apk": "APK pair differs from the fixed Android Profile candidate",
+    "bound_run_without_candidate_receipt": "capture requires its original fixed Android Profile candidate receipt",
+    "byte_changed_candidate_receipt": "capture requires its original fixed Android Profile candidate receipt"
+  },
+  "physical_device_verified": false,
+  "m1_accepted": false,
+  "source_sha256": {
+    "tools/capture_android_m1_profile_s2.py": "ac5adbdeb91e6057f31eec905c0d2de137e1dd2029a164a7c84c4747b92863a7",
+    "tools/analyze_android_m1_trace.py": "6f8b9909a93556f6623a398f40f9d95c9b050947a02a0309e26b5370fd790a00",
+    "tools/verify_android_m1_session.py": "958738a739d9f2cd4ee6b30541ddf0703f6cbecd5336ab8871d55ba538f196a9",
+    "tools/verify_android_m1_capture.py": "7fe7b7e909217eac2ea0c029cda5eb671a17261825f92c560cc38706c446bdfc"
+  }
+}

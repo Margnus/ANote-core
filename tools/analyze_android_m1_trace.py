@@ -313,11 +313,11 @@ def frame_duration_window(frame_audit, frame_rows, window, trace_bounds, trace_s
                 over_budget_frames=exceeded, over_budget_fraction=exceeded/count)
 
 
-def analyze(capture, pre, post, apk, processor, output, frame_window=None):
+def analyze(capture, pre, post, apk, processor, output, frame_window=None, *, emulator_preflight=False):
     trace = capture / 'interaction.pftrace'
     receipt = verify_capture(capture)
     digest = receipt['trace_sha256']
-    session = verify(pre, post, apk, trace)
+    session = verify(pre, post, apk, trace, emulator_preflight=emulator_preflight)
     if session['trace_sha256'] != digest:
         raise ValueError('trace digest changed between capture and session verification')
     check_capture_window(receipt, json.loads((pre/'snapshot.json').read_text(encoding='utf-8')),
@@ -334,7 +334,8 @@ def analyze(capture, pre, post, apk, processor, output, frame_window=None):
               'capture_receipt_sha256': sha(capture/'trace.json'), 'config_sha256': receipt['config_sha256'],
               'capture_profile': receipt.get('capture_profile', 'legacy-unspecified'),
               'full_capture_profile': receipt.get('capture_profile') == FULL,
-              'm1_accepted': False, 'analyzer_sha256': sha(Path(__file__)), 'processor_sha256': sha(processor)}
+              'emulator_preflight': emulator_preflight, 'm1_accepted': False,
+              'analyzer_sha256': sha(Path(__file__)), 'processor_sha256': sha(processor)}
     output.mkdir(parents=True, exist_ok=False)
 
     def run(label, args):
@@ -402,10 +403,12 @@ if __name__ == '__main__':
     for name in ('capture','pre','post','apk','processor','output'):
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--frame-window', type=Path, help='Reviewed workload interval and refresh rate in JSON')
+    parser.add_argument('--emulator-preflight', action='store_true', help='analyze recorded emulator controls')
     args=parser.parse_args()
-    result=analyze(args.capture,args.pre,args.post,args.apk,args.processor,args.output,args.frame_window)
+    result=analyze(args.capture,args.pre,args.post,args.apk,args.processor,args.output,args.frame_window,
+                   emulator_preflight=args.emulator_preflight)
     keys = ('status','capture_profile','full_capture_profile','window_rejection_reasons','app_frames',
-            'complete_app_frames','rss','frame_duration')
+            'complete_app_frames','rss','frame_duration','emulator_preflight','m1_accepted')
     print(json.dumps({k:result[k] for k in keys if k in result},indent=2))
     duration_status = result.get('frame_duration', {}).get('status')
     verified = result['status'] == 'frame-window-consistent' and duration_status != 'frame-duration-window-rejected'

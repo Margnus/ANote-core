@@ -110,8 +110,9 @@ def read_sample(raw, sample, prefix, package, index):
     return identity
 
 
-def read_snapshot(directory, apk_digest):
-    data, device, started, finished, digest, raw, _ = read_capture(directory, apk_digest)
+def read_snapshot(directory, apk_digest, *, emulator_preflight=False):
+    data, device, started, finished, digest, raw, _ = read_capture(
+        directory, apk_digest, emulator_preflight=emulator_preflight)
     identity = read_sample(raw, data['samples'][0], '', device[3], 0)
     return (*device[:3], identity, *device[3:]), started, finished, digest
 
@@ -153,10 +154,10 @@ def verify_memory_series(directory, apk, *, emulator_preflight=False):
             'm1_accepted': False}
 
 
-def verify(pre, post, apk, trace):
+def verify(pre, post, apk, trace, *, emulator_preflight=False):
     apk_digest = sha256(apk)
-    before, _, pre_finished, pre_digest = read_snapshot(pre, apk_digest)
-    after, post_started, _, post_digest = read_snapshot(post, apk_digest)
+    before, _, pre_finished, pre_digest = read_snapshot(pre, apk_digest, emulator_preflight=emulator_preflight)
+    after, post_started, _, post_digest = read_snapshot(post, apk_digest, emulator_preflight=emulator_preflight)
     if before != after:
         raise ValueError('device, MemTotal, APK path or process changed between snapshots')
     if pre.resolve() == post.resolve() or post_started < pre_finished:
@@ -164,7 +165,7 @@ def verify(pre, post, apk, trace):
     if trace.stat().st_size == 0:
         raise ValueError('trace file is empty')
     return {'status': 'snapshot-pair-verified', 'serial': before[0], 'process_identity': before[3],
-            'package': before[4], 'device_mem_total_kib': before[5],
+            'package': before[4], 'device_mem_total_kib': before[5], 'emulator_preflight': emulator_preflight,
             'fingerprint': before[1], 'apk_sha256': apk_digest, 'pre_sha256': pre_digest, 'post_sha256': post_digest,
             'trace_sha256': sha256(trace), 'trace_metrics_verified': False, 'm1_accepted': False}
 
@@ -174,16 +175,17 @@ if __name__ == '__main__':
     parser.add_argument('--apk', type=Path, required=True)
     for flag in ('pre', 'post', 'trace', 'series'):
         parser.add_argument('--' + flag, type=Path)
-    parser.add_argument('--emulator-preflight', action='store_true', help='allow emulator point-series controls')
+    parser.add_argument('--emulator-preflight', action='store_true', help='verify recorded emulator controls')
     args = parser.parse_args()
     pair = (args.pre, args.post, args.trace)
     if args.series is not None and any(pair):
         parser.error('--series cannot be combined with --pre/--post/--trace')
-    if args.series is None and (not all(pair) or args.emulator_preflight):
-        parser.error('provide --pre/--post/--trace or --series [--emulator-preflight]')
+    if args.series is None and not all(pair):
+        parser.error('provide --pre/--post/--trace or --series')
     try:
         result = (verify_memory_series(args.series, args.apk, emulator_preflight=args.emulator_preflight)
-                  if args.series is not None else verify(args.pre, args.post, args.apk, args.trace))
+                  if args.series is not None else verify(
+                      args.pre, args.post, args.apk, args.trace, emulator_preflight=args.emulator_preflight))
         print(json.dumps(result, indent=2))
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f'{error}\n')

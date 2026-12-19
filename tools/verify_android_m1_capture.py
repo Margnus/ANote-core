@@ -7,6 +7,7 @@ import tempfile
 from unittest.mock import patch
 
 from capture_android_m1 import PREVIEW_PACKAGE, PROFILE_PACKAGE, capture
+from capture_android_m1_profile_s2 import candidate_binding, capture as capture_profile_s2
 from verify_android_m1_session import verify, verify_memory_series
 
 
@@ -19,7 +20,8 @@ def checks():
         apk.write_bytes(b'explicit synthetic candidate')
         digest = hashlib.sha256(apk.read_bytes()).hexdigest()
 
-        def case(name, mutation=None, expected=None, emulator=False, sample_count=1, package=PREVIEW_PACKAGE):
+        def case(name, mutation=None, expected=None, emulator=False, sample_count=1, package=PREVIEW_PACKAGE,
+                 emulator_preflight=False):
             calls = []
             pid_reads = 0
 
@@ -60,7 +62,7 @@ def checks():
                     'capture_android_m1.time.sleep', side_effect=sleep):
                 try:
                     capture('fake-adb', 'emulator-fixture' if emulator else 'physical-candidate', out,
-                            apk=apk, sample_count=sample_count, package=package)
+                            apk=apk, sample_count=sample_count, package=package, emulator_preflight=emulator_preflight)
                 except (ValueError, RuntimeError, subprocess.TimeoutExpired, KeyboardInterrupt) as caught:
                     error = caught
             report = json.loads((out / 'snapshot.json').read_text(encoding='utf-8'))
@@ -105,6 +107,43 @@ def checks():
                 raise AssertionError(message)
 
         refused(post, pre, 'pre/post order')
+        emulator_pre = root / 'emulator-pre'
+        emulator_post = root / 'emulator-post'
+        for path in (emulator_pre, emulator_post):
+            case(path.name, emulator=True, emulator_preflight=True, package=PROFILE_PACKAGE)
+        refused(emulator_pre, emulator_post, 'device-candidate')
+        emulator_pair = verify(emulator_pre, emulator_post, apk, trace, emulator_preflight=True)
+        assert emulator_pair['emulator_preflight'] is True and not emulator_pair['m1_accepted']
+        try:
+            verify(emulator_pre, post, apk, trace, emulator_preflight=True)
+        except ValueError as error:
+            assert 'emulator-preflight' in str(error), error
+        else:
+            raise AssertionError('mixed device and emulator snapshots were accepted')
+        results.append('profile-emulator-pair-requires-explicit-mode-and-both-emulator-snapshots')
+
+        test_apk = root / 'candidate-test.apk'
+        test_apk.write_bytes(b'explicit synthetic test candidate')
+        test_digest = hashlib.sha256(test_apk.read_bytes()).hexdigest()
+        candidate = root / 'fixed-profile.json'
+        candidate.write_text(json.dumps({
+            'status': 'candidate-preflight-verified', 'source_commit': 'a' * 40,
+            'android_profile': {'apk_sha256': digest, 'test_apk_sha256': test_digest, 'profileable_by_shell': True},
+        }), encoding='utf-8')
+        assert candidate_binding(candidate, digest, test_digest)['source_commit'] == 'a' * 40
+        rejected = root / 'wrong-fixed-pair'
+        with patch('capture_android_m1_profile_s2.subprocess.run') as adb_call:
+            try:
+                capture_profile_s2('fake-adb', 'physical-candidate', apk, apk, rejected, 310,
+                                   candidate_receipt=candidate)
+            except ValueError as error:
+                assert 'differs from the fixed' in str(error), error
+            else:
+                raise AssertionError('unexpected Profile test APK reached capture')
+            adb_call.assert_not_called()
+        assert not rejected.exists()
+        results.append('fixed-profile-pair-refuses-wrong-apk-before-device-access')
+
         case('profile-package-preserves-candidate-binding-pre', package=PROFILE_PACKAGE)
         case('profile-package-preserves-candidate-binding-post', package=PROFILE_PACKAGE)
         profile_pre = root / 'profile-package-preserves-candidate-binding-pre'

@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from hashlib import sha256 as hash_bytes
 import json
 from pathlib import Path
 import re
@@ -45,7 +46,24 @@ def instrumentation_result(text, pid):
     return result
 
 
-def verify_profile_run(directory, apk, test_apk):
+def candidate_binding(receipt, apk_digest, test_digest):
+    payload = receipt.read_bytes()
+    data = json.loads(payload)
+    if not isinstance(data, dict):
+        raise ValueError('expected a fixed Android Profile candidate receipt')
+    source = data.get('source_commit')
+    profile = data.get('android_profile')
+    if (data.get('status') != 'candidate-preflight-verified' or not isinstance(source, str)
+            or not re.fullmatch(r'[0-9a-f]{40}', source) or not isinstance(profile, dict)
+            or profile.get('profileable_by_shell') is not True):
+        raise ValueError('expected a fixed Android Profile candidate receipt')
+    if (profile.get('apk_sha256'), profile.get('test_apk_sha256')) != (apk_digest, test_digest):
+        raise ValueError('APK pair differs from the fixed Android Profile candidate')
+    return {'source_commit': source, 'receipt_sha256': hash_bytes(payload).hexdigest(),
+            'apk_sha256': apk_digest, 'test_apk_sha256': test_digest}
+
+
+def verify_profile_run(directory, apk, test_apk, candidate_receipt=None):
     receipt = directory / 's2-capture.json'
     data = json.loads(receipt.read_bytes())
     emulator = data['emulator_preflight']
@@ -55,6 +73,11 @@ def verify_profile_run(directory, apk, test_apk):
     apk_digest, test_digest = sha256(apk), sha256(test_apk)
     if (data['apk_sha256'], data['test_apk_sha256']) != (apk_digest, test_digest):
         raise ValueError('the supplied APK pair differs from the capture')
+    candidate = None
+    if candidate_receipt is not None:
+        candidate = candidate_binding(candidate_receipt, apk_digest, test_digest)
+    if 'fixed_candidate' in data and (candidate is None or data['fixed_candidate'] != candidate):
+        raise ValueError('capture requires its original fixed Android Profile candidate receipt')
     pre, device, identity, pre_sha = profile_snapshot(directory / 'pre', apk_digest, emulator)
     post, post_device, post_identity, post_sha = profile_snapshot(directory / 'post', apk_digest, emulator)
     if (device != post_device or identity != post_identity or identity != data['process_identity']
@@ -85,21 +108,27 @@ def verify_profile_run(directory, apk, test_apk):
                           adb_log, re.MULTILINE)
     if measured != [test_digest, test_digest]:
         raise ValueError('raw installed Profile test APK hashes differ')
-    return {'status': 's2-capture-replayed', 'capture_sha256': sha256(receipt), 'process_identity': identity,
+    report = {'status': 's2-capture-replayed', 'capture_sha256': sha256(receipt), 'process_identity': identity,
             'emulator_preflight': emulator, 'trace_sha256': trace['trace_sha256'],
             'trace_metrics_verified': False, 'm1_accepted': False}
+    if candidate is not None:
+        report.update(fixed_candidate=candidate, fixed_candidate_recorded='fixed_candidate' in data)
+    return report
 
 
-def capture(adb, serial, apk, test_apk, output, seconds, emulator_preflight=False):
+def capture(adb, serial, apk, test_apk, output, seconds, emulator_preflight=False, candidate_receipt=None):
     trace_config(seconds, PROFILE_PACKAGE, FULL)
     test_digest = sha256(test_apk)
     apk_digest = sha256(apk)
+    candidate = candidate_binding(candidate_receipt, apk_digest, test_digest) if candidate_receipt else None
     output.mkdir(parents=True, exist_ok=False)
     instrumentation = output / 'instrumentation.log'
     token = uuid.uuid4().hex
     prefix = [adb, '-s', serial]
     report = {'status': 'incomplete', 'apk_sha256': apk_digest, 'test_apk_sha256': test_digest,
               'emulator_preflight': emulator_preflight, 'm1_accepted': False}
+    if candidate is not None:
+        report['fixed_candidate'] = candidate
 
     def shell(*args):
         result = subprocess.run([*prefix, 'shell', *args], capture_output=True, text=True, timeout=25)
@@ -196,16 +225,24 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--adb')
     parser.add_argument('--serial')
-    parser.add_argument('--verify', type=Path, help='replay the checks against an archived capture')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--verify', type=Path, help='replay the checks against an archived capture')
+    modes.add_argument('--check-candidate', action='store_true', help='verify the fixed APK pair before installation')
+    parser.add_argument('--candidate-receipt', type=Path, help='bind the APK pair to its fixed Profile candidate')
     for name in ('apk', 'test-apk', 'output'):
         parser.add_argument('--' + name, type=Path, required=name != 'output')
     parser.add_argument('--seconds', type=int, default=310)
     parser.add_argument('--emulator-preflight', action='store_true')
     args = parser.parse_args()
-    if args.verify is not None:
-        print(json.dumps(verify_profile_run(args.verify, args.apk, args.test_apk), indent=2))
+    if args.check_candidate:
+        if args.candidate_receipt is None:
+            parser.error('--check-candidate requires --candidate-receipt')
+        print(json.dumps(candidate_binding(args.candidate_receipt, sha256(args.apk), sha256(args.test_apk)), indent=2))
+    elif args.verify is not None:
+        print(json.dumps(verify_profile_run(args.verify, args.apk, args.test_apk, args.candidate_receipt), indent=2))
     else:
         if args.adb is None or args.serial is None or args.output is None:
             parser.error('capture requires --adb, --serial and --output')
-        capture(args.adb, args.serial, args.apk, args.test_apk, args.output, args.seconds, args.emulator_preflight)
+        capture(args.adb, args.serial, args.apk, args.test_apk, args.output, args.seconds,
+                args.emulator_preflight, args.candidate_receipt)
         print(args.output)
