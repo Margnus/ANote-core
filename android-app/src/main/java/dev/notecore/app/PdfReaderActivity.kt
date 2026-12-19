@@ -1,9 +1,14 @@
 package dev.notecore.app
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.os.Bundle
 import android.os.Handler
@@ -11,6 +16,8 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -22,15 +29,19 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-/** Current-page raster host for internal PDF reading; no ink annotation is wired yet. */
+/** Current-page raster and normalized ink host for internal PDF review. */
 internal class PdfReaderActivity : Activity() {
     private lateinit var store: PdfLibraryStore
+    private lateinit var annotationStore: PdfAnnotationStore
     private lateinit var titleView: TextView
     internal lateinit var pageLabel: TextView
     internal lateinit var renderStatus: TextView
+    internal lateinit var annotationStatus: TextView
     internal lateinit var previousButton: Button
     internal lateinit var nextButton: Button
+    internal lateinit var saveButton: Button
     internal lateinit var imageView: ImageView
+    internal lateinit var annotationOverlay: PdfAnnotationOverlayView
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "NoteCore-pdf-reader")
     }
@@ -42,8 +53,24 @@ internal class PdfReaderActivity : Activity() {
     private var pageCount = 1
     private var ready = false
     private var closeQueued = false
+    private var sourceSha256 = ""
+    private var strokesByPage: Array<MutableList<PdfInkStroke>> = emptyArray()
+    private var annotationsLoaded = false
+    private var dirty = false
+    private var activePointerId = -1
+    private var discardDialog: AlertDialog? = null
     @Volatile private var generation = 0L
     @Volatile private var destroyed = false
+
+    internal val pageStrokeCount: Int
+        get() = strokesByPage.getOrNull(currentIndex)?.size ?: 0
+    internal val hasUnsavedAnnotations: Boolean get() = dirty
+
+    private class RetainedState(
+        val pageIndex: Int,
+        val pages: Array<MutableList<PdfInkStroke>>,
+        val dirty: Boolean,
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +78,23 @@ internal class PdfReaderActivity : Activity() {
         val id = requireNotNull(intent.getStringExtra(EXTRA_ID))
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "PDF 笔记"
         pageCount = intent.getIntExtra(EXTRA_PAGE_COUNT, 1).coerceAtLeast(1)
+        sourceSha256 = intent.getStringExtra(EXTRA_SHA256).orEmpty()
+        annotationStore = PdfAnnotationStore(File(filesDir, "pdf-library"))
+        var annotationFailure: String? = null
+        try {
+            require(sourceSha256.matches(Regex("[0-9a-f]{64}"))) { "Missing PDF source hash" }
+            strokesByPage = annotationStore.load(id, sourceSha256, pageCount)
+            annotationsLoaded = true
+        } catch (_: Exception) {
+            strokesByPage = Array(pageCount) { mutableListOf() }
+            annotationFailure = "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
+        }
+        val retained = lastNonConfigurationInstance as? RetainedState
+        if (retained != null && annotationsLoaded) {
+            currentIndex = retained.pageIndex.coerceIn(0 until pageCount)
+            strokesByPage = retained.pages
+            dirty = retained.dirty
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xffe9edf2.toInt())
@@ -60,7 +104,7 @@ internal class PdfReaderActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(4))
         }
-        header.addView(button("返回") { finish() })
+        header.addView(button("返回") { requestExit() }.apply { contentDescription = "pdf-back" })
         titleView = TextView(this).apply {
             text = title; textSize = 17f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setTextColor(0xff253247.toInt()); setPadding(dp(8), 0, dp(8), 0)
@@ -87,15 +131,40 @@ internal class PdfReaderActivity : Activity() {
             setPadding(dp(20), 0, dp(20), dp(6)); contentDescription = "pdf-render-status"
         }
         root.addView(renderStatus)
+        val annotationBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), 0, dp(20), dp(6))
+        }
+        saveButton = button("保存批注") { saveAnnotations() }.apply {
+            contentDescription = "pdf-save-annotations"
+            isEnabled = false
+        }
+        annotationStatus = TextView(this).apply {
+            text = annotationFailure ?: "第 1 页 0 笔"
+            textSize = 13f
+            setTextColor(0xff5d6b7c.toInt())
+            setPadding(dp(12), 0, 0, 0)
+            contentDescription = "pdf-annotation-status"
+        }
+        annotationBar.addView(saveButton)
+        annotationBar.addView(annotationStatus, LinearLayout.LayoutParams(0, dp(44), 1f))
+        root.addView(annotationBar)
         imageView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
             contentDescription = "PDF 页面位图"
         }
+        annotationOverlay = PdfAnnotationOverlayView(this).apply {
+            contentDescription = "pdf-annotation-canvas"
+            setOnTouchListener { _, event -> handleAnnotationTouch(event) }
+        }
         val frame = FrameLayout(this).apply { setPadding(dp(12), 0, dp(12), dp(12)) }
         frame.addView(imageView, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(annotationOverlay, FrameLayout.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         updateControls()
+        if (annotationsLoaded) updateAnnotationPageStatus()
         worker.execute {
             var pfd: ParcelFileDescriptor? = null
             var pdf: PdfRenderer? = null
@@ -111,7 +180,7 @@ internal class PdfReaderActivity : Activity() {
                 descriptor = openedDescriptor; renderer = openedRenderer; ready = true
                 main.post {
                     if (destroyed) return@post
-                    renderStatus.text = "正在渲染第 1 页…"
+                    renderStatus.text = "正在渲染第 ${currentIndex + 1} 页…"
                     renderCurrentPage()
                 }
             } catch (_: Exception) {
@@ -130,11 +199,14 @@ internal class PdfReaderActivity : Activity() {
         if (index !in 0 until pageCount || index == currentIndex) return
         currentIndex = index
         generation++
+        activePointerId = -1
         val oldBitmap = currentBitmap
         currentBitmap = null
         imageView.setImageDrawable(null)
+        annotationOverlay.clearPage()
         oldBitmap?.recycle()
         updateControls()
+        updateAnnotationPageStatus()
         renderStatus.text = "正在渲染第 ${currentIndex + 1} 页…"
         renderCurrentPage()
     }
@@ -169,6 +241,7 @@ internal class PdfReaderActivity : Activity() {
                 bitmap?.recycle()
                 main.post {
                     if (!destroyed && requestedGeneration == generation) {
+                        annotationOverlay.clearPage()
                         renderStatus.text = "第 ${requestedIndex + 1} 页渲染失败，请重试或返回"
                     }
                 }
@@ -186,10 +259,116 @@ internal class PdfReaderActivity : Activity() {
         val old = currentBitmap
         imageView.setImageBitmap(rendered)
         currentBitmap = rendered
+        annotationOverlay.showPage(rendered.width, rendered.height, strokesByPage[index])
         if (old != null && old !== rendered) old.recycle()
         renderStatus.text = "第 ${index + 1} 页已渲染"
         imageView.contentDescription = "PDF 第 ${index + 1} 页位图"
+        updateAnnotationPageStatus()
         return true
+    }
+
+    private fun handleAnnotationTouch(event: MotionEvent): Boolean {
+        if (!annotationsLoaded || currentBitmap == null || destroyed) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (activePointerId != -1) return false
+                val point = annotationOverlay.toPagePoint(event.x, event.y) ?: return false
+                activePointerId = event.getPointerId(0)
+                strokesByPage[currentIndex].add(PdfInkStroke(mutableListOf(point)))
+                markDirty()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (activePointerId == -1) return false
+                val pointerIndex = event.findPointerIndex(activePointerId)
+                if (pointerIndex < 0) return true
+                val stroke = strokesByPage[currentIndex].lastOrNull() ?: return false
+                for (history in 0 until event.historySize) {
+                    annotationOverlay.toPagePoint(
+                        event.getHistoricalX(pointerIndex, history),
+                        event.getHistoricalY(pointerIndex, history),
+                    )?.let { stroke.points.add(it) }
+                }
+                annotationOverlay.toPagePoint(event.getX(pointerIndex), event.getY(pointerIndex))
+                    ?.let { stroke.points.add(it) }
+                markDirty()
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (activePointerId == -1) return false
+                val pointerIndex = event.findPointerIndex(activePointerId)
+                if (pointerIndex >= 0) {
+                    val stroke = strokesByPage[currentIndex].lastOrNull()
+                    annotationOverlay.toPagePoint(event.getX(pointerIndex), event.getY(pointerIndex))
+                        ?.let { stroke?.points?.add(it) }
+                }
+                activePointerId = -1
+                markDirty()
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private fun markDirty() {
+        dirty = true
+        updateAnnotationPageStatus()
+        annotationOverlay.invalidate()
+    }
+
+    private fun updateAnnotationPageStatus() {
+        if (!annotationsLoaded) return
+        val count = pageStrokeCount
+        annotationStatus.text = if (dirty) {
+            "第 ${currentIndex + 1} 页 $count 笔 · 有未保存修改"
+        } else {
+            "第 ${currentIndex + 1} 页 $count 笔"
+        }
+        saveButton.isEnabled = dirty && activePointerId == -1
+    }
+
+    internal fun saveAnnotations(): Boolean {
+        if (!annotationsLoaded) return false
+        if (activePointerId != -1) {
+            annotationStatus.text = "请先结束当前笔画，再保存"
+            return false
+        }
+        return try {
+            annotationStore.save(id = intent.getStringExtra(EXTRA_ID).orEmpty(),
+                sourceSha256 = sourceSha256, pageCount = pageCount, pages = strokesByPage.toList())
+            dirty = false
+            val total = strokesByPage.sumOf { it.size }
+            annotationStatus.text = "批注已保存 · 共 $total 笔"
+            saveButton.isEnabled = false
+            true
+        } catch (_: Exception) {
+            annotationStatus.text = "批注保存失败，当前笔迹仍保留，请重试"
+            saveButton.isEnabled = activePointerId == -1
+            false
+        }
+    }
+
+    private fun requestExit() {
+        if (!dirty) {
+            finish()
+            return
+        }
+        if (discardDialog?.isShowing == true) return
+        discardDialog = AlertDialog.Builder(this)
+            .setTitle("有未保存批注")
+            .setMessage("保存后返回，或放弃本次未保存的修改。")
+            .setPositiveButton("保存并返回") { _, _ -> if (saveAnnotations()) finish() }
+            .setNegativeButton("放弃并返回") { _, _ ->
+                dirty = false
+                finish()
+            }
+            .setNeutralButton("继续编辑", null)
+            .show()
+    }
+
+    @Deprecated("Framework back handling keeps the preview dependency-free")
+    override fun onBackPressed() {
+        requestExit()
     }
 
     private fun closeOnWorker() {
@@ -213,9 +392,16 @@ internal class PdfReaderActivity : Activity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
+    override fun onRetainNonConfigurationInstance(): Any? {
+        if (!annotationsLoaded) return null
+        return RetainedState(currentIndex, strokesByPage, dirty)
+    }
+
     override fun onDestroy() {
         destroyed = true
         generation++
+        discardDialog?.dismiss()
+        discardDialog = null
         main.removeCallbacksAndMessages(null)
         closeOnWorker()
         super.onDestroy()
@@ -225,5 +411,80 @@ internal class PdfReaderActivity : Activity() {
         const val EXTRA_ID = "pdf_id"
         const val EXTRA_TITLE = "pdf_title"
         const val EXTRA_PAGE_COUNT = "pdf_page_count"
+        const val EXTRA_SHA256 = "pdf_sha256"
+    }
+}
+
+/** FIT_CENTER mapping shared by touch input and ink drawing; coordinates remain normalized. */
+internal class PdfAnnotationOverlayView(context: Context) : View(context) {
+    private var strokes: List<PdfInkStroke> = emptyList()
+    private var pageWidth = 0
+    private var pageHeight = 0
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val pointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    fun clearPage() {
+        strokes = emptyList()
+        pageWidth = 0
+        pageHeight = 0
+        invalidate()
+    }
+
+    fun showPage(width: Int, height: Int, pageStrokes: List<PdfInkStroke>) {
+        pageWidth = width
+        pageHeight = height
+        strokes = pageStrokes
+        invalidate()
+    }
+
+    fun toPagePoint(x: Float, y: Float): PdfInkPoint? {
+        val rect = contentRect() ?: return null
+        return PdfInkPoint(
+            ((x - rect.left) / rect.width()).coerceIn(0f, 1f).toDouble(),
+            ((y - rect.top) / rect.height()).coerceIn(0f, 1f).toDouble(),
+        )
+    }
+
+    private fun contentRect(): RectF? {
+        if (width <= 0 || height <= 0 || pageWidth <= 0 || pageHeight <= 0) return null
+        val scale = min(width.toFloat() / pageWidth, height.toFloat() / pageHeight)
+        val renderedWidth = pageWidth * scale
+        val renderedHeight = pageHeight * scale
+        return RectF(
+            (width - renderedWidth) / 2f,
+            (height - renderedHeight) / 2f,
+            (width + renderedWidth) / 2f,
+            (height + renderedHeight) / 2f,
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val rect = contentRect() ?: return
+        for (stroke in strokes) {
+            if (stroke.points.isEmpty()) continue
+            val strokeWidth = (stroke.widthRatio * min(rect.width(), rect.height())).toFloat()
+            strokePaint.color = Color.parseColor(stroke.color)
+            strokePaint.strokeWidth = strokeWidth
+            val path = Path()
+            val first = stroke.points.first()
+            path.moveTo(rect.left + (first.x * rect.width()).toFloat(),
+                rect.top + (first.y * rect.height()).toFloat())
+            for (point in stroke.points.drop(1)) {
+                path.lineTo(rect.left + (point.x * rect.width()).toFloat(),
+                    rect.top + (point.y * rect.height()).toFloat())
+            }
+            if (stroke.points.size == 1) {
+                pointPaint.color = Color.parseColor(stroke.color)
+                canvas.drawCircle(rect.left + (first.x * rect.width()).toFloat(),
+                    rect.top + (first.y * rect.height()).toFloat(), strokeWidth / 2f, pointPaint)
+            } else {
+                canvas.drawPath(path, strokePaint)
+            }
+        }
     }
 }

@@ -36,7 +36,7 @@ def main() -> int:
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     output = args.output or ROOT / 'reports' / (
-        'pdf-m1-android-system-picker-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
+        'pdf-m2-android-system-picker-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
     output.mkdir(parents=True, exist_ok=False)
 
     def adb(*arguments: str, binary: bool = False) -> bytes | str:
@@ -92,6 +92,18 @@ def main() -> int:
         x1, y1, x2, y2 = numbers
         shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
 
+    def swipe_node(node: ET.Element, x1: float, y1: float, x2: float, y2: float) -> None:
+        bounds = node.get('bounds', '')
+        numbers = [int(value) for value in re.findall(r'\d+', bounds)]
+        if len(numbers) != 4:
+            raise VerificationFailure(f'Invalid swipe node bounds: {bounds!r}')
+        left, top, right, bottom = numbers
+        shell('input', 'swipe',
+              str(round(left + (right - left) * x1)),
+              str(round(top + (bottom - top) * y1)),
+              str(round(left + (right - left) * x2)),
+              str(round(top + (bottom - top) * y2)), '350')
+
     def save(name: str, payload: bytes) -> None:
         (output / f'{name}.xml').write_bytes(payload)
         screenshot = adb('exec-out', 'screencap', '-p', binary=True)
@@ -141,7 +153,7 @@ def main() -> int:
 
     started = datetime.now(timezone.utc)
     observations: dict[str, object] = {
-        'schema': 'pdf-m1-android-system-picker-1',
+        'schema': 'pdf-m2-android-system-picker-1',
         'status': 'running',
         'serial': args.serial,
         'source': SOURCE,
@@ -182,8 +194,35 @@ def main() -> int:
         expect_page(2, 'reader-page-2')
         observations['pages'].append({'page': 2, 'rendered': True, 'previous_enabled': True, 'next_enabled': True})
 
-        tap_when('返回')
+        nodes, payload = wait_for('pdf-annotation-canvas')
+        canvas = find(nodes, 'pdf-annotation-canvas')
+        assert canvas is not None
+        swipe_node(canvas, 0.30, 0.42, 0.66, 0.58)
+        wait_for('第 2 页 1 笔 · 有未保存修改')
+        tap_when('pdf-save-annotations')
+        nodes, payload = wait_for('批注已保存 · 共 1 笔')
+        save('annotations-saved-page-2', payload)
+        observations['annotation_saved'] = True
+
+        tap_when('pdf-next')
+        expect_page(3, 'reader-page-3-empty-annotations')
+        wait_for('第 3 页 0 笔')
+        tap_when('pdf-previous')
+        expect_page(2, 'reader-page-2-annotation')
+        wait_for('第 2 页 1 笔')
+        observations['annotation_page_isolation'] = True
+
+        nodes, payload = wait_for('pdf-annotation-canvas')
+        canvas = find(nodes, 'pdf-annotation-canvas')
+        assert canvas is not None
+        swipe_node(canvas, 0.32, 0.64, 0.62, 0.72)
+        wait_for('第 2 页 2 笔 · 有未保存修改')
+        tap_when('pdf-back')
+        nodes, payload = wait_for('有未保存批注')
+        save('unsaved-annotation-dialog', payload)
+        tap_when('放弃并返回')
         wait_for('导入 PDF')
+        observations['unsaved_discard_protection'] = True
         shell('am', 'force-stop', PACKAGE)
         launch_library()
         nodes, payload = wait_for('打开 PDF：notecore-pdf-picker', contains=True)
@@ -191,12 +230,16 @@ def main() -> int:
         assert record is not None
         tap(record)
         expect_page(1, 'process-reopened-page-1')
+        tap_when('pdf-next')
+        expect_page(2, 'process-reopened-page-2-annotation')
+        wait_for('第 2 页 1 笔')
         observations['library_and_process_reopen'] = True
+        observations['annotation_process_reopen'] = True
 
         names = shell('run-as', PACKAGE, 'ls', 'files/pdf-library').splitlines()
         records = []
         for name in names:
-            if not name.endswith('.json'):
+            if not re.fullmatch(r'[0-9a-f-]{36}\.json', name):
                 continue
             try:
                 records.append(json.loads(shell('run-as', PACKAGE, 'cat', f'files/pdf-library/{name}')))
@@ -211,6 +254,24 @@ def main() -> int:
             raise VerificationFailure('Private PDF copy or metadata hash differs from the source fixture')
         if newest['pageCount'] != 4 or newest['byteCount'] != 4296:
             raise VerificationFailure(f"Unexpected imported metadata: {newest}")
+        annotation = json.loads(shell(
+            'run-as', PACKAGE, 'cat', f"files/pdf-library/{newest['id']}.annotations.json"))
+        if (annotation.get('schema') != 1 or annotation.get('id') != newest['id'] or
+                annotation.get('source_sha256') != EXPECTED_SHA256 or
+                annotation.get('page_count') != 4):
+            raise VerificationFailure(f"Unexpected annotation binding: {annotation}")
+        annotation_pages = annotation.get('pages', [])
+        if len(annotation_pages) != 1 or annotation_pages[0].get('page_index') != 1:
+            raise VerificationFailure(f"Expected one stroke on page index 1: {annotation_pages}")
+        strokes = annotation_pages[0].get('strokes', [])
+        if len(strokes) != 1 or len(strokes[0].get('points', [])) < 2:
+            raise VerificationFailure(f"Expected one real swipe stroke with points: {strokes}")
+        observations['annotation_file'] = {
+            'schema': annotation['schema'],
+            'page_indexes': [page['page_index'] for page in annotation_pages],
+            'stroke_count': len(strokes),
+            'point_count': len(strokes[0]['points']),
+        }
         after = source_hash()
         if after != before:
             raise VerificationFailure('System picker import modified the Downloads fixture')
@@ -222,8 +283,9 @@ def main() -> int:
             'record_byte_count': newest['byteCount'],
             'original_unchanged': True,
             'status': 'passed',
-            'scope': ('Real Android system document picker, actual PdfRenderer, library record and '
-                      'force-stop/relaunch reopen; not physical device, stylus, annotation or export acceptance.'),
+            'scope': ('Real Android system document picker, actual PdfRenderer, real swipe ink input, '
+                      'explicit save, page isolation and force-stop/relaunch annotation reopen; '
+                      'not physical device, stylus, PDF annotation write-back or export acceptance.'),
         })
     except Exception as error:
         observations['status'] = 'failed'

@@ -1,0 +1,46 @@
+{
+  "schema": "pdf-m2-android-system-picker-1",
+  "status": "passed",
+  "serial": "emulator-5554",
+  "source": "/sdcard/Download/notecore-pdf-picker.pdf",
+  "source_sha256_before": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "system_picker": "com.android.documentsui / ACTION_OPEN_DOCUMENT",
+  "pages": [
+    {
+      "page": 1,
+      "rendered": true,
+      "previous_enabled": false,
+      "next_enabled": true
+    },
+    {
+      "page": 2,
+      "rendered": true,
+      "previous_enabled": true,
+      "next_enabled": true
+    }
+  ],
+  "app_apk_sha256": "6f818f884cec66265437025553037b577ff51b9d9baa5ef8663163ffe038aa4f",
+  "annotation_saved": true,
+  "annotation_page_isolation": true,
+  "unsaved_discard_protection": true,
+  "library_and_process_reopen": true,
+  "annotation_process_reopen": true,
+  "annotation_file": {
+    "schema": 1,
+    "page_indexes": [
+      1
+    ],
+    "stroke_count": 1,
+    "point_count": 46
+  },
+  "source_sha256_after": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "private_copy_sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "record_id": "e91ea05d-4ec1-4ecb-b959-e582630f0938",
+  "record_page_count": 4,
+  "record_byte_count": 4296,
+  "original_unchanged": true,
+  "scope": "Real Android system document picker, actual PdfRenderer, real swipe ink input, explicit save, page isolation and force-stop/relaunch annotation reopen; not physical device, stylus, PDF annotation write-back or export acceptance.",
+  "started_at": "2026-12-19T14:37:05.526755+00:00",
+  "finished_at": "2026-12-19T14:38:12.027607+00:00",
+  "duration_seconds": 66.501
+}

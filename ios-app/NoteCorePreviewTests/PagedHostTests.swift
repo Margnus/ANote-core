@@ -2652,7 +2652,11 @@ final class PagedHostTests: XCTestCase {
     @MainActor func testPDFPreviewImportValidationAndReaderPaging() async throws {
         let directory = directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = PDFLibraryStore(directory: directory)
+        var failAnnotationWrite = false
+        let store = PDFLibraryStore(directory: directory, writeAnnotationData: { data, destination in
+            if failAnnotationWrite { throw CocoaError(.fileWriteOutOfSpace) }
+            try data.write(to: destination, options: .atomic)
+        })
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "crop-rotations", withExtension: "pdf"))
         let original = try Data(contentsOf: source)
         let originalHash = SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined()
@@ -2675,10 +2679,10 @@ final class PagedHostTests: XCTestCase {
         let remaining = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         XCTAssertFalse(remaining.contains { $0.pathExtension == "import" })
 
-        let partialCopyStore = PDFLibraryStore(directory: directory) { _, destination in
+        let partialCopyStore = PDFLibraryStore(directory: directory, copyItem: { _, destination in
             try Data("partial copy".utf8).write(to: destination)
             throw CocoaError(.fileWriteOutOfSpace)
-        }
+        })
         assertPDFImportFailure(.io) { try partialCopyStore.importPDF(from: source) }
         XCTAssertEqual(try store.list(), [record])
         let afterPartialCopy = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
@@ -2723,7 +2727,196 @@ final class PagedHostTests: XCTestCase {
         reader.previous()
         try await eventually("PDF previous page renders") { reader.renderStatus == "第 3 页已渲染" }
         XCTAssertEqual(reader.pageLabel, "3/4")
+
+        XCTAssertTrue(reader.canAnnotate)
+        let canvasSize = CGSize(width: 300, height: 600)
+        func mappedPoint(_ x: CGFloat, _ y: CGFloat) throws -> PDFInkPoint {
+            let image = try XCTUnwrap(reader.image)
+            // Independent geometric oracle: derive the displayed rectangle without
+            // calling PDFReaderModel.aspectFitRect or pagePoint for the expected value.
+            let scale = min(canvasSize.width / image.size.width,
+                            canvasSize.height / image.size.height)
+            let rect = CGRect(
+                x: (canvasSize.width - image.size.width * scale) / 2,
+                y: (canvasSize.height - image.size.height * scale) / 2,
+                width: image.size.width * scale,
+                height: image.size.height * scale)
+            let screen = CGPoint(x: rect.minX + rect.width * x,
+                                 y: rect.minY + rect.height * y)
+            let mapped = try XCTUnwrap(reader.pagePoint(at: screen, in: canvasSize))
+            XCTAssertEqual(mapped.x, Double(x), accuracy: 0.002)
+            XCTAssertEqual(mapped.y, Double(y), accuracy: 0.002)
+            return mapped
+        }
+        let thirdStart = try mappedPoint(0.25, 0.35)
+        reader.beginAnnotation(at: thirdStart)
+        XCTAssertFalse(reader.saveAnnotations(), "Save must be rejected while a stroke is active")
+        XCTAssertFalse(reader.saveEnabled)
+        reader.appendAnnotation(at: try mappedPoint(0.50, 0.45))
+        reader.endAnnotation(at: try mappedPoint(0.65, 0.55))
+        XCTAssertEqual(reader.pageStrokes.count, 1)
+        XCTAssertTrue(reader.hasUnsavedChanges)
+        XCTAssertTrue(reader.saveEnabled)
+        reader.next()
+        try await eventually("PDF page 4 renders for isolated ink") { reader.renderStatus == "第 4 页已渲染" }
+        XCTAssertEqual(reader.pageStrokes.count, 0)
+        reader.beginAnnotation(at: try mappedPoint(0.30, 0.40))
+        reader.endAnnotation(at: try mappedPoint(0.60, 0.60))
+        reader.previous()
+        try await eventually("PDF page 3 renders before save") { reader.renderStatus == "第 3 页已渲染" }
+        XCTAssertEqual(reader.pageStrokes.count, 1)
+
+        try store.saveAnnotations(for: record,
+                                  pages: Array(repeating: [], count: record.pageCount))
+        let previousAnnotation = try Data(contentsOf: store.annotationsURL(record.id))
+        failAnnotationWrite = true
+        XCTAssertFalse(reader.saveAnnotations())
+        XCTAssertEqual(reader.annotationStatus, "批注保存失败，当前笔迹仍保留，请重试")
+        XCTAssertTrue(reader.hasUnsavedChanges)
+        XCTAssertEqual(reader.pageStrokes.count, 1)
+        XCTAssertEqual(try Data(contentsOf: store.annotationsURL(record.id)), previousAnnotation,
+                       "A failed save damaged the previous annotation file")
+        failAnnotationWrite = false
+        XCTAssertTrue(reader.saveAnnotations())
+        XCTAssertFalse(reader.hasUnsavedChanges)
+        XCTAssertEqual(reader.annotationStatus, "批注已保存 · 共 2 笔")
+
+        reader.beginAnnotation(at: try mappedPoint(0.10, 0.10))
+        reader.endAnnotation(at: try mappedPoint(0.20, 0.20))
+        XCTAssertTrue(reader.saveAnnotations(), "A modified save must replace the old page array")
+        XCTAssertEqual(reader.annotationStatus, "批注已保存 · 共 3 笔")
+        XCTAssertTrue(reader.saveAnnotations(), "Repeated save must remain a replacement, not an append")
+
+        let annotationData = try Data(contentsOf: store.annotationsURL(record.id))
+        let rawObject = try XCTUnwrap(JSONSerialization.jsonObject(with: annotationData) as? [String: Any])
+        XCTAssertEqual(rawObject["schema"] as? Int, 1)
+        XCTAssertEqual(rawObject["id"] as? String, record.id)
+        XCTAssertEqual(rawObject["source_sha256"] as? String, record.sha256)
+        XCTAssertEqual(rawObject["page_count"] as? Int, 4)
+        let rawPages = try XCTUnwrap(rawObject["pages"] as? [[String: Any]])
+        XCTAssertEqual(rawPages.count, 2, "Saving twice must not duplicate page entries")
+        func rawPage(_ index: Int) throws -> [String: Any] {
+            try XCTUnwrap(rawPages.first { $0["page_index"] as? Int == index })
+        }
+        func rawStroke(_ pageIndex: Int, strokeIndex: Int) throws -> [String: Any] {
+            let page = try rawPage(pageIndex)
+            let strokes = try XCTUnwrap(page["strokes"] as? [[String: Any]])
+            return try XCTUnwrap(strokes[strokeIndex])
+        }
+        func assertEndpoint(_ stroke: [String: Any], pointIndex: Int,
+                            x: Double, y: Double) throws {
+            let points = try XCTUnwrap(stroke["points"] as? [[Any]])
+            let point = try XCTUnwrap(points[pointIndex] as? [Any])
+            XCTAssertEqual(try XCTUnwrap(point[0] as? Double), x, accuracy: 0.002)
+            XCTAssertEqual(try XCTUnwrap(point[1] as? Double), y, accuracy: 0.002)
+        }
+        let rawThird = try rawStroke(2, strokeIndex: 0)
+        XCTAssertEqual(rawThird["color"] as? String, "#1D4ED8")
+        XCTAssertEqual(try XCTUnwrap(rawThird["width"] as? Double), 0.012, accuracy: 0.0000001)
+        let thirdPoints = try XCTUnwrap(rawThird["points"] as? [[Any]])
+        try assertEndpoint(rawThird, pointIndex: 0, x: 0.25, y: 0.35)
+        try assertEndpoint(rawThird, pointIndex: thirdPoints.count - 1, x: 0.65, y: 0.55)
+        let rawFourth = try rawStroke(3, strokeIndex: 0)
+        try assertEndpoint(rawFourth, pointIndex: 0, x: 0.30, y: 0.40)
+        let fourthPoints = try XCTUnwrap(rawFourth["points"] as? [[Any]])
+        try assertEndpoint(rawFourth, pointIndex: fourthPoints.count - 1, x: 0.60, y: 0.60)
+
+        let persisted = try store.loadAnnotations(for: record)
+        XCTAssertEqual(persisted.map(\.count), [0, 0, 2, 1])
+        XCTAssertEqual(try store.list(), [record], "Annotation JSON was mistaken for PDF metadata")
+        XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original)
+        XCTAssertEqual(try Data(contentsOf: source), original)
         reader.close()
+
+        let reopened = PDFReaderModel(record: record, store: store)
+        reopened.start()
+        try await eventually("Reopened PDF first page renders") { reopened.renderStatus == "第 1 页已渲染" }
+        reopened.next()
+        try await eventually("Reopened PDF page 2 renders") { reopened.renderStatus == "第 2 页已渲染" }
+        reopened.next()
+        try await eventually("Reopened PDF page 3 renders") { reopened.renderStatus == "第 3 页已渲染" }
+        XCTAssertEqual(reopened.pageStrokes.count, 2)
+        reopened.next()
+        try await eventually("Reopened PDF page 4 renders") { reopened.renderStatus == "第 4 页已渲染" }
+        XCTAssertEqual(reopened.pageStrokes.count, 1)
+        XCTAssertFalse(reopened.hasUnsavedChanges)
+        reopened.close()
+
+        func makePage(pageIndex: Any = 0,
+                      points: Any = [[0.2, 0.4]],
+                      color: Any = "#1D4ED8",
+                      width: Any = 0.012) -> [String: Any] {
+            [
+                "page_index": pageIndex,
+                "strokes": [[
+                    "color": color,
+                    "width": width,
+                    "points": points,
+                ]],
+            ]
+        }
+        func makeData(id: String, sourceSHA256: String, pageCount: Any,
+                      schema: Any = 1,
+                      pages: [[String: Any]]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "schema": schema,
+                "id": id,
+                "source_sha256": sourceSHA256,
+                "page_count": pageCount,
+                "pages": pages,
+            ])
+        }
+        let validPage = makePage()
+        let trailingJSON = try makeData(id: record.id, sourceSHA256: record.sha256,
+                                        pageCount: 4, pages: [validPage]) + Data("{}".utf8)
+        let invalidAnnotations = try [
+            makeData(id: "00000000-0000-0000-0000-000000000000",
+                     sourceSHA256: record.sha256, pageCount: 4, pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: String(repeating: "0", count: 64),
+                     pageCount: 4, pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 3, pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [validPage, validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(points: [[1.2, 0.4]])]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(color: "#000000")]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(width: 0.02)]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(width: "0.012")]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4, schema: 1.9,
+                     pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: "4",
+                     pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(pageIndex: -0.9)]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(points: [["0.2", 0.4]])]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(points: [[0.2, 0.4, 0.6]])]),
+            trailingJSON,
+            Data("{not json".utf8),
+        ]
+        let annotationURL = store.annotationsURL(record.id)
+        for invalidData in invalidAnnotations {
+            try invalidData.write(to: annotationURL, options: .atomic)
+            XCTAssertThrowsError(try store.loadAnnotations(for: record),
+                                  "Invalid annotation data must be rejected")
+        }
+        let corrupt = Data("{corrupt annotation".utf8)
+        try corrupt.write(to: annotationURL, options: .atomic)
+        let guarded = PDFReaderModel(record: record, store: store)
+        guarded.start()
+        try await eventually("Corrupt annotations block editing") {
+            guarded.renderStatus == "第 1 页已渲染"
+        }
+        XCTAssertFalse(guarded.canAnnotate)
+        XCTAssertFalse(guarded.saveAnnotations())
+        XCTAssertEqual(guarded.annotationStatus, "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑")
+        XCTAssertEqual(try Data(contentsOf: annotationURL), corrupt,
+                       "Failed annotation loading must not be silently overwritten")
+        guarded.close()
     }
 
     private func assertPDFImportFailure(_ expected: PDFImportFailure, _ action: () throws -> Void) {

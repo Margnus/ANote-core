@@ -14,6 +14,70 @@ struct PDFDocumentRecord: Identifiable, Codable, Equatable {
     let importedAt: Double
 }
 
+struct PDFInkPoint: Codable, Equatable {
+    let x: Double
+    let y: Double
+
+    init(_ x: Double, _ y: Double) {
+        self.x = x
+        self.y = y
+    }
+
+    init(from decoder: Decoder) throws {
+        var values = try decoder.unkeyedContainer()
+        x = try values.decode(Double.self)
+        y = try values.decode(Double.self)
+        guard values.isAtEnd else {
+            throw DecodingError.dataCorruptedError(in: values, debugDescription: "A PDF ink point must contain exactly two numbers")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.unkeyedContainer()
+        try values.encode(x)
+        try values.encode(y)
+    }
+}
+
+struct PDFInkStroke: Codable, Equatable {
+    var points: [PDFInkPoint]
+    var color = PDFAnnotationStyle.color
+    var width = PDFAnnotationStyle.width
+}
+
+enum PDFAnnotationStyle {
+    static let color = "#1D4ED8"
+    static let width = 0.012
+}
+
+enum PDFAnnotationValidationError: Error {
+    case invalidStroke
+}
+
+private struct PDFAnnotationPage: Codable {
+    let pageIndex: Int
+    let strokes: [PDFInkStroke]
+
+    enum CodingKeys: String, CodingKey {
+        case pageIndex = "page_index"
+        case strokes
+    }
+}
+
+private struct PDFAnnotationFile: Codable {
+    let schema: Int
+    let id: String
+    let sourceSHA256: String
+    let pageCount: Int
+    let pages: [PDFAnnotationPage]
+
+    enum CodingKeys: String, CodingKey {
+        case schema, id, pages
+        case sourceSHA256 = "source_sha256"
+        case pageCount = "page_count"
+    }
+}
+
 enum PDFImportFailure: LocalizedError {
     case sourceUnavailable, io, tooLarge, encrypted, invalid
 
@@ -33,20 +97,25 @@ final class PDFLibraryStore {
     static let maxImportBytes: Int64 = 256 * 1024 * 1024
     let directory: URL
     private let copyItem: (URL, URL) throws -> Void
+    private let writeAnnotationData: (Data, URL) throws -> Void
 
     init(directory: URL? = nil,
          copyItem: @escaping (URL, URL) throws -> Void = { source, destination in
              try FileManager.default.copyItem(at: source, to: destination)
+         },
+         writeAnnotationData: @escaping (Data, URL) throws -> Void = { data, destination in
+             try data.write(to: destination, options: .atomic)
          }) {
         self.directory = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PDFlibrary", isDirectory: true)
         self.copyItem = copyItem
+        self.writeAnnotationData = writeAnnotationData
     }
 
     func list() throws -> [PDFDocumentRecord] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "json" }
+            .filter { $0.pathExtension == "json" && Self.isLocalID($0.deletingPathExtension().lastPathComponent) }
         let decoder = JSONDecoder()
         return try urls.map { url in
             let record = try decoder.decode(PDFDocumentRecord.self, from: Data(contentsOf: url))
@@ -74,6 +143,79 @@ final class PDFLibraryStore {
     func fileURL(_ id: String) -> URL {
         precondition(Self.isLocalID(id))
         return directory.appendingPathComponent(id).appendingPathExtension("pdf")
+    }
+
+    func annotationsURL(_ id: String) -> URL {
+        precondition(Self.isLocalID(id))
+        return directory.appendingPathComponent(id).appendingPathExtension("annotations.json")
+    }
+
+    func loadAnnotations(for record: PDFDocumentRecord) throws -> [[PDFInkStroke]] {
+        var pages = Array(repeating: [PDFInkStroke](), count: record.pageCount)
+        let target = annotationsURL(record.id)
+        guard FileManager.default.fileExists(atPath: target.path) else { return pages }
+        let data = try Data(contentsOf: target)
+        let decoded = try JSONDecoder().decode(PDFAnnotationFile.self, from: data)
+        guard decoded.schema == 1, decoded.id == record.id,
+              decoded.sourceSHA256 == record.sha256, decoded.pageCount == record.pageCount else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        var seen = Set<Int>()
+        for page in decoded.pages {
+            guard page.pageIndex >= 0, page.pageIndex < record.pageCount,
+                  seen.insert(page.pageIndex).inserted else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            for stroke in page.strokes {
+                guard stroke.color == PDFAnnotationStyle.color,
+                      stroke.width == PDFAnnotationStyle.width,
+                      (1...100_000).contains(stroke.points.count) else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                for point in stroke.points {
+                    guard point.x.isFinite, point.y.isFinite,
+                          (0...1).contains(point.x), (0...1).contains(point.y) else {
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                }
+            }
+            pages[page.pageIndex] = page.strokes
+        }
+        return pages
+    }
+
+    func saveAnnotations(for record: PDFDocumentRecord, pages: [[PDFInkStroke]]) throws {
+        guard pages.count == record.pageCount else { throw CocoaError(.fileReadInvalidFileName) }
+        for page in pages {
+            for stroke in page {
+                guard stroke.color == PDFAnnotationStyle.color,
+                      stroke.width == PDFAnnotationStyle.width,
+                      (1...100_000).contains(stroke.points.count),
+                      stroke.points.allSatisfy({ point in
+                          point.x.isFinite && point.y.isFinite &&
+                          (0...1).contains(point.x) && (0...1).contains(point.y)
+                      }) else {
+                    throw PDFAnnotationValidationError.invalidStroke
+                }
+            }
+        }
+        let encodedPages = pages.enumerated().compactMap { index, strokes -> PDFAnnotationPage? in
+            strokes.isEmpty ? nil : PDFAnnotationPage(pageIndex: index, strokes: strokes)
+        }
+        let encoded = PDFAnnotationFile(schema: 1, id: record.id, sourceSHA256: record.sha256,
+                                        pageCount: record.pageCount, pages: encodedPages)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(encoded)
+        let target = annotationsURL(record.id)
+        let staging = target.appendingPathExtension("tmp")
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try writeAnnotationData(data, staging)
+        if FileManager.default.fileExists(atPath: target.path) {
+            _ = try FileManager.default.replaceItemAt(target, withItemAt: staging)
+        } else {
+            try FileManager.default.moveItem(at: staging, to: target)
+        }
     }
 
     func importPDF(from source: URL, displayName: String? = nil) throws -> PDFDocumentRecord {
@@ -199,7 +341,7 @@ final class PDFLibraryModel: ObservableObject {
     func refresh(finalStatus: String? = nil) {
         do {
             records = try store.list()
-            status = finalStatus ?? (records.isEmpty ? "导入成功后会显示在这里。" : "共 \(records.count) 份 PDF；批注与导出将在后续阶段接入。")
+            status = finalStatus ?? (records.isEmpty ? "导入成功后会显示在这里。" : "共 \(records.count) 份 PDF；可翻页、批注并保存，导出将在后续阶段接入。")
         } catch {
             status = "PDF 列表读取失败，原文件仍保留"
         }
@@ -284,8 +426,17 @@ final class PDFReaderModel: ObservableObject {
     @Published private(set) var image: UIImage?
     @Published private(set) var renderedPageIndex: Int?
     @Published private(set) var renderStatus = "正在打开 PDF…"
+    @Published private(set) var pageStrokes: [PDFInkStroke] = []
+    @Published private(set) var annotationStatus = "第 1 页 0 笔"
+    @Published private(set) var saveEnabled = false
+    @Published private(set) var canAnnotate = false
     let record: PDFDocumentRecord
+    private let store: PDFLibraryStore
     private let document: PDFDocument?
+    private var strokesByPage: [[PDFInkStroke]] = []
+    private var annotationsLoaded = false
+    private var dirty = false
+    private var activeStrokeIndex: Int?
     private let queue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "NoteCore-pdf-reader"
@@ -298,11 +449,23 @@ final class PDFReaderModel: ObservableObject {
 
     init(record: PDFDocumentRecord, store: PDFLibraryStore) {
         self.record = record
+        self.store = store
         self.document = PDFDocument(url: store.fileURL(record.id))
+        strokesByPage = Array(repeating: [], count: record.pageCount)
+        do {
+            strokesByPage = try store.loadAnnotations(for: record)
+            annotationsLoaded = true
+        } catch {
+            annotationStatus = "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
+        }
+        pageStrokes = strokesByPage[0]
+        if annotationsLoaded { updateAnnotationPageStatus() }
     }
 
     var pageCount: Int { record.pageCount }
     var pageLabel: String { "\(pageIndex + 1)/\(pageCount)" }
+    var hasUnsavedChanges: Bool { dirty }
+    var isDrawing: Bool { activeStrokeIndex != nil }
 
     func start() {
         guard !started else { return }
@@ -315,10 +478,15 @@ final class PDFReaderModel: ObservableObject {
 
     private func select(_ index: Int) {
         guard index >= 0, index < pageCount, index != pageIndex else { return }
+        activeStrokeIndex = nil
         pageIndex = index
         generation += 1
         image = nil
         renderedPageIndex = nil
+        canAnnotate = false
+        pageStrokes = strokesByPage[index]
+        saveEnabled = dirty
+        updateAnnotationPageStatus()
         renderCurrentPage()
     }
 
@@ -327,6 +495,7 @@ final class PDFReaderModel: ObservableObject {
         guard let document else {
             image = nil
             renderedPageIndex = nil
+            canAnnotate = false
             renderStatus = "无法打开本机 PDF 副本，请返回资料库重试"
             return
         }
@@ -354,23 +523,135 @@ final class PDFReaderModel: ObservableObject {
         if let rendered {
             image = rendered
             renderedPageIndex = index
+            canAnnotate = annotationsLoaded
             renderStatus = "第 \(index + 1) 页已渲染"
         } else {
             image = nil
             renderedPageIndex = nil
+            canAnnotate = false
             renderStatus = "第 \(index + 1) 页渲染失败，请重试或返回"
+        }
+        updateAnnotationPageStatus()
+    }
+
+    func pagePoint(at location: CGPoint, in size: CGSize) -> PDFInkPoint? {
+        guard let image, size.width > 0, size.height > 0, image.size.width > 0, image.size.height > 0 else {
+            return nil
+        }
+        let rect = Self.aspectFitRect(imageSize: image.size, in: size)
+        guard rect.width > 0, rect.height > 0 else { return nil }
+        let x = (location.x - rect.minX) / rect.width
+        let y = (location.y - rect.minY) / rect.height
+        guard x.isFinite, y.isFinite else { return nil }
+        return PDFInkPoint(min(1, max(0, Double(x))), min(1, max(0, Double(y))))
+    }
+
+    static func aspectFitRect(imageSize: CGSize, in size: CGSize) -> CGRect {
+        let scale = min(size.width / imageSize.width, size.height / imageSize.height)
+        let width = imageSize.width * scale, height = imageSize.height * scale
+        return CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
+                      width: width, height: height)
+    }
+
+    func beginAnnotation(at point: PDFInkPoint) {
+        guard canAnnotate, activeStrokeIndex == nil else { return }
+        strokesByPage[pageIndex].append(PDFInkStroke(points: [point]))
+        activeStrokeIndex = strokesByPage[pageIndex].count - 1
+        dirty = true
+        saveEnabled = false
+        publishCurrentStrokes()
+        updateAnnotationPageStatus()
+    }
+
+    func appendAnnotation(at point: PDFInkPoint) {
+        guard let activeStrokeIndex else { return }
+        strokesByPage[pageIndex][activeStrokeIndex].points.append(point)
+        dirty = true
+        saveEnabled = false
+        publishCurrentStrokes()
+    }
+
+    func endAnnotation(at point: PDFInkPoint?) {
+        guard activeStrokeIndex != nil else { return }
+        if let point { appendAnnotation(at: point) }
+        activeStrokeIndex = nil
+        dirty = true
+        saveEnabled = true
+        publishCurrentStrokes()
+        updateAnnotationPageStatus()
+    }
+
+    private func publishCurrentStrokes() {
+        pageStrokes = strokesByPage[pageIndex]
+    }
+
+    private func updateAnnotationPageStatus() {
+        guard annotationsLoaded else { return }
+        let count = strokesByPage[pageIndex].count
+        annotationStatus = dirty
+            ? "第 \(pageIndex + 1) 页 \(count) 笔 · 有未保存修改"
+            : "第 \(pageIndex + 1) 页 \(count) 笔"
+    }
+
+    @discardableResult
+    func saveAnnotations() -> Bool {
+        guard annotationsLoaded else { return false }
+        guard activeStrokeIndex == nil else {
+            annotationStatus = "请先结束当前笔画，再保存"
+            return false
+        }
+        do {
+            try store.saveAnnotations(for: record, pages: strokesByPage)
+            dirty = false
+            saveEnabled = false
+            annotationStatus = "批注已保存 · 共 \(strokesByPage.reduce(0) { $0 + $1.count }) 笔"
+            return true
+        } catch {
+            annotationStatus = "批注保存失败，当前笔迹仍保留，请重试"
+            saveEnabled = true
+            return false
         }
     }
 
     func close() {
+        activeStrokeIndex = nil
         generation += 1
         queue.cancelAllOperations()
+    }
+}
+
+/// NavigationStack's interactive pop bypasses the explicit discard confirmation.
+private struct PDFReaderPopGestureGate: UIViewControllerRepresentable {
+    final class Coordinator {
+        weak var navigationController: UINavigationController?
+        var originalEnabled: Bool?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        guard let navigation = controller.navigationController else { return }
+        if context.coordinator.navigationController !== navigation {
+            context.coordinator.navigationController = navigation
+            context.coordinator.originalEnabled = navigation.interactivePopGestureRecognizer?.isEnabled
+        }
+        navigation.interactivePopGestureRecognizer?.isEnabled = false
+    }
+
+    static func dismantleUIViewController(_ controller: UIViewController, coordinator: Coordinator) {
+        let navigation = coordinator.navigationController
+        let enabled = coordinator.originalEnabled ?? true
+        DispatchQueue.main.async { navigation?.interactivePopGestureRecognizer?.isEnabled = enabled }
     }
 }
 
 struct PDFReaderView: View {
     @StateObject private var model: PDFReaderModel
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmDiscard = false
+    @GestureState private var dragActive = false
 
     init(record: PDFDocumentRecord, store: PDFLibraryStore) {
         _model = StateObject(wrappedValue: PDFReaderModel(record: record, store: store))
@@ -391,20 +672,102 @@ struct PDFReaderView: View {
             }.padding(.horizontal)
             Text(model.renderStatus).font(.caption).foregroundStyle(.secondary)
                 .accessibilityIdentifier("pdf-render-status")
+            HStack(spacing: 12) {
+                Button("保存批注") { _ = model.saveAnnotations() }
+                    .disabled(!model.saveEnabled)
+                    .accessibilityIdentifier("pdf-save-annotations")
+                Text(model.annotationStatus).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("pdf-annotation-status")
+                Spacer()
+            }.padding(.horizontal, 20)
             if let image = model.image, model.renderedPageIndex == model.pageIndex {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .padding(.horizontal, 12).padding(.bottom, 12)
-                    .accessibilityIdentifier("pdf-page-image")
-                    .accessibilityLabel("PDF 第 \(model.pageIndex + 1) 页位图")
+                GeometryReader { proxy in
+                    ZStack {
+                        Color.white
+                        Image(uiImage: image).resizable().scaledToFit()
+                            .accessibilityIdentifier("pdf-page-image")
+                            .accessibilityLabel("PDF 第 \(model.pageIndex + 1) 页位图")
+                        Canvas { context, size in
+                            drawAnnotations(context: &context, size: size, image: image)
+                        }
+                        .allowsHitTesting(model.canAnnotate)
+                        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                            .updating($dragActive) { _, state, _ in state = true }
+                            .onChanged { value in
+                                guard let point = model.pagePoint(at: value.location, in: proxy.size) else { return }
+                                if model.isDrawing {
+                                    model.appendAnnotation(at: point)
+                                } else {
+                                    model.beginAnnotation(at: point)
+                                }
+                            }
+                            .onEnded { value in
+                                model.endAnnotation(
+                                    at: model.pagePoint(at: value.location, in: proxy.size))
+                            })
+                        .onChange(of: dragActive) { _, active in
+                            if !active { model.endAnnotation(at: nil) }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityIdentifier("pdf-annotation-canvas")
+                        .accessibilityLabel("PDF 批注层")
+                        .accessibilityValue("第 \(model.pageIndex + 1) 页 \(model.pageStrokes.count) 笔")
+                    }
+                }
+                .padding(.horizontal, 12).padding(.bottom, 12)
             } else {
                 Spacer()
             }
         }
         .navigationTitle(recordTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button("返回") {
+                    if model.hasUnsavedChanges { confirmDiscard = true } else { dismiss() }
+                }
+                .accessibilityIdentifier("pdf-back")
+            }
+        }
+        .alert("有未保存批注", isPresented: $confirmDiscard) {
+            Button("保存并返回") {
+                if model.saveAnnotations() { dismiss() }
+            }
+            Button("放弃并返回", role: .destructive) { dismiss() }
+            Button("继续编辑", role: .cancel) {}
+        } message: {
+            Text("保存后返回，或放弃本次未保存的修改。")
+        }
+        .background(PDFReaderPopGestureGate())
         .onAppear { model.start() }
         .onDisappear { model.close() }
     }
 
     private var recordTitle: String { model.record.title }
+
+    private func drawAnnotations(context: inout GraphicsContext, size: CGSize, image: UIImage) {
+        let rect = PDFReaderModel.aspectFitRect(imageSize: image.size, in: size)
+        guard rect.width > 0, rect.height > 0 else { return }
+        let ink = Color(red: 29 / 255, green: 78 / 255, blue: 216 / 255)
+        for stroke in model.pageStrokes {
+            guard !stroke.points.isEmpty else { continue }
+            func point(_ value: PDFInkPoint) -> CGPoint {
+                CGPoint(x: rect.minX + CGFloat(value.x) * rect.width,
+                        y: rect.minY + CGFloat(value.y) * rect.height)
+            }
+            if stroke.points.count == 1 {
+                let center = point(stroke.points[0])
+                let radius = CGFloat(stroke.width) * min(rect.width, rect.height) / 2
+                context.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                                    width: radius * 2, height: radius * 2)), with: .color(ink))
+                continue
+            }
+            var path = Path()
+            path.move(to: point(stroke.points[0]))
+            for value in stroke.points.dropFirst() { path.addLine(to: point(value)) }
+            context.stroke(path, with: .color(ink), style: StrokeStyle(
+                lineWidth: CGFloat(stroke.width) * min(rect.width, rect.height), lineCap: .round, lineJoin: .round))
+        }
+    }
 }

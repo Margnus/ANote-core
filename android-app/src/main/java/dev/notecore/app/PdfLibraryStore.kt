@@ -34,7 +34,10 @@ internal class PdfLibraryStore(
 
     fun list(): List<PdfDocumentRecord> {
         ensureDirectory()
-        return directory.listFiles { file -> file.isFile && file.name.endsWith(".json") }
+        return directory.listFiles { file ->
+            file.isFile && file.name.endsWith(".json") &&
+                isLocalId(file.name.removeSuffix(".json"))
+        }
             ?.map { readMetadata(it) }
             ?.sortedByDescending { it.importedAt }
             ?: emptyList()
