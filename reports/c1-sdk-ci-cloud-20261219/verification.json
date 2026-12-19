@@ -89,12 +89,55 @@
     "github_artifact_digests_recorded": true
   },
   "ios17_run": {
+    "workflow": "Minimum iOS17 App and SDK verification",
     "run_id": 50471700373,
+    "run_attempt": 1,
+    "event": "push",
     "url": "https://github.com/Margnus/ANote-core/actions/runs/50471700373",
-    "last_successfully_observed_status": "in_progress",
-    "last_successfully_observed_conclusion": null,
-    "awaited_by_this_package": false,
-    "note": "At the earlier API observation both matrix jobs were still running. A later refresh failed with ECONNRESET and was not retried in this package. No iOS17 result is claimed here."
+    "status": "completed",
+    "conclusion": "success",
+    "updated_at": "2026-12-19T10:03:43Z",
+    "required_runtime_environment": "com.apple.CoreSimulator.SimRuntime.iOS-17-0",
+    "runtime_binding": "On this push event the workflow expression selects iOS-17-0. The runtime acquisition step and each job's exact-runtime checks succeeded; verify_apple_sdk.py also asserts consumer.runtime.identifier == required runtime before reporting success.",
+    "jobs": [
+      {
+        "id": 155734035553,
+        "name": "Minimum iOS / ordinary-app",
+        "conclusion": "success",
+        "completed_at": "2026-12-19T10:00:54Z",
+        "critical_steps": {
+          "Acquire and boot requested iOS17 runtime": "success",
+          "Verify exact runtime selection and evidence checks": "success",
+          "Verify original App host and ordinary UI on requested iOS17": "success",
+          "Retain actual runtime results, including failures": "success"
+        }
+      },
+      {
+        "id": 155734035813,
+        "name": "Minimum iOS / storage-sdk",
+        "conclusion": "success",
+        "completed_at": "2026-12-19T10:03:42Z",
+        "critical_steps": {
+          "Acquire and boot requested iOS17 runtime": "success",
+          "Verify exact runtime selection and evidence checks": "success",
+          "Verify complete S2 using the selected iOS system SQLite": "success",
+          "Verify original App SQLite S2 handoff on requested iOS17": "success",
+          "Verify independent current SDK on requested iOS17": "success",
+          "Retain actual runtime results, including failures": "success"
+        }
+      }
+    ],
+    "confirmed_scope": {
+      "exact_ios17_runtime": "17.0",
+      "current_candidate_independent_sdk_verified": true,
+      "ordinary_app_host_and_ui_verified": true,
+      "system_sqlite_s2_and_original_handoff_verified": true
+    },
+    "artifacts": {
+      "metadata_observed": false,
+      "reason": "The artifacts request hit anonymous GitHub API rate limiting after run and job metadata succeeded.",
+      "contents_inspected": false
+    }
   },
   "android_build_tools": {
     "workflow_explicitly_installs": "36.0.0",
@@ -106,8 +149,7 @@
   "c1_gate_complete": false,
   "production_sdk_frozen": false,
   "remaining_gates": [
-    "Obtain the final iOS17 matrix result and, for the storage-sdk job, verify the exact iOS 17.0 runtime and current-candidate SDK report.",
-    "Download or otherwise inspect the Android and Apple artifact reports when authenticated GitHub access is available, including git_after, selected runtime and internal artifact hashes.",
+    "Download or otherwise inspect the Android, Apple and iOS17 artifact reports when authenticated GitHub access is available, including git_after, selected runtime and internal artifact hashes; run/job success already establishes the wrapper assertions.",
     "Resolve the explicit Android build-tools/toolchain ownership gap without changing versions unintentionally.",
     "Define and verify formal Android/Apple source and binary compatibility policy; the ObjC profile remains a preview anti-drift baseline only.",
     "Complete signed physical-device/stylus and owner/failure-contract joint-review gates."
