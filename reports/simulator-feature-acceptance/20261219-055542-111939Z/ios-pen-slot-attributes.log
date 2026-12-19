@@ -1,0 +1,402 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "-only-testing:NoteCorePreviewUITests/PreviewJourneyUITests/testPenSlotAttributesPersistAcrossProcessRestart"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'NoteCorePreviewUITests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreviewTests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreview' in project 'NoteCorePreview' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: e11e61fe2a4f39a66f29af18a7a24490
+Build description path: /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/XCBuildData/e11e61fe2a4f39a66f29af18a7a24490.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app/NoteCorePreview.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+Ld /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/__preview.dylib normal (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework -install_name @rpath/NoteCorePreview.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview_dependency_info.dat -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/__preview.dylib
+
+Ld /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib normal (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework -filelist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview.LinkFileList -install_name @rpath/NoteCorePreview.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview.swiftmodule -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -framework NoteCanvasPrototype -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist -producttype com.apple.product-type.application -genpkginfo /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist
+
+ConstructStubExecutorLinkFileList /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview-ExecutorLinkFileList-normal-arm64.txt (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    construct-stub-executor-link-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'NoteCorePreview' from project 'NoteCorePreview')
+
+Ld /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview normal (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework -Xlinker -rpath -Xlinker @executable_path -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview-ExecutorLinkFileList-normal-arm64.txt /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview
+
+ExtractAppIntentsMetadata (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name NoteCorePreview --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 17.0 --bundle-identifier dev.notecore.preview --output /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview --dependency-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview_dependency_info.dat --stringsdata-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview.SwiftFileList --metadata-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview.DependencyMetadataFileList --static-metadata-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/NoteCorePreview.DependencyStaticMetadataFileList --swift-const-vals-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/Objects-normal/arm64/NoteCorePreview.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-19 13:56:22.278 appintentsmetadataprocessor[9075:139020] Starting App Intents metadata extraction
+2026-12-19 13:56:22.285 appintentsmetadataprocessor[9075:139020] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+GenerateDSYMFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app.dSYM /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/lixiaofan/work/flutter/bin:/Users/lixiaofan/.local/bin:/Users/lixiaofan/Library/Java/JavaVirtualMachines/corretto-1.8.0_462/Contents/Home/bin:/usr/local/lib/npm/bin:/Users/lixiaofan/.opencode/bin:/Users/lixiaofan/.sdkman/candidates/java/current/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:/Users/lixiaofan/development/flutter/bin:/platform-tools:/Users/lixiaofan/.cache/opencode/bin/ripgrep/16.0.0-de3a7aa933fb5f2d
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app.dSYM
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+GenerateDSYMFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app.dSYM /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/lixiaofan/work/flutter/bin:/Users/lixiaofan/.local/bin:/Users/lixiaofan/Library/Java/JavaVirtualMachines/corretto-1.8.0_462/Contents/Home/bin:/usr/local/lib/npm/bin:/Users/lixiaofan/.opencode/bin:/Users/lixiaofan/.sdkman/candidates/java/current/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:/Users/lixiaofan/development/flutter/bin:/platform-tools:/Users/lixiaofan/.cache/opencode/bin/ripgrep/16.0.0-de3a7aa933fb5f2d
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil -q /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app.dSYM
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist
+
+Ld /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests normal (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -filelist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -bundle_loader /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview -Xlinker -object_path_lto -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests_lto.o -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -framework NoteCanvasPrototype /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests
+
+ExtractAppIntentsMetadata (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name NoteCorePreviewTests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 17.0 --bundle-identifier dev.notecore.preview.host-tests --output /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests --dependency-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests_dependency_info.dat --stringsdata-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests.SwiftFileList --metadata-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/NoteCorePreviewTests.DependencyMetadataFileList --static-metadata-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/NoteCorePreviewTests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/Objects-normal/arm64/NoteCorePreviewTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-19 13:56:22.815 appintentsmetadataprocessor[9080:139045] Starting App Intents metadata extraction
+2026-12-19 13:56:22.816 appintentsmetadataprocessor[9080:139045] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+GenerateDSYMFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest.dSYM /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/lixiaofan/work/flutter/bin:/Users/lixiaofan/.local/bin:/Users/lixiaofan/Library/Java/JavaVirtualMachines/corretto-1.8.0_462/Contents/Home/bin:/usr/local/lib/npm/bin:/Users/lixiaofan/.opencode/bin:/Users/lixiaofan/.sdkman/candidates/java/current/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:/Users/lixiaofan/development/flutter/bin:/platform-tools:/Users/lixiaofan/.cache/opencode/bin/ripgrep/16.0.0-de3a7aa933fb5f2d
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest.dSYM
+
+Validate /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-validationUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app -shallow-bundle -infoplist-subpath Info.plist
+
+Ld /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests normal (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -filelist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests_lto.o -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist
+
+ExtractAppIntentsMetadata (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name NoteCorePreviewUITests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 17.0 --bundle-identifier dev.notecore.preview.uitests --output /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests --dependency-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests_dependency_info.dat --stringsdata-file /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests.SwiftFileList --metadata-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/NoteCorePreviewUITests.DependencyMetadataFileList --static-metadata-file-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/NoteCorePreviewUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/Objects-normal/arm64/NoteCorePreviewUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-19 13:56:23.084 appintentsmetadataprocessor[9086:139101] Starting App Intents metadata extraction
+2026-12-19 13:56:23.085 appintentsmetadataprocessor[9086:139101] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+GenerateDSYMFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest.dSYM /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/lixiaofan/work/flutter/bin:/Users/lixiaofan/.local/bin:/Users/lixiaofan/Library/Java/JavaVirtualMachines/corretto-1.8.0_462/Contents/Home/bin:/usr/local/lib/npm/bin:/Users/lixiaofan/.opencode/bin:/Users/lixiaofan/.sdkman/candidates/java/current/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:/Users/lixiaofan/development/flutter/bin:/platform-tools:/Users/lixiaofan/.cache/opencode/bin/ripgrep/16.0.0-de3a7aa933fb5f2d
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest.dSYM
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKExplicitPrecompiledModules
+
+2026-12-19 13:57:20.300957+0800 NoteCorePreviewUITests-Runner[9330:142654] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-19 13:57:31.431.
+Test Suite 'NoteCorePreviewUITests.xctest' started at 2026-12-19 13:57:31.436.
+Test Suite 'PreviewJourneyUITests' started at 2026-12-19 13:57:31.436.
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPenSlotAttributesPersistAcrossProcessRestart]' started.
+    t =     0.01s Start Test at 2026-12-19 13:57:31.450
+    t =     0.50s Set Up
+    t =     0.50s     Setting device orientation to Portrait
+    t =     0.53s         Device orientation changed to Portrait
+    t =     0.69s         Wait for com.apple.springboard to idle
+    t =     0.92s Open dev.notecore.preview
+    t =     0.92s     Launch dev.notecore.preview
+2026-12-19 13:57:33.027 xcodebuild[8997:138254] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 13:57:33.027 xcodebuild[8997:138254] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[9330]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.skWvOl/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10a51c398) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.skWvOl/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10a654310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     4.49s         Setting up automation session
+    t =     9.77s         Wait for dev.notecore.preview to idle
+    t =    13.46s Waiting 15.0s for "新建笔记" Button to exist
+    t =    14.50s     Checking `Expect predicate `existsNoRetry == 1` for object "新建笔记" Button`
+    t =    14.50s         Checking existence of `"新建笔记" Button`
+    t =    14.64s Tap "新建笔记" Button
+    t =    14.64s     Wait for dev.notecore.preview to idle
+    t =    14.64s     Find the "新建笔记" Button
+    t =    14.68s     Check for interrupting elements affecting "新建笔记" Button
+    t =    14.79s     Synthesize event
+    t =    15.51s     Wait for dev.notecore.preview to idle
+    t =    16.22s Waiting 15.0s for "note-title" Button to exist
+    t =    17.26s     Checking `Expect predicate `existsNoRetry == 1` for object "note-title" Button`
+    t =    17.26s         Checking existence of `"note-title" Button`
+    t =    17.29s Tap "note-title" Button
+    t =    17.29s     Wait for dev.notecore.preview to idle
+    t =    17.29s     Find the "note-title" Button
+    t =    17.31s     Check for interrupting elements affecting "note-title" Button
+    t =    17.32s     Synthesize event
+    t =    17.62s     Wait for dev.notecore.preview to idle
+    t =    18.56s Waiting 5.0s for TextField (First Match) to exist
+    t =    19.59s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    19.59s         Checking existence of `TextField (First Match)`
+    t =    19.63s Tap TextField (First Match)
+    t =    19.63s     Wait for dev.notecore.preview to idle
+    t =    19.63s     Find the TextField (First Match)
+    t =    19.68s     Check for interrupting elements affecting "名称" TextField
+    t =    19.74s     Synthesize event
+    t =    20.03s     Wait for dev.notecore.preview to idle
+    t =    21.01s Find the "名称" TextField
+    t =    21.05s Type 'PenSlotUI-649...' into "名称" TextField
+    t =    21.05s     Wait for dev.notecore.preview to idle
+    t =    21.05s     Find the "名称" TextField
+    t =    21.08s     Check for interrupting elements affecting "名称" TextField
+    t =    21.13s     Synthesize event
+    t =    22.19s     Wait for dev.notecore.preview to idle
+    t =    22.20s Waiting 10.0s for "名称" TextField to exist
+    t =    23.24s     Checking `Expect predicate `existsNoRetry == 1` for object "名称" TextField`
+    t =    23.24s         Checking existence of `"名称" TextField`
+    t =    24.30s Checking `Expect predicate `value == "PenSlotUI-6494CDD7-B8F1-4A6B-B1FF-2316BF350483"` for object "名称" TextField`
+    t =    24.30s     Find the "名称" TextField
+    t =    24.35s Tap "完成" Button
+    t =    24.35s     Wait for dev.notecore.preview to idle
+    t =    24.35s     Find the "完成" Button
+    t =    24.40s     Check for interrupting elements affecting "完成" Button
+    t =    24.46s     Synthesize event
+    t =    24.75s     Wait for dev.notecore.preview to idle
+    t =    25.16s Waiting 15.0s for Button (First Match) to exist
+    t =    26.20s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    26.20s         Checking existence of `Button (First Match)`
+    t =    26.21s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =    27.27s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =    27.27s         Checking existence of `"pen-slot-1" Button`
+    t =    27.29s Waiting 10.0s for "reset-pen-slots" Button to exist
+    t =    28.38s     Checking `Expect predicate `existsNoRetry == 1` for object "reset-pen-slots" Button`
+    t =    28.38s         Checking existence of `"reset-pen-slots" Button`
+    t =    28.40s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    29.45s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    29.45s         Checking existence of `ScrollView (First Match)`
+    t =    29.56s Find the "reset-pen-slots" Button
+    t =    29.71s Find the "reset-pen-slots" Button
+    t =    29.74s Tap "reset-pen-slots" Button
+    t =    29.74s     Wait for dev.notecore.preview to idle
+    t =    29.75s     Find the "reset-pen-slots" Button
+    t =    29.77s     Check for interrupting elements affecting "reset-pen-slots" Button
+    t =    29.82s     Synthesize event
+    t =    30.14s     Wait for dev.notecore.preview to idle
+    t =    30.15s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =    31.17s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =    31.17s         Checking existence of `"pen-slot-1" Button`
+    t =    32.31s Checking `Expect predicate `value == "当前 MONOLINE #ff000000 2.0"` for object "pen-slot-1" Button`
+    t =    32.31s     Find the "pen-slot-1" Button
+    t =    32.38s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    33.41s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    33.41s         Checking existence of `"pen-slot-4" Button`
+    t =    33.44s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    34.46s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    34.47s         Checking existence of `ScrollView (First Match)`
+    t =    34.48s Find the "pen-slot-4" Button
+    t =    34.51s Find the "pen-slot-4" Button
+    t =    34.53s Tap "pen-slot-4" Button
+    t =    34.53s     Wait for dev.notecore.preview to idle
+    t =    34.54s     Find the "pen-slot-4" Button
+    t =    34.55s     Check for interrupting elements affecting "pen-slot-4" Button
+    t =    34.57s     Synthesize event
+    t =    34.87s     Wait for dev.notecore.preview to idle
+    t =    34.87s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    35.90s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    35.92s         Checking existence of `"pen-slot-4" Button`
+    t =    35.95s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    37.01s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    37.01s         Checking existence of `"pen-slot-4" Button`
+    t =    38.07s Checking `Expect predicate `value == "当前 MONOLINE #ff16a34a 2.0"` for object "pen-slot-4" Button`
+    t =    38.07s     Find the "pen-slot-4" Button
+    t =    38.10s Swipe left ScrollView (First Match)
+    t =    38.10s     Wait for dev.notecore.preview to idle
+    t =    38.10s     Find the ScrollView (First Match)
+    t =    38.11s     Check for interrupting elements affecting "pen-slots" ScrollView
+    t =    38.13s     Synthesize event
+    t =    38.56s     Wait for dev.notecore.preview to idle
+    t =    39.01s Waiting 10.0s for "pen-color-red" Button to exist
+    t =    40.04s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-color-red" Button`
+    t =    40.05s         Checking existence of `"pen-color-red" Button`
+    t =    40.07s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    41.10s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    41.10s         Checking existence of `ScrollView (First Match)`
+    t =    41.11s Find the "pen-color-red" Button
+    t =    41.16s Find the "pen-color-red" Button
+    t =    41.20s Tap "pen-color-red" Button
+    t =    41.20s     Wait for dev.notecore.preview to idle
+    t =    41.20s     Find the "pen-color-red" Button
+    t =    41.22s     Check for interrupting elements affecting "pen-color-red" Button
+    t =    41.24s     Synthesize event
+    t =    41.53s     Wait for dev.notecore.preview to idle
+    t =    41.53s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    42.57s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    42.59s         Checking existence of `"pen-slot-4" Button`
+    t =    43.65s Checking `Expect predicate `value == "当前 MONOLINE #ffce4d52 2.0"` for object "pen-slot-4" Button`
+    t =    43.65s     Find the "pen-slot-4" Button
+    t =    43.66s Waiting 10.0s for "pen-width-coarse" Button to exist
+    t =    44.70s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-width-coarse" Button`
+    t =    44.70s         Checking existence of `"pen-width-coarse" Button`
+    t =    44.72s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    45.74s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    45.74s         Checking existence of `ScrollView (First Match)`
+    t =    45.75s Find the "pen-width-coarse" Button
+    t =    45.78s Find the "pen-width-coarse" Button
+    t =    45.91s Tap "pen-width-coarse" Button
+    t =    45.92s     Wait for dev.notecore.preview to idle
+    t =    45.92s     Find the "pen-width-coarse" Button
+    t =    45.96s     Check for interrupting elements affecting "pen-width-coarse" Button
+    t =    46.00s     Synthesize event
+    t =    46.30s     Wait for dev.notecore.preview to idle
+    t =    46.31s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    47.35s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    47.35s         Checking existence of `"pen-slot-4" Button`
+    t =    48.38s Checking `Expect predicate `value == "当前 MONOLINE #ffce4d52 9.0"` for object "pen-slot-4" Button`
+    t =    48.38s     Find the "pen-slot-4" Button
+    t =    48.40s Waiting 10.0s for "pen-kind-highlighter" Button to exist
+    t =    49.43s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-kind-highlighter" Button`
+    t =    49.43s         Checking existence of `"pen-kind-highlighter" Button`
+    t =    49.45s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    50.46s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    50.47s         Checking existence of `ScrollView (First Match)`
+    t =    50.48s Find the "pen-kind-highlighter" Button
+    t =    50.52s Find the "pen-kind-highlighter" Button
+    t =    50.54s Tap "pen-kind-highlighter" Button
+    t =    50.54s     Wait for dev.notecore.preview to idle
+    t =    50.55s     Find the "pen-kind-highlighter" Button
+    t =    50.56s     Check for interrupting elements affecting "pen-kind-highlighter" Button
+    t =    50.58s     Synthesize event
+    t =    50.87s     Wait for dev.notecore.preview to idle
+    t =    50.88s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    51.90s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    51.90s         Checking existence of `"pen-slot-4" Button`
+    t =    52.97s Checking `Expect predicate `value == "当前 HIGHLIGHTER #ffce4d52 9.0"` for object "pen-slot-4" Button`
+    t =    53.00s     Find the "pen-slot-4" Button
+    t =    53.04s Tap "保存" Button
+    t =    53.04s     Wait for dev.notecore.preview to idle
+    t =    53.04s     Find the "保存" Button
+    t =    53.06s     Check for interrupting elements affecting "保存" Button
+    t =    53.09s     Synthesize event
+    t =    53.38s     Wait for dev.notecore.preview to idle
+    t =    53.38s Tap "返回" Button
+    t =    53.38s     Wait for dev.notecore.preview to idle
+    t =    53.39s     Find the "返回" Button
+    t =    53.40s     Check for interrupting elements affecting "返回" Button
+    t =    53.42s     Synthesize event
+    t =    53.72s     Wait for dev.notecore.preview to idle
+    t =    54.18s Waiting 15.0s for Button (First Match) to exist
+    t =    55.20s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    55.20s         Checking existence of `Button (First Match)`
+    t =    55.31s Terminate dev.notecore.preview:9388
+    t =    56.40s Wait for dev.notecore.preview to become Not Running
+    t =    56.40s Open dev.notecore.preview
+    t =    56.40s     Launch dev.notecore.preview
+2026-12-19 13:58:27.853 xcodebuild[8997:138254] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 13:58:27.853 xcodebuild[8997:138254] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    56.63s         Setting up automation session
+    t =    60.56s         Wait for dev.notecore.preview to idle
+    t =    62.84s Waiting 15.0s for Button (First Match) to exist
+    t =    63.86s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    63.86s         Checking existence of `Button (First Match)`
+    t =    63.98s Tap Button (First Match)
+    t =    63.98s     Wait for dev.notecore.preview to idle
+    t =    63.98s     Find the Button (First Match)
+    t =    64.04s     Check for interrupting elements affecting "PenSlotUI-6494CDD7-B8F1-4A6B-B1FF-2316BF350483, December 19, 2026" Button
+    t =    64.07s     Synthesize event
+    t =    64.41s     Wait for dev.notecore.preview to idle
+    t =    64.61s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    65.64s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    65.64s         Checking existence of `"pen-slot-4" Button`
+    t =    65.67s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    66.70s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    66.70s         Checking existence of `"pen-slot-4" Button`
+    t =    67.75s Checking `Expect predicate `value == "当前 HIGHLIGHTER #ffce4d52 9.0"` for object "pen-slot-4" Button`
+    t =    67.75s     Find the "pen-slot-4" Button
+    t =    67.76s Find the Target Application 'dev.notecore.preview'
+    t =    67.91s Added attachment named 'pen-slot-persisted'
+    t =    67.92s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =    68.94s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =    68.94s         Checking existence of `"pen-slot-1" Button`
+    t =    68.97s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    70.01s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    70.01s         Checking existence of `ScrollView (First Match)`
+    t =    70.03s Find the "pen-slot-1" Button
+    t =    70.05s Find the "pen-slot-1" Button
+    t =    70.07s Tap "pen-slot-1" Button
+    t =    70.07s     Wait for dev.notecore.preview to idle
+    t =    70.07s     Find the "pen-slot-1" Button
+    t =    70.09s     Check for interrupting elements affecting "pen-slot-1" Button
+    t =    70.11s     Synthesize event
+    t =    70.42s     Wait for dev.notecore.preview to idle
+    t =    70.43s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =    71.46s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =    71.46s         Checking existence of `"pen-slot-1" Button`
+    t =    72.52s Checking `Expect predicate `value == "当前 MONOLINE #ff000000 2.0"` for object "pen-slot-1" Button`
+    t =    72.52s     Find the "pen-slot-1" Button
+    t =    72.55s Tap "返回" Button
+    t =    72.56s     Wait for dev.notecore.preview to idle
+    t =    72.56s     Find the "返回" Button
+    t =    72.60s     Check for interrupting elements affecting "返回" Button
+    t =    72.64s     Synthesize event
+    t =    72.94s     Wait for dev.notecore.preview to idle
+    t =    72.94s Waiting 15.0s for "新建笔记" Button to exist
+    t =    73.98s     Checking `Expect predicate `existsNoRetry == 1` for object "新建笔记" Button`
+    t =    73.98s         Checking existence of `"新建笔记" Button`
+    t =    74.04s Tear Down
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPenSlotAttributesPersistAcrossProcessRestart]' passed (74.433 seconds).
+Test Suite 'PreviewJourneyUITests' passed at 2026-12-19 13:58:45.884.
+	 Executed 1 test, with 0 failures (0 unexpected) in 74.433 (74.448) seconds
+Test Suite 'NoteCorePreviewUITests.xctest' passed at 2026-12-19 13:58:45.889.
+	 Executed 1 test, with 0 failures (0 unexpected) in 74.433 (74.453) seconds
+Test Suite 'Selected tests' passed at 2026-12-19 13:58:45.890.
+	 Executed 1 test, with 0 failures (0 unexpected) in 74.433 (74.458) seconds
+2026-12-19 13:58:46.312 xcodebuild[8997:138254] [MT] IDETestOperationsObserverDebug: 143.189 elapsed -- Testing started completed.
+2026-12-19 13:58:46.312 xcodebuild[8997:138254] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-19 13:58:46.312 xcodebuild[8997:138254] [MT] IDETestOperationsObserverDebug: 143.189 sec, +143.189 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.19_13-56-20-+0800.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

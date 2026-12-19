@@ -38,8 +38,7 @@ ANDROID_STATUS = {
     'font_fallback': 'font', 'pdf_geometry': 'pdf', 'mixed_s2_surface': 'mixed_s2',
 }
 
-JAVA_HOME = Path(os.environ.get('JAVA_HOME')
-                 or Path.home() / 'Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home')
+DEFAULT_JAVA_HOME = Path.home() / 'Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home'
 GRADLE_USER_HOME = ROOT / '.gradle-user-home'
 
 FEATURES = [
@@ -113,10 +112,32 @@ def run(command, *, cwd=None, env=None, timeout=None):
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
 
+def select_java_home():
+    candidates = []
+    if os.environ.get('JAVA_HOME'):
+        candidates.append(Path(os.environ['JAVA_HOME']))
+    if DEFAULT_JAVA_HOME not in candidates:
+        candidates.append(DEFAULT_JAVA_HOME)
+    for candidate in candidates:
+        java = candidate / 'bin' / 'java'
+        if not java.is_file():
+            continue
+        result = run([java, '-version'], timeout=20)
+        match = re.search(r'version "(\d+)(?:\.(\d+))?', result.stdout)
+        if not match:
+            continue
+        feature = int(match.group(1))
+        major = int(match.group(2)) if feature == 1 and match.group(2) else feature
+        if major >= 11:
+            return candidate
+    raise RuntimeError('Android build requires JDK 11 or newer; set JAVA_HOME accordingly')
+
+
 def ensure_android(serial, output_dir, build=True, needs_s2=False):
     devices = run([ADB, 'devices'], timeout=20)
     devices.check_returncode()
-    connected = {line.split()[0] for line in devices.stdout.splitlines() if '\t' in line}
+    connected = {fields[0] for line in devices.stdout.splitlines()
+                 if len(fields := line.split()) >= 2 and fields[1] == 'device'}
     emulator = None
     if serial not in connected:
         if serial != ANDROID_SERIAL:
@@ -154,7 +175,7 @@ def ensure_android(serial, output_dir, build=True, needs_s2=False):
     if build:
         print('[*] Building Android debug and androidTest APKs...')
         env = os.environ.copy()
-        env['JAVA_HOME'] = str(JAVA_HOME)
+        env['JAVA_HOME'] = str(select_java_home())
         env['GRADLE_USER_HOME'] = str(GRADLE_USER_HOME)
         tasks = [':android-app:assembleDebug', ':android-app:assembleDebugAndroidTest']
         if needs_s2:

@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: mixed_tile_observations={"api":36,"image_sha256":"04aff48004d759be073f3d497eddfdb5b22c5cf7c5ea16208f76d55b8d9b8120","fallback_font_sha256":"3e7e5afaac2c6d872592d76abedac03a51c6f0fc42d11e311ff2816a6c368afe","font_faces":[0,2],"frames":[{"sequence":1,"hits":[]},{"sequence":2,"hits":["IMAGE","TEXT"]},{"sequence":3,"hits":["TEXT"]},{"sequence":4,"hits":["TEXT"]},{"sequence":5,"hits":["IMAGE"]},{"sequence":6,"hits":["IMAGE","TEXT"]}],"cold_tile_comparisons":12,"same_scene_revision":1,"tile_bytes":46080,"peak_charged_tile_bytes":184320,"recycled_tiles":6,"late_worker_bitmap_rejected":true}
+INSTRUMENTATION_RESULT: mixed_tile_status=passed
+INSTRUMENTATION_CODE: -1

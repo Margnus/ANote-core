@@ -1,0 +1,36 @@
+{
+  "schema": "simulator-feature-acceptance-1",
+  "status": "passed",
+  "generated_at": "2026-12-19T07:00:45.173861+00:00",
+  "source_commit": "8e3c90bba90961ad889e46570136062692c2af48",
+  "targets": {
+    "android": {
+      "serial": "emulator-5586",
+      "avd": "NoteCoreApi32",
+      "api": 32,
+      "apk_sha256": {
+        "android-app-debug.apk": "1b961abc6e84305f48657fed2dd87a97f971210c5728fd146c00b0afdc64ba18",
+        "android-app-debug-androidTest.apk": "6df62d4c17bdb568b02474d0b7667716a56cf4d4eacc3fc30a2952c098e1f6f0"
+      }
+    }
+  },
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "android-minimum-api",
+      "name": "最低 API 兼容",
+      "platform": "android",
+      "group": "平台与兼容",
+      "command": "/Users/lixiaofan/Library/Android/sdk/platform-tools/adb -s emulator-5586 shell am instrument -w -r -e notecore_case minimum_api dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation",
+      "started_at": "2026-12-19T07:00:42.478173+00:00",
+      "finished_at": "2026-12-19T07:00:45.173760+00:00",
+      "duration_seconds": 2.696,
+      "returncode": 0,
+      "passed": true,
+      "log": "reports/simulator-feature-acceptance/20261219-070042-166300Z/android-minimum-api.log",
+      "summary": "INSTRUMENTATION_RESULT: minimum_api_observations={\"api\":32,\"original_view_store\":true,\"line_dot_undo_redo_page_pixels\":true,\"surface_render_bytes\":0,\"hardware_canvas_verified\":false,\"physical_device_verified\":false}\nINSTRUMENTATION_RESULT: minimum_api_status=passed\nINSTRUMENTATION_CODE: -1\n"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+Monitoring boot status for NoteCorePreview (7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0).
+Booting device...
+[2026-12-19 05:56:09 +0000] Status=0, isTerminal=NO, Elapsed=00:00.
+	Booting
+
+[2026-12-19 05:56:13 +0000] Status=1, isTerminal=NO, Elapsed=00:03.
+	Waiting on BackBoard
+
+[2026-12-19 05:56:15 +0000] Status=4, isTerminal=NO, Elapsed=00:05.
+	Waiting on System App
+
+[2026-12-19 05:56:15 +0000] Status=4, isTerminal=NO, Elapsed=00:05.
+	Waiting on System App
+
+[2026-12-19 05:56:15 +0000] Status=4, isTerminal=NO, Elapsed=00:05.
+	Waiting on System App
+
+[2026-12-19 05:56:16 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:06.
+	Finished
+
