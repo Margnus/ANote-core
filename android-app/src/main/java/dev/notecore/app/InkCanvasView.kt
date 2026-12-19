@@ -369,21 +369,13 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
             MotionEvent.ACTION_MOVE -> {
                 val index = event.findPointerIndex(toolPointer)
                 if (index < 0) return
-                val history = event.historySize
-                if (history >= maxToolPathPoints) { rejectToolGesture(); return }
-                for (i in 0..history) {
-                    val current = i == history
-                    val x = input.x(if (current) event.getX(index) else event.getHistoricalX(index, i))
-                    val y = input.y(if (current) event.getY(index) else event.getHistoricalY(index, i))
-                    if (x.isFinite() && y.isFinite() && !appendToolPoint(PointD(x, y))) return
-                }
+                appendToolBatch(event, index, input, lift = false)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 if (action == MotionEvent.ACTION_CANCEL) { clearToolGesture(); parent.requestDisallowInterceptTouchEvent(false); return }
                 val index = event.actionIndex
                 if (event.getPointerId(index) != toolPointer) return
-                val x = input.x(event.getX(index)); val y = input.y(event.getY(index))
-                if (x.isFinite() && y.isFinite() && !appendToolPoint(PointD(x, y), lift = true)) return
+                if (!appendToolBatch(event, index, input, lift = true)) return
                 if (tool == InkTool.ERASER) {
                     val points = eraserPoints
                     if (points != null) {
@@ -407,6 +399,17 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 parent.requestDisallowInterceptTouchEvent(false); performClick()
             }
         }
+    }
+    private fun appendToolBatch(event: MotionEvent, index: Int, input: InputTransform, lift: Boolean): Boolean {
+        val history = event.historySize
+        if (history >= maxToolPathPoints) { rejectToolGesture(); return false }
+        for (i in 0..history) {
+            val current = i == history
+            val x = input.x(if (current) event.getX(index) else event.getHistoricalX(index, i))
+            val y = input.y(if (current) event.getY(index) else event.getHistoricalY(index, i))
+            if (x.isFinite() && y.isFinite() && !appendToolPoint(PointD(x, y), lift && current)) return false
+        }
+        return true
     }
     private fun appendToolPoint(point: PointD, lift: Boolean = false): Boolean {
         eraserPoints?.let { points ->

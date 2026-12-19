@@ -1,0 +1,329 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "-only-testing:NoteCorePreviewUITests/PreviewJourneyUITests/testPenSlotAttributesPersistAcrossProcessRestart"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'NoteCorePreviewUITests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreviewTests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreview' in project 'NoteCorePreview' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 66820c538f579aaf943278885a0bdf9a
+Build description path: /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/XCBuildData/66820c538f579aaf943278885a0bdf9a.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app/NoteCorePreview.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist -producttype com.apple.product-type.application -genpkginfo /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKExplicitPrecompiledModules
+
+2026-12-19 13:38:24.599651+0800 NoteCorePreviewUITests-Runner[7481:108632] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-19 13:38:37.181.
+Test Suite 'NoteCorePreviewUITests.xctest' started at 2026-12-19 13:38:37.187.
+Test Suite 'PreviewJourneyUITests' started at 2026-12-19 13:38:37.187.
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPenSlotAttributesPersistAcrossProcessRestart]' started.
+    t =     0.02s Start Test at 2026-12-19 13:38:37.205
+    t =     0.19s Set Up
+    t =     0.19s     Setting device orientation to Portrait
+    t =     0.39s         Wait for com.apple.springboard to idle
+    t =     0.50s Open dev.notecore.preview
+    t =     0.50s     Launch dev.notecore.preview
+2026-12-19 13:38:38.466 xcodebuild[7432:108145] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 13:38:38.466 xcodebuild[7432:108145] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[7481]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.skWvOl/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106a30398) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.skWvOl/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1073ac310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     9.08s         Setting up automation session
+    t =    19.94s         Wait for dev.notecore.preview to idle
+    t =    25.26s Waiting 15.0s for "新建笔记" Button to exist
+    t =    26.35s     Checking `Expect predicate `existsNoRetry == 1` for object "新建笔记" Button`
+    t =    26.36s         Checking existence of `"新建笔记" Button`
+    t =    26.91s Tap "新建笔记" Button
+    t =    26.91s     Wait for dev.notecore.preview to idle
+    t =    26.93s     Find the "新建笔记" Button
+    t =    27.04s     Check for interrupting elements affecting "新建笔记" Button
+    t =    27.15s     Synthesize event
+    t =    27.59s     Wait for dev.notecore.preview to idle
+    t =    28.28s Waiting 15.0s for "note-title" Button to exist
+    t =    29.35s     Checking `Expect predicate `existsNoRetry == 1` for object "note-title" Button`
+    t =    29.36s         Checking existence of `"note-title" Button`
+    t =    29.47s Tap "note-title" Button
+    t =    29.47s     Wait for dev.notecore.preview to idle
+    t =    29.48s     Find the "note-title" Button
+    t =    29.54s     Check for interrupting elements affecting "note-title" Button
+    t =    29.60s     Synthesize event
+    t =    29.93s     Wait for dev.notecore.preview to idle
+    t =    31.81s Waiting 5.0s for TextField (First Match) to exist
+    t =    32.85s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    32.85s         Checking existence of `TextField (First Match)`
+    t =    32.92s Tap TextField (First Match)
+    t =    32.92s     Wait for dev.notecore.preview to idle
+    t =    32.93s     Find the TextField (First Match)
+    t =    32.97s     Check for interrupting elements affecting "名称" TextField
+    t =    33.04s     Synthesize event
+    t =    33.37s     Wait for dev.notecore.preview to idle
+    t =    34.14s Find the "名称" TextField
+    t =    34.19s Type 'PenSlotUI-14B...' into "名称" TextField
+    t =    34.19s     Wait for dev.notecore.preview to idle
+    t =    34.20s     Find the "名称" TextField
+    t =    34.26s     Check for interrupting elements affecting "名称" TextField
+    t =    34.32s     Synthesize event
+    t =    35.39s     Wait for dev.notecore.preview to idle
+    t =    35.40s Waiting 10.0s for "名称" TextField to exist
+    t =    36.44s     Checking `Expect predicate `existsNoRetry == 1` for object "名称" TextField`
+    t =    36.44s         Checking existence of `"名称" TextField`
+    t =    37.52s Checking `Expect predicate `value == "PenSlotUI-14B552CC-B49A-4FE5-937A-1F8FF309C6EC"` for object "名称" TextField`
+    t =    37.52s     Find the "名称" TextField
+    t =    41.57s Tap "完成" Button
+    t =    41.57s     Wait for dev.notecore.preview to idle
+    t =    41.57s     Find the "完成" Button
+    t =    41.90s     Check for interrupting elements affecting "完成" Button
+    t =    42.06s     Synthesize event
+    t =    42.38s     Wait for dev.notecore.preview to idle
+    t =    43.07s Waiting 15.0s for Button (First Match) to exist
+    t =    44.14s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    44.14s         Checking existence of `Button (First Match)`
+    t =    44.19s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =    45.24s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =    45.24s         Checking existence of `"pen-slot-1" Button`
+    t =    45.30s Waiting 10.0s for "reset-pen-slots" Button to exist
+    t =    46.36s     Checking `Expect predicate `existsNoRetry == 1` for object "reset-pen-slots" Button`
+    t =    46.37s         Checking existence of `"reset-pen-slots" Button`
+    t =    46.42s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    47.46s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    47.46s         Checking existence of `ScrollView (First Match)`
+    t =    47.50s Find the "reset-pen-slots" Button
+    t =    47.57s Find the "reset-pen-slots" Button
+    t =    47.65s Tap "reset-pen-slots" Button
+    t =    47.65s     Wait for dev.notecore.preview to idle
+    t =    47.65s     Find the "reset-pen-slots" Button
+    t =    47.73s     Check for interrupting elements affecting "reset-pen-slots" Button
+    t =    47.80s     Synthesize event
+    t =    48.10s     Wait for dev.notecore.preview to idle
+    t =    48.11s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =    49.15s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =    49.15s         Checking existence of `"pen-slot-1" Button`
+    t =    50.22s Checking `Expect predicate `value == "当前 MONOLINE #ff000000 2.0"` for object "pen-slot-1" Button`
+    t =    50.22s     Find the "pen-slot-1" Button
+    t =    50.29s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    51.33s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    51.33s         Checking existence of `"pen-slot-4" Button`
+    t =    51.42s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    52.45s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    52.45s         Checking existence of `ScrollView (First Match)`
+    t =    52.46s Find the "pen-slot-4" Button
+    t =    52.49s Find the "pen-slot-4" Button
+    t =    52.56s Tap "pen-slot-4" Button
+    t =    52.56s     Wait for dev.notecore.preview to idle
+    t =    52.57s     Find the "pen-slot-4" Button
+    t =    52.58s     Check for interrupting elements affecting "pen-slot-4" Button
+    t =    52.60s     Synthesize event
+    t =    52.90s     Wait for dev.notecore.preview to idle
+    t =    53.80s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    54.83s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    54.84s         Checking existence of `"pen-slot-4" Button`
+    t =    54.93s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    55.97s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    55.97s         Checking existence of `"pen-slot-4" Button`
+    t =    57.06s Checking `Expect predicate `value == "当前 MONOLINE #ff16a34a 2.0"` for object "pen-slot-4" Button`
+    t =    57.06s     Find the "pen-slot-4" Button
+    t =    57.13s Swipe left ScrollView (First Match)
+    t =    57.13s     Wait for dev.notecore.preview to idle
+    t =    57.14s     Find the ScrollView (First Match)
+    t =    57.17s     Check for interrupting elements affecting "pen-slots" ScrollView
+    t =    57.22s     Synthesize event
+    t =    57.71s     Wait for dev.notecore.preview to idle
+    t =    58.26s Waiting 10.0s for "pen-color-red" Button to exist
+    t =    59.39s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-color-red" Button`
+    t =    59.53s         Checking existence of `"pen-color-red" Button`
+    t =    59.62s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    60.64s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    60.65s         Checking existence of `ScrollView (First Match)`
+    t =    60.67s Find the "pen-color-red" Button
+    t =    60.72s Find the "pen-color-red" Button
+    t =    60.76s Tap "pen-color-red" Button
+    t =    60.76s     Wait for dev.notecore.preview to idle
+    t =    60.76s     Find the "pen-color-red" Button
+    t =    60.79s     Check for interrupting elements affecting "pen-color-red" Button
+    t =    60.83s     Synthesize event
+    t =    61.14s     Wait for dev.notecore.preview to idle
+    t =    61.15s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    62.19s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    62.19s         Checking existence of `"pen-slot-4" Button`
+    t =    63.26s Checking `Expect predicate `value == "当前 MONOLINE #ffce4d52 2.0"` for object "pen-slot-4" Button`
+    t =    63.26s     Find the "pen-slot-4" Button
+    t =    63.32s Waiting 10.0s for "pen-width-coarse" Button to exist
+    t =    64.34s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-width-coarse" Button`
+    t =    64.35s         Checking existence of `"pen-width-coarse" Button`
+    t =    64.40s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    65.42s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    65.42s         Checking existence of `ScrollView (First Match)`
+    t =    65.44s Find the "pen-width-coarse" Button
+    t =    65.53s Find the "pen-width-coarse" Button
+    t =    65.60s Tap "pen-width-coarse" Button
+    t =    65.60s     Wait for dev.notecore.preview to idle
+    t =    65.61s     Find the "pen-width-coarse" Button
+    t =    65.64s     Check for interrupting elements affecting "pen-width-coarse" Button
+    t =    65.67s     Synthesize event
+    t =    65.97s     Wait for dev.notecore.preview to idle
+    t =    65.98s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    67.00s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    67.00s         Checking existence of `"pen-slot-4" Button`
+    t =    68.15s Checking `Expect predicate `value == "当前 MONOLINE #ffce4d52 9.0"` for object "pen-slot-4" Button`
+    t =    68.16s     Find the "pen-slot-4" Button
+    t =    68.17s Waiting 10.0s for "pen-kind-highlighter" Button to exist
+    t =    69.19s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-kind-highlighter" Button`
+    t =    69.19s         Checking existence of `"pen-kind-highlighter" Button`
+    t =    69.21s Waiting 5.0s for ScrollView (First Match) to exist
+    t =    70.25s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =    70.25s         Checking existence of `ScrollView (First Match)`
+    t =    70.26s Find the "pen-kind-highlighter" Button
+    t =    70.33s Find the "pen-kind-highlighter" Button
+    t =    70.39s Tap "pen-kind-highlighter" Button
+    t =    70.39s     Wait for dev.notecore.preview to idle
+    t =    70.39s     Find the "pen-kind-highlighter" Button
+    t =    70.42s     Check for interrupting elements affecting "pen-kind-highlighter" Button
+    t =    70.47s     Synthesize event
+    t =    70.77s     Wait for dev.notecore.preview to idle
+    t =    70.78s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    71.82s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    71.83s         Checking existence of `"pen-slot-4" Button`
+    t =    72.92s Checking `Expect predicate `value == "当前 HIGHLIGHTER #ffce4d52 9.0"` for object "pen-slot-4" Button`
+    t =    72.92s     Find the "pen-slot-4" Button
+    t =    73.04s Tap "保存" Button
+    t =    73.04s     Wait for dev.notecore.preview to idle
+    t =    73.05s     Find the "保存" Button
+    t =    73.13s     Check for interrupting elements affecting "保存" Button
+    t =    73.19s     Synthesize event
+    t =    73.51s     Wait for dev.notecore.preview to idle
+    t =    73.51s Tap "返回" Button
+    t =    73.51s     Wait for dev.notecore.preview to idle
+    t =    73.52s     Find the "返回" Button
+    t =    73.57s     Check for interrupting elements affecting "返回" Button
+    t =    73.61s     Synthesize event
+    t =    73.93s     Wait for dev.notecore.preview to idle
+    t =    75.11s Waiting 15.0s for Button (First Match) to exist
+    t =    76.14s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    76.14s         Checking existence of `Button (First Match)`
+    t =    76.38s Terminate dev.notecore.preview:7554
+    t =    77.45s Wait for dev.notecore.preview to become Not Running
+    t =    77.45s Open dev.notecore.preview
+    t =    77.45s     Launch dev.notecore.preview
+2026-12-19 13:39:54.668 xcodebuild[7432:108145] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 13:39:54.668 xcodebuild[7432:108145] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    78.23s         Setting up automation session
+    t =    87.21s         Wait for dev.notecore.preview to idle
+    t =    91.55s Waiting 15.0s for Button (First Match) to exist
+    t =    92.58s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    92.71s         Checking existence of `Button (First Match)`
+    t =    94.30s Tap Button (First Match)
+    t =    94.30s     Wait for dev.notecore.preview to idle
+    t =    94.32s     Find the Button (First Match)
+    t =    94.43s     Check for interrupting elements affecting "PenSlotUI-14B552CC-B49A-4FE5-937A-1F8FF309C6EC, December 19, 2026" Button
+    t =    94.58s     Synthesize event
+    t =    95.03s     Wait for dev.notecore.preview to idle
+    t =    95.92s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    96.96s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    96.97s         Checking existence of `"pen-slot-4" Button`
+    t =    97.02s Waiting 10.0s for "pen-slot-4" Button to exist
+    t =    98.06s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-4" Button`
+    t =    98.06s         Checking existence of `"pen-slot-4" Button`
+    t =    99.11s Checking `Expect predicate `value == "当前 HIGHLIGHTER #ffce4d52 9.0"` for object "pen-slot-4" Button`
+    t =    99.11s     Find the "pen-slot-4" Button
+    t =    99.14s Find the Target Application 'dev.notecore.preview'
+    t =    99.47s Added attachment named 'pen-slot-persisted'
+    t =    99.47s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =   100.50s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =   100.51s         Checking existence of `"pen-slot-1" Button`
+    t =   100.56s Waiting 5.0s for ScrollView (First Match) to exist
+    t =   101.59s     Checking `Expect predicate `existsNoRetry == 1` for object ScrollView (First Match)`
+    t =   101.59s         Checking existence of `ScrollView (First Match)`
+    t =   101.64s Find the "pen-slot-1" Button
+    t =   101.72s Find the "pen-slot-1" Button
+    t =   101.78s Tap "pen-slot-1" Button
+    t =   101.78s     Wait for dev.notecore.preview to idle
+    t =   101.79s     Find the "pen-slot-1" Button
+    t =   101.81s     Check for interrupting elements affecting "pen-slot-1" Button
+    t =   101.86s     Synthesize event
+    t =   102.19s     Wait for dev.notecore.preview to idle
+    t =   102.20s Waiting 10.0s for "pen-slot-1" Button to exist
+    t =   103.27s     Checking `Expect predicate `existsNoRetry == 1` for object "pen-slot-1" Button`
+    t =   103.31s         Checking existence of `"pen-slot-1" Button`
+    t =   109.24s Checking `Expect predicate `value == "当前 MONOLINE #ff000000 2.0"` for object "pen-slot-1" Button`
+    t =   109.25s     Find the "pen-slot-1" Button
+    t =   109.27s Tap "返回" Button
+    t =   109.28s     Wait for dev.notecore.preview to idle
+    t =   109.28s     Find the "返回" Button
+    t =   109.31s     Check for interrupting elements affecting "返回" Button
+    t =   109.35s     Synthesize event
+    t =   109.66s     Wait for dev.notecore.preview to idle
+    t =   109.82s Waiting 15.0s for "新建笔记" Button to exist
+    t =   110.86s     Checking `Expect predicate `existsNoRetry == 1` for object "新建笔记" Button`
+    t =   110.86s         Checking existence of `"新建笔记" Button`
+    t =   111.00s Tear Down
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPenSlotAttributesPersistAcrossProcessRestart]' passed (111.546 seconds).
+Test Suite 'PreviewJourneyUITests' passed at 2026-12-19 13:40:28.751.
+	 Executed 1 test, with 0 failures (0 unexpected) in 111.546 (111.564) seconds
+Test Suite 'NoteCorePreviewUITests.xctest' passed at 2026-12-19 13:40:28.759.
+	 Executed 1 test, with 0 failures (0 unexpected) in 111.546 (111.571) seconds
+Test Suite 'Selected tests' passed at 2026-12-19 13:40:28.760.
+	 Executed 1 test, with 0 failures (0 unexpected) in 111.546 (111.579) seconds
+2026-12-19 13:40:29.716 xcodebuild[7432:108145] [MT] IDETestOperationsObserverDebug: 130.676 elapsed -- Testing started completed.
+2026-12-19 13:40:29.716 xcodebuild[7432:108145] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-19 13:40:29.716 xcodebuild[7432:108145] [MT] IDETestOperationsObserverDebug: 130.676 sec, +130.676 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.19_13-38-16-+0800.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

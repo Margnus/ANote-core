@@ -1,0 +1,37 @@
+{
+  "schema": "simulator-feature-acceptance-1",
+  "status": "passed",
+  "generated_at": "2026-12-19T05:42:55.798404+00:00",
+  "source_commit": "94817c379c3f00e78621442ee27cc409800d06fe",
+  "targets": {
+    "android": {
+      "serial": "emulator-5554",
+      "avd": "NoteCorePreview",
+      "api": 36,
+      "apk_sha256": {
+        "android-app-debug.apk": "1b961abc6e84305f48657fed2dd87a97f971210c5728fd146c00b0afdc64ba18",
+        "android-app-debug-androidTest.apk": "6df62d4c17bdb568b02474d0b7667716a56cf4d4eacc3fc30a2952c098e1f6f0"
+      },
+      "s2_body_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    }
+  },
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "android-mixed-s2-surface",
+      "name": "混排 S2 表面",
+      "platform": "android",
+      "group": "混排与平台",
+      "command": "/Users/lixiaofan/Library/Android/sdk/platform-tools/adb -s emulator-5554 shell am instrument -w -r -e notecore_case mixed_s2_surface dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation",
+      "started_at": "2026-12-19T05:42:28.977150+00:00",
+      "finished_at": "2026-12-19T05:42:55.798090+00:00",
+      "duration_seconds": 26.821,
+      "returncode": 0,
+      "passed": true,
+      "log": "reports/simulator-feature-acceptance/20261219-054227-458997Z/android-mixed-s2-surface.log",
+      "summary": "INSTRUMENTATION_RESULT: mixed_s2={\"checkpointSha256\":\"2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524\",\"strokes\":10000,\"points\":1000000,\"nativeMixedDrawn\":100,\"originals\":16,\"work\":97152944,\"slices\":12116,\"presentedSampleColors\":260,\"uploadedRowStride\":4096,\"releaseCallbacks\":1,\"chargedBytesAfterReceipt\":0}\nINSTRUMENTATION_RESULT: mixed_s2_status=passed\nINSTRUMENTATION_CODE: -1\n"
+    }
+  ]
+}
