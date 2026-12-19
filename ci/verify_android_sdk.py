@@ -14,6 +14,8 @@ from sdk_provenance import (
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/android-sdk-ci'
+sys.path.insert(0, str(ROOT / 'tools'))
+from audit_sdk_api_register import REGISTER as API_REGISTER, audit as audit_api_register
 RECOVERY_DIR = 'reports/sdk-artifact-boundary-20261107/android'
 VIEW_DIR = 'reports/view-pending-process-20261106'
 ANDROID_VIEW_PREPARE_GLOB = f'{VIEW_DIR}/process-checkpoint-*/prepare.ncp'
@@ -23,6 +25,12 @@ ANDROID_RUNTIME_INPUTS = (
     'ci/gradle_download_retry.py',
     'ci/sdk_provenance.py',
     'ci/test_sdk_ci_guards.py',
+    'ci/test_sdk_api_register.py',
+    'tools/audit_sdk_api_register.py',
+    'tools/audit_sdk_type_closure.py',
+    API_REGISTER,
+    'fixtures/sdk/c1-f9706fde-objc-support.json',
+    'tools/probes/C1AppleFailureConsumer.swift',
     'tools/verify_android_sdk_candidate.py',
     'tools/verification_hash.py',
     'tools/probes/C1AndroidFailureConsumer.java',
@@ -66,6 +74,7 @@ def main():
     try:
         before = inputs()
         report['source_sha256'] = before
+        report['api_register'] = audit_api_register(ROOT)
         provenance = git_provenance(ROOT, os.environ.get('GITHUB_SHA'))
         report['git'] = provenance
         report['git']['worktree_clean_before_build'] = not provenance['dirty']

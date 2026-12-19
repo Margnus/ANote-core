@@ -1,0 +1,52 @@
+{
+  "schema": "c1-preview-api-register-1",
+  "status": "draft-pending-owner-review",
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "apple_profile": "fixtures/sdk/c1-f9706fde-objc-support.json",
+  "apple_consumer": {
+    "id": "apple-swift-failure-current",
+    "path": "tools/probes/C1AppleFailureConsumer.swift",
+    "member_profile_auditor": "tools/audit_sdk_type_closure.py"
+  },
+  "android_consumers": [
+    {
+      "id": "android-java-failure-api26",
+      "path": "tools/probes/C1AndroidFailureConsumer.java",
+      "imports": [
+        "dev.notecore.canvas.prototype.BrushKind",
+        "dev.notecore.document.DocumentBudget",
+        "dev.notecore.document.DocumentBudgetCreation",
+        "dev.notecore.document.DocumentBudgetFailure",
+        "dev.notecore.document.PagedPreviewNotebook",
+        "dev.notecore.document.PagedPreviewSnapshot",
+        "dev.notecore.document.PreviewDocumentRead",
+        "dev.notecore.document.PreviewDocumentReader",
+        "dev.notecore.document.PreviewEdit",
+        "dev.notecore.document.PreviewEditResult",
+        "dev.notecore.document.PreviewFailureKind",
+        "dev.notecore.document.PreviewNotebookOpen",
+        "dev.notecore.document.PreviewOpenFailure",
+        "dev.notecore.document.PreviewReadFailure",
+        "dev.notecore.document.PreviewRecoveryCodec",
+        "dev.notecore.document.PreviewRecoveryRead"
+      ]
+    },
+    {
+      "id": "android-kotlin-recovery-source-and-historical-binary",
+      "path": "reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt",
+      "imports": [
+        "dev.notecore.document.DocumentBudget",
+        "dev.notecore.document.PagedPreviewNotebook",
+        "dev.notecore.document.PreviewOpenFailure",
+        "dev.notecore.document.PreviewRecoveryCodec"
+      ]
+    }
+  ],
+  "interpretation": {
+    "android_imports": "Exact normalized dev.notecore import declarations of the two independent Android consumers, retaining Kotlin 'as Alias' suffixes. Comments and string/char/raw-text tokens are ignored; wildcard and static dev.notecore imports are rejected pending explicit review. An imported type is a review candidate, not a complete member-level support contract.",
+    "apple_profile": "Selected ObjC/Swift declaration and value closure plus classification of every exported type. Exact matching prevents unnoticed drift but does not prove semantic, source or binary compatibility.",
+    "unselected_exports": "Types and members outside the selected profile remain in current artifacts without a compatibility promise. They are not made inaccessible by this register.",
+    "owner_failure_contract": "Typed-result, exception/NSError, valid-index and same-owner precondition behavior still requires joint review."
+  }
+}

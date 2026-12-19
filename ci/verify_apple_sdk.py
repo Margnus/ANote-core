@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from verify_c1_apple_failure_channels import verify
 from audit_sdk_type_closure import audit, check_support_profile
 from audit_public_boundary import inspect_header
+from audit_sdk_api_register import REGISTER as API_REGISTER, audit as audit_api_register
 
 SUPPORT_PROFILE = ROOT / 'fixtures/sdk/c1-f9706fde-objc-support.json'
 APPLE_PIN = ROOT / 'reports/c1-pinned-sdk-20261117.json'
@@ -30,10 +31,15 @@ APPLE_RUNTIME_INPUTS = (
     'ci/test_sdk_ci_guards.py',
     'ci/test_apple_sdk_startup.py',
     'ci/test_apple_sdk_support_profile.py',
+    'ci/test_sdk_api_register.py',
+    'tools/audit_sdk_api_register.py',
+    API_REGISTER,
     'tools/verify_c1_apple_failure_channels.py',
     'tools/audit_sdk_type_closure.py',
     'tools/audit_public_boundary.py',
     'tools/probes/C1AppleFailureConsumer.swift',
+    'tools/probes/C1AndroidFailureConsumer.java',
+    'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt',
     'fixtures/sdk/c1-f9706fde-objc-support.json',
     'reports/c1-pinned-sdk-20261117.json',
 )
@@ -73,6 +79,7 @@ def main():
     try:
         before = inputs()
         report['source_sha256'] = before
+        report['api_register'] = audit_api_register(ROOT)
         provenance = git_provenance(ROOT, os.environ.get('GITHUB_SHA'))
         report['git'] = provenance
         report['git']['worktree_clean_before_build'] = not provenance['dirty']

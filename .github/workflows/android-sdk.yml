@@ -10,6 +10,12 @@ on:
       - 'ci/gradle_download_retry.py'
       - 'ci/sdk_provenance.py'
       - 'ci/test_sdk_ci_guards.py'
+      - 'ci/test_sdk_api_register.py'
+      - 'tools/audit_sdk_api_register.py'
+      - 'tools/audit_sdk_type_closure.py'
+      - 'fixtures/sdk/c1-preview-api-register.json'
+      - 'fixtures/sdk/c1-f9706fde-objc-support.json'
+      - 'tools/probes/C1AppleFailureConsumer.swift'
       - 'tools/verify_android_sdk_candidate.py'
       - 'tools/verification_hash.py'
       - 'tools/probes/C1AndroidFailureConsumer.java'
@@ -68,7 +74,7 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Verify SDK input closure and provenance guards
-        run: python3 -m unittest discover -s ci -p test_sdk_ci_guards.py -v
+        run: python3 -m unittest discover -s ci -p 'test_sdk_*.py' -v
       - name: Prepare isolated API26 runtime
         run: |
           mkdir -p build/android-sdk-ci

@@ -1,0 +1,88 @@
+{
+  "schema": "c1-sdk-api-register-verification-1",
+  "status": "passed-local-lightweight",
+  "verified_at": "2026-12-19T11:19:43Z",
+  "base_commit": "22ef3cc482bd3a64ccff5850a2708e774505d2e5",
+  "candidate_source_commit": null,
+  "candidate_commit_note": "This receipt verifies the base commit plus this work package's uncommitted files. It is not a clean-checkout or hosted Actions receipt. The pushed commit and subsequent CI results must be recorded separately.",
+  "scope": "Fail-closed registration of the two independent Android consumers' exact dev.notecore import sets against the reviewed Apple signature profile; proposed compatibility and owner/failure boundary documentation; CI input and workflow wiring.",
+  "audit": {
+    "command": "python3 tools/audit_sdk_api_register.py --output reports/c1-sdk-api-register-20261219/api-register.json",
+    "report": "api-register.json",
+    "status": "passed",
+    "android_consumer_type_count": 16,
+    "apple_selected_types": 58,
+    "apple_selected_members": 213,
+    "apple_classified_types": 168,
+    "classification_counts": {
+      "outside_candidate_signature_graph": 83,
+      "reachable_only_via_other_members": 27,
+      "selected_signature_or_value": 58
+    },
+    "source_hashes_recomputed": true
+  },
+  "tests": [
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_*.py' -v",
+      "result": "28 tests passed"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "log": "ci-tests.log",
+      "result": "60 tests passed"
+    }
+  ],
+  "structural_checks": {
+    "python_compile": [
+      "tools/audit_sdk_api_register.py",
+      "ci/test_sdk_api_register.py",
+      "ci/test_sdk_ci_guards.py",
+      "ci/verify_android_sdk.py",
+      "ci/verify_apple_sdk.py"
+    ],
+    "python_compile_passed": true,
+    "yaml_parser": "Ruby YAML (PyYAML is not installed in the default python3)",
+    "yaml_workflows_passed": [
+      ".github/workflows/android-sdk.yml",
+      ".github/workflows/apple-sdk.yml",
+      ".github/workflows/ios17.yml"
+    ],
+    "policy_document_local_links_passed": true,
+    "git_diff_check_excluding_original_binary_log_passed": true
+  },
+  "not_run": {
+    "gradle": false,
+    "new_android_aar_or_jvm_jar": false,
+    "new_apple_framework": false,
+    "android_api26_runtime": false,
+    "ios17_runtime": false,
+    "simulator_or_physical_device": false,
+    "performance_memory_or_stylus": false,
+    "github_actions_for_this_change_set": false
+  },
+  "independent_review": {
+    "status": "completed-two-rounds",
+    "verdict": "No blocking issue; conditional pass after fail-closed parser fixes and wrapper failure coverage.",
+    "final_fix": "The remaining import-keyword-newline bypass is rejected explicitly and covered by two reverse tests. This final targeted fix was locally verified but not independently re-reviewed."
+  },
+  "preserved_unrelated_worktree_changes": [
+    "docs/开发执行计划.md",
+    "reports/simulator-feature-acceptance/20261219-073217-305847Z/android-emulator.log"
+  ],
+  "boundaries": {
+    "production_api_frozen": false,
+    "c1_3_closed": false,
+    "c1_gate_complete": false,
+    "owner_failure_contract_approved": false,
+    "android_member_level_source_or_binary_baseline_complete": false,
+    "apple_cross_version_source_or_binary_compatibility_proven": false,
+    "unselected_exports_hidden": false
+  },
+  "remaining_gates": [
+    "Owner review must choose and approve the formal Android/Apple source and binary compatibility level, versioning and deprecation policy.",
+    "Implement the selected Android member-level source or ABI baseline and obtain historical comparison evidence, or explicitly approve a current-candidate-only/no-general-binary guarantee.",
+    "Expand Apple compatibility evidence beyond the structural selected profile and define Swift/ObjC cross-version rules.",
+    "Complete joint failure-channel, index, exception/NSError, owner-lifetime and recovery contract review.",
+    "Obtain signed physical-device, stylus, continuous performance and memory evidence separately."
+  ]
+}

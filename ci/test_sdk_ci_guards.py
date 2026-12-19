@@ -28,6 +28,9 @@ from verify_apple_sdk import (
 # Independently list files omitted by the original wiring. Iterating only the
 # wrapper's own constants would not detect that those constants were incomplete.
 CRITICAL_ANDROID_INPUTS = (
+    'ci/test_sdk_api_register.py',
+    'tools/audit_sdk_api_register.py',
+    'fixtures/sdk/c1-preview-api-register.json',
     'tools/verify_android_sdk_candidate.py',
     'tools/verification_hash.py',
     'tools/probes/C1AndroidFailureConsumer.java',
@@ -42,6 +45,9 @@ CRITICAL_APPLE_INPUTS = (
     'ci/test_gradle_download_retry.py',
     'ci/sdk_provenance.py',
     'ci/test_sdk_ci_guards.py',
+    'ci/test_sdk_api_register.py',
+    'tools/audit_sdk_api_register.py',
+    'fixtures/sdk/c1-preview-api-register.json',
     'tools/verify_c1_apple_failure_channels.py',
     'tools/audit_sdk_type_closure.py',
     'tools/audit_public_boundary.py',
@@ -202,7 +208,7 @@ class GitProvenanceTest(unittest.TestCase):
 
 class WrapperProvenanceTest(unittest.TestCase):
     def run_wrapper(self, module, provenance=None, inputs_error=None, git_error=None,
-                    expected=AssertionError):
+                    api_register_error=None, expected=AssertionError):
         if provenance is None:
             provenance = {
                 'head_commit': 'actual', 'expected_commit': 'expected', 'head_matches_expected': True,
@@ -225,6 +231,9 @@ class WrapperProvenanceTest(unittest.TestCase):
                     stack.enter_context(patch.object(module, 'git_provenance', return_value=provenance))
                 if inputs_error is not None:
                     stack.enter_context(patch.object(module, 'inputs', side_effect=inputs_error))
+                if api_register_error is not None:
+                    stack.enter_context(patch.object(
+                        module, 'audit_api_register', side_effect=api_register_error))
                 gradle = stack.enter_context(patch.object(module, 'run_gradle'))
                 if module is apple_sdk:
                     stack.enter_context(patch.object(module.platform, 'system', return_value='Darwin'))
@@ -260,6 +269,14 @@ class WrapperProvenanceTest(unittest.TestCase):
                 report = self.run_wrapper(module, provenance)
                 self.assertFalse(report['git']['head_matches_expected'])
                 self.assertFalse(report['git_after']['head_matches_expected'])
+
+    def test_api_register_failure_blocks_before_gradle(self):
+        for module in (android_sdk, apple_sdk):
+            with self.subTest(module=module.__name__):
+                report = self.run_wrapper(
+                    module, api_register_error=AssertionError('import drift'))
+                self.assertIn('import drift', report['error'])
+                self.assertNotIn('api_register', report)
 
     def test_input_failure_still_writes_failed_report(self):
         for module in (android_sdk, apple_sdk):
