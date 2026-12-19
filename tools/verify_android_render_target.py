@@ -101,7 +101,7 @@ def main():
     assert digest(ROOT/holder['test_apk']) == holder['test_apk_sha256']
     assert digest(ROOT/'canvas-core/build/android-brush-tests/run.log') == holder['test_output_sha256']
     source_paths = set(stamp) | set(build['source_and_build_input_sha256']) | {
-        'canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidBrushImagePoc.kt',
+        'canvas-core/src/androidMain/appIntegration/kotlin/dev/notecore/canvas/prototype/AndroidBrushImagePoc.kt',
         'canvas-core/src/androidInstrumentedTest/kotlin/dev/notecore/canvas/prototype/AndroidBrushImagePocTest.kt',
         'tools/verify_android_render_target.py', 'reports/preview-build.json',
         'reports/android-brush-build-inputs.sha256', 'build/dev036g-files-before.json', 'build/dev036g-baseline-drift.json',

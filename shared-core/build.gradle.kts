@@ -59,17 +59,11 @@ kotlin {
                 dependencies { implementation(kotlin("test-junit")); implementation("junit:junit:4.13.2") }
             }
         }
-        // These ports are supplied only by the original App integration build.
-        if (sdkCandidate.get()) {
-            getByName("commonMain").kotlin.exclude(
-                "**/PreviewSaveLedger.kt",
-                "**/PreviewStreamReader.kt",
-                "**/ControlledMixedToolSession.kt",
-                "dev/notecore/document/PreviewAppRecoveryPreflight.kt",
-                "dev/notecore/library/**",
-            )
-            findByName("androidMain")?.kotlin?.exclude("**/PreviewEditorAdmission.kt", "**/AndroidPreviewTextCodec.kt")
-            findByName("iosMain")?.kotlin?.exclude("**/ApplePreviewEditorAdmission.kt", "**/ApplePreviewTextCodec.kt")
+        // Original App/library ports stay out of the reviewed SDK candidate source sets.
+        if (!sdkCandidate.get()) {
+            getByName("commonMain").kotlin.srcDir("src/commonMain/appIntegration/kotlin")
+            findByName("androidMain")?.kotlin?.srcDir("src/androidMain/appIntegration/kotlin")
+            findByName("iosMain")?.kotlin?.srcDir("src/iosMain/appIntegration/kotlin")
         }
     }
     jvmToolchain(17)

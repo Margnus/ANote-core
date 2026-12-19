@@ -68,27 +68,13 @@ kotlin {
             resources.srcDir("../fixtures/geometry")
             dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0") }
         }
-        // These ports are supplied only by the original App integration build.
-        if (sdkCandidate.get()) {
-            getByName("commonMain").kotlin.exclude(
-                "**/DocumentCloseCoordinator.kt",
-                "**/OwnedWork.kt",
-                "**/ResourceLeasePool.kt",
-                "**/BrushRenderOwnerPoc.kt",
-                "**/BrushTileCachePoc.kt",
-                "**/BrushTilePixelsPoc.kt",
-                "**/SubmissionQueue.kt",
-                "**/Presentation.kt",
-                "**/ChunkedBrushPoc.kt",
-                "**/SweptDiscHitPoc.kt",
-                "**/ControlledPressureInk.kt",
-                "**/StagedBrushPagePoc.kt",
-                "**/WeightedLruCache.kt",
-            )
-            jvmAndAndroidMain.kotlin.exclude("**/BoundedOwnerExecutor.kt", "**/BrushRenderExecutorPoc.kt")
-            getByName("jvmMain").kotlin.exclude("**/PrototypeDemo.kt")
-            findByName("androidMain")?.kotlin?.exclude("**/AndroidInkFrameExperiment.kt", "**/AndroidBrushImagePoc.kt")
-            findByName("iosMain")?.kotlin?.exclude("**/AppleBrushRenderExperiment.kt")
+        // Original App/experiment ports stay out of the reviewed SDK candidate source sets.
+        if (!sdkCandidate.get()) {
+            getByName("commonMain").kotlin.srcDir("src/commonMain/appIntegration/kotlin")
+            jvmAndAndroidMain.kotlin.srcDir("src/jvmAndAndroidMain/appIntegration/kotlin")
+            getByName("jvmMain").kotlin.srcDir("src/jvmMain/appIntegration/kotlin")
+            findByName("androidMain")?.kotlin?.srcDir("src/androidMain/appIntegration/kotlin")
+            findByName("iosMain")?.kotlin?.srcDir("src/iosMain/appIntegration/kotlin")
         }
     }
     jvmToolchain(17)

@@ -337,7 +337,7 @@ def verify(args, work):
         report['apk_sha256'] = apk_hashes
         tests = ROOT / 'android-app/src/androidTest/java/dev/notecore/app'
         app = ROOT / 'android-app/src/main/java/dev/notecore/app'
-        canvas = ROOT / 'canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype'
+        canvas = ROOT / 'canvas-core/src/androidMain/appIntegration/kotlin/dev/notecore/canvas/prototype'
         inputs = (Path(__file__).resolve(), tests / 'MixedS2SurfaceChecks.kt', tests / 'ViewportInstrumentation.kt',
                   app / 'NoteStore.kt', app / 'InkSurfaceHost.kt', canvas / 'AndroidInkFrameExperiment.kt')
         if profile:
@@ -346,7 +346,7 @@ def verify(args, work):
             inputs += (tests / 'MixedS2SnapshotHandoff.kt', ROOT / 'tools/sqlite_checkpoint_fixture.py',
                        ROOT / 'tools/sqlite_s2_segments.py')
         if pressure_page_width or args.case in ('mixed_s2_highlighter', 'mixed_s2_pressure'):
-            common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
+            common = ROOT / 'canvas-core/src/commonMain/appIntegration/kotlin/dev/notecore/canvas/prototype'
             inputs += (app / 'InkCanvasView.kt', common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt',
                        common / 'BrushTilePixelsPoc.kt')
         if apk_directory != default_apk_directory:

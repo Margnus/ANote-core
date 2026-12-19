@@ -1,0 +1,220 @@
+{
+  "schema": "c1-sdk-source-set-boundary-v1",
+  "status": "passed",
+  "base_commit": "91bc795d3de896cf66fcef9168101db10589965d",
+  "source_tree": "Verified C1-3 working-tree state based on the recorded commit. The final commit excludes the pre-existing uncommitted docs/开发执行计划.md and reports/simulator-feature-acceptance/20261219-073217-305847Z/android-emulator.log changes.",
+  "scope": "Directory-level ordinary App/experiment source inclusion versus sdkCandidate exclusion; binary compatibility and independent consumers on the current host/simulator.",
+  "moved_sources": {
+    "total": 38,
+    "modules": {
+      "canvas-core": {
+        "files": 19,
+        "source_sets": {
+          "androidMain": 2,
+          "commonMain": 13,
+          "iosMain": 1,
+          "jvmAndAndroidMain": 2,
+          "jvmMain": 1
+        },
+        "contents_byte_identical_to_head": true
+      },
+      "shared-core": {
+        "files": 19,
+        "source_sets": {
+          "androidMain": 2,
+          "commonMain": 15,
+          "iosMain": 2
+        },
+        "contents_byte_identical_to_head": true
+      }
+    },
+    "package_names_and_file_bytes_unchanged": true
+  },
+  "ordinary_builds": {
+    "forced_rerun": true,
+    "jvm_tests": {
+      "canvas-core": {
+        "tests": 292,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "suites": 43
+      },
+      "shared-core": {
+        "tests": 562,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "suites": 74
+      }
+    },
+    "android_library_debug_compile": "passed",
+    "android_app_debug_kotlin_compile": "passed",
+    "apple_ios_simulator_kotlin_compile": "passed",
+    "jvm_android_log": "ordinary-jvm-and-android-build.log",
+    "apple_log": "ordinary-apple-build.log"
+  },
+  "candidate_publish": {
+    "status": "passed",
+    "forced_rerun": true,
+    "tasks_executed": 92,
+    "offline": true
+  },
+  "artifacts": {
+    "canvas-core": {
+      "aar": {
+        "name": "canvas-core-android-0.0.0-c1.aar",
+        "sha256": "cf833877d05cacabf4247f225edddc7042c583bb64372c67aba465d1ff65b513",
+        "byte_identical_to_pre_move_baseline": true
+      },
+      "jvm_jar": {
+        "name": "canvas-core-jvm-0.0.0-c1.jar",
+        "sha256": "b85ddf61139671be3483752a93284ff02a3d5e493fa1b2759938b75f6abd4841",
+        "byte_identical_to_pre_move_baseline": true
+      }
+    },
+    "shared-core": {
+      "aar": {
+        "name": "shared-core-android-0.0.0-c1.aar",
+        "sha256": "e61a0cf6dd243efa428bcdc94c53d6bd8a1946ef50ecdae84cd216cabb6ecb87",
+        "byte_identical_to_pre_move_baseline": true
+      },
+      "jvm_jar": {
+        "name": "shared-core-jvm-0.0.0-c1.jar",
+        "sha256": "d9a103f89f4f6fc694145b7f7fb9a4de42096e41170fe951081002b0975cabfc",
+        "byte_identical_to_pre_move_baseline": true
+      }
+    }
+  },
+  "maven_source_archives": {
+    "canvas-core": {
+      "jars": 2,
+      "file_entries": 32,
+      "app_integration_entries": 0
+    },
+    "shared-core": {
+      "jars": 2,
+      "file_entries": 74,
+      "app_integration_entries": 0
+    }
+  },
+  "android_consumer": {
+    "status": "passed",
+    "forbidden_port_audits": {
+      "aar_bytecode": true,
+      "maven_source_archives": true,
+      "external_compilation_refused": [
+        "AppPorts",
+        "RenderPort",
+        "LibraryPort",
+        "ExecutorPort",
+        "DenseScenePort",
+        "DenseNotebookPort"
+      ]
+    },
+    "recovery": {
+      "source_compiled_current_aar": true,
+      "historical_binary_current_aar": true,
+      "denied_bytes": 2247,
+      "admitted_bytes": 2248,
+      "strokes": 1,
+      "points": 4,
+      "revision": 2,
+      "repeat_completion_idempotent": true,
+      "files_byte_exact": true
+    },
+    "java_failure_consumer": {
+      "source_compiled_current_aar": true,
+      "min_api_dex": 26
+    },
+    "external_maven_consumer": {
+      "apk_assembled": true,
+      "transitive_canvas_core_resolved": true,
+      "apk_sha256": "38b2c57ab428931ac1de0ef6d871f08c59dba31d30def9c383fa497e6edfb07e",
+      "ui_verified": false
+    },
+    "art": {
+      "status": "not_run",
+      "minimum_api26_verified": false,
+      "reason": "No --image supplied; JDK, external compilation and DEX packaging passed"
+    }
+  },
+  "apple": {
+    "targets": {
+      "iosSimulatorArm64": {
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "header_byte_identical_to_baseline": true,
+        "global_symbols_byte_identical_to_baseline": true,
+        "nm_lines": 526,
+        "declared_types": 168,
+        "selected_types": 58,
+        "minimum_consumer_link_os": "17.0"
+      },
+      "iosArm64": {
+        "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+        "header_byte_identical_to_baseline": true,
+        "global_symbols_byte_identical_to_baseline": true,
+        "nm_lines": 526,
+        "declared_types": 168,
+        "selected_types": 58,
+        "minimum_consumer_link_os": "17.0"
+      }
+    },
+    "consumer_runtime": {
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "version": "27.0",
+      "build": "24A434"
+    },
+    "consumer_status": "passed",
+    "consumer_current_candidate_mode": true,
+    "ios17_runtime_verified": false,
+    "physical_device_verified": false
+  },
+  "architecture": {
+    "status": "passed",
+    "common_source_files": 79,
+    "imports_checked": 94,
+    "errors": [],
+    "modules": [
+      "canvas-core",
+      "shared-core"
+    ],
+    "project_dependency_direction": "shared-core -> canvas-core only",
+    "independent_sketch_host_project_dependencies": [
+      ":shared-core"
+    ],
+    "independent_apple_sketch_imports": [
+      "NoteCanvasPrototype",
+      "NoteCoreSketch",
+      "UIKit",
+      "XCTest"
+    ],
+    "retired_single_page_stack_absent": true,
+    "scope": "commonMain imports and direct project dependencies; not a transitive bytecode audit"
+  },
+  "portable_inputs": {
+    "status": "passed",
+    "checks": [
+      "utf8_text_lf_crlf_same_verification_hash",
+      "binary_and_interchange_artifacts_remain_byte_exact",
+      "standalone_cr_is_not_silently_changed",
+      "tool_text_io_explicit_utf8",
+      "stamp_keys_use_platform_independent_forward_slashes"
+    ],
+    "text_reads": 291,
+    "text_writes": 242,
+    "windows_execution_verified": false,
+    "scope": "synthetic LF/CRLF and explicit UTF-8 code checks on current host; no native cross-OS build claim"
+  },
+  "c1_gate_complete": false,
+  "production_sdk_frozen": false,
+  "physical_device_verified": false,
+  "production_sqlite_authorized": false,
+  "remaining_gates": [
+    "Signature-installed physical Android/iPad verification and real stylus/performance/memory evidence.",
+    "Exact iOS 17.0 runtime rerun for this post-move candidate; this run used iOS 27.0 while retaining iOS 17.0 minimum linking.",
+    "Android API 26 ART execution was not rerun in this local pass; external compilation, DEX packaging and Maven APK assembly passed.",
+    "Formal compatibility policy, owner/failure-contract joint review and full C1 freeze remain open.",
+    "Production SQLite wiring remains separately authorized and is not enabled by this source-set change."
+  ]
+}

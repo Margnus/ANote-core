@@ -37,8 +37,8 @@ def main():
                 jar('org.jetbrains.kotlin', 'kotlin-reflect', '1.6.10'),
                 jar('org.jetbrains.kotlin', 'kotlin-daemon-embeddable', '2.2.21'),
                 jar('org.jetbrains.kotlinx', 'kotlinx-coroutines-core-jvm', '1.8.0'), annotations]
-    sources = [ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype/OwnedWork.kt',
-               ROOT / 'canvas-core/src/jvmAndAndroidMain/kotlin/dev/notecore/canvas/prototype/BoundedOwnerExecutor.kt',
+    sources = [ROOT / 'canvas-core/src/commonMain/appIntegration/kotlin/dev/notecore/canvas/prototype/OwnedWork.kt',
+               ROOT / 'canvas-core/src/jvmAndAndroidMain/appIntegration/kotlin/dev/notecore/canvas/prototype/BoundedOwnerExecutor.kt',
                ROOT / 'tools/probes/OwnerThreadLoss.kt', Path(__file__).resolve()]
     source_hashes = {p.relative_to(ROOT).as_posix(): sha(p) for p in sources}
     output = RAW / 'probe.jar'

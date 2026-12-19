@@ -1,0 +1,83 @@
+{
+  "status": "passed",
+  "candidate_source_commit": "91bc795d3de896cf66fcef9168101db10589965d",
+  "current_candidate_mode": true,
+  "scope": "Independent Apple Swift executable on the selected simulator runtime; iPhoneOS binary linked only",
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "build": "24A434"
+  },
+  "selected_typed_channels_and_recovery": {
+    "budget_typed": "INPUT_BYTES",
+    "invalid_edit_preserved_pending": true,
+    "malformed_recovery_typed": "INVALID_OR_UNSUPPORTED_FORMAT",
+    "missing_index_is_nil": true,
+    "pid": 4732,
+    "point_factory_invalid_values_refused": true,
+    "recovery_admitted_bytes": 2248,
+    "recovery_refused_bytes": 2247,
+    "retry_preserved_checkpoint_bytes": true,
+    "tool_commands_verified": true,
+    "unsupported_document_typed": "UNSUPPORTED_PREVIEW_CONTENT"
+  },
+  "compatibility_nserror_channels": {
+    "budget_constructor_nserror": "KotlinException",
+    "budget_copy_nserror": "KotlinException",
+    "malformed_recovery_nserror": "KotlinException"
+  },
+  "targets": {
+    "iosSimulatorArm64": {
+      "consumer_sha256": "dd612d254d43bb3158673b75116b3793684a17b295e613e2cf9326332b6171d5",
+      "framework_sha256": "083d743702380ba00c29f30e2650da1719f29b6d7561419c2bc5c25c66830561",
+      "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+      "link_min_os": "17.0"
+    },
+    "iosArm64": {
+      "consumer_sha256": "821a5c6b272365771c9f78039e89f25ea247883a3d61f008cbe12b948676c47c",
+      "framework_sha256": "6753912e04641913b442f23b7a30857438a118d465da60a9c3d4f6e88e403cdf",
+      "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+      "link_min_os": "17.0"
+    }
+  },
+  "simulator_deleted": true,
+  "existing_device_inventory_unchanged": false,
+  "ios17_runtime_verified": false,
+  "source_sha256": {
+    "tools/verify_c1_apple_failure_channels.py": "c50b0d7ad778d87a1f197bda7e9d6cd8394e24d3100059fb15b972304fab648c",
+    "tools/probes/C1AppleFailureConsumer.swift": "8927922c6d047b9406cebb511dd3627d1aa7ff44b247ffa133a22e10bd0bcf9f",
+    "reports/c1-sdk-source-set-boundary-20261219/apple-current-sdk.json": "c12a75bd9e596ae415151615bed6bc57de5ffe71b0b58a4a355d87931fdca854",
+    "reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/prepare.ncp": "c423570f4ddd500c5465b03c963af2d9851a6bbb2e71e656efeb53f5d620afc5",
+    "reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/confirmed-final.ncp": "0d063cf9a0d29051f55fa3f439898c04d6b8542243949ebe599f0d73eb897b7e"
+  },
+  "raw_sha256": {
+    "boot.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "boot.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bootstatus.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bootstatus.stdout.log": "818035c6a7fdb448ce35856b719f1d8d19863f3398951ff3e954aa8100483696",
+    "compile-iosArm64.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-iosArm64.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-iosSimulatorArm64.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compile-iosSimulatorArm64.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "consumer-ready.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "consumer-ready.stdout.log": "a05257abbded719af0e5f3d2a4c932e107100b5afb148a87fdb7c29f49b01248",
+    "consumer.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "consumer.stdout.log": "5d1ef121ebfdea2ec79bd8d7bd19aea9e8b39416c4cfda2a2e96014ae12822c0",
+    "create.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "create.stdout.log": "2b036c346541199a4971248cecf72515e2fdeff389cdc33d9e78738fc516baa2",
+    "delete.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "delete.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "devices-after.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "devices-after.stdout.log": "db4b9430b6c17324c1557484495002ba755f2823354d71548827388c1a3be2db",
+    "devices-before.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "devices-before.stdout.log": "9aa5503a4096cbd2f27ce46434750346adb10b956b63d87daf88038c96734440",
+    "link-iosArm64.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "link-iosArm64.stdout.log": "0c5f6d96389db93f82a41a521006d5657e2bfd0d4bc5ee2b2c84d7aaf2914ce6",
+    "link-iosSimulatorArm64.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "link-iosSimulatorArm64.stdout.log": "f8a809cc58de32026a8549c390dc02fadf2ca4c8f153671a275f4781cc16c416",
+    "runtimes.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtimes.stdout.log": "a4b1ff2f50f71ee9a206bd5aec2f6ae5b642ca7e14bb168cd5f82e5b9a101e30",
+    "shutdown.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "shutdown.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

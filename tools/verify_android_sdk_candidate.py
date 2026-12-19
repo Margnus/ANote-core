@@ -109,9 +109,20 @@ def main():
         destination = output / f'{module}-android.jar'
         destination.write_bytes(bytecode)
         classes.append(destination)
+    app_integration_sources = {}
+    for module in ('canvas-core', 'shared-core'):
+        app_integration_sources[module] = {
+            Path(*path.relative_to(ROOT / module / 'src').parts[3:]).as_posix()
+            for path in (ROOT / module / 'src').glob('*Main/appIntegration/kotlin/**/*.kt')
+        }
+        assert app_integration_sources[module], ('Missing appIntegration source inventory', module)
     for sources in group.rglob('*sources.jar'):
+        module = next(name for name in app_integration_sources if f'/{name}-' in sources.as_posix())
         with zipfile.ZipFile(sources) as jar:
             leaked = [name for name in jar.namelist() if any(token in name for token in forbidden)]
+            leaked += [name for name in jar.namelist()
+                       if any(name == suffix or name.endswith('/' + suffix)
+                              for suffix in app_integration_sources[module])]
             assert not leaked, (sources, leaked)
 
     cache = gradle_home / 'caches/modules-2/files-2.1'

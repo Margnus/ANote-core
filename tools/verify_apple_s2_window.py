@@ -259,7 +259,7 @@ def verify(args, work):
                                            args.case == 'pressure-page-wide-edit',
                                            burst=args.case == 'pressure-page-wide-burst',
                                            zoom=args.case == 'pressure-page-wide-zoom')
-            common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
+            common = ROOT / 'canvas-core/src/commonMain/appIntegration/kotlin/dev/notecore/canvas/prototype'
             inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
                       ROOT / 'ios-app/NoteCorePreview/NoteCorePreviewApp.swift',
                       ROOT / 'ios-app/NoteCorePreview/NativeInkCanvas.swift',
@@ -346,7 +346,7 @@ def verify(args, work):
         pixels, = re.findall(r'^NOTECORE_APPLE_HIGHLIGHTER (.+)$', completed, re.MULTILINE)
         observation = json.loads(pixels)
         assert observation['alpha'] == 127 and observation['retrace'] and observation['sampleXs'] == [510, 514]
-        common = ROOT / 'canvas-core/src/commonMain/kotlin/dev/notecore/canvas/prototype'
+        common = ROOT / 'canvas-core/src/commonMain/appIntegration/kotlin/dev/notecore/canvas/prototype'
         inputs = (Path(__file__).resolve(), ROOT / 'ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift',
                   common / 'BrushRenderOwnerPoc.kt', common / 'StagedBrushPagePoc.kt')
         evidence.update(highlighter=observation, commands_sha256=sha256(log.read_bytes()).hexdigest(),

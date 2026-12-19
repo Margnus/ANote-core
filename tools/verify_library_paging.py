@@ -222,7 +222,7 @@ def main():
         'c1_gate_complete': False, 'production_schema_frozen': False, 'whole_requirement_accepted': False,
         'source_sha256': {name: hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in
                           ['tools/library_paging_probe.py', 'tools/verify_library_paging.py',
-                           'shared-core/src/commonMain/kotlin/dev/notecore/library/LibraryViewRules.kt']}}
+                           'shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/library/LibraryViewRules.kt']}}
     raw = output/'result.json'
     raw.write_text(json.dumps(report, ensure_ascii=False, indent=2)+'\n', encoding='utf-8', newline='\n')
     (ROOT/'reports/library-paging.json').write_bytes(raw.read_bytes())

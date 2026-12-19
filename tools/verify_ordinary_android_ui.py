@@ -108,7 +108,7 @@ def verify(folder=CASE):
             bindings[path.relative_to(ROOT).as_posix()]=sha(path)
     for name in ('tools/capture_ordinary_android_case.py','tools/verify_ordinary_android_ui.py',
                  'tools/verify_ios_preview_ui.py','reports/preview-build.json',
-                 'canvas-core/src/androidMain/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt'):
+                 'canvas-core/src/androidMain/appIntegration/kotlin/dev/notecore/canvas/prototype/AndroidInkFrameExperiment.kt'):
         bindings[name]=sha(ROOT/name)
     return {'schema':'ordinary-android-ui-1','status':'passed','scope':'Selected ordinary API36 emulator UI, actual files, SurfaceControl callbacks and two force-stop reopens',
         'artifact_sha256':installed['artifact_sha256'],'device':installed,'ordinary_receipts':receipts,
