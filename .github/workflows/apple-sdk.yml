@@ -10,11 +10,12 @@ on:
       - 'ci/gradle_download_retry.py'
       - 'ci/apple_runtime.py'
       - 'ci/test_apple_runtime.py'
-      - 'ci/test_apple_sdk_startup.py'
+      - 'ci/test_apple_sdk*.py'
       - 'tools/verify_c1_apple_failure_channels.py'
       - 'tools/audit_sdk_type_closure.py'
       - 'tools/audit_public_boundary.py'
       - 'tools/probes/C1AppleFailureConsumer.swift'
+      - 'fixtures/sdk/c1-f9706fde-objc-support.json'
       - 'canvas-core/src/commonMain/**'
       - 'canvas-core/src/iosMain/**'
       - 'shared-core/src/commonMain/**'
@@ -51,7 +52,7 @@ jobs:
       - name: Verify exact runtime selection
         run: |
           python3 -m unittest discover -s ci -p test_apple_runtime.py
-          python3 -m unittest discover -s ci -p test_apple_sdk_startup.py
+          python3 -m unittest discover -s ci -p 'test_apple_sdk*.py'
       - name: Verify bounded download retry
         run: python3 -m unittest discover -s ci -p test_gradle_download_retry.py
       - name: Build isolated SDK and verify independent consumer

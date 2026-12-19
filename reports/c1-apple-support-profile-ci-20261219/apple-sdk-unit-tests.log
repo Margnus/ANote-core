@@ -1,0 +1,13 @@
+test_missing_readiness_never_opens_the_fixtures (test_apple_sdk_startup.AppleSdkStartupTest) ... ok
+test_readiness_precedes_one_recovery_run_on_the_same_binary (test_apple_sdk_startup.AppleSdkStartupTest) ... ok
+test_timeout_keeps_both_partial_streams_and_is_raised (test_apple_sdk_startup.AppleSdkStartupTest) ... ok
+test_exact_profile_matches (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_header_identity_drift_is_rejected (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_profile_and_support_tests_are_wired_into_ci (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_selected_member_drift_is_rejected (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_type_classification_drift_is_rejected (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.019s
+
+OK

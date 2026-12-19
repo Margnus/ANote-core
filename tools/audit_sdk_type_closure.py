@@ -208,6 +208,26 @@ def projected_header(header, report):
 
 
 
+def check_support_profile(result, header, profile_bytes):
+    """Require exact selected members, inheritance, classifications and header identity."""
+    profile = json.loads(profile_bytes)
+    assert profile['schema'] == 'c1-supported-objc-profile-1', 'Unknown support profile'
+    declarations = parse_header(header)
+    supported = {name: {'inheritance': declarations[name]['inheritance'], 'members': item['selected_members']}
+                 for name, item in result['types'].items()
+                 if item['classification'] == 'selected_signature_or_value'}
+    assert supported == profile['support'], 'Selected SDK signature contract differs from reviewed profile'
+    classified = {name: item['classification'] for name, item in result['types'].items()}
+    assert classified == profile['type_classification'], 'Exported SDK type classification requires review'
+    assert result['header_sha256'] == profile['header_sha256'], 'Candidate header differs from fixed profile'
+    result['support_profile'] = {
+        'sha256': hashlib.sha256(profile_bytes).hexdigest(),
+        'candidate_source_commit': profile['candidate_source_commit'],
+        'selected_signatures_matched': True,
+    }
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('header', type=Path)
@@ -222,22 +242,7 @@ def main():
     result = audit(header.decode('utf-8'), args.current_candidate)
     result['header_sha256'] = hashlib.sha256(header).hexdigest()
     if args.support_profile:
-        profile_bytes = args.support_profile.read_bytes()
-        profile = json.loads(profile_bytes)
-        assert profile['schema'] == 'c1-supported-objc-profile-1', 'Unknown support profile'
-        declarations = parse_header(header.decode('utf-8'))
-        supported = {name: {'inheritance': declarations[name]['inheritance'], 'members': item['selected_members']}
-                     for name, item in result['types'].items()
-                     if item['classification'] == 'selected_signature_or_value'}
-        assert supported == profile['support'], 'Selected SDK signature contract differs from reviewed profile'
-        classified = {name: item['classification'] for name, item in result['types'].items()}
-        assert classified == profile['type_classification'], 'Exported SDK type classification requires review'
-        assert result['header_sha256'] == profile['header_sha256'], 'Candidate header differs from fixed profile'
-        result['support_profile'] = {
-            'sha256': hashlib.sha256(profile_bytes).hexdigest(),
-            'candidate_source_commit': profile['candidate_source_commit'],
-            'selected_signatures_matched': True,
-        }
+        check_support_profile(result, header.decode('utf-8'), args.support_profile.read_bytes())
     if args.projected_header:
         projection = projected_header(header.decode('utf-8'), result)
         expected = {name: set(item['selected_members']) for name, item in result['types'].items()

@@ -14,8 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/apple-sdk-current'
 sys.path.insert(0, str(ROOT / 'tools'))
 from verify_c1_apple_failure_channels import verify
-from audit_sdk_type_closure import audit
+from audit_sdk_type_closure import audit, check_support_profile
 from audit_public_boundary import inspect_header
+
+SUPPORT_PROFILE = ROOT / 'fixtures/sdk/c1-f9706fde-objc-support.json'
 
 
 def sha(path):
@@ -31,8 +33,10 @@ def inputs():
         'canvas-core/build.gradle.kts', 'shared-core/build.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties',
         'gradle/wrapper/gradle-wrapper.jar', 'gradlew', 'tools/verify_c1_apple_failure_channels.py',
         'tools/probes/C1AppleFailureConsumer.swift', 'ci/verify_apple_sdk.py', 'ci/gradle_download_retry.py', 'ci/apple_runtime.py', 'ci/test_apple_runtime.py',
-        'ci/test_apple_sdk_startup.py', 'tools/audit_sdk_type_closure.py', 'tools/audit_public_boundary.py',
+        'ci/test_apple_sdk_startup.py', 'ci/test_apple_sdk_support_profile.py',
+        'tools/audit_sdk_type_closure.py', 'tools/audit_public_boundary.py',
         '.github/workflows/apple-sdk.yml', '.github/workflows/ios17.yml', 'ci/prepare_ios17.py'))
+    paths.add(SUPPORT_PROFILE)
     return {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted(paths)}
 
 
@@ -64,6 +68,8 @@ def main():
                 'PreviewAppRecoveryPreflight')}
             assert not names & forbidden, ('Excluded SDK implementation exported', names & forbidden)
             closure = audit(text, current_candidate=True)
+            closure['header_sha256'] = sha(framework / 'Headers/NoteCanvasPrototype.h')
+            check_support_profile(closure, text, SUPPORT_PROFILE.read_bytes())
             (OUTPUT / (target + '-type-closure.json')).write_bytes((json.dumps(closure, indent=2) + '\n').encode('utf-8'))
             pin['apple']['targets'][target] = {'framework_sha256': sha(framework / 'NoteCanvasPrototype'),
                 'header_sha256': sha(framework / 'Headers/NoteCanvasPrototype.h')}

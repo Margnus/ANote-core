@@ -1,0 +1,55 @@
+{
+  "schema": "c1-apple-support-profile-ci-v1",
+  "status": "passed",
+  "base_commit": "4019eb2d589d7efd3a2c200d3f568a021223d4ca",
+  "source_tree": "Base commit plus the uncommitted CI/profile changes in this milestone; unrelated pre-existing plan and emulator-log edits are excluded.",
+  "scope": "Fail-closed ObjC selected-member, inheritance and exported-type classification checks in current Apple CI; local unit and current-header verification only.",
+  "profile": {
+    "path": "fixtures/sdk/c1-f9706fde-objc-support.json",
+    "sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+    "copied_byte_identically_from": "reports/c1-sdk-current-20261205/objc-support.json",
+    "reviewed_profile_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879"
+  },
+  "targets": {
+    "iosSimulatorArm64": {
+      "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+      "declared_types": 168,
+      "selected_types": 58,
+      "selected_signature_members": 213,
+      "support_profile_sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+      "audit_json_sha256": "dc8346f3aa9767ef069256c2c531eb0fd30801ba806a945e343f2ad03ed32c62",
+      "byte_identical_before_helper_refactor": true
+    },
+    "iosArm64": {
+      "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+      "declared_types": 168,
+      "selected_types": 58,
+      "selected_signature_members": 213,
+      "support_profile_sha256": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+      "audit_json_sha256": "dc8346f3aa9767ef069256c2c531eb0fd30801ba806a945e343f2ad03ed32c62",
+      "byte_identical_before_helper_refactor": true
+    }
+  },
+  "tests": {
+    "apple_sdk_unit": "8 passed, including exact match and member/classification/header drift rejection",
+    "apple_runtime_selection": "6 passed",
+    "portable_inputs": "passed",
+    "logs": [
+      "apple-sdk-unit-tests.log",
+      "apple-runtime-tests.log"
+    ]
+  },
+  "ci_wiring": {
+    "profile_included_in_source_input_hash": true,
+    "profile_included_in_workflow_push_paths": true,
+    "github_actions_run_observed": false
+  },
+  "c1_gate_complete": false,
+  "production_sdk_frozen": false,
+  "formal_android_signature_and_binary_compatibility_complete": false,
+  "remaining_gates": [
+    "Observe the GitHub Actions run for the pushed commit when available.",
+    "Define and verify formal Android/Apple source and binary compatibility policy; this ObjC profile is not that complete policy.",
+    "Complete owner/failure-contract joint review and current-candidate API 26 ART, exact iOS 17.0 runtime and physical stylus/device gates."
+  ]
+}
