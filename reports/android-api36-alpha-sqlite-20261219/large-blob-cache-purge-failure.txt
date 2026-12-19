@@ -1,0 +1,13 @@
+INSTRUMENTATION_RESULT: failure=android.database.sqlite.SQLiteReadOnlyDatabaseException: attempt to write a readonly database (code 1032 SQLITE_READONLY_DBMOVED)
+	at android.database.sqlite.SQLiteConnection.nativeExecuteForChangedRowCount(Native Method)
+	at android.database.sqlite.SQLiteConnection.executeForChangedRowCount(SQLiteConnection.java:937)
+	at android.database.sqlite.SQLiteSession.executeForChangedRowCount(SQLiteSession.java:791)
+	at android.database.sqlite.SQLiteStatement.executeUpdateDelete(SQLiteStatement.java:67)
+	at dev.notecore.app.AlphaNoteDatabase.copyCurrentToBackup(AlphaNoteDatabase.kt:219)
+	at dev.notecore.app.AlphaNoteDatabase.restorePrevious(AlphaNoteDatabase.kt:312)
+	at dev.notecore.app.SqliteLargeBlobHostChecks.verify(SqliteLargeBlobHostChecks.kt:34)
+	at dev.notecore.app.ViewportInstrumentation.onStart(ViewportInstrumentation.kt:179)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2597)
+
+INSTRUMENTATION_RESULT: viewport_status=failed
+INSTRUMENTATION_CODE: 0

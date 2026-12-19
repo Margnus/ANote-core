@@ -85,7 +85,7 @@ internal class CatalogRetentionHostChecks(private val test: Instrumentation, pri
             }
             await { store.saveStates().size == 8 && store.saveStates().all { it.retryRequired } }
             prior = calls; refresh(); await { calls == prior + 1 }
-            check(failure != null && rows!!.size == 2008 && rows!!.count { it.title.endsWith("（未保存）") } == 8)
+            check(failure != null && rows!!.size == 2008 && rows!!.count { it.unsavedRecovery } == 8)
             main { check(store.catalogRetainedByteCharge <= 2L * 1024 * 1024) }
             check(dir.delete() && moved.renameTo(dir))
             main { check(store.retryRetainedWrites()) }; await { store.saveStates().isEmpty() }

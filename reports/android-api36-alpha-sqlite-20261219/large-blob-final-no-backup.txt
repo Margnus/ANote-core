@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: sqlite_large_blob={"bytes":17825792,"first_reopen":true,"second_save_reopen":true,"previous_restore":true,"api":36,"phases_ms":{"fixture":47,"first_save":58,"first_load":1422,"second_save":3338,"identical_retry":11,"second_load":1081,"previous_load":1024,"restore":6360,"restored_load":1117}}
+INSTRUMENTATION_RESULT: sqlite_large_blob_status=passed
+INSTRUMENTATION_CODE: -1

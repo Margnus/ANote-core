@@ -36,7 +36,10 @@ private sealed interface CatalogReadOutcome {
     data object Capacity : CatalogReadOutcome
 }
 
-data class NoteSummary(val id: String, val title: String, val modified: Long)
+data class NoteSummary(val id: String, val title: String, val modified: Long,
+                       val deletedAt: Long? = null, val hasPrevious: Boolean = false,
+                       val unsavedRecovery: Boolean = false)
+internal data class NoteLibraryFilter(val scope: NoteListScope = NoteListScope.ACTIVE, val query: String = "")
 
 /** App lifetime storage owner is the main thread. Only immutable captures / exclusive read results cross IO. */
 @OptIn(ExperimentalAndroidInkFrame::class)
@@ -44,16 +47,19 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val beforeInkCompute: () -> Unit = {}, private val afterInkNativeClose: () -> Unit = {},
     private val afterInkBufferSubmitted: () -> Unit = {}, private val maySettleInkRelease: () -> Boolean = { true },
     private val exportPickerByteLimit: Long = 8L * 1024 * 1024, private val beforeOpenRead: () -> Unit = {},
+    private val beforeCatalogRead: () -> Unit = {},
     private val catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
     observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
-    private val documentBudget: DocumentBudget? = null) {
+    private val documentBudget: DocumentBudget? = null,
+    useSqlite: Boolean = false) {
     init {
         // The fixed main wake route requires this owner before allocating a worker or ledger.
         check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
         require(exportPickerByteLimit >= 0) { "Export picker byte limit must be nonnegative" }
         require(catalogResultByteLimit >= 0) { "Catalog result byte limit must be nonnegative" }
     }
-    private val io = PreviewFileIO(directory, context.applicationContext.contentResolver, beforeOpenRead, observeWriteBoundary)
+    private val io = PreviewFileIO(directory, context.applicationContext.contentResolver, beforeOpenRead, observeWriteBoundary,
+        if (useSqlite) AlphaNoteDatabase(File(directory, "alpha-library.sqlite")) else null)
     private val main = Handler(Looper.getMainLooper())
     private val wakePending = AtomicBoolean()
     private val executor = BoundedOwnerExecutor(16, STORAGE_WORK_BYTES, "NoteCore-preview-storage", ::requestPump)
@@ -61,11 +67,22 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val saveTaskTooLarge = context.getString(R.string.save_task_too_large)
     private data class SaveCallback(val snapshot: PagedPreviewSnapshot, val receive: (Long, String?) -> Unit)
     private val saveCallbacks = mutableMapOf<String, SaveCallback>()
-    private var catalogSnapshot: List<NoteSummary> = emptyList()
+    private val catalogSnapshots = java.util.EnumMap<NoteListScope, List<NoteSummary>>(NoteListScope::class.java)
+    private fun retainedCatalog(scope: NoteListScope): List<NoteSummary> {
+        val pendingIds = if (scope == NoteListScope.ACTIVE) {
+            ledger.states().mapTo(mutableSetOf()) { it.snapshot.documentId }
+        } else emptySet()
+        // Ledger removal happens only after the latest snapshot is durably saved. Keep the old
+        // row during a failed refresh, but remove its obsolete unsaved marker.
+        return catalogSnapshots[scope].orEmpty().map { row ->
+            if (row.unsavedRecovery && row.id !in pendingIds) row.copy(unsavedRecovery = false) else row
+        }
+    }
     internal val catalogRetainedByteCharge: Long get() {
         executor.checkOwnerThread()
-        return PreviewCatalogBudget.resultByteCharge(catalogSnapshot.size,
-            catalogSnapshot.sumOf { it.id.length.toLong() + it.title.length })
+        val active = retainedCatalog(NoteListScope.ACTIVE)
+        return PreviewCatalogBudget.resultByteCharge(active.size,
+            active.sumOf { it.id.length.toLong() + it.title.length })
     }
     private var activeNotebook: PagedPreviewNotebook? = null
     @OptIn(ExperimentalAndroidInkFrame::class)
@@ -123,7 +140,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         if (!executor.status().isDrained) return
         ownerRetired = true
         inkView.clear()
-        catalogSnapshot = emptyList()
+        io.close()
+        catalogSnapshots.clear()
         val observer = retirementObserver; retirementObserver = null
         if (observer != null) notifyUi { observer(ownerRetirementStatus()) }
     }
@@ -729,9 +747,19 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             }
         }
     }
-    private fun deliverCatalog(disk: List<NoteSummary>, failure: String?, callback: (List<NoteSummary>, String?) -> Unit) {
+    private fun visibleCatalog(rows: List<NoteSummary>, filter: NoteLibraryFilter): List<NoteSummary> {
+        val query = filter.query.trim()
+        if (query.isEmpty()) return rows
+        return rows.filter { it.title.contains(query, ignoreCase = true) }
+    }
+
+    private fun deliverCatalog(disk: List<NoteSummary>, failure: String?, filter: NoteLibraryFilter,
+                               callback: (List<NoteSummary>, String?) -> Unit) {
         executor.checkOwnerThread()
-        val retained = retainedSummaries(); val ids = retained.map { it.id }.toSet()
+        val retained = if (filter.scope == NoteListScope.ACTIVE) retainedSummaries() else emptyList()
+        val ids = retained.map { it.id }.toSet()
+        // Failed reads pass the sanitized previous snapshot; current ledger rows replace any older
+        // synthetic row for the same ID. Successful enumeration supplies only persisted rows.
         var rows = retained.size
         var text = retained.sumOf { it.id.length.toLong() + it.title.length }
         var valid = retained.all { it.id.length in 1..128 && it.title.length <= 125 }
@@ -741,30 +769,44 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
         if (!valid || rows > PreviewCatalogBudget.maxOwnerRows ||
             PreviewCatalogBudget.resultByteCharge(rows, text) > catalogResultByteLimit) {
-            callback(catalogSnapshot, "列表超过预览元数据容量，原列表与文件仍保留"); return
+            val previous = retainedCatalog(filter.scope)
+            callback(visibleCatalog(previous, filter), "列表超过预览元数据容量，原列表与文件仍保留"); return
         }
         val merged = (disk.filter { it.id !in ids } + retained).sortedByDescending { it.modified }
-        catalogSnapshot = java.util.Collections.unmodifiableList(merged)
-        callback(catalogSnapshot, failure)
+        catalogSnapshots[filter.scope] = java.util.Collections.unmodifiableList(merged)
+        callback(visibleCatalog(merged, filter), failure)
     }
-    fun list(callback: (List<NoteSummary>, String?) -> Unit) {
+
+    fun list(callback: (List<NoteSummary>, String?) -> Unit) = list(NoteLibraryFilter(), callback)
+
+    internal fun list(filter: NoteLibraryFilter, callback: (List<NoteSummary>, String?) -> Unit) {
         executor.checkOwnerThread()
-        if (ownerRetiring) { callback(catalogSnapshot, "此会话已关闭，请重新打开列表"); return }
+        if (filter.query.length > 120) {
+            notifyUi { callback(emptyList(), "搜索词无效或过长") }; return
+        }
+        if (ownerRetiring) {
+            val previous = retainedCatalog(filter.scope)
+            callback(visibleCatalog(previous, filter), "此会话已关闭，请重新打开列表"); return
+        }
         request(io, PreviewCatalogBudget.workByteCharge(directory.path.length), {
-            try { CatalogReadOutcome.Complete(it.catalog()) as CatalogReadOutcome }
+            try { beforeCatalogRead(); CatalogReadOutcome.Complete(it.catalog(filter.scope)) as CatalogReadOutcome }
             catch (_: CatalogCapacityRefusal) { CatalogReadOutcome.Capacity }
         },
-            { deliverCatalog(catalogSnapshot, "后台队列繁忙，请重新打开列表", callback) }) { result ->
-            // Only a complete successful enumeration may replace the prior owner snapshot.
+            { deliverCatalog(retainedCatalog(filter.scope), "后台队列繁忙，请重新打开列表", filter, callback) }) { result ->
+            // A save can ACK after this request was admitted. Re-read the current owner snapshot at
+            // delivery so a failed enumeration cannot resurrect its request-time unsaved markers or
+            // overwrite a newer cached list. Only complete enumeration supplies fresh persisted rows.
             when (val outcome = (result as? WorkResult.Succeeded)?.value) {
-                is CatalogReadOutcome.Complete -> deliverCatalog(outcome.rows, null, callback)
-                CatalogReadOutcome.Capacity -> deliverCatalog(catalogSnapshot, "列表超过预览记录容量，原列表与文件仍保留", callback)
-                null -> deliverCatalog(catalogSnapshot, "列表读取失败，原列表与文件仍保留", callback)
+                is CatalogReadOutcome.Complete -> deliverCatalog(outcome.rows, null, filter, callback)
+                CatalogReadOutcome.Capacity -> deliverCatalog(retainedCatalog(filter.scope),
+                    "列表超过预览记录容量，原列表与文件仍保留", filter, callback)
+                null -> deliverCatalog(retainedCatalog(filter.scope),
+                    "列表读取失败，原列表与文件仍保留", filter, callback)
             }
         }
     }
     private fun retainedSummaries(): List<NoteSummary> = ledger.states().map {
-        NoteSummary(it.snapshot.documentId, it.snapshot.title + "（未保存）", System.currentTimeMillis())
+        NoteSummary(it.snapshot.documentId, it.snapshot.title, System.currentTimeMillis(), unsavedRecovery = true)
     }
     fun open(id: String, callback: (OpenedDocument?, String?) -> Unit) = open(id, { true }, callback)
 
@@ -802,6 +844,58 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             }
         }
     }
+    fun setTrashed(id: String, trashed: Boolean, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
+            notifyUi { callback("请先关闭并保存该笔记，再进行删除或恢复") }; return
+        }
+        if (!isLocalPreviewDocumentId(id)) {
+            notifyUi { callback(LocalReadFailure.INVALID_LOCAL_IDENTITY.message) }; return
+        }
+        request(Triple(id, trashed, io), READ_WORK_BYTES, { input -> input.third.setTrashed(input.first, input.second) },
+            { callback("后台队列繁忙，笔记未删除或恢复，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> null
+                is WorkResult.NotExecuted -> "资料库更新未执行，原检查点仍保留，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认删除或恢复是否已提交，请刷新列表或重新打开核对"
+            })
+        }
+    }
+
+    fun renameStored(id: String, title: String, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
+            notifyUi { callback("请先在编辑器中保存并重命名当前笔记") }; return
+        }
+        if (!isLocalPreviewDocumentId(id)) {
+            notifyUi { callback(LocalReadFailure.INVALID_LOCAL_IDENTITY.message) }; return
+        }
+        val budget = previewBudget()
+        request(Triple(id, title, io), STORAGE_WORK_BYTES, { input ->
+            input.third.renameStored(input.first, input.second, budget); Unit
+        }, { callback("后台队列繁忙，重命名未完成，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> null
+                is WorkResult.NotExecuted -> "重命名未执行，原笔记未改动，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认重命名是否已提交，请刷新列表或重新打开核对"
+            })
+        }
+    }
+
+    fun restorePrevious(id: String, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
+            notifyUi { callback("请先关闭并保存该笔记，再恢复上一版本") }; return
+        }
+        request(id to io, STORAGE_WORK_BYTES, { it.second.restorePrevious(it.first) },
+            { callback("后台队列繁忙，版本恢复未执行，请重试") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> callback(result.value.refusal)
+                else -> callback("无法确认版本恢复是否已提交；请返回列表并重新打开核对，核对前不要再次恢复")
+            }
+        }
+    }
+
     internal fun saveStates(): List<PreviewSaveState> { executor.checkOwnerThread(); return ledger.states() }
     internal fun stopTestBackend() { executor.stopAccepting() }
     companion object {
@@ -811,14 +905,15 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         fun get(context: Context): NoteStore {
             check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
             return instance ?: synchronized(this) {
-                instance ?: NoteStore(context.applicationContext).also { instance = it }
+                instance ?: NoteStore(context.applicationContext, useSqlite = true).also { instance = it }
             }
         }
         internal fun isolated(context: Context, directory: File, beforeInkCompute: () -> Unit = {},
             afterInkNativeClose: () -> Unit = {}, afterInkBufferSubmitted: () -> Unit = {},
             maySettleInkRelease: () -> Boolean = { true }, exportPickerByteLimit: Long = 8L * 1024 * 1024, beforeOpenRead: () -> Unit = {},
-            catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
-            observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null, documentBudget: DocumentBudget? = null): NoteStore =
-            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,catalogResultByteLimit,observeWriteBoundary,documentBudget)
+            beforeCatalogRead: () -> Unit = {}, catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
+            observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null, documentBudget: DocumentBudget? = null,
+            useSqlite: Boolean = false): NoteStore =
+            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,beforeCatalogRead,catalogResultByteLimit,observeWriteBoundary,documentBudget,useSqlite)
     }
 }

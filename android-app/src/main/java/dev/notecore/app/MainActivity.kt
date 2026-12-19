@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private var previousPage: Button? = null
     private var nextPage: Button? = null
     private var viewGeneration = 0L
+    private var libraryScope = NoteListScope.ACTIVE
+    private var libraryQuery = ""
     private val navy = 0xff253247.toInt()
     private val penPreferences by lazy { PenSlotPreferences(this) }
     private var penState = PenSlotRules.defaults()
@@ -114,13 +116,31 @@ class MainActivity : Activity() {
         viewGeneration++; val generation = viewGeneration
         notebook = null; canvas = null; status = null; root.removeAllViews()
         root.addView(text("NoteCore", 30f).apply { setPadding(dp(24), dp(20), dp(24), dp(4)) })
-        root.addView(text("离线手写 · 预览版", 14f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
+        root.addView(text("离线手写 · 内部 Alpha", 14f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         root.addView(button("新建笔记") {
+            libraryScope = NoteListScope.ACTIVE; libraryQuery = ""
             val note = store.createForEditor()
             if (note == null) showError("其他窗口正在编辑，或原笔记尚待保存，请完成后重试")
             else { editor(note); save() }
         }, LinearLayout.LayoutParams(-1, dp(56)).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
-        root.addView(button("导入备份") { importBackup() }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
+        root.addView(button("导入备份") { importBackup() }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(8)) })
+        val searchField = EditText(this).apply {
+            hint = "搜索当前范围的标题"; setSingleLine(true); setText(libraryQuery)
+            setPadding(dp(12), 0, dp(12), 0)
+        }
+        root.addView(searchField, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(8)) })
+        val libraryTools = row()
+        libraryTools.addView(button("搜索") {
+            libraryQuery = searchField.text.toString(); library()
+        })
+        libraryTools.addView(button("清除搜索") {
+            libraryQuery = ""; library()
+        })
+        libraryTools.addView(button(if (libraryScope == NoteListScope.ACTIVE) "回收站" else "返回笔记") {
+            libraryScope = if (libraryScope == NoteListScope.ACTIVE) NoteListScope.TRASH else NoteListScope.ACTIVE
+            libraryQuery = ""; library()
+        })
+        root.addView(libraryTools)
         status = text("", 13f).apply { setPadding(dp(20), 0, dp(20), dp(8)) }
         root.addView(status)
         val retry = button(getString(R.string.retry_note_list), ::library).apply { visibility = View.GONE }
@@ -136,16 +156,88 @@ class MainActivity : Activity() {
         frame.addView(list, FrameLayout.LayoutParams(-1, -1))
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         list.emptyView = empty
-        val adapter = NoteListAdapter(dp(88), { button("", {}) }, ::open)
+        val adapter = NoteListAdapter(dp(88), { button("", {}) }, ::open, ::showNoteActions)
         list.adapter = adapter
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        store.list { notes, failure ->
+        store.list(NoteLibraryFilter(libraryScope, libraryQuery)) { notes, failure ->
             if (generation != viewGeneration || isFinishing || isDestroyed) return@list
-            empty.text = if (failure == null) "还没有笔记，写下第一个想法。" else "暂时无法读取笔记，请稍后重试。"
+            empty.text = when {
+                failure != null -> "暂时无法读取笔记，请稍后重试。"
+                libraryScope == NoteListScope.TRASH -> "回收站是空的。"
+                libraryQuery.trim().isNotEmpty() -> "没有匹配标题的笔记。"
+                else -> "还没有笔记，写下第一个想法。"
+            }
             adapter.replace(notes)
             retry.visibility = if (failure == null) View.GONE else View.VISIBLE
             failure?.let(::showError)
         }
+    }
+
+    private fun refreshLibraryAfterStorageAck(generation: Long) {
+        // A full-size request retains its executor reservation until this result callback returns.
+        // Post the follow-up query after ACK removal instead of rejecting it for transient byte capacity.
+        root.post {
+            if (generation == viewGeneration && !isFinishing && !isDestroyed) library()
+        }
+    }
+
+    private fun showNoteActions(note: NoteSummary) {
+        if (note.deletedAt != null) {
+            AlertDialog.Builder(this).setTitle(note.title).setItems(arrayOf("恢复到笔记列表")) { _, _ ->
+                val generation = viewGeneration
+                store.setTrashed(note.id, false) { failure ->
+                    if (isFinishing || isDestroyed) return@setTrashed
+                    if (failure != null) showError(failure)
+                    else refreshLibraryAfterStorageAck(generation)
+                }
+            }.show()
+            return
+        }
+        val actions = mutableListOf("重命名", "移到回收站")
+        if (note.hasPrevious) actions.add("恢复上一保存版本")
+        AlertDialog.Builder(this).setTitle(note.title).setItems(actions.toTypedArray()) { _, index ->
+            when (index) {
+                0 -> renameLibraryNote(note)
+                1 -> AlertDialog.Builder(this).setTitle("移到回收站？")
+                    .setMessage("检查点会保留并可从回收站恢复；已导出的备份不受影响。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("移到回收站") { _, _ ->
+                        val generation = viewGeneration
+                        store.setTrashed(note.id, true) { failure ->
+                            if (isFinishing || isDestroyed) return@setTrashed
+                            if (failure != null) showError(failure)
+                            else refreshLibraryAfterStorageAck(generation)
+                        }
+                    }.show()
+                2 -> AlertDialog.Builder(this).setTitle("恢复上一保存版本？")
+                    .setMessage("将用更早的完整保存替换当前内容；当前内容会成为新的上一版本。请先关闭该笔记。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("确认恢复") { _, _ ->
+                        val generation = viewGeneration
+                        store.restorePrevious(note.id) { failure ->
+                            if (isFinishing || isDestroyed) return@restorePrevious
+                            if (failure != null) showError(failure)
+                            else {
+                                Toast.makeText(this, "已恢复上一保存版本", Toast.LENGTH_LONG).show()
+                                refreshLibraryAfterStorageAck(generation)
+                            }
+                        }
+                    }.show()
+            }
+        }.show()
+    }
+
+    private fun renameLibraryNote(note: NoteSummary) {
+        val field = EditText(this).apply { setText(note.title); selectAll(); maxLines = 1 }
+        AlertDialog.Builder(this).setTitle("笔记名称").setView(field).setNegativeButton("取消", null)
+            .setPositiveButton("完成") { _, _ ->
+                val generation = viewGeneration
+                store.renameStored(note.id, field.text.toString()) { failure ->
+                    if (isFinishing || isDestroyed) return@renameStored
+                    if (failure != null) showError(failure)
+                    else refreshLibraryAfterStorageAck(generation)
+                }
+            }.show()
     }
 
     private fun open(id: String) {

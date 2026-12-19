@@ -94,7 +94,7 @@ internal class StorageRetentionHostChecks(private val test: Instrumentation, pri
             main {
                 store.list { notes, error ->
                     check(error != null && notes.single().id == changed.documentId)
-                    check(notes.single().title == changed.title + "（未保存）")
+                    check(notes.single().title == changed.title && notes.single().unsavedRecovery)
                     listFailed = true
                 }
             }

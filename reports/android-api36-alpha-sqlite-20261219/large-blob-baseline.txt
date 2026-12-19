@@ -1,0 +1,17 @@
+INSTRUMENTATION_RESULT: failure=android.database.sqlite.SQLiteBlobTooBigException: Row too big to fit into CursorWindow requiredPos=0, totalRows=1
+	at android.database.sqlite.SQLiteConnection.nativeExecuteForCursorWindow(Native Method)
+	at android.database.sqlite.SQLiteConnection.executeForCursorWindow(SQLiteConnection.java:1048)
+	at android.database.sqlite.SQLiteSession.executeForCursorWindow(SQLiteSession.java:873)
+	at android.database.sqlite.SQLiteQuery.fillWindow(SQLiteQuery.java:62)
+	at android.database.sqlite.SQLiteCursor.fillWindow(SQLiteCursor.java:145)
+	at android.database.sqlite.SQLiteCursor.getCount(SQLiteCursor.java:132)
+	at android.database.AbstractCursor.moveToPosition(AbstractCursor.java:252)
+	at android.database.AbstractCursor.moveToFirst(AbstractCursor.java:291)
+	at dev.notecore.app.AlphaNoteDatabase.query(AlphaNoteDatabase.kt:97)
+	at dev.notecore.app.AlphaNoteDatabase.load(AlphaNoteDatabase.kt:100)
+	at dev.notecore.app.SqliteLargeBlobHostChecks.verify(SqliteLargeBlobHostChecks.kt:17)
+	at dev.notecore.app.ViewportInstrumentation.onStart(ViewportInstrumentation.kt:179)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2597)
+
+INSTRUMENTATION_RESULT: viewport_status=failed
+INSTRUMENTATION_CODE: 0
