@@ -12,12 +12,19 @@ import uuid
 import zipfile
 
 from verification_hash import verification_digest
+from audit_sdk_api_register import REGISTER as API_REGISTER
+from audit_android_jvm_profile import (
+    ANDROID_PROBE_CONTRACT, PROFILE as ANDROID_JVM_PROFILE,
+    check_profile as check_android_jvm_profile,
+    collect_observed as collect_android_jvm_observed,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RECOVERY_SOURCE = ROOT / 'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt'
 HISTORICAL_CONSUMER = ROOT / 'reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar'
 JAVA_CONSUMER = ROOT / 'tools/probes/C1AndroidFailureConsumer.java'
 ORACLE = ROOT / 'reports/c1-android-failure-channels-20261118.json'
+ANDROID_JVM_PROFILE_PATH = ROOT / ANDROID_JVM_PROFILE
 
 
 def sha(path):
@@ -178,6 +185,8 @@ def main():
         refusal_results.append(name)
 
     current_consumer = output / 'recovery-current.jar'
+    if current_consumer.exists():
+        current_consumer.unlink()
     run(*compiler, '-d', current_consumer, RECOVERY_SOURCE)
     fixtures = list(ROOT.glob('reports/view-pending-process-20261106/process-checkpoint-*/prepare.ncp'))
     assert len(fixtures) == 1, fixtures
@@ -193,9 +202,37 @@ def main():
     android_jar = sdk / 'platforms/android-36/android.jar'
     d8 = sdk / 'build-tools/36.1.0/lib/d8.jar'
     java_classes = output / 'java-classes'
-    java_classes.mkdir(exist_ok=True)
+    if java_classes.exists():
+        remove_tree(java_classes)
+    java_classes.mkdir()
     run(javac, '--release', '8', '-cp', cp([android_jar, *classes, stdlib]),
         '-d', java_classes, JAVA_CONSUMER)
+
+    jvm_profile = json.loads(ANDROID_JVM_PROFILE_PATH.read_text(encoding='utf-8'))
+    probe_sources = {
+        'android-java-current': JAVA_CONSUMER,
+        'android-kotlin-current': RECOVERY_SOURCE,
+        'android-kotlin-historical-binary': HISTORICAL_CONSUMER,
+    }
+    for contract_probe in ANDROID_PROBE_CONTRACT:
+        actual_source = probe_sources[contract_probe['id']].relative_to(ROOT).as_posix()
+        assert actual_source == contract_probe['path'], (
+            'Android JVM candidate source path differs from probe contract',
+            contract_probe['id'], actual_source, contract_probe['path'])
+    observed_jvm_references, observed_jvm_declarations, observed_jvm_owners = collect_android_jvm_observed(
+        jvm_profile, classes, {
+            'android-java-current': [java_classes],
+            'android-kotlin-current': [current_consumer],
+            'android-kotlin-historical-binary': [HISTORICAL_CONSUMER],
+        }, extra_classpath=[stdlib, android_jar])
+    api_register = json.loads((ROOT / API_REGISTER).read_text(encoding='utf-8'))
+    jvm_audit = check_android_jvm_profile(
+        jvm_profile, observed_jvm_references, observed_jvm_declarations, observed_jvm_owners,
+        expected_consumer_ids={item['id'] for item in api_register['android_consumers']},
+        probe_contract=ANDROID_PROBE_CONTRACT)
+    jvm_audit['profile'] = ANDROID_JVM_PROFILE
+    jvm_audit['profile_sha256'] = sha(ANDROID_JVM_PROFILE_PATH)
+
     dex = output / 'failure-consumer.jar'
     run(java, '-Xmx512m', '-cp', d8, 'com.android.tools.r8.D8', '--min-api', '26',
         '--lib', android_jar, '--output', dex, *sorted(java_classes.rglob('*.class')), *classes, stdlib)
@@ -329,8 +366,11 @@ def main():
                'minimum_api26_verified': runtime['api'] == '26'}
 
     inputs = [Path(__file__).resolve(), RECOVERY_SOURCE, HISTORICAL_CONSUMER, JAVA_CONSUMER, ORACLE,
-              pending, confirmed, ROOT / 'settings.gradle.kts', ROOT / 'build.gradle.kts',
-              ROOT / 'canvas-core/build.gradle.kts', ROOT / 'shared-core/build.gradle.kts']
+              ANDROID_JVM_PROFILE_PATH, ROOT / 'tools/audit_android_jvm_profile.py',
+              ROOT / 'tools/audit_sdk_api_register.py', ROOT / 'tools/verification_hash.py',
+              ROOT / API_REGISTER, pending, confirmed, ROOT / 'settings.gradle.kts',
+              ROOT / 'build.gradle.kts', ROOT / 'canvas-core/build.gradle.kts',
+              ROOT / 'shared-core/build.gradle.kts']
     source_hashes = {path.relative_to(ROOT).as_posix(): verification_digest(path) for path in inputs}
     artifact_hashes = {path.relative_to(ROOT).as_posix(): sha(path) for path in sorted(repository.rglob('*')) if path.is_file()}
     artifact_hashes.update({path.relative_to(ROOT).as_posix(): sha(path)
@@ -341,9 +381,10 @@ def main():
         'candidate_source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         'candidate_version': version,
         'external_build_dependencies_online': args.resolve_build_dependencies,
-        'scope': 'Current-source JVM/Android candidate artifacts, forbidden-port audit, independent source and historical-binary recovery consumers, Java failure-channel DEX; optional isolated ART execution',
+        'scope': 'Current-source JVM/Android candidate artifacts, forbidden-port audit, independent source and historical-binary recovery consumers, exact consumer-member JVM signatures, Java failure-channel DEX; optional isolated ART execution',
         'forbidden_port_audits': {'aar_bytecode': True, 'maven_source_archives': True,
                                   'external_compilation_refused': refusal_results},
+        'android_jvm_member_profile': jvm_audit,
         'recovery': {'source_compiled_current_aar': True, 'historical_binary_current_aar': True,
                      'denied_bytes': 2247, 'admitted_bytes': 2248, 'strokes': 1, 'points': 4,
                      'revision': 2, 'repeat_completion_idempotent': True, 'files_byte_exact': True},

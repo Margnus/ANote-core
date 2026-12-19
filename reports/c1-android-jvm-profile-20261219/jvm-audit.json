@@ -1,0 +1,22 @@
+{
+  "schema": "c1-android-jvm-profile-audit-1",
+  "status": "passed",
+  "policy_status": "draft-pending-owner-review",
+  "current_candidate_only": true,
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "consumer_count": 2,
+  "probe_count": 3,
+  "owner_count": 21,
+  "reference_count": 58,
+  "probe_reference_counts": {
+    "android-java-current": 55,
+    "android-kotlin-current": 20,
+    "android-kotlin-historical-binary": 20
+  },
+  "scope": "Exact referenced-owner javap class headers and direct JVM field/method/constructor descriptors and public member declarations for the registered Java, current Kotlin and historical binary consumers. No unrelated export completeness, Kotlin metadata, nullability, full generic signature, semantic owner/failure conformance or cross-version ABI compatibility is claimed.",
+  "artifact_sha256": {
+    "canvas-core-android.jar": "50473a740bfe185af90190c7390c9fd129aa4b6c2861a13c999d80708429d9bf",
+    "shared-core-android.jar": "fdca383a458cbe0c48f0dc1f6d218255799f1070bfc868737e19c6073306ebd1"
+  }
+}

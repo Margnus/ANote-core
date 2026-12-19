@@ -1,0 +1,258 @@
+"""Fail-closed tests for the current-candidate Android consumer JVM profile."""
+
+import copy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+
+from audit_android_jvm_profile import (  # noqa: E402
+    ANDROID_PROBE_CONTRACT, PROFILE, check_probe_class_set, check_probe_classpath_ids,
+    check_probe_contract, check_profile, parse_class_declaration, parse_declarations,
+    parse_disassembly, parse_superclass,
+)
+
+OWNER = 'dev/notecore/document/DocumentBudget'
+METHOD = f'method {OWNER}.validated:()Ldev/notecore/document/DocumentBudgetCreation;'
+DECLARATION = 'public final dev.notecore.document.DocumentBudgetCreation validated();'
+FIELD = f'field {OWNER}.INSTANCE:Ldev/notecore/document/DocumentBudget;'
+FIELD_DECLARATION = 'public static final dev.notecore.document.DocumentBudget INSTANCE;'
+OWNER_DECLARATION = 'public final class dev.notecore.document.DocumentBudget {'
+
+
+def profile():
+    return {
+        'schema': 'c1-android-jvm-consumer-profile-1',
+        'status': 'draft-pending-owner-review',
+        'current_candidate_only': True,
+        'production_api_frozen': False,
+        'c1_gate_complete': False,
+        'probes': [{
+            'id': 'test-java-current',
+            'consumer_id': 'test-consumer',
+            'class_names': ['example.Consumer'],
+            'references': [METHOD],
+        }],
+        'declarations': {METHOD: DECLARATION},
+        'owner_declarations': {OWNER: OWNER_DECLARATION},
+    }
+
+
+class AndroidJvmProfileTest(unittest.TestCase):
+    def setUp(self):
+        self.profile = profile()
+        self.references = {'test-java-current': [METHOD]}
+        self.declarations = {METHOD: DECLARATION}
+        self.owner_declarations = {OWNER: OWNER_DECLARATION}
+
+    def check(self, profile_value=None, references=None, declarations=None, owners=None,
+              consumers=None):
+        return check_profile(
+            copy.deepcopy(self.profile) if profile_value is None else profile_value,
+            copy.deepcopy(self.references) if references is None else references,
+            copy.deepcopy(self.declarations) if declarations is None else declarations,
+            copy.deepcopy(self.owner_declarations) if owners is None else owners,
+            expected_consumer_ids={'test-consumer'} if consumers is None else consumers,
+        )
+
+    def test_valid_profile_passes(self):
+        result = self.check()
+        self.assertEqual(result['status'], 'passed')
+        self.assertEqual(result['reference_count'], 1)
+        self.assertFalse(result['production_api_frozen'])
+
+    def test_current_register_profile_is_bound_to_both_consumers(self):
+        register = json.loads((ROOT / 'fixtures/sdk/c1-preview-api-register.json').read_text(encoding='utf-8'))
+        current = json.loads((ROOT / PROFILE).read_text(encoding='utf-8'))
+        consumer_ids = {item['id'] for item in register['android_consumers']}
+        result = check_profile(current, {
+            probe['id']: probe['references'] for probe in current['probes']
+        }, current['declarations'], current['owner_declarations'],
+            expected_consumer_ids=consumer_ids, probe_contract=ANDROID_PROBE_CONTRACT)
+        self.assertEqual({probe['consumer_id'] for probe in current['probes']}, consumer_ids)
+        self.assertEqual({probe['id'] for probe in current['probes']}, {
+            'android-java-current', 'android-kotlin-current', 'android-kotlin-historical-binary',
+        })
+        self.assertGreaterEqual(result['reference_count'], 20)
+        self.assertTrue(current['current_candidate_only'])
+
+    def test_canonical_probe_contract_cannot_be_trimmed_or_misbound(self):
+        current = json.loads((ROOT / PROFILE).read_text(encoding='utf-8'))
+        check_probe_contract(current, ANDROID_PROBE_CONTRACT)
+        for probe_id in (item['id'] for item in ANDROID_PROBE_CONTRACT):
+            changed = copy.deepcopy(current)
+            changed['probes'] = [probe for probe in changed['probes'] if probe['id'] != probe_id]
+            with self.subTest(removed=probe_id):
+                with self.assertRaisesRegex(AssertionError, 'probe contract ids differ'):
+                    check_probe_contract(changed, ANDROID_PROBE_CONTRACT)
+        changed = copy.deepcopy(current)
+        changed['probes'][0]['path'] = 'tools/probes/OtherConsumer.java'
+        with self.assertRaisesRegex(AssertionError, 'probe contract mismatch'):
+            check_probe_contract(changed, ANDROID_PROBE_CONTRACT)
+
+    def test_collector_requires_exact_probe_classpath_id_set(self):
+        current = json.loads((ROOT / PROFILE).read_text(encoding='utf-8'))
+        probe_classpaths = {probe['id']: [] for probe in current['probes']}
+        check_probe_classpath_ids(current, probe_classpaths)
+        for probe_id in probe_classpaths:
+            missing = dict(probe_classpaths)
+            del missing[probe_id]
+            with self.subTest(missing=probe_id):
+                with self.assertRaisesRegex(AssertionError, 'classpath ids differ'):
+                    check_probe_classpath_ids(current, missing)
+        extra = dict(probe_classpaths, unexpected_probe=[])
+        with self.assertRaisesRegex(AssertionError, 'classpath ids differ'):
+            check_probe_classpath_ids(current, extra)
+
+    def test_optimized_python_cannot_strip_fail_closed_assertions(self):
+        result = subprocess.run(
+            [sys.executable, '-O', str(ROOT / 'tools/audit_android_jvm_profile.py'), '--help'],
+            capture_output=True, text=True, encoding='utf-8', errors='replace', check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('requires non-optimized Python', result.stderr)
+
+    def test_new_consumer_reference_requires_explicit_profile_update(self):
+        references = {'test-java-current': [METHOD, FIELD]}
+        with self.assertRaisesRegex(AssertionError, 'consumer JVM reference set changed'):
+            self.check(references=references)
+
+    def test_removed_consumer_reference_is_rejected(self):
+        references = {'test-java-current': []}
+        with self.assertRaisesRegex(AssertionError, 'consumer JVM reference set changed'):
+            self.check(references=references)
+
+    def test_missing_artifact_member_is_rejected(self):
+        with self.assertRaisesRegex(AssertionError, 'Missing Android JVM declaration'):
+            self.check(declarations={})
+
+    def test_changed_member_visibility_or_shape_is_rejected(self):
+        declarations = {METHOD: 'public dev.notecore.document.DocumentBudgetCreation validated();'}
+        with self.assertRaisesRegex(AssertionError, 'Android JVM declaration drift'):
+            self.check(declarations=declarations)
+
+    def test_owner_class_visibility_or_shape_drift_is_rejected(self):
+        self.assertEqual(parse_class_declaration('class example.Owner {'), 'class example.Owner {')
+        package_private = {
+            OWNER: 'final class dev.notecore.document.DocumentBudget {',
+        }
+        with self.assertRaisesRegex(AssertionError, 'owner declaration drift'):
+            self.check(owners=package_private)
+        with self.assertRaisesRegex(AssertionError, 'owner declarations must exactly cover'):
+            stale = copy.deepcopy(self.profile)
+            stale['owner_declarations']['dev/notecore/document/StaleOwner'] = (
+                'public final class dev.notecore.document.StaleOwner {')
+            self.check(profile_value=stale)
+
+    def test_stale_profile_declaration_is_rejected(self):
+        stale = copy.deepcopy(self.profile)
+        stale['declarations'][FIELD] = FIELD_DECLARATION
+        with self.assertRaisesRegex(AssertionError, 'profile declarations must exactly cover'):
+            self.check(profile_value=stale)
+
+    def test_probe_and_consumer_cannot_disappear(self):
+        with self.assertRaisesRegex(AssertionError, 'Missing observed JVM probes'):
+            self.check(references={})
+        with self.assertRaisesRegex(AssertionError, 'consumer ids differ'):
+            self.check(consumers={'another-consumer'})
+
+    def test_profile_cannot_claim_cross_version_abi_or_freeze(self):
+        for key, value in (
+            ('current_candidate_only', False),
+            ('production_api_frozen', True),
+            ('c1_gate_complete', True),
+        ):
+            changed = copy.deepcopy(self.profile)
+            changed[key] = value
+            with self.subTest(key=key):
+                with self.assertRaises(AssertionError):
+                    self.check(profile_value=changed)
+
+    def test_unsafe_or_noncanonical_reference_is_rejected(self):
+        for reference in (
+            'method ../etc/Owner.m:()V',
+            'method Owner.m:()V',
+            'field Owner.m:Ldev/notecore/document/DocumentBudget;',
+            METHOD + ' ',
+        ):
+            changed = copy.deepcopy(self.profile)
+            changed['probes'][0]['references'] = [reference]
+            with self.subTest(reference=reference):
+                with self.assertRaises(AssertionError):
+                    self.check(profile_value=changed)
+
+    def test_disassembly_parser_keeps_only_sdk_owner_references(self):
+        text = f'''
+  0: getstatic     #2 // Field {OWNER}.INSTANCE:Ldev/notecore/document/DocumentBudget;
+  3: invokevirtual #8 // Method {OWNER}.validated:()Ldev/notecore/document/DocumentBudgetCreation;
+  6: invokevirtual #9 // Method java/lang/String.length:()I
+  9: invokeinterface #10 // InterfaceMethod {OWNER}.read:()V
+ 12: invokespecial #11 // Method {OWNER}."<init>":()V
+'''
+        references = parse_disassembly(text, {OWNER})
+        self.assertEqual(references, {
+            FIELD,
+            METHOD,
+            f'method {OWNER}.read:()V',
+            f'method {OWNER}.<init>:()V',
+        })
+
+    def test_constant_pool_references_keep_jvm_member_kind(self):
+        text = f'''
+  #1 = Methodref          #2.#3  // {OWNER}.validated:()Ldev/notecore/document/DocumentBudgetCreation;
+  #4 = InterfaceMethodref #5.#6  // {OWNER}.read:()V
+  #7 = Fieldref           #8.#9  // {OWNER}.INSTANCE:Ldev/notecore/document/DocumentBudget;
+  #10 = Methodref         #11.#12 // java/lang/invoke/MethodHandle.invokeExact:()V
+'''
+        self.assertEqual(parse_disassembly(text, {OWNER}), {
+            METHOD,
+            f'method {OWNER}.read:()V',
+            FIELD,
+        })
+
+    def test_new_or_removed_consumer_class_fails_closed(self):
+        probe = self.profile['probes'][0]
+        check_probe_class_set(probe, ['example.Consumer'])
+        with self.assertRaisesRegex(AssertionError, 'class set changed'):
+            check_probe_class_set(probe, ['example.Consumer', 'example.Consumer$1'])
+        with self.assertRaisesRegex(AssertionError, 'class set changed'):
+            check_probe_class_set(probe, [])
+
+    def test_declaration_parser_uses_descriptor_and_constructor_name(self):
+        text = f'''Compiled from "DocumentBudget.kt"
+public final class {OWNER.replace("/", ".")} {{
+  public static final dev.notecore.document.DocumentBudget INSTANCE;
+    descriptor: Ldev/notecore/document/DocumentBudget;
+  public final dev.notecore.document.DocumentBudgetCreation validated();
+    descriptor: ()Ldev/notecore/document/DocumentBudgetCreation;
+  public {OWNER.replace("/", ".")}();
+    descriptor: ()V
+}}
+'''
+        declarations = parse_declarations(text, OWNER)
+        self.assertEqual(parse_class_declaration(text), OWNER_DECLARATION)
+        self.assertEqual(declarations[FIELD], FIELD_DECLARATION)
+        self.assertEqual(declarations[METHOD], DECLARATION)
+        constructor = f'method {OWNER}.<init>:()V'
+        self.assertIn(constructor, declarations)
+        self.assertEqual(declarations[constructor], f'public {OWNER.replace("/", ".")}();')
+
+    def test_nested_constructor_and_generic_superclass_parsing(self):
+        owner = 'dev/notecore/document/PreviewEdit$SelectPen'
+        text = '''public final class dev.notecore.document.PreviewEdit$SelectPen {
+  public dev.notecore.document.PreviewEdit$SelectPen(int);
+    descriptor: (I)V
+}
+'''
+        declarations = parse_declarations(text, owner)
+        self.assertIn(f'method {owner}.<init>:(I)V', declarations)
+        self.assertEqual(parse_superclass(
+            'public final class java.lang.Enum<E extends java.lang.Enum<E>> '
+            'extends java.lang.Object implements java.lang.Comparable<E> {'), 'java/lang/Object')
+
+
+if __name__ == '__main__':
+    unittest.main()

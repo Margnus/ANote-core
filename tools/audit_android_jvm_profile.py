@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""Fail-closed current-candidate JVM member refs for Android SDK consumers.
+
+This deliberately records only direct dev.notecore references found in the
+independent consumers' bytecode. It is not a full API dump, Kotlin metadata
+check, nullability check or cross-version binary compatibility baseline.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+
+from audit_sdk_api_register import REGISTER as API_REGISTER
+
+if sys.flags.optimize:
+    raise RuntimeError('audit_android_jvm_profile requires non-optimized Python; do not use -O or PYTHONOPTIMIZE')
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE = 'fixtures/sdk/c1-android-jvm-member-profile.json'
+SCHEMA = 'c1-android-jvm-consumer-profile-1'
+ANDROID_PROBE_CONTRACT = (
+    {
+        'id': 'android-java-current',
+        'consumer_id': 'android-java-failure-api26',
+        'origin': 'compiled-current-source',
+        'path': 'tools/probes/C1AndroidFailureConsumer.java',
+        'class_names': ['dev.notecore.probes.C1AndroidFailureConsumer'],
+    },
+    {
+        'id': 'android-kotlin-current',
+        'consumer_id': 'android-kotlin-recovery-source-and-historical-binary',
+        'origin': 'compiled-current-source',
+        'path': 'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt',
+        'class_names': ['dev.notecore.probe.RecoveryConsumerKt'],
+    },
+    {
+        'id': 'android-kotlin-historical-binary',
+        'consumer_id': 'android-kotlin-recovery-source-and-historical-binary',
+        'origin': 'historical-binary-consumer',
+        'path': 'reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar',
+        'class_names': ['dev.notecore.probe.RecoveryConsumerKt'],
+    },
+)
+INTERNAL_NAME = r'dev/notecore(?:/[A-Za-z0-9_$]+)+'
+MEMBER_NAME = r'(?:<init>|<clinit>|[A-Za-z_$][A-Za-z0-9_$]*)'
+FIELD_DESCRIPTOR = r'(?:\[)*(?:[BCDFIJSZ]|L[A-Za-z0-9_$/]+;)'
+METHOD_DESCRIPTOR = r'\((?:' + FIELD_DESCRIPTOR + r')*\)(?:V|' + FIELD_DESCRIPTOR + r')'
+REFERENCE_PATTERN = re.compile(
+    r'^(?P<kind>method|field) (?P<owner>' + INTERNAL_NAME + r')\.'
+    r'(?P<member>' + MEMBER_NAME + r'):(?P<descriptor>' + METHOD_DESCRIPTOR + r'|'
+    + FIELD_DESCRIPTOR + r')$'
+)
+DISASSEMBLY_REFERENCE = re.compile(
+    r'//\s*(?P<kind>Method|InterfaceMethod|Field)\s+'
+    r'(?P<owner>[A-Za-z0-9_$/]+)\.(?P<member>[^:\s]+):(?P<descriptor>\S+)'
+)
+CONSTANT_POOL_REFERENCE = re.compile(
+    r'=\s*(?P<kind>Methodref|InterfaceMethodref|Fieldref)\s+#\d+\.\#\d+\s*//\s*'
+    r'(?P<owner>[A-Za-z0-9_$/]+)\.(?P<member>[^:\s]+):(?P<descriptor>\S+)'
+)
+
+
+def reference(kind, owner, member, descriptor):
+    normalized = 'method' if kind in (
+        'Method', 'InterfaceMethod', 'Methodref', 'InterfaceMethodref', 'method'
+    ) else 'field'
+    value = f'{normalized} {owner}.{member}:{descriptor}'
+    assert REFERENCE_PATTERN.fullmatch(value), ('Invalid JVM reference', value)
+    if normalized == 'method':
+        assert re.fullmatch(METHOD_DESCRIPTOR, descriptor), ('Invalid method descriptor', value)
+    else:
+        assert re.fullmatch(FIELD_DESCRIPTOR, descriptor), ('Invalid field descriptor', value)
+    return value
+
+
+def parse_reference(value):
+    match = REFERENCE_PATTERN.fullmatch(value)
+    assert match, ('Invalid or noncanonical Android JVM reference', value)
+    return match.groupdict()
+
+
+def parse_disassembly(text, sdk_classes):
+    """Extract unique code and constant-pool member refs owned by the AARs."""
+    result = set()
+    for pattern in (DISASSEMBLY_REFERENCE, CONSTANT_POOL_REFERENCE):
+        for match in pattern.finditer(text):
+            owner = match.group('owner')
+            if owner not in sdk_classes:
+                continue
+            member = match.group('member')
+            if len(member) >= 2 and member[0] == member[-1] == '"':
+                member = member[1:-1]
+            result.add(reference(match.group('kind'), owner, member,
+                                 match.group('descriptor')))
+    return result
+
+
+def _declaration_name(declaration, owner, is_method):
+    before_arguments = declaration.split('(', 1)[0] if is_method else declaration.split('=', 1)[0]
+    token = before_arguments.strip().split()[-1].rstrip(';')
+    name = token.rsplit('.', 1)[-1]
+    if is_method:
+        owner_binary_name = owner.rsplit('/', 1)[-1]
+        if name == owner_binary_name:
+            name = '<init>'
+    return name
+
+
+def parse_member_declarations(text, owner):
+    """Return (member name, descriptor) -> normalized declaration line."""
+    result = {}
+    pending = None
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith('descriptor:'):
+            if pending is None:
+                continue
+            declaration = pending
+            pending = None
+            descriptor = stripped[len('descriptor:'):].strip()
+            is_method = descriptor.startswith('(')
+            name = _declaration_name(declaration, owner, is_method)
+            key = (name, descriptor)
+            assert key not in result, ('Duplicate JVM declaration', owner, key)
+            result[key] = declaration
+            continue
+        # Member declarations are indented two spaces; their descriptor and
+        # flags lines are indented four. Class declarations end in '{' and do
+        # not become pending declarations.
+        if raw_line.startswith('  ') and not raw_line.startswith('    ') and stripped.endswith(';'):
+            pending = ' '.join(stripped.split())
+    return result
+
+
+def parse_declarations(text, owner):
+    """Parse javap -public -s output into canonical dev.notecore refs."""
+    result = {}
+    for (name, descriptor), declaration in parse_member_declarations(text, owner).items():
+        kind = 'method' if descriptor.startswith('(') else 'field'
+        key = reference(kind, owner, name, descriptor)
+        result[key] = declaration
+    return result
+
+
+def _find_class_header(text):
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line.endswith('{') and re.search(r'\b(class|interface)\b', line):
+            return ' '.join(line.split())
+    return None
+
+
+def parse_class_declaration(text):
+    """Return the normalized owner class header, including public visibility."""
+    header = _find_class_header(text)
+    assert header is not None, 'Missing javap class declaration'
+    return header
+
+
+def parse_superclass(text):
+    """Read the direct superclass without mistaking a generic bound for it."""
+    compact = _find_class_header(text)
+    if compact is None:
+        return None
+    while True:
+        without_generics = re.sub(r'<[^<>]*>', '', compact)
+        if without_generics == compact:
+            break
+        compact = without_generics
+    match = re.search(r'\bextends\s+([A-Za-z_$][A-Za-z0-9_$.]*)', compact)
+    return None if match is None else match.group(1).replace('.', '/')
+
+
+def _sorted_unique(values, label):
+    assert isinstance(values, list), (label, 'must be a list')
+    assert values == sorted(set(values)), (label, 'must be sorted and unique')
+    return values
+
+
+def check_probe_contract(profile, contract):
+    """Bind probe identity, origin, source path and complete consumer class set."""
+    expected = {item['id']: item for item in contract}
+    actual = {probe['id']: probe for probe in profile['probes']}
+    assert len(actual) == len(profile['probes']), 'Duplicate Android JVM probe id'
+    assert set(actual) == set(expected), (
+        'Android JVM probe contract ids differ', sorted(set(actual) ^ set(expected)))
+    for probe_id, expected_probe in expected.items():
+        probe = actual[probe_id]
+        for key in ('consumer_id', 'origin', 'path'):
+            assert probe.get(key) == expected_probe[key], (
+                'Android JVM probe contract mismatch', probe_id, key,
+                expected_probe[key], probe.get(key))
+        assert probe.get('class_names') == expected_probe['class_names'], (
+            'Android JVM probe class set differs from canonical contract', probe_id)
+
+
+def check_probe_classpath_ids(profile, probe_classpaths):
+    expected = {probe['id'] for probe in profile['probes']}
+    actual = set(probe_classpaths)
+    assert actual == expected, (
+        'Android JVM collector classpath ids differ from profile probes',
+        sorted(expected ^ actual))
+
+
+def check_profile(profile, observed_references, observed_declarations,
+                  observed_owner_declarations, expected_consumer_ids=None, probe_contract=None):
+    assert profile['schema'] == SCHEMA, 'Unknown Android JVM profile schema'
+    assert profile['status'] == 'draft-pending-owner-review', 'JVM profile requires review status'
+    assert profile['current_candidate_only'] is True, (
+        'This profile is current-candidate-only, not a cross-version ABI baseline')
+    assert profile['production_api_frozen'] is False, 'Preview profile cannot claim production freeze'
+    assert profile['c1_gate_complete'] is False, 'Preview profile cannot close C1'
+    if probe_contract is not None:
+        check_probe_contract(profile, probe_contract)
+
+    probes = profile['probes']
+    assert isinstance(probes, list) and probes, 'Missing Android JVM probes'
+    probe_ids = [probe['id'] for probe in probes]
+    assert len(probe_ids) == len(set(probe_ids)), 'Duplicate Android JVM probe id'
+    consumer_ids = {probe['consumer_id'] for probe in probes}
+    if expected_consumer_ids is not None:
+        assert consumer_ids == set(expected_consumer_ids), (
+            'Android JVM profile consumer ids differ from the import register',
+            sorted(consumer_ids ^ set(expected_consumer_ids)))
+
+    expected_by_probe = {}
+    all_references = set()
+    for probe in probes:
+        assert probe['id'] and probe['consumer_id'], ('Invalid probe identity', probe)
+        class_names = _sorted_unique(probe['class_names'], f"{probe['id']} class_names")
+        assert class_names and all(re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$.]*', name)
+                                   for name in class_names), ('Invalid probe class names', probe['id'])
+        refs = _sorted_unique(probe['references'], f"{probe['id']} references")
+        for value in refs:
+            parse_reference(value)
+        expected_by_probe[probe['id']] = set(refs)
+        all_references.update(refs)
+
+    expected_probe_ids = set(probe_ids)
+    observed_probe_ids = set(observed_references)
+    missing_probes = expected_probe_ids - observed_probe_ids
+    extra_probes = observed_probe_ids - expected_probe_ids
+    assert not missing_probes, ('Missing observed JVM probes', sorted(missing_probes))
+    assert not extra_probes, ('Unexpected observed JVM probes', sorted(extra_probes))
+
+    for probe_id in probe_ids:
+        actual = observed_references[probe_id]
+        actual_set = set(actual)
+        expected = expected_by_probe[probe_id]
+        assert actual_set == expected, (
+            'Android consumer JVM reference set changed; review member profile',
+            probe_id, sorted(expected ^ actual_set))
+
+    declarations = profile['declarations']
+    assert isinstance(declarations, dict), 'JVM declarations must be an object'
+    for key, declaration in declarations.items():
+        parse_reference(key)
+        assert isinstance(declaration, str) and declaration == ' '.join(declaration.split()), (
+            'Declaration must be one canonical line', key)
+    assert set(declarations) == all_references, (
+        'Android JVM profile declarations must exactly cover all consumer references',
+        sorted(all_references ^ set(declarations)))
+
+    expected_owners = {parse_reference(value)['owner'] for value in all_references}
+    owner_declarations = profile.get('owner_declarations')
+    assert isinstance(owner_declarations, dict), 'JVM owner declarations must be an object'
+    for owner, declaration in owner_declarations.items():
+        assert re.fullmatch(INTERNAL_NAME, owner), ('Invalid JVM owner name', owner)
+        assert isinstance(declaration, str) and declaration == ' '.join(declaration.split()), (
+            'Owner declaration must be one canonical line', owner)
+    assert set(owner_declarations) == expected_owners, (
+        'Android JVM owner declarations must exactly cover referenced owners',
+        sorted(expected_owners ^ set(owner_declarations)))
+    assert set(observed_owner_declarations) == expected_owners, (
+        'Observed JVM owner set differs from the reference closure',
+        sorted(expected_owners ^ set(observed_owner_declarations)))
+    for owner in sorted(expected_owners):
+        assert observed_owner_declarations[owner] == owner_declarations[owner], (
+            'Android JVM owner declaration drift', owner,
+            owner_declarations[owner], observed_owner_declarations[owner])
+
+    missing_declarations = sorted(all_references - set(observed_declarations))
+    assert not missing_declarations, ('Missing Android JVM declaration', missing_declarations)
+    for key in sorted(all_references):
+        actual = observed_declarations[key]
+        expected = declarations[key]
+        assert actual == expected, ('Android JVM declaration drift', key, expected, actual)
+
+    return {
+        'schema': 'c1-android-jvm-profile-audit-1',
+        'status': 'passed',
+        'policy_status': profile['status'],
+        'current_candidate_only': True,
+        'production_api_frozen': False,
+        'c1_gate_complete': False,
+        'consumer_count': len(consumer_ids),
+        'probe_count': len(probe_ids),
+        'owner_count': len(expected_owners),
+        'reference_count': len(all_references),
+        'probe_reference_counts': {probe_id: len(expected_by_probe[probe_id]) for probe_id in probe_ids},
+        'scope': (
+            'Exact referenced-owner javap class headers and direct JVM field/method/constructor '
+            'descriptors and public member declarations for the registered Java, current Kotlin '
+            'and historical binary consumers. No unrelated export completeness, Kotlin metadata, '
+            'nullability, full generic signature, semantic owner/failure conformance or '
+            'cross-version ABI compatibility is claimed.'
+        ),
+    }
+
+
+def _executable(name):
+    home = os.environ.get('JAVA_HOME')
+    if home:
+        suffix = '.exe' if os.name == 'nt' else ''
+        candidate = Path(home) / 'bin' / (name + suffix)
+        if candidate.is_file():
+            return str(candidate)
+    found = shutil.which(name)
+    assert found, f'Missing {name}; set JAVA_HOME to JDK 17'
+    return found
+
+
+def _classpath(paths):
+    return os.pathsep.join(str(path) for path in paths)
+
+
+def _run_javap(javap, arguments):
+    result = subprocess.run([javap, *map(str, arguments)], capture_output=True, text=True,
+                            encoding='utf-8', errors='replace')
+    assert result.returncode == 0, (
+        'javap failed', arguments, result.returncode, result.stdout, result.stderr)
+    return result.stdout
+
+
+def discover_probe_classes(paths):
+    """List every consumer class in the dedicated probe directory or jar."""
+    class_names = set()
+
+    def add(entry):
+        assert not entry.startswith('META-INF/'), (
+            'Multi-release or metadata consumer classes require explicit review', entry)
+        assert entry.endswith('.class'), entry
+        name = entry[:-6].replace('/', '.')
+        assert name != 'module-info', 'module-info is not a consumer probe class'
+        class_names.add(name)
+
+    for path in paths:
+        if path.is_dir():
+            for class_file in path.rglob('*.class'):
+                add(class_file.relative_to(path).as_posix())
+        elif path.is_file():
+            with zipfile.ZipFile(path) as archive:
+                for entry in archive.namelist():
+                    if entry.endswith('.class'):
+                        add(entry)
+        else:
+            raise AssertionError(('Missing probe classpath', path))
+    return sorted(class_names)
+
+
+def check_probe_class_set(probe, observed_class_names):
+    expected = set(probe['class_names'])
+    actual = set(observed_class_names)
+    assert actual == expected, (
+        'Android consumer class set changed; review anonymous/lambda classes in JVM profile',
+        probe['id'], sorted(expected ^ actual))
+
+
+def _resolve_inherited_declaration(owner, name, descriptor, class_texts, member_declarations,
+                                   javap, classpath):
+    """Resolve a direct-superclass member, naming its actual declaring owner."""
+    visited = set()
+    parent = parse_superclass(class_texts[owner])
+    while parent and parent not in visited:
+        visited.add(parent)
+        if parent not in class_texts:
+            output = _run_javap(javap, [
+                '-classpath', classpath, '-public', '-s', parent.replace('/', '.'),
+            ])
+            class_texts[parent] = output
+            member_declarations[parent] = parse_member_declarations(output, parent)
+        declaration = member_declarations[parent].get((name, descriptor))
+        if declaration is not None:
+            return f'{parent} | {declaration}'
+        parent = parse_superclass(class_texts[parent])
+    return None
+
+
+def collect_observed(profile, artifact_jars, probe_classpaths, extra_classpath=(), javap=None):
+    """Compile-independent collection; probe paths may be class directories or jars."""
+    javap = javap or _executable('javap')
+    check_probe_classpath_ids(profile, probe_classpaths)
+    artifact_jars = [Path(path) for path in artifact_jars]
+    assert artifact_jars and all(path.is_file() for path in artifact_jars), artifact_jars
+    sdk_classes = set()
+    for jar in artifact_jars:
+        with zipfile.ZipFile(jar) as archive:
+            sdk_classes.update(name[:-6] for name in archive.namelist()
+                               if name.endswith('.class') and not name.startswith('META-INF/'))
+
+    artifact_cp = [*artifact_jars, *extra_classpath]
+    observed_references = {}
+    for probe in profile['probes']:
+        probe_id = probe['id']
+        paths = [Path(path) for path in probe_classpaths[probe_id]]
+        assert all(path.exists() for path in paths), (probe_id, paths)
+        check_probe_class_set(probe, discover_probe_classes(paths))
+        output = _run_javap(javap, [
+            '-classpath', _classpath([*paths, *artifact_cp]), '-v', '-p', *probe['class_names'],
+        ])
+        observed_references[probe_id] = sorted(parse_disassembly(output, sdk_classes))
+
+    owners = {parse_reference(value)['owner'] for refs in observed_references.values() for value in refs}
+    owners.update(parse_reference(value)['owner'] for value in profile['declarations'])
+    observed_declarations = {}
+    observed_owner_declarations = {}
+    class_texts = {}
+    member_declarations = {}
+    classpath = _classpath(artifact_cp)
+    for owner in sorted(owners):
+        output = _run_javap(javap, [
+            '-classpath', classpath, '-public', '-s', owner.replace('/', '.'),
+        ])
+        class_texts[owner] = output
+        observed_owner_declarations[owner] = parse_class_declaration(output)
+        member_declarations[owner] = parse_member_declarations(output, owner)
+        observed_declarations.update(parse_declarations(output, owner))
+
+    all_references = set(profile['declarations'])
+    for refs in observed_references.values():
+        all_references.update(refs)
+    for value in sorted(all_references):
+        if value in observed_declarations:
+            continue
+        target = parse_reference(value)
+        inherited = _resolve_inherited_declaration(
+            target['owner'], target['member'], target['descriptor'], class_texts,
+            member_declarations, javap, classpath)
+        if inherited is not None:
+            observed_declarations[value] = inherited
+    return observed_references, observed_declarations, observed_owner_declarations
+
+
+def artifact_digests(paths):
+    return {Path(path).name: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in paths}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--profile', type=Path, default=ROOT / PROFILE)
+    parser.add_argument('--artifact-jar', type=Path, action='append', required=True)
+    parser.add_argument('--probe', action='append', default=[], metavar='ID=PATH')
+    parser.add_argument('--extra-classpath', type=Path, action='append', default=[])
+    parser.add_argument('--javap')
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+
+    profile = json.loads(args.profile.read_text(encoding='utf-8'))
+    probe_classpaths = {}
+    for item in args.probe:
+        probe_id, path = item.split('=', 1)
+        probe_classpaths.setdefault(probe_id, []).append(path)
+    observed_refs, observed_decls, observed_owners = collect_observed(
+        profile, args.artifact_jar, probe_classpaths, args.extra_classpath, args.javap)
+    register = json.loads((ROOT / API_REGISTER).read_text(encoding='utf-8'))
+    result = check_profile(
+        profile, observed_refs, observed_decls, observed_owners,
+        expected_consumer_ids={item['id'] for item in register['android_consumers']},
+        probe_contract=ANDROID_PROBE_CONTRACT)
+    result['artifact_sha256'] = artifact_digests(args.artifact_jar)
+    encoded = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(encoded, encoding='utf-8')
+    print(json.dumps({key: result[key] for key in (
+        'status', 'consumer_count', 'probe_count', 'owner_count', 'reference_count')}))
+
+
+if __name__ == '__main__':
+    main()

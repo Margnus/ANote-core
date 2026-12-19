@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/android-sdk-ci'
 sys.path.insert(0, str(ROOT / 'tools'))
 from audit_sdk_api_register import REGISTER as API_REGISTER, audit as audit_api_register
+from audit_android_jvm_profile import PROFILE as ANDROID_JVM_PROFILE
 RECOVERY_DIR = 'reports/sdk-artifact-boundary-20261107/android'
 VIEW_DIR = 'reports/view-pending-process-20261106'
 ANDROID_VIEW_PREPARE_GLOB = f'{VIEW_DIR}/process-checkpoint-*/prepare.ncp'
@@ -26,9 +27,12 @@ ANDROID_RUNTIME_INPUTS = (
     'ci/sdk_provenance.py',
     'ci/test_sdk_ci_guards.py',
     'ci/test_sdk_api_register.py',
+    'ci/test_sdk_android_jvm_profile.py',
     'tools/audit_sdk_api_register.py',
+    'tools/audit_android_jvm_profile.py',
     'tools/audit_sdk_type_closure.py',
     API_REGISTER,
+    ANDROID_JVM_PROFILE,
     'fixtures/sdk/c1-f9706fde-objc-support.json',
     'tools/probes/C1AppleFailureConsumer.swift',
     'tools/verify_android_sdk_candidate.py',
@@ -96,6 +100,7 @@ def main():
                 stderr=subprocess.STDOUT, timeout=1200, check=True)
         candidate = json.loads((OUTPUT / 'candidate.json').read_text(encoding='utf-8'))
         assert candidate['status'] == 'passed' and candidate['art']['minimum_api26_verified']
+        assert candidate['android_jvm_member_profile']['status'] == 'passed'
         assert candidate['candidate_source_commit'] == commit and inputs() == before
         published = OUTPUT / 'published'
         published.mkdir()

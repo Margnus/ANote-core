@@ -1,0 +1,122 @@
+{
+  "schema": "c1-android-jvm-profile-verification-1",
+  "status": "passed-local-reviewed-no-blockers",
+  "verified_at": "2026-12-19T13:27:41Z",
+  "base_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+  "candidate_source_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+  "candidate_commit_note": "The AARs were built from this Kotlin product-source HEAD. This work package subsequently changes only Python tooling, CI, fixtures, documentation and reports, so the candidate commit remains the same. The local report is not a clean-checkout or hosted Actions receipt.",
+  "concurrent_main_integration": {
+    "rebased_onto": "19db92419e597c08232c6f7ea862d7cbeefff81b",
+    "result": "clean rebase",
+    "canvas_core_shared_core_or_build_inputs_changed_by_origin_main": false,
+    "scope_note": "origin/main added the concurrent internal PDF app/iOS work, documentation and reports. Rebase preserved that work; this card did not rerun the PDF feature's device acceptance or claim it as this candidate's verification.",
+    "post_rebase_sdk_python": "47 tests passed; log post-rebase-sdk-tests.log",
+    "post_rebase_full_python": "79 ran, 77 succeeded; one failure and one error in test_apple_candidate_results from the new PDF test methods; log post-rebase-tests.log",
+    "origin_main_control": "The same failure and error were reproduced at 19db92419e597c08232c6f7ea862d7cbeefff81b in a detached temporary worktree without this card; log origin-main-apple-catalog.log",
+    "unrelated_fix_not_made": "No iOS source, Apple catalog or concurrent PDF test file was changed by this card."
+  },
+  "scope": "Current-candidate direct JVM field/method/constructor references and consumer class sets for the registered Java failure consumer, current Kotlin recovery consumer and historical Kotlin binary; canonical probe identity/source/classpath contracts, exact direct-binary-owner class headers, public javap member declarations, descriptor and visibility drift checks; non-optimized Python enforcement and CI input closure. Nested enclosing-class visibility chains are not covered. No Kotlin product source changed.",
+  "profile": {
+    "path": "fixtures/sdk/c1-android-jvm-member-profile.json",
+    "sha256": "3308f255c13f92c7476f515187a593d3a6c2830fa5948c7689389374915522b9",
+    "consumers": 2,
+    "probes": 3,
+    "owners": 21,
+    "unique_references": 58,
+    "probe_reference_counts": {
+      "android-java-current": 55,
+      "android-kotlin-current": 20,
+      "android-kotlin-historical-binary": 20
+    },
+    "current_candidate_only": true
+  },
+  "commands": [
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_*.py' -v",
+      "result": "47 tests passed"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "result": "79 tests passed",
+      "log": "ci-tests.log"
+    },
+    {
+      "command": "JAVA_HOME=<JDK 17> ANDROID_HOME=<Android SDK> ./gradlew --no-daemon --console=plain -PenableAndroidTargets=true -PsdkCandidate=true :canvas-core:publishAllPublicationsToSdkCandidateRepository :shared-core:publishAllPublicationsToSdkCandidateRepository",
+      "result": "BUILD SUCCESSFUL in 24s; 92 actionable tasks executed"
+    },
+    {
+      "command": "JAVA_HOME=<JDK 17> ANDROID_HOME=<Android SDK> GRADLE_USER_HOME=<~/.gradle> python3 tools/verify_android_sdk_candidate.py --output build/android-jvm-profile-final3 --report build/android-jvm-profile-final3/candidate.json",
+      "result": "passed; Android JVM profile passed; source/historical recovery, typed failures, DEX and external Maven APK passed; ART not run",
+      "report": "candidate.json",
+      "log": "candidate-commands.log"
+    },
+    {
+      "command": "python3 tools/audit_android_jvm_profile.py --artifact-jar <two extracted classes.jar files> --probe <three registered probe paths> --extra-classpath <kotlin-stdlib and android.jar> --output reports/c1-android-jvm-profile-20261219/jvm-audit.json",
+      "result": "passed: 2 consumers, 3 probes, 21 direct owners, 58 unique references; canonical consumer/probe contract enforced",
+      "report": "jvm-audit.json"
+    },
+    {
+      "command": "python3 tools/audit_sdk_api_register.py --output reports/c1-android-jvm-profile-20261219/api-register.json",
+      "result": "passed; 16 Android import types and unchanged Apple profile",
+      "report": "api-register.json"
+    }
+  ],
+  "structural_checks": {
+    "python_compile_passed": [
+      "tools/audit_android_jvm_profile.py",
+      "tools/verify_android_sdk_candidate.py",
+      "ci/test_sdk_android_jvm_profile.py",
+      "ci/test_sdk_ci_guards.py",
+      "ci/verify_android_sdk.py"
+    ],
+    "yaml_workflows_parsed": [
+      ".github/workflows/android-sdk.yml",
+      ".github/workflows/apple-sdk.yml",
+      ".github/workflows/ios17.yml"
+    ],
+    "candidate_source_inputs_recomputed": 16,
+    "candidate_source_input_mismatches": [],
+    "evidence_log_whitespace_normalized": "Trailing spaces and extra EOF blank lines were removed only from copied text logs; command outcomes and JSON evidence were not rewritten.",
+    "git_diff_check_passed": true
+  },
+  "artifacts": {
+    "canvas_core_aar_sha256": "cf833877d05cacabf4247f225edddc7042c583bb64372c67aba465d1ff65b513",
+    "shared_core_aar_sha256": "e61a0cf6dd243efa428bcdc94c53d6bd8a1946ef50ecdae84cd216cabb6ecb87",
+    "consumer_dex_sha256": "525ca072d1d8a506fde2c22f51e002a3557c0c4edca7e71952e60176bff1096e",
+    "external_consumer_apk_sha256": "38b2c57ab428931ac1de0ef6d871f08c59dba31d30def9c383fa497e6edfb07e"
+  },
+  "not_run": {
+    "android_api26_art_this_round": false,
+    "android_emulator_or_physical_ui_this_round": false,
+    "apple_or_ios_validation_this_round": false,
+    "shared_core_or_canvas_jvm_tests_this_round": false,
+    "cross_version_aar_binary_comparison": false,
+    "kotlin_metadata_nullability_or_full_generic_signature_audit": false,
+    "independent_per_probe_compiled_output_identity_attestation": false,
+    "owner_failure_contract_approval": false,
+    "hosted_actions_for_this_change_set": false,
+    "production_sqlite_or_device_performance_validation": false
+  },
+  "independent_review": {
+    "status": "completed-no-required-code-fixes",
+    "result": "Two rounds found no confirmed current CI blocker. Final review confirmed canonical probe/consumer wiring and report consistency; the overly broad extra-classpath wording was corrected. A residual provenance suggestion is to pin per-probe compiled-output digests if standalone artifact identity must be independently attested.",
+    "scope": "Read-only file-level review of parser fail-closed behavior, profile consistency, CI input closure, canonical probe contracts and compatibility wording. Reviewer did not run Gradle or tests and did not line-audit every evidence log; implementer checked complete file status and staged diff ranges."
+  },
+  "boundaries": {
+    "production_api_frozen": false,
+    "c1_3_closed": false,
+    "c1_gate_complete": false,
+    "android_full_member_or_cross_version_abi_baseline_complete": false,
+    "android_current_candidate_consumer_member_baseline_complete": true,
+    "unselected_exports_hidden_or_supported": false,
+    "historical_consumer_behavior_proves_all_binary_compatibility": false
+  },
+  "remaining_gates": [
+    "Owner must approve the current-candidate-only scope or choose formal source/binary compatibility, versioning and deprecation rules.",
+    "If cross-version replacement is promised, add historical AAR/JAR comparison and Kotlin metadata, nullability, generic signature and exception rules.",
+    "If standalone probe provenance must be independently attested, add per-probe compiled-output digests or expected artifact identities and a real classpath-swap negative test. The candidate already records current/historical consumer jar hashes and compiles current sources in the same run.",
+    "Expand Apple cross-version evidence and complete joint failure-channel, index, exception/NSError and owner-lifetime review.",
+    "Obtain signed physical-device, stylus, performance, memory and durability evidence separately.",
+    "Do not treat this tooling milestone as progress on production SQLite, PDF resource transactions or complete DEV/DATA requirement acceptance."
+  ]
+}

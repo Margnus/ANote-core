@@ -1,0 +1,34 @@
+test_current_source_matches_explicit_catalog (test_apple_candidate_results.HostCatalogTest) ... ERROR
+test_missing_obsolete_and_duplicate_tests_are_refused (test_apple_candidate_results.HostCatalogTest) ... ok
+test_failed_xctest_keeps_assertions_and_original_error (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_missing_bundle_does_not_invent_results (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_result_extraction_failure_preserves_execution_error (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_success_returns_both_authoritative_payloads (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_timeout_keeps_available_results (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_both_source_cases_are_required_and_must_pass (test_apple_candidate_results.OrdinaryUIEvidenceTest) ... FAIL
+test_saved_notes_are_matched_by_title_and_originals_preserved (test_apple_candidate_results.OrdinaryUIEvidenceTest) ... ok
+
+======================================================================
+ERROR: test_current_source_matches_explicit_catalog (test_apple_candidate_results.HostCatalogTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-origin-main-check/ci/test_apple_candidate_results.py", line 20, in test_current_source_matches_explicit_catalog
+    self.assertTrue(expected_host_tests())
+  File "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-origin-main-check/tools/verify_ios_host.py", line 141, in expected_host_tests
+    raise ValueError('Host test catalog differs from Swift source: missing=' + str(sorted(actual - registered)) +
+ValueError: Host test catalog differs from Swift source: missing=['testPDFPreviewImportValidationAndReaderPaging()'], obsolete=[], duplicate_names=False
+
+======================================================================
+FAIL: test_both_source_cases_are_required_and_must_pass (test_apple_candidate_results.OrdinaryUIEvidenceTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-origin-main-check/ci/test_apple_candidate_results.py", line 38, in test_both_source_cases_are_required_and_must_pass
+    expected = expected_ordinary_ui_tests()
+  File "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-origin-main-check/ci/verify_apple_candidate.py", line 63, in expected_ordinary_ui_tests
+    assert len(methods) == len(expected) == 2 and JOURNEY_TEST in expected
+AssertionError
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.012s
+
+FAILED (failures=1, errors=1)

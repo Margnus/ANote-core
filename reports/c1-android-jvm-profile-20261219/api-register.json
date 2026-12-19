@@ -1,0 +1,91 @@
+{
+  "schema": "c1-preview-api-register-audit-1",
+  "status": "passed",
+  "policy_status": "draft-pending-owner-review",
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "android_consumers": [
+    {
+      "id": "android-java-failure-api26",
+      "path": "tools/probes/C1AndroidFailureConsumer.java",
+      "import_count": 16,
+      "imports": [
+        "dev.notecore.canvas.prototype.BrushKind",
+        "dev.notecore.document.DocumentBudget",
+        "dev.notecore.document.DocumentBudgetCreation",
+        "dev.notecore.document.DocumentBudgetFailure",
+        "dev.notecore.document.PagedPreviewNotebook",
+        "dev.notecore.document.PagedPreviewSnapshot",
+        "dev.notecore.document.PreviewDocumentRead",
+        "dev.notecore.document.PreviewDocumentReader",
+        "dev.notecore.document.PreviewEdit",
+        "dev.notecore.document.PreviewEditResult",
+        "dev.notecore.document.PreviewFailureKind",
+        "dev.notecore.document.PreviewNotebookOpen",
+        "dev.notecore.document.PreviewOpenFailure",
+        "dev.notecore.document.PreviewReadFailure",
+        "dev.notecore.document.PreviewRecoveryCodec",
+        "dev.notecore.document.PreviewRecoveryRead"
+      ],
+      "objc_types": [
+        "NCPBrushKind",
+        "NCPDocumentBudget",
+        "NCPDocumentBudgetCreation",
+        "NCPDocumentBudgetFailure",
+        "NCPPagedPreviewNotebook",
+        "NCPPagedPreviewSnapshot",
+        "NCPPreviewDocumentRead",
+        "NCPPreviewDocumentReader",
+        "NCPPreviewEdit",
+        "NCPPreviewEditResult",
+        "NCPPreviewFailureKind",
+        "NCPPreviewNotebookOpen",
+        "NCPPreviewOpenFailure",
+        "NCPPreviewReadFailure",
+        "NCPPreviewRecoveryCodec",
+        "NCPPreviewRecoveryRead"
+      ]
+    },
+    {
+      "id": "android-kotlin-recovery-source-and-historical-binary",
+      "path": "reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt",
+      "import_count": 4,
+      "imports": [
+        "dev.notecore.document.DocumentBudget",
+        "dev.notecore.document.PagedPreviewNotebook",
+        "dev.notecore.document.PreviewOpenFailure",
+        "dev.notecore.document.PreviewRecoveryCodec"
+      ],
+      "objc_types": [
+        "NCPDocumentBudget",
+        "NCPPagedPreviewNotebook",
+        "NCPPreviewOpenFailure",
+        "NCPPreviewRecoveryCodec"
+      ]
+    }
+  ],
+  "android_consumer_type_count": 16,
+  "apple_profile": {
+    "path": "fixtures/sdk/c1-f9706fde-objc-support.json",
+    "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+    "header_sha256": "ebf3de637f6fc435a19b003cbdd75d300c12ccb150532aaeddebd9f6e771b648",
+    "selected_types": 58,
+    "selected_members": 213,
+    "classified_types": 168,
+    "classification_counts": {
+      "outside_candidate_signature_graph": 83,
+      "reachable_only_via_other_members": 27,
+      "selected_signature_or_value": 58
+    }
+  },
+  "scope": "Exact Android consumer import sets and their presence in the selected Apple signature profile. This is not an Android member-level ABI report, an Apple binary compatibility proof, semantic failure/owner conformance, or owner approval.",
+  "source_sha256": {
+    "fixtures/sdk/c1-f9706fde-objc-support.json": "c27a520cea5060db73ad122c447610000b531dc8911d4a92b3a882daab5450bf",
+    "fixtures/sdk/c1-preview-api-register.json": "314f1063e3ad1ea7ac49e51d6ece26f176ad5fb4c45808fd8a20c09999167ad7",
+    "reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt": "51205e33c2de5f7dc9fe20d4cd96cf12e444e89ec27c473d28eb6a3f0cef645a",
+    "tools/audit_sdk_api_register.py": "5823fb7a0bd0ec4492661d57ac0ed2584b5ea99190439b8b170025b91b66140a",
+    "tools/audit_sdk_type_closure.py": "9238022a9028d85b9b22637408b69902e3bb141cd2ec463e8a66910dd02dfe01",
+    "tools/probes/C1AndroidFailureConsumer.java": "3ba881dcd0968c78e14a57a2654cd7876224748c3f13e5ab4b111515aa4d184e",
+    "tools/probes/C1AppleFailureConsumer.swift": "8927922c6d047b9406cebb511dd3627d1aa7ff44b247ffa133a22e10bd0bcf9f"
+  }
+}

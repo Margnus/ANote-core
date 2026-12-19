@@ -29,8 +29,11 @@ from verify_apple_sdk import (
 # wrapper's own constants would not detect that those constants were incomplete.
 CRITICAL_ANDROID_INPUTS = (
     'ci/test_sdk_api_register.py',
+    'ci/test_sdk_android_jvm_profile.py',
     'tools/audit_sdk_api_register.py',
+    'tools/audit_android_jvm_profile.py',
     'fixtures/sdk/c1-preview-api-register.json',
+    'fixtures/sdk/c1-android-jvm-member-profile.json',
     'tools/verify_android_sdk_candidate.py',
     'tools/verification_hash.py',
     'tools/probes/C1AndroidFailureConsumer.java',

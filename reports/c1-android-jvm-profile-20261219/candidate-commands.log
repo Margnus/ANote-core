@@ -1,0 +1,156 @@
+1 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/AppPorts.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/AppPorts.kt
+build/android-jvm-profile-final3/AppPorts.kt:2:36: error: unresolved reference 'PreviewSaveLedger'.
+import dev.notecore.canvas.preview.PreviewSaveLedger
+                                   ^^^^^^^^^^^^^^^^^
+build/android-jvm-profile-final3/AppPorts.kt:5:30: error: unresolved reference 'previewEditorAdmissionFailure'.
+import dev.notecore.document.previewEditorAdmissionFailure
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+build/android-jvm-profile-final3/AppPorts.kt:7:22: error: unresolved reference 'PreviewSaveLedger'.
+fun savePort(ledger: PreviewSaveLedger) = ledger
+                     ^^^^^^^^^^^^^^^^^
+build/android-jvm-profile-final3/AppPorts.kt:9:5: error: unresolved reference 'previewEditorAdmissionFailure'.
+    previewEditorAdmissionFailure(snapshot, budget)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+1 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/RenderPort.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/RenderPort.kt
+build/android-jvm-profile-final3/RenderPort.kt:2:38: error: unresolved reference 'AndroidInkFrameExperiment'.
+import dev.notecore.canvas.prototype.AndroidInkFrameExperiment
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+build/android-jvm-profile-final3/RenderPort.kt:3:23: error: unresolved reference 'AndroidInkFrameExperiment'.
+fun renderPort(value: AndroidInkFrameExperiment) = value
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+1 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/LibraryPort.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/LibraryPort.kt
+build/android-jvm-profile-final3/LibraryPort.kt:2:21: error: unresolved reference 'library'.
+import dev.notecore.library.LibrarySearchRules
+                    ^^^^^^^
+build/android-jvm-profile-final3/LibraryPort.kt:3:14: error: unresolved reference 'LibrarySearchRules'.
+fun port() = LibrarySearchRules
+             ^^^^^^^^^^^^^^^^^^
+
+1 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/ExecutorPort.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/ExecutorPort.kt
+build/android-jvm-profile-final3/ExecutorPort.kt:2:38: error: unresolved reference 'BoundedOwnerExecutor'.
+import dev.notecore.canvas.prototype.BoundedOwnerExecutor
+                                     ^^^^^^^^^^^^^^^^^^^^
+build/android-jvm-profile-final3/ExecutorPort.kt:3:14: error: unresolved reference 'BoundedOwnerExecutor'.
+fun port() = BoundedOwnerExecutor::class
+             ^^^^^^^^^^^^^^^^^^^^
+
+1 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/DenseScenePort.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/DenseScenePort.kt
+build/android-jvm-profile-final3/DenseScenePort.kt:3:56: error: cannot access 'fun requiresStagedPressure(layer: LayerId): Boolean': it is internal in 'dev.notecore.canvas.prototype.SceneSnapshot'.
+fun port(scene: SceneSnapshot, layer: LayerId) = scene.requiresStagedPressure(layer)
+                                                       ^^^^^^^^^^^^^^^^^^^^^^
+
+1 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/DenseNotebookPort.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/DenseNotebookPort.kt
+build/android-jvm-profile-final3/DenseNotebookPort.kt:2:45: error: function invocation 'requiresStagedPressure(...)' expected.
+fun port(note: PagedPreviewNotebook) = note.requiresStagedPressure
+                                            ^^^^^^^^^^^^^^^^^^^^^^
+
+0 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21/b13aed5cf8412f9ee9d1e4db21bdcfebcc24f606/kotlin-compiler-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21/78fde5db1c92786448170b351d8f8868acabd2ce/kotlin-daemon-embeddable-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-script-runtime/2.2.21/e9b021c4e335e4ed7a7e3b32285249ae6bb3a6c8/kotlin-script-runtime-2.2.21.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/1.6.10/1cbe9c92c12a94eea200d23c2bbaedaf3daf5132/kotlin-reflect-1.6.10.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0/ac1dc37a30a93150b704022f8d895ee1bd3a36b3/kotlinx-coroutines-core-jvm-1.8.0.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/recovery-current.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt
+
+0 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/recovery-current.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar dev.notecore.probe.RecoveryConsumerKt /Users/lixiaofan/StudioProjects/notecore-alpha-storage/reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/prepare.ncp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/confirmed-final.ncp
+AAR consumer recovered one stroke / four points / revision 2; both checkpoint byte sequences matched
+
+0 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -cp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar dev.notecore.probe.RecoveryConsumerKt /Users/lixiaofan/StudioProjects/notecore-alpha-storage/reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/prepare.ncp /Users/lixiaofan/StudioProjects/notecore-alpha-storage/reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/confirmed-final.ncp
+AAR consumer recovered one stroke / four points / revision 2; both checkpoint byte sequences matched
+
+0 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/javac --release 8 -cp /Users/lixiaofan/Library/Android/sdk/platforms/android-36/android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar:/Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar:/Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar -d /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/java-classes /Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/probes/C1AndroidFailureConsumer.java
+
+0 /Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home/bin/java -Xmx512m -cp /Users/lixiaofan/Library/Android/sdk/build-tools/36.1.0/lib/d8.jar com.android.tools.r8.D8 --min-api 26 --lib /Users/lixiaofan/Library/Android/sdk/platforms/android-36/android.jar --output /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/failure-consumer.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/java-classes/dev/notecore/probes/C1AndroidFailureConsumer.class /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/canvas-core-android.jar /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/shared-core-android.jar /Users/lixiaofan/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar
+
+0 /Users/lixiaofan/StudioProjects/notecore-alpha-storage/gradlew --offline --no-daemon --console=plain -p /Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/maven-consumer assembleDebug dependencyInsight --configuration debugRuntimeClasspath --dependency canvas-core
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :preBuild UP-TO-DATE
+> Task :preDebugBuild UP-TO-DATE
+> Task :mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :generateDebugResValues
+> Task :checkDebugAarMetadata
+> Task :mapDebugSourceSetPaths
+> Task :generateDebugResources
+> Task :mergeDebugResources
+> Task :packageDebugResources
+> Task :createDebugCompatibleScreenManifests
+> Task :extractDeepLinksDebug
+> Task :parseDebugLocalResources
+> Task :processDebugMainManifest
+> Task :processDebugManifest
+> Task :javaPreCompileDebug
+> Task :mergeDebugShaders
+> Task :compileDebugShaders NO-SOURCE
+> Task :generateDebugAssets UP-TO-DATE
+> Task :mergeDebugAssets
+> Task :compressDebugAssets
+> Task :desugarDebugFileDependencies
+> Task :mergeDebugJniLibFolders
+> Task :checkDebugDuplicateClasses
+> Task :mergeDebugNativeLibs NO-SOURCE
+> Task :stripDebugDebugSymbols NO-SOURCE
+> Task :mergeLibDexDebug
+> Task :validateSigningDebug
+> Task :writeDebugAppMetadata
+> Task :writeDebugSigningConfigVersions
+
+> Task :dependencyInsight
+dev.notecore.probe:canvas-core:0.0.0-c1
+  Variant releaseRuntimeElements-published:
+    | Attribute Name                                  | Provided     | Requested    |
+    |-------------------------------------------------|--------------|--------------|
+    | org.gradle.status                               | release      |              |
+    | org.gradle.category                             | library      | library      |
+    | org.gradle.jvm.environment                      | android      | android      |
+    | org.gradle.usage                                | java-runtime | java-runtime |
+    | org.jetbrains.kotlin.platform.type              | androidJvm   | androidJvm   |
+    | com.android.build.api.attributes.AgpVersionAttr |              | 8.10.1       |
+    | com.android.build.api.attributes.BuildTypeAttr  |              | debug        |
+
+dev.notecore.probe:canvas-core:0.0.0-c1
+\--- dev.notecore.probe:shared-core-android:0.0.0-c1
+     \--- dev.notecore.probe:shared-core:0.0.0-c1
+          \--- debugRuntimeClasspath
+
+dev.notecore.probe:canvas-core-android:0.0.0-c1
+  Variant releaseRuntimeElements-published:
+    | Attribute Name                                  | Provided     | Requested    |
+    |-------------------------------------------------|--------------|--------------|
+    | org.gradle.status                               | release      |              |
+    | org.gradle.category                             | library      | library      |
+    | org.gradle.jvm.environment                      | android      | android      |
+    | org.gradle.usage                                | java-runtime | java-runtime |
+    | org.jetbrains.kotlin.platform.type              | androidJvm   | androidJvm   |
+    | com.android.build.api.attributes.AgpVersionAttr |              | 8.10.1       |
+    | com.android.build.api.attributes.BuildTypeAttr  |              | debug        |
+
+dev.notecore.probe:canvas-core-android:0.0.0-c1
+\--- dev.notecore.probe:canvas-core:0.0.0-c1
+     \--- dev.notecore.probe:shared-core-android:0.0.0-c1
+          \--- dev.notecore.probe:shared-core:0.0.0-c1
+               \--- debugRuntimeClasspath
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+> Task :processDebugManifestForPackage
+> Task :processDebugResources
+> Task :mergeExtDexDebug
+> Task :compileDebugKotlin
+> Task :compileDebugJavaWithJavac NO-SOURCE
+> Task :dexBuilderDebug
+> Task :mergeDebugGlobalSynthetics
+> Task :processDebugJavaRes
+> Task :mergeProjectDexDebug
+> Task :mergeDebugJavaResource
+> Task :packageDebug
+> Task :createDebugApkListingFileRedirect
+> Task :assembleDebug
+
+[Incubating] Problems report is available at: file:///Users/lixiaofan/StudioProjects/notecore-alpha-storage/build/android-jvm-profile-final3/maven-consumer/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7s
+34 actionable tasks: 34 executed

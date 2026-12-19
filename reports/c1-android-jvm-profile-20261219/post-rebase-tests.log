@@ -1,0 +1,28 @@
+E......F..................framework: explicit transient download failure; retrying identical command once
+..framework: explicit transient download failure; retrying identical command once
+...framework: explicit transient download failure; retrying identical command once
+................................................
+======================================================================
+ERROR: test_current_source_matches_explicit_catalog (test_apple_candidate_results.HostCatalogTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/ci/test_apple_candidate_results.py", line 20, in test_current_source_matches_explicit_catalog
+    self.assertTrue(expected_host_tests())
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/verify_ios_host.py", line 141, in expected_host_tests
+    raise ValueError('Host test catalog differs from Swift source: missing=' + str(sorted(actual - registered)) +
+ValueError: Host test catalog differs from Swift source: missing=['testPDFPreviewImportValidationAndReaderPaging()'], obsolete=[], duplicate_names=False
+
+======================================================================
+FAIL: test_both_source_cases_are_required_and_must_pass (test_apple_candidate_results.OrdinaryUIEvidenceTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/ci/test_apple_candidate_results.py", line 38, in test_both_source_cases_are_required_and_must_pass
+    expected = expected_ordinary_ui_tests()
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/ci/verify_apple_candidate.py", line 63, in expected_ordinary_ui_tests
+    assert len(methods) == len(expected) == 2 and JOURNEY_TEST in expected
+AssertionError
+
+----------------------------------------------------------------------
+Ran 79 tests in 0.696s
+
+FAILED (failures=1, errors=1)
