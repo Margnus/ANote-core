@@ -1,0 +1,115 @@
+{
+  "schema": "c1-sdk-ci-cloud-evidence-v1",
+  "status": "passed",
+  "scope": "GitHub Actions run metadata for the Android current-SDK API26 and Apple current-SDK workflows at one commit. This is not a complete C1 or exact-iOS17 acceptance receipt.",
+  "source_commit": "0eeb6c9dab591fa86c66118374af7c54c1d6fc56",
+  "source_report": "../c1-sdk-ci-provenance-20261219/verification.json",
+  "metadata_source": "Public GitHub REST API /repos/Margnus/ANote-core/actions/runs, jobs and artifacts; queried on 2026-12-19.",
+  "runs": {
+    "android": {
+      "workflow": "Android current SDK API26",
+      "run_id": 50471700453,
+      "run_attempt": 1,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50471700453",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-19T09:37:48Z",
+      "updated_at": "2026-12-19T09:41:42Z",
+      "job": {
+        "id": 155734035794,
+        "name": "verify",
+        "conclusion": "success",
+        "critical_steps": {
+          "Verify SDK input closure and provenance guards": "success",
+          "Prepare isolated API26 runtime": "success",
+          "Build candidate and execute original external consumers": "success",
+          "Retain evidence, including failures": "success"
+        }
+      },
+      "artifact": {
+        "id": 17303282712,
+        "name": "android-sdk-0eeb6c9dab591fa86c66118374af7c54c1d6fc56",
+        "size_in_bytes": 8309457,
+        "github_digest_sha256": "fd4a70fb8b16d86d0c116e7ca91a2794bcba095ae8931c037b7541308b8598de",
+        "expired": false,
+        "contents_inspected": false
+      },
+      "confirmed_by_successful_wrapper_contract": {
+        "candidate_source_commit_matches_head": true,
+        "source_inputs_unchanged_during_verification": true,
+        "minimum_api26_verified": true,
+        "final_head_matches_github_sha": true,
+        "final_worktree_clean": true
+      },
+      "note": "ci/verify_android_sdk.py asserts candidate.status passed, candidate.art.minimum_api26_verified, unchanged inputs, expected final HEAD and a clean final worktree before reporting success. The successful workflow step therefore confirms those wrapper assertions even though the uploaded report was not downloaded."
+    },
+    "apple": {
+      "workflow": "Apple current SDK consumer",
+      "run_id": 50471700431,
+      "run_attempt": 1,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50471700431",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-19T09:37:48Z",
+      "updated_at": "2026-12-19T09:45:57Z",
+      "job": {
+        "id": 155734035921,
+        "name": "verify",
+        "conclusion": "success",
+        "critical_steps": {
+          "Verify exact runtime selection": "success",
+          "Verify bounded download retry": "success",
+          "Build isolated SDK and verify independent consumer": "success",
+          "Retain evidence, including failures": "success"
+        }
+      },
+      "artifact": {
+        "id": 17304055259,
+        "name": "apple-sdk-0eeb6c9dab591fa86c66118374af7c54c1d6fc56",
+        "size_in_bytes": 89897,
+        "github_digest_sha256": "84d3755ea339ded29e7b72d67e13a4d02f96d46017e24d56f7449df036019a15",
+        "expired": false,
+        "contents_inspected": false
+      },
+      "confirmed_by_successful_wrapper_contract": {
+        "source_inputs_unchanged_during_verification": true,
+        "selected_typed_channels_and_recovery_verified": true,
+        "final_head_matches_github_sha": true,
+        "final_worktree_clean": true
+      },
+      "selected_runtime_identifier": null,
+      "exact_ios17_runtime_verified": false,
+      "note": "The apple-sdk.yml workflow does not set NOTECORE_REQUIRED_IOS_RUNTIME. Its success proves the independent consumer on the runtime selected by that job, not an exact iOS 17.0 runtime. The uploaded report is needed to name the selected runtime; artifact contents were not inspected."
+    }
+  },
+  "artifact_download": {
+    "attempted": true,
+    "unauthenticated_api_result": "HTTP 401 Requires authentication",
+    "internal_report_and_artifact_hashes_verified": false,
+    "github_artifact_digests_recorded": true
+  },
+  "ios17_run": {
+    "run_id": 50471700373,
+    "url": "https://github.com/Margnus/ANote-core/actions/runs/50471700373",
+    "last_successfully_observed_status": "in_progress",
+    "last_successfully_observed_conclusion": null,
+    "awaited_by_this_package": false,
+    "note": "At the earlier API observation both matrix jobs were still running. A later refresh failed with ECONNRESET and was not retried in this package. No iOS17 result is claimed here."
+  },
+  "android_build_tools": {
+    "workflow_explicitly_installs": "36.0.0",
+    "consumer_script_references": "36.1.0",
+    "run_succeeded": true,
+    "mismatch_was_failure_in_this_run": false,
+    "residual_gate": "The successful run used the runner's available 36.1.0 D8 jar rather than proving that the explicitly installed 36.0.0 package satisfies the consumer. Make the intended toolchain explicit or record an accepted preinstalled-tool dependency; do not describe this as hermetic toolchain pinning."
+  },
+  "c1_gate_complete": false,
+  "production_sdk_frozen": false,
+  "remaining_gates": [
+    "Obtain the final iOS17 matrix result and, for the storage-sdk job, verify the exact iOS 17.0 runtime and current-candidate SDK report.",
+    "Download or otherwise inspect the Android and Apple artifact reports when authenticated GitHub access is available, including git_after, selected runtime and internal artifact hashes.",
+    "Resolve the explicit Android build-tools/toolchain ownership gap without changing versions unintentionally.",
+    "Define and verify formal Android/Apple source and binary compatibility policy; the ObjC profile remains a preview anti-drift baseline only.",
+    "Complete signed physical-device/stylus and owner/failure-contract joint-review gates."
+  ]
+}
