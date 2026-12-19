@@ -16,6 +16,12 @@ final class PreviewJourneyUITests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
+    private func label(_ element: XCUIElement, _ expected: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "label == %@", expected), evaluatedWith: element)
+        waitForExpectations(timeout: 10)
+    }
+
     private func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
@@ -194,6 +200,71 @@ final class PreviewJourneyUITests: XCTestCase {
         screenshot("process-reopened-page-two")
         app.buttons["返回"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
+    }
+
+    func testPDFSystemPickerImportAndReopen() throws {
+        app.launch()
+        let entry = app.buttons["pdf-library-entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 15))
+        entry.tap()
+        let importButton = app.buttons["import-pdf"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 10))
+        let records = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pdf-document-"))
+        let existingIdentifiers = Set(records.allElementsBoundByIndex.map(\.identifier))
+        importButton.tap()
+
+        let picker = XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")
+        XCTAssertTrue(picker.wait(for: .runningForeground, timeout: 20))
+        let fixture = picker.cells.matching(NSPredicate(format: "label CONTAINS %@", "notecore-pdf-picker")).firstMatch
+        if !fixture.waitForExistence(timeout: 8) {
+            let search = picker.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "PDF fixture and picker search are unavailable")
+            search.tap()
+            search.typeText("notecore-pdf-picker")
+        }
+        if !fixture.waitForExistence(timeout: 20) {
+            print("PDF-PICKER-FIXTURE-MISSING\n\(picker.debugDescription)")
+            XCTFail("PDF fixture not visible in system document picker search")
+            return
+        }
+        fixture.tap()
+
+        let status = app.staticTexts["pdf-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
+        let imported = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                   "已导入：4 页", "SHA-256 8c29b75c7131")
+        expectation(for: imported, evaluatedWith: status)
+        waitForExpectations(timeout: 30)
+
+        let importedRecords = records.allElementsBoundByIndex.filter { !existingIdentifiers.contains($0.identifier) }
+        XCTAssertEqual(importedRecords.count, 1, "Expected exactly one newly imported PDF record")
+        let record = try XCTUnwrap(importedRecords.first)
+        let recordIdentifier = record.identifier
+        record.tap()
+        value(app.staticTexts["pdf-page-label"], "1/4")
+        label(app.staticTexts["pdf-render-status"], "第 1 页已渲染")
+        XCTAssertFalse(app.buttons["pdf-previous"].isEnabled)
+        XCTAssertTrue(app.buttons["pdf-next"].isEnabled)
+        app.buttons["pdf-next"].tap()
+        value(app.staticTexts["pdf-page-label"], "2/4")
+        label(app.staticTexts["pdf-render-status"], "第 2 页已渲染")
+        XCTAssertTrue(app.buttons["pdf-previous"].isEnabled)
+        XCTAssertTrue(app.buttons["pdf-next"].isEnabled)
+        screenshot("pdf-system-picker-page-two")
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(importButton.waitForExistence(timeout: 10))
+
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        app.launch()
+        XCTAssertTrue(entry.waitForExistence(timeout: 15))
+        entry.tap()
+        let reopened = app.buttons[recordIdentifier]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 10))
+        reopened.tap()
+        value(app.staticTexts["pdf-page-label"], "1/4")
+        label(app.staticTexts["pdf-render-status"], "第 1 页已渲染")
+        screenshot("pdf-system-picker-process-reopen")
     }
 
     private func tapPenControl(_ identifier: String) {

@@ -7,8 +7,10 @@ import base64
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shlex
+import shutil
 import subprocess
 import time
 import uuid
@@ -35,7 +37,8 @@ ANDROID_STATUS = {
     'catalog_retry': 'catalog_retry', 'minimum_api': 'minimum_api',
     'storage_retention': 'storage', 'owner_retirement': 'owner',
     'mixed_tile_dependencies': 'mixed_tile', 'image_ownership': 'image_owner',
-    'font_fallback': 'font', 'pdf_geometry': 'pdf', 'mixed_s2_surface': 'mixed_s2',
+    'font_fallback': 'font', 'pdf_geometry': 'pdf', 'pdf_import_reader': 'pdf_preview',
+    'mixed_s2_surface': 'mixed_s2',
 }
 
 DEFAULT_JAVA_HOME = Path.home() / 'Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home'
@@ -56,6 +59,7 @@ FEATURES = [
     {'id': 'android-image-ownership', 'name': '图片所有权', 'platform': 'android', 'group': '混排与平台', 'case': 'image_ownership'},
     {'id': 'android-font-fallback', 'name': '字体回退', 'platform': 'android', 'group': '混排与平台', 'case': 'font_fallback'},
     {'id': 'android-pdf-geometry', 'name': 'PDF 几何', 'platform': 'android', 'group': 'PDF', 'case': 'pdf_geometry'},
+    {'id': 'android-pdf-import-reader', 'name': 'PDF 副本校验 / 失败映射 / 翻页', 'platform': 'android', 'group': 'PDF', 'case': 'pdf_import_reader'},
     {'id': 'android-mixed-s2-surface', 'name': '混排 S2 表面', 'platform': 'android', 'group': '混排与平台', 'case': 'mixed_s2_surface'},
     # iOS XCTest / UI test cases
     {'id': 'ios-pen-slot-attributes', 'name': '笔槽属性持久化', 'platform': 'ios', 'group': '笔槽与笔刷',
@@ -76,6 +80,11 @@ FEATURES = [
      'test': 'NoteCorePreviewTests/PagedHostTests/testMaximumProducerBatchPreservesAllScalarsAndRejectsOversizeBeforeRecovery'},
     {'id': 'ios-paged-save-close', 'name': '分页保存与新 owner 读取', 'platform': 'ios', 'group': '恢复与存储',
      'test': 'NoteCorePreviewTests/PagedHostTests/testPagedSaveCloseAndNewOwnerReadAllPages'},
+    {'id': 'ios-pdf-import-reader', 'name': 'PDF 副本校验 / 失败映射 / 翻页', 'platform': 'ios', 'group': 'PDF',
+     'test': 'NoteCorePreviewTests/PagedHostTests/testPDFPreviewImportValidationAndReaderPaging'},
+    {'id': 'ios-pdf-system-picker', 'name': 'iOS 系统文件选择器导入 / 重开', 'platform': 'ios', 'group': 'PDF',
+     'test': 'NoteCorePreviewUITests/PreviewJourneyUITests/testPDFSystemPickerImportAndReopen',
+     'requires_pdf_picker_fixture': True},
     {'id': 'ios-android-file-import-export', 'name': 'Android 文件导入 / 导出', 'platform': 'ios', 'group': '资料库与导入导出',
      'test': 'NoteCorePreviewTests/PagedHostTests/testActualAndroidFileImportsFreshIdsAndExportsAllPages'},
     {'id': 'ios-import-departed-window', 'name': '离开窗口后的导入', 'platform': 'ios', 'group': '资料库与导入导出',
@@ -207,6 +216,36 @@ def ensure_ios(output_dir):
     return {'udid': IOS_UDID}
 
 
+def prepare_ios_pdf_picker_fixture():
+    """Place the fixed PDF in the simulator's local Files provider, without touching unrelated files."""
+    expected = '8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee'
+    source = ROOT / 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
+    if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
+        raise RuntimeError('PDF picker fixture does not match the four-page acceptance digest')
+    group_root = (Path.home() / 'Library/Developer/CoreSimulator/Devices' / IOS_UDID /
+                  'data/Containers/Shared/AppGroup')
+    stores = []
+    for metadata in group_root.glob('*/.com.apple.mobile_container_manager.metadata.plist'):
+        with metadata.open('rb') as stream:
+            identifier = plistlib.load(stream).get('MCMMetadataIdentifier')
+        if identifier == 'group.com.apple.FileProvider.LocalStorage':
+            stores.append(metadata.parent / 'File Provider Storage')
+    if len(stores) != 1 or not stores[0].is_dir():
+        raise RuntimeError(f'Expected one local Files provider store, found {stores}')
+    target_directory = stores[0] / 'NoteCore-UI-Backup'
+    target_directory.mkdir(parents=True, exist_ok=True)
+    target = target_directory / 'notecore-pdf-picker.pdf'
+    if target.exists():
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        if digest != expected:
+            raise RuntimeError(f'Refusing to replace unrelated existing picker fixture: {target} ({digest})')
+    else:
+        shutil.copy2(source, target)
+    if hashlib.sha256(target.read_bytes()).hexdigest() != expected:
+        raise RuntimeError('Failed to publish the PDF picker fixture')
+    print(f'[*] iOS Files fixture ready: {target}', flush=True)
+
+
 def stage_s2(serial):
     body_hash = pinned_bodies(S2_INPUT)['before']['sha256']
     files = {'body': (S2_INPUT / 's2-before.bin', body_hash)}
@@ -277,6 +316,8 @@ def execute_feature(feature, output_dir, target, blocked_reason):
                 target['s2_body_sha256'] = stage_s2(target['serial'])
             command = android_command(feature, target['serial'])
         else:
+            if feature.get('requires_pdf_picker_fixture'):
+                prepare_ios_pdf_picker_fixture()
             command = ios_command(feature)
         with log_path.open('wb') as stream:
             result = subprocess.run(command, cwd=ROOT, timeout=1800,

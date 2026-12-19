@@ -1,0 +1,38 @@
+{
+  "schema": "simulator-feature-acceptance-1",
+  "status": "passed",
+  "generated_at": "2026-12-19T13:00:51.542425+00:00",
+  "source_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+  "targets": {
+    "android": {
+      "serial": "emulator-5554",
+      "avd": "NoteCorePreview",
+      "api": 36,
+      "apk_sha256": {
+        "android-app-debug.apk": "98b4bb7a7eef22e899b821b8fb7d80a8894d9af49e8899863933d8d6d612f3b2",
+        "android-app-debug-androidTest.apk": "959e1a7c993cd0fabd743e29ea9b5168c085614b7e41eb5c9b5ad53e6710bd7a"
+      }
+    }
+  },
+  "complete": true,
+  "total": 1,
+  "completed": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "android-pdf-import-reader",
+      "name": "PDF 副本校验 / 失败映射 / 翻页",
+      "platform": "android",
+      "group": "PDF",
+      "command": "/Users/lixiaofan/Library/Android/sdk/platform-tools/adb -s emulator-5554 shell am instrument -w -r -e notecore_case pdf_import_reader dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation",
+      "started_at": "2026-12-19T13:00:49.440795+00:00",
+      "finished_at": "2026-12-19T13:00:51.542300+00:00",
+      "duration_seconds": 2.102,
+      "returncode": 0,
+      "passed": true,
+      "log": "reports/simulator-feature-acceptance/20261219-130031-212958Z/android-pdf-import-reader.log",
+      "summary": "INSTRUMENTATION_RESULT: pdf_preview_observations={\"source_sha256\":\"8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee\",\"imported_pages\":4,\"original_unchanged\":true,\"failed_imports_visible\":0,\"damaged_rejected\":\"INVALID\",\"encrypted_rejected\":\"ENCRYPTED\",\"missing_rejected\":\"SOURCE_UNAVAILABLE\",\"failures_visible_in_library\":true,\"stale_render_rejected\":true,\"reader_pages_verified\":\"1-2-3-4\",\"scope\":\"actual Android PdfRenderer, private copy store and visible failure UI; system picker selection and annotation\\/export not asserted\"}\nINSTRUMENTATION_RESULT: pdf_preview_status=passed\nINSTRUMENTATION_CODE: -1\n"
+    }
+  ]
+}

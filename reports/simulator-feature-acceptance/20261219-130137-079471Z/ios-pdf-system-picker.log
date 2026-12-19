@@ -1,0 +1,239 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "-only-testing:NoteCorePreviewUITests/PreviewJourneyUITests/testPDFSystemPickerImportAndReopen"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'NoteCorePreviewUITests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreviewTests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreview' in project 'NoteCorePreview' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 370ef04574365ece3b215352f4bbfc13
+Build description path: /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/XCBuildData/370ef04574365ece3b215352f4bbfc13.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app/NoteCorePreview.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist -producttype com.apple.product-type.application -genpkginfo /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKExplicitPrecompiledModules
+
+2026-12-19 21:04:54.871301+0800 NoteCorePreviewUITests-Runner[12026:191452] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-19 21:04:56.814.
+Test Suite 'NoteCorePreviewUITests.xctest' started at 2026-12-19 21:04:56.814.
+Test Suite 'PreviewJourneyUITests' started at 2026-12-19 21:04:56.814.
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPDFSystemPickerImportAndReopen]' started.
+    t =     0.00s Start Test at 2026-12-19 21:04:56.816
+    t =     0.03s Set Up
+    t =     0.03s     Setting device orientation to Portrait
+    t =     0.03s         Wait for com.apple.springboard to idle
+    t =     0.04s Open dev.notecore.preview
+    t =     0.04s     Launch dev.notecore.preview
+2026-12-19 21:04:56.913 xcodebuild[12001:191158] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 21:04:56.913 xcodebuild[12001:191158] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     0.51s         Setting up automation session
+objc[12026]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.dLBGYQ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106164398) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.dLBGYQ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10629c310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     2.22s         Wait for dev.notecore.preview to idle
+    t =     3.81s Waiting 15.0s for "pdf-library-entry" Button to exist
+    t =     4.88s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-library-entry" Button`
+    t =     4.88s         Checking existence of `"pdf-library-entry" Button`
+    t =     4.94s Tap "pdf-library-entry" Button
+    t =     4.94s     Wait for dev.notecore.preview to idle
+    t =     4.94s     Find the "pdf-library-entry" Button
+    t =     4.96s     Check for interrupting elements affecting "pdf-library-entry" Button
+    t =     4.98s     Synthesize event
+    t =     5.30s     Wait for dev.notecore.preview to idle
+    t =     5.85s Waiting 10.0s for "import-pdf" Button to exist
+    t =     6.92s     Checking `Expect predicate `existsNoRetry == 1` for object "import-pdf" Button`
+    t =     6.92s         Checking existence of `"import-pdf" Button`
+    t =     6.97s Get all elements bound by index for: Elements matching predicate 'identifier BEGINSWITH "pdf-document-"'
+    t =     6.99s Find the Button (Element at index 0)
+    t =     7.01s Find the Button (Element at index 1)
+    t =     7.02s Find the Button (Element at index 2)
+    t =     7.04s Find the Button (Element at index 3)
+    t =     7.05s Tap "import-pdf" Button
+    t =     7.05s     Wait for dev.notecore.preview to idle
+    t =     7.05s     Find the "import-pdf" Button
+    t =     7.07s     Check for interrupting elements affecting "import-pdf" Button
+    t =     7.09s     Synthesize event
+    t =     7.38s     Wait for dev.notecore.preview to idle
+    t =     7.64s Wait for com.apple.DocumentManagerUICore.Service to become Running Foreground
+    t =    10.28s Waiting 8.0s for Cell (First Match) to exist
+    t =    11.34s     Checking `Expect predicate `existsNoRetry == 1` for object Cell (First Match)`
+    t =    11.34s         Checking existence of `Cell (First Match)`
+    t =    11.52s Waiting 20.0s for Cell (First Match) to exist
+    t =    12.59s     Checking `Expect predicate `existsNoRetry == 1` for object Cell (First Match)`
+    t =    12.59s         Checking existence of `Cell (First Match)`
+    t =    12.62s Tap Cell (First Match)
+    t =    12.62s     Wait for com.apple.DocumentManagerUICore.Service to idle
+    t =    12.93s     Find the Cell (First Match)
+    t =    12.95s     Check for interrupting elements affecting "notecore-pdf-picker, pdf" Cell
+    t =    12.96s         Wait for dev.notecore.preview to idle
+    t =    13.01s     Synthesize event
+    t =    13.30s     Wait for com.apple.DocumentManagerUICore.Service to idle
+    t =    13.57s Waiting 20.0s for "pdf-status" StaticText to exist
+    t =    14.67s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-status" StaticText`
+    t =    14.67s         Checking existence of `"pdf-status" StaticText`
+    t =    15.77s Checking `Expect predicate `label CONTAINS "已导入：4 页" AND label CONTAINS "SHA-256 8c29b75c7131"` for object "pdf-status" StaticText`
+    t =    15.77s     Find the "pdf-status" StaticText
+    t =    15.82s     Find the "pdf-status" StaticText
+    t =    15.84s Get all elements bound by index for: Elements matching predicate 'identifier BEGINSWITH "pdf-document-"'
+    t =    15.86s Find the Button (Element at index 0)
+    t =    15.88s Find the Button (Element at index 1)
+    t =    15.90s Find the Button (Element at index 2)
+    t =    15.91s Find the Button (Element at index 3)
+    t =    15.93s Find the Button (Element at index 4)
+    t =    15.94s Find the "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    15.96s Tap "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    15.96s     Wait for dev.notecore.preview to idle
+    t =    15.96s     Find the "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    15.98s     Check for interrupting elements affecting "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    16.00s     Synthesize event
+    t =    16.29s     Wait for dev.notecore.preview to idle
+    t =    16.69s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    17.77s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    17.77s         Checking existence of `"pdf-page-label" StaticText`
+    t =    18.86s Checking `Expect predicate `value == "1/4"` for object "pdf-page-label" StaticText`
+    t =    18.86s     Find the "pdf-page-label" StaticText
+    t =    18.89s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    19.95s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    19.95s         Checking existence of `"pdf-render-status" StaticText`
+    t =    21.05s Checking `Expect predicate `label == "第 1 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    21.05s     Find the "pdf-render-status" StaticText
+    t =    21.08s Find the "pdf-previous" Button
+    t =    21.09s Find the "pdf-next" Button
+    t =    21.10s Tap "pdf-next" Button
+    t =    21.11s     Wait for dev.notecore.preview to idle
+    t =    21.11s     Find the "pdf-next" Button
+    t =    21.12s     Check for interrupting elements affecting "pdf-next" Button
+    t =    21.13s     Synthesize event
+    t =    21.43s     Wait for dev.notecore.preview to idle
+    t =    21.43s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    22.50s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    22.50s         Checking existence of `"pdf-page-label" StaticText`
+    t =    23.57s Checking `Expect predicate `value == "2/4"` for object "pdf-page-label" StaticText`
+    t =    23.57s     Find the "pdf-page-label" StaticText
+    t =    23.60s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    24.67s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    24.67s         Checking existence of `"pdf-render-status" StaticText`
+    t =    25.75s Checking `Expect predicate `label == "第 2 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    25.75s     Find the "pdf-render-status" StaticText
+    t =    25.76s Find the "pdf-previous" Button
+    t =    25.77s Find the "pdf-next" Button
+    t =    25.78s Find the Target Application 'dev.notecore.preview'
+    t =    25.86s Added attachment named 'pdf-system-picker-page-two'
+    t =    25.86s Tap "BackButton" Button
+    t =    25.86s     Wait for dev.notecore.preview to idle
+    t =    25.86s     Find the "BackButton" Button
+    t =    25.87s     Check for interrupting elements affecting "BackButton" Button
+    t =    25.88s     Synthesize event
+    t =    26.17s     Wait for dev.notecore.preview to idle
+    t =    26.47s Waiting 10.0s for "import-pdf" Button to exist
+    t =    27.54s     Checking `Expect predicate `existsNoRetry == 1` for object "import-pdf" Button`
+    t =    27.54s         Checking existence of `"import-pdf" Button`
+    t =    27.58s Terminate dev.notecore.preview:12040
+    t =    28.66s Wait for dev.notecore.preview to become Not Running
+    t =    28.66s Open dev.notecore.preview
+    t =    28.67s     Launch dev.notecore.preview
+2026-12-19 21:05:25.484 xcodebuild[12001:191158] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 21:05:25.484 xcodebuild[12001:191158] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    28.88s         Setting up automation session
+    t =    30.49s         Wait for dev.notecore.preview to idle
+    t =    32.07s Waiting 15.0s for "pdf-library-entry" Button to exist
+    t =    33.14s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-library-entry" Button`
+    t =    33.14s         Checking existence of `"pdf-library-entry" Button`
+    t =    33.22s Tap "pdf-library-entry" Button
+    t =    33.22s     Wait for dev.notecore.preview to idle
+    t =    33.22s     Find the "pdf-library-entry" Button
+    t =    33.24s     Check for interrupting elements affecting "pdf-library-entry" Button
+    t =    33.26s     Synthesize event
+    t =    33.58s     Wait for dev.notecore.preview to idle
+    t =    33.95s Waiting 10.0s for "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button to exist
+    t =    35.03s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button`
+    t =    35.03s         Checking existence of `"pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button`
+    t =    35.08s Tap "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    35.08s     Wait for dev.notecore.preview to idle
+    t =    35.08s     Find the "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    35.10s     Check for interrupting elements affecting "pdf-document-3317f6c9-26f0-48bc-896f-057ec741810c" Button
+    t =    35.12s     Synthesize event
+    t =    35.41s     Wait for dev.notecore.preview to idle
+    t =    35.73s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    36.80s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    36.80s         Checking existence of `"pdf-page-label" StaticText`
+    t =    37.88s Checking `Expect predicate `value == "1/4"` for object "pdf-page-label" StaticText`
+    t =    37.88s     Find the "pdf-page-label" StaticText
+    t =    37.90s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    38.98s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    38.98s         Checking existence of `"pdf-render-status" StaticText`
+    t =    40.07s Checking `Expect predicate `label == "第 1 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    40.07s     Find the "pdf-render-status" StaticText
+    t =    40.10s Find the Target Application 'dev.notecore.preview'
+    t =    40.20s Added attachment named 'pdf-system-picker-process-reopen'
+    t =    40.20s Tear Down
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPDFSystemPickerImportAndReopen]' passed (40.464 seconds).
+Test Suite 'PreviewJourneyUITests' passed at 2026-12-19 21:05:37.280.
+	 Executed 1 test, with 0 failures (0 unexpected) in 40.464 (40.466) seconds
+Test Suite 'NoteCorePreviewUITests.xctest' passed at 2026-12-19 21:05:37.281.
+	 Executed 1 test, with 0 failures (0 unexpected) in 40.464 (40.466) seconds
+Test Suite 'Selected tests' passed at 2026-12-19 21:05:37.281.
+	 Executed 1 test, with 0 failures (0 unexpected) in 40.464 (40.467) seconds
+2026-12-19 21:05:37.573 xcodebuild[12001:191158] [MT] IDETestOperationsObserverDebug: 43.634 elapsed -- Testing started completed.
+2026-12-19 21:05:37.573 xcodebuild[12001:191158] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-19 21:05:37.573 xcodebuild[12001:191158] [MT] IDETestOperationsObserverDebug: 43.634 sec, +43.634 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.19_21-04-53-+0800.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

@@ -36,6 +36,7 @@ def verify(paths: list[Path], *, require_same_android_apks: bool = False) -> dic
             'source_commit': data['source_commit'],
             'passed': data['passed'],
             'total': data['total'],
+            'android_apk_sha256': data.get('targets', {}).get('android', {}).get('apk_sha256'),
         })
         targets = data.get('targets', {})
         if 'android' in targets:
@@ -59,11 +60,11 @@ def verify(paths: list[Path], *, require_same_android_apks: bool = False) -> dic
 
     missing = sorted(set(expected) - set(seen))
     assert not missing, ('missing feature ids', missing)
-    assert len(seen) == len(FEATURES) == 27
+    assert len(seen) == len(FEATURES)
 
-    same_android_apks = None
+    same_android_apks = (all(len(set(values.values())) == 1 for values in android_hashes.values())
+                         if android_hashes else None)
     if require_same_android_apks:
-        same_android_apks = all(len(set(values.values())) == 1 for values in android_hashes.values())
         assert same_android_apks, ('Android reports used different APKs', android_hashes)
 
     return {

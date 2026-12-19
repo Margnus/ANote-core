@@ -6,5 +6,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".PdfLibraryActivity" android:exported="false" />
+        <activity android:name=".PdfReaderActivity" android:exported="false" />
     </application>
 </manifest>

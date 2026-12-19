@@ -2649,6 +2649,92 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(note.strokeCount, 1)
     }
 
+    @MainActor func testPDFPreviewImportValidationAndReaderPaging() async throws {
+        let directory = directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = PDFLibraryStore(directory: directory)
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "crop-rotations", withExtension: "pdf"))
+        let original = try Data(contentsOf: source)
+        let originalHash = SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined()
+        let record = try store.importPDF(from: source)
+        XCTAssertEqual(record.pageCount, 4)
+        XCTAssertEqual(record.sha256, originalHash)
+        XCTAssertEqual(try Data(contentsOf: source), original)
+        XCTAssertEqual(try store.list(), [record])
+        XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original)
+
+        let damaged = directory.appendingPathComponent("damaged-source.pdf")
+        try Data("%PDF-1.7 not a page tree".utf8).write(to: damaged)
+        assertPDFImportFailure(.invalid) { try store.importPDF(from: damaged) }
+        let encrypted = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "password-aes256", withExtension: "pdf"))
+        assertPDFImportFailure(.encrypted) { try store.importPDF(from: encrypted) }
+        assertPDFImportFailure(.sourceUnavailable) {
+            try store.importPDF(from: directory.appendingPathComponent("missing.pdf"))
+        }
+        XCTAssertEqual(try store.list().count, 1)
+        let remaining = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        XCTAssertFalse(remaining.contains { $0.pathExtension == "import" })
+
+        let partialCopyStore = PDFLibraryStore(directory: directory) { _, destination in
+            try Data("partial copy".utf8).write(to: destination)
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        assertPDFImportFailure(.io) { try partialCopyStore.importPDF(from: source) }
+        XCTAssertEqual(try store.list(), [record])
+        let afterPartialCopy = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        XCTAssertFalse(afterPartialCopy.contains { $0.pathExtension == "import" },
+                       "A failed copy left its partial staging file behind")
+
+        let blockedDirectory = directory.appendingPathComponent("blocked-library")
+        try Data("not a directory".utf8).write(to: blockedDirectory)
+        let blockedStore = PDFLibraryStore(directory: blockedDirectory)
+        assertPDFImportFailure(.io) { try blockedStore.importPDF(from: source) }
+
+        for (sourceURL, failure) in [
+            (damaged, PDFImportFailure.invalid),
+            (encrypted, PDFImportFailure.encrypted),
+            (directory.appendingPathComponent("missing.pdf"), PDFImportFailure.sourceUnavailable),
+        ] {
+            let model = PDFLibraryModel(store: store)
+            model.importPDF(sourceURL)
+            try await eventually("PDF import failure is visible: \(failure)") {
+                !model.importing && model.status == failure.message
+            }
+            XCTAssertEqual(model.records, [record])
+        }
+
+        let reader = PDFReaderModel(record: record, store: store)
+        reader.start()
+        try await eventually("PDF first page renders") { reader.renderStatus == "第 1 页已渲染" }
+        XCTAssertEqual(reader.pageLabel, "1/4")
+        XCTAssertNotNil(reader.image)
+        reader.next()
+        XCTAssertEqual(reader.pageLabel, "2/4")
+        XCTAssertNil(reader.image, "Page 1 remained visible while page 2 was loading")
+        XCTAssertNil(reader.renderedPageIndex)
+        try await eventually("PDF second page renders") { reader.renderStatus == "第 2 页已渲染" }
+        let currentImage = try XCTUnwrap(reader.image)
+        reader.finishRender(UIImage(), index: 0, token: 0)
+        XCTAssertTrue(reader.image === currentImage, "A late page-1 result replaced page 2")
+        XCTAssertEqual(reader.renderStatus, "第 2 页已渲染")
+        reader.next(); reader.next()
+        try await eventually("PDF fourth page renders after rapid paging") { reader.renderStatus == "第 4 页已渲染" }
+        XCTAssertEqual(reader.pageLabel, "4/4")
+        reader.previous()
+        try await eventually("PDF previous page renders") { reader.renderStatus == "第 3 页已渲染" }
+        XCTAssertEqual(reader.pageLabel, "3/4")
+        reader.close()
+    }
+
+    private func assertPDFImportFailure(_ expected: PDFImportFailure, _ action: () throws -> Void) {
+        XCTAssertThrowsError(try action()) { error in
+            guard let failure = error as? PDFImportFailure else {
+                return XCTFail("Expected PDFImportFailure, got \(error)")
+            }
+            XCTAssertEqual(String(describing: failure), String(describing: expected))
+        }
+    }
+
 }
 
 

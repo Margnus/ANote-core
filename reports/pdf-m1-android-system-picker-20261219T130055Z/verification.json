@@ -1,0 +1,34 @@
+{
+  "schema": "pdf-m1-android-system-picker-1",
+  "status": "passed",
+  "serial": "emulator-5554",
+  "source": "/sdcard/Download/notecore-pdf-picker.pdf",
+  "source_sha256_before": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "system_picker": "com.android.documentsui / ACTION_OPEN_DOCUMENT",
+  "pages": [
+    {
+      "page": 1,
+      "rendered": true,
+      "previous_enabled": false,
+      "next_enabled": true
+    },
+    {
+      "page": 2,
+      "rendered": true,
+      "previous_enabled": true,
+      "next_enabled": true
+    }
+  ],
+  "app_apk_sha256": "98b4bb7a7eef22e899b821b8fb7d80a8894d9af49e8899863933d8d6d612f3b2",
+  "library_and_process_reopen": true,
+  "source_sha256_after": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "private_copy_sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "record_id": "a66765ac-81d7-4fac-b155-38265811e1b9",
+  "record_page_count": 4,
+  "record_byte_count": 4296,
+  "original_unchanged": true,
+  "scope": "Real Android system document picker, actual PdfRenderer, library record and force-stop/relaunch reopen; not physical device, stylus, annotation or export acceptance.",
+  "started_at": "2026-12-19T13:00:55.797212+00:00",
+  "finished_at": "2026-12-19T13:01:27.218939+00:00",
+  "duration_seconds": 31.422
+}

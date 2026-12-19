@@ -1160,6 +1160,8 @@ struct PreviewRoot: View {
                         Section {
                             Button("新建笔记") { window.create() }
                             Button("导入备份") { importing = true }.disabled(model.transferBusy || model.exportDocument != nil)
+                            NavigationLink("PDF 笔记（internal）") { PDFLibraryView() }
+                                .accessibilityIdentifier("pdf-library-entry")
                         }
                         Section("本机笔记") {
                             if model.catalogError { Button("重新读取笔记") { model.refresh() } }

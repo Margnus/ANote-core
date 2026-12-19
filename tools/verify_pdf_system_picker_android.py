@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Drive Android's real ACTION_OPEN_DOCUMENT picker and retain UI hierarchy evidence."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SDK = Path(os.environ.get('ANDROID_SDK_ROOT') or os.environ.get('ANDROID_HOME')
+           or Path.home() / 'Library/Android/sdk')
+ADB = SDK / 'platform-tools' / 'adb'
+PACKAGE = 'dev.notecore.preview'
+EXPECTED_SHA256 = '8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee'
+SOURCE = '/sdcard/Download/notecore-pdf-picker.pdf'
+
+
+class VerificationFailure(RuntimeError):
+    pass
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--serial', default='emulator-5554')
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    output = args.output or ROOT / 'reports' / (
+        'pdf-m1-android-system-picker-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
+    output.mkdir(parents=True, exist_ok=False)
+
+    def adb(*arguments: str, binary: bool = False) -> bytes | str:
+        result = subprocess.run([ADB, '-s', args.serial, *arguments], capture_output=True, timeout=90)
+        if result.returncode:
+            message = result.stdout.decode('utf-8', errors='replace') + result.stderr.decode('utf-8', errors='replace')
+            raise VerificationFailure(f"adb {' '.join(arguments)} failed: {message.strip()}")
+        return result.stdout if binary else result.stdout.decode('utf-8', errors='replace')
+
+    def shell(*arguments: str) -> str:
+        return adb('shell', *arguments)  # type: ignore[return-value]
+
+    def source_hash() -> str:
+        return shell('sha256sum', SOURCE).split()[0]
+
+    def dump() -> tuple[list[ET.Element], bytes]:
+        shell('uiautomator', 'dump', '/sdcard/notecore-pdf-ui.xml')
+        payload = adb('exec-out', 'cat', '/sdcard/notecore-pdf-ui.xml', binary=True)
+        assert isinstance(payload, bytes)
+        try:
+            root = ET.fromstring(payload)
+        except ET.ParseError as error:
+            raise VerificationFailure(f'Invalid UI hierarchy: {error}') from error
+        return list(root.iter('node')), payload
+
+    def matches(node: ET.Element, value: str, *, contains: bool = False) -> bool:
+        fields = (node.get('text', ''), node.get('content-desc', ''), node.get('resource-id', ''))
+        return any((value in field if contains else value == field) for field in fields)
+
+    def find(nodes: list[ET.Element], value: str, *, contains: bool = False) -> ET.Element | None:
+        return next((node for node in nodes if matches(node, value, contains=contains)), None)
+
+    def wait_for(value: str, *, contains: bool = False, timeout: float = 30) -> tuple[list[ET.Element], bytes]:
+        deadline = time.monotonic() + timeout
+        last_error = None
+        while time.monotonic() < deadline:
+            try:
+                nodes, payload = dump()
+                if find(nodes, value, contains=contains) is not None:
+                    return nodes, payload
+            except (VerificationFailure, subprocess.SubprocessError) as error:
+                last_error = error
+            time.sleep(0.5)
+        nodes, payload = dump()
+        (output / 'ui-failure.xml').write_bytes(payload)
+        raise VerificationFailure(f'Timed out waiting for {value!r}; last error: {last_error}')
+
+    def tap(node: ET.Element) -> None:
+        bounds = node.get('bounds', '')
+        numbers = [int(value) for value in re.findall(r'\d+', bounds)]
+        if len(numbers) != 4:
+            raise VerificationFailure(f'Invalid node bounds: {bounds!r}')
+        x1, y1, x2, y2 = numbers
+        shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+    def save(name: str, payload: bytes) -> None:
+        (output / f'{name}.xml').write_bytes(payload)
+        screenshot = adb('exec-out', 'screencap', '-p', binary=True)
+        assert isinstance(screenshot, bytes)
+        (output / f'{name}.png').write_bytes(screenshot)
+
+    def tap_when(value: str, *, contains: bool = False) -> None:
+        nodes, _ = wait_for(value, contains=contains)
+        node = find(nodes, value, contains=contains)
+        assert node is not None
+        tap(node)
+
+    def launch_library() -> None:
+        # A cancelled picker can survive force-stopping its host task. Back out
+        # of any picker/viewer left by an earlier attempt before launching anew.
+        for _ in range(3):
+            shell('input', 'keyevent', 'KEYCODE_BACK')
+            time.sleep(0.4)
+        shell('am', 'force-stop', PACKAGE)
+        shell('am', 'start', '-n', f'{PACKAGE}/dev.notecore.app.MainActivity')
+        tap_when('PDF 笔记（internal）')
+        wait_for('导入 PDF')
+
+    def expect_page(page: int, name: str) -> None:
+        label = f'{page}/4'
+        nodes, payload = wait_for(label)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if any(node.get('text') == f'第 {page} 页已渲染' for node in nodes):
+                break
+            time.sleep(0.4)
+            nodes, payload = dump()
+        else:
+            save(name, payload)
+            raise VerificationFailure(f'Page {page} did not finish rendering')
+        previous = find(nodes, 'pdf-previous')
+        next_button = find(nodes, 'pdf-next')
+        if previous is None or next_button is None:
+            raise VerificationFailure('Reader pager controls are missing')
+        expected_previous = page > 1
+        expected_next = page < 4
+        if (previous.get('enabled') == 'true') != expected_previous:
+            raise VerificationFailure(f'Unexpected previous enabled state on page {page}')
+        if (next_button.get('enabled') == 'true') != expected_next:
+            raise VerificationFailure(f'Unexpected next enabled state on page {page}')
+        save(name, payload)
+
+    started = datetime.now(timezone.utc)
+    observations: dict[str, object] = {
+        'schema': 'pdf-m1-android-system-picker-1',
+        'status': 'running',
+        'serial': args.serial,
+        'source': SOURCE,
+        'source_sha256_before': None,
+        'system_picker': 'com.android.documentsui / ACTION_OPEN_DOCUMENT',
+        'pages': [],
+    }
+    try:
+        apk = ROOT / 'android-app/build/outputs/apk/debug/android-app-debug.apk'
+        local_apk_hash = sha256_file(apk)
+        installed_paths = [line.removeprefix('package:') for line in shell('pm', 'path', PACKAGE).splitlines()
+                           if line.startswith('package:')]
+        if len(installed_paths) != 1:
+            raise VerificationFailure(f'Expected one installed app path, got {installed_paths}')
+        installed_apk_hash = shell('sha256sum', installed_paths[0]).split()[0]
+        if local_apk_hash != installed_apk_hash:
+            raise VerificationFailure('Installed app APK differs from the current debug APK; install it first')
+        observations['app_apk_sha256'] = installed_apk_hash
+
+        before = source_hash()
+        if before != EXPECTED_SHA256:
+            raise VerificationFailure(f'Unexpected Downloads fixture hash: {before}')
+        observations['source_sha256_before'] = before
+
+        launch_library()
+        tap_when('导入 PDF')
+        nodes, payload = wait_for('notecore-pdf-picker.pdf', timeout=30)
+        save('system-picker', payload)
+        fixture = find(nodes, 'notecore-pdf-picker.pdf')
+        assert fixture is not None
+        if fixture.get('resource-id') != 'android:id/title':
+            raise VerificationFailure(f"Refusing to tap non-title fixture node: {fixture.attrib}")
+        tap(fixture)
+        expect_page(1, 'reader-page-1')
+        observations['pages'].append({'page': 1, 'rendered': True, 'previous_enabled': False, 'next_enabled': True})
+
+        tap_when('pdf-next')
+        expect_page(2, 'reader-page-2')
+        observations['pages'].append({'page': 2, 'rendered': True, 'previous_enabled': True, 'next_enabled': True})
+
+        tap_when('返回')
+        wait_for('导入 PDF')
+        shell('am', 'force-stop', PACKAGE)
+        launch_library()
+        nodes, payload = wait_for('打开 PDF：notecore-pdf-picker', contains=True)
+        record = find(nodes, '打开 PDF：notecore-pdf-picker', contains=True)
+        assert record is not None
+        tap(record)
+        expect_page(1, 'process-reopened-page-1')
+        observations['library_and_process_reopen'] = True
+
+        names = shell('run-as', PACKAGE, 'ls', 'files/pdf-library').splitlines()
+        records = []
+        for name in names:
+            if not name.endswith('.json'):
+                continue
+            try:
+                records.append(json.loads(shell('run-as', PACKAGE, 'cat', f'files/pdf-library/{name}')))
+            except (json.JSONDecodeError, VerificationFailure):
+                continue
+        matching = [record for record in records if record.get('title') == 'notecore-pdf-picker']
+        if not matching:
+            raise VerificationFailure('No imported metadata record found')
+        newest = max(matching, key=lambda record: record['importedAt'])
+        private_hash = shell('run-as', PACKAGE, 'sha256sum', f"files/pdf-library/{newest['id']}.pdf").split()[0]
+        if private_hash != EXPECTED_SHA256 or newest['sha256'] != EXPECTED_SHA256:
+            raise VerificationFailure('Private PDF copy or metadata hash differs from the source fixture')
+        if newest['pageCount'] != 4 or newest['byteCount'] != 4296:
+            raise VerificationFailure(f"Unexpected imported metadata: {newest}")
+        after = source_hash()
+        if after != before:
+            raise VerificationFailure('System picker import modified the Downloads fixture')
+        observations.update({
+            'source_sha256_after': after,
+            'private_copy_sha256': private_hash,
+            'record_id': newest['id'],
+            'record_page_count': newest['pageCount'],
+            'record_byte_count': newest['byteCount'],
+            'original_unchanged': True,
+            'status': 'passed',
+            'scope': ('Real Android system document picker, actual PdfRenderer, library record and '
+                      'force-stop/relaunch reopen; not physical device, stylus, annotation or export acceptance.'),
+        })
+    except Exception as error:
+        observations['status'] = 'failed'
+        observations['error'] = str(error)
+        observations['finished_at'] = datetime.now(timezone.utc).isoformat()
+        (output / 'verification.json').write_text(json.dumps(observations, ensure_ascii=False, indent=2) + '\n')
+        raise
+    observations['started_at'] = started.isoformat()
+    observations['finished_at'] = datetime.now(timezone.utc).isoformat()
+    observations['duration_seconds'] = round((datetime.now(timezone.utc) - started).total_seconds(), 3)
+    (output / 'verification.json').write_text(json.dumps(observations, ensure_ascii=False, indent=2) + '\n')
+    print(json.dumps(observations, ensure_ascii=False, indent=2))
+    print(f'[*] Evidence: {output}')
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        raise SystemExit(main())
+    except VerificationFailure as failure:
+        raise SystemExit(f'PDF system-picker verification failed: {failure}') from failure

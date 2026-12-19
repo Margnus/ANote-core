@@ -1,0 +1,496 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "-only-testing:NoteCorePreviewUITests/PreviewJourneyUITests/testTwoPageInkHistoryBackgroundSaveAndProcessReopen"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'NoteCorePreviewUITests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreviewTests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreview' in project 'NoteCorePreview' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: b50d707a68d42b648bb417d6e4856138
+Build description path: /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/XCBuildData/b50d707a68d42b648bb417d6e4856138.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app/NoteCorePreview.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist -producttype com.apple.product-type.application -genpkginfo /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/NoteCorePreview.debug.dylib --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/NoteCorePreviewUITests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+2026-12-19 21:02:55.624733+0800 NoteCorePreviewUITests-Runner[11602:185517] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-19 21:02:57.461.
+Test Suite 'NoteCorePreviewUITests.xctest' started at 2026-12-19 21:02:57.462.
+Test Suite 'PreviewJourneyUITests' started at 2026-12-19 21:02:57.462.
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testTwoPageInkHistoryBackgroundSaveAndProcessReopen]' started.
+    t =     0.00s Start Test at 2026-12-19 21:02:57.463
+    t =     0.02s Set Up
+    t =     0.02s     Setting device orientation to Portrait
+    t =     0.03s         Wait for com.apple.springboard to idle
+    t =     0.03s Open dev.notecore.preview
+    t =     0.03s     Launch dev.notecore.preview
+2026-12-19 21:02:57.538 xcodebuild[11593:185307] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 21:02:57.539 xcodebuild[11593:185307] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     0.48s         Setting up automation session
+objc[11602]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.dLBGYQ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10a9ec398) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.dLBGYQ/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10ab24310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     2.16s         Wait for dev.notecore.preview to idle
+    t =     3.83s Waiting 15.0s for "新建笔记" Button to exist
+    t =     4.91s     Checking `Expect predicate `existsNoRetry == 1` for object "新建笔记" Button`
+    t =     4.91s         Checking existence of `"新建笔记" Button`
+    t =     4.97s Tap "新建笔记" Button
+    t =     4.97s     Wait for dev.notecore.preview to idle
+    t =     4.97s     Find the "新建笔记" Button
+    t =     4.99s     Check for interrupting elements affecting "新建笔记" Button
+    t =     5.01s     Synthesize event
+    t =     5.33s     Wait for dev.notecore.preview to idle
+    t =     5.33s Waiting 15.0s for "note-title" Button to exist
+    t =     6.41s     Checking `Expect predicate `existsNoRetry == 1` for object "note-title" Button`
+    t =     6.41s         Checking existence of `"note-title" Button`
+    t =     6.45s Tap "note-title" Button
+    t =     6.45s     Wait for dev.notecore.preview to idle
+    t =     6.45s     Find the "note-title" Button
+    t =     6.47s     Check for interrupting elements affecting "note-title" Button
+    t =     6.49s     Synthesize event
+    t =     6.77s     Wait for dev.notecore.preview to idle
+    t =     6.99s Waiting 5.0s for TextField (First Match) to exist
+    t =     8.07s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =     8.07s         Checking existence of `TextField (First Match)`
+    t =     8.12s Tap TextField (First Match)
+    t =     8.12s     Wait for dev.notecore.preview to idle
+    t =     8.12s     Find the TextField (First Match)
+    t =     8.14s     Check for interrupting elements affecting "名称" TextField
+    t =     8.18s     Synthesize event
+    t =     8.47s     Wait for dev.notecore.preview to idle
+    t =     9.20s Find the "名称" TextField
+    t =     9.25s Type 'AppleUI-2948C...' into "名称" TextField
+    t =     9.25s     Wait for dev.notecore.preview to idle
+    t =     9.26s     Find the "名称" TextField
+    t =     9.28s     Check for interrupting elements affecting "名称" TextField
+    t =     9.32s     Synthesize event
+    t =    10.34s     Wait for dev.notecore.preview to idle
+    t =    10.35s Waiting 10.0s for "名称" TextField to exist
+    t =    11.41s     Checking `Expect predicate `existsNoRetry == 1` for object "名称" TextField`
+    t =    11.41s         Checking existence of `"名称" TextField`
+    t =    12.53s Checking `Expect predicate `value == "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3"` for object "名称" TextField`
+    t =    12.53s     Find the "名称" TextField
+    t =    12.56s Tap "完成" Button
+    t =    12.56s     Wait for dev.notecore.preview to idle
+    t =    12.56s     Find the "完成" Button
+    t =    12.59s     Check for interrupting elements affecting "完成" Button
+    t =    12.62s     Synthesize event
+    t =    12.91s     Wait for dev.notecore.preview to idle
+    t =    13.23s Waiting 15.0s for Button (First Match) to exist
+    t =    14.31s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    14.31s         Checking existence of `Button (First Match)`
+    t =    14.34s Waiting 10.0s for "note-canvas" Other to exist
+    t =    15.41s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    15.41s         Checking existence of `"note-canvas" Other`
+    t =    16.53s Checking `Expect predicate `value == "0笔"` for object "note-canvas" Other`
+    t =    16.53s     Find the "note-canvas" Other
+    t =    16.56s Waiting 10.0s for "note-canvas" Other to exist
+    t =    17.63s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    17.63s         Checking existence of `"note-canvas" Other`
+    t =    17.66s Find the "note-canvas" Other
+    t =    17.69s Press "note-canvas" Other[0.30, 0.35] for 0.1 seconds, then drag to "note-canvas" Other[0.60, 0.43] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    17.69s     Wait for dev.notecore.preview to idle
+    t =    17.69s     Find the "note-canvas" Other
+    t =    17.70s     Check for interrupting elements affecting "note-canvas" Other
+    t =    17.72s     Synthesize event
+    t =    17.72s         Find the "note-canvas" Other
+    t =    17.73s         Find the "note-canvas" Other
+    t =    17.75s         Find the "note-canvas" Other
+    t =    17.76s         Find the "note-canvas" Other
+    t =    17.78s         Find the "note-canvas" Other
+    t =    18.33s     Wait for dev.notecore.preview to idle
+    t =    18.33s Waiting 10.0s for "note-canvas" Other to exist
+    t =    19.40s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    19.40s         Checking existence of `"note-canvas" Other`
+    t =    20.51s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    20.51s     Find the "note-canvas" Other
+    t =    20.53s Waiting 10.0s for "note-canvas" Other to exist
+    t =    21.60s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    21.60s         Checking existence of `"note-canvas" Other`
+    t =    21.62s Find the "note-canvas" Other
+    t =    21.64s Press "note-canvas" Other[0.30, 0.55] for 0.1 seconds, then drag to "note-canvas" Other[0.60, 0.63] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    21.64s     Wait for dev.notecore.preview to idle
+    t =    21.64s     Find the "note-canvas" Other
+    t =    21.65s     Check for interrupting elements affecting "note-canvas" Other
+    t =    21.67s     Synthesize event
+    t =    21.67s         Find the "note-canvas" Other
+    t =    21.69s         Find the "note-canvas" Other
+    t =    21.70s         Find the "note-canvas" Other
+    t =    21.71s         Find the "note-canvas" Other
+    t =    21.73s         Find the "note-canvas" Other
+    t =    22.28s     Wait for dev.notecore.preview to idle
+    t =    22.28s Waiting 10.0s for "note-canvas" Other to exist
+    t =    23.35s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    23.36s         Checking existence of `"note-canvas" Other`
+    t =    24.45s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    24.45s     Find the "note-canvas" Other
+    t =    24.48s Tap "撤销" Button
+    t =    24.48s     Wait for dev.notecore.preview to idle
+    t =    24.48s     Find the "撤销" Button
+    t =    24.49s     Check for interrupting elements affecting "撤销" Button
+    t =    24.51s     Synthesize event
+    t =    24.80s     Wait for dev.notecore.preview to idle
+    t =    24.81s Waiting 10.0s for "note-canvas" Other to exist
+    t =    25.88s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    25.88s         Checking existence of `"note-canvas" Other`
+    t =    26.96s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    26.96s     Find the "note-canvas" Other
+    t =    26.99s Find the "重做" Button
+    t =    27.01s Tap "重做" Button
+    t =    27.01s     Wait for dev.notecore.preview to idle
+    t =    27.01s     Find the "重做" Button
+    t =    27.03s     Check for interrupting elements affecting "重做" Button
+    t =    27.04s     Synthesize event
+    t =    27.33s     Wait for dev.notecore.preview to idle
+    t =    27.34s Waiting 10.0s for "note-canvas" Other to exist
+    t =    28.41s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    28.41s         Checking existence of `"note-canvas" Other`
+    t =    29.50s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    29.51s     Find the "note-canvas" Other
+    t =    29.54s Waiting 10.0s for "橡皮工具" Button to exist
+    t =    30.60s     Checking `Expect predicate `existsNoRetry == 1` for object "橡皮工具" Button`
+    t =    30.60s         Checking existence of `"橡皮工具" Button`
+    t =    30.61s Find the "橡皮工具" Button
+    t =    30.63s Tap "橡皮工具" Button
+    t =    30.63s     Wait for dev.notecore.preview to idle
+    t =    30.63s     Find the "橡皮工具" Button
+    t =    30.64s     Check for interrupting elements affecting "橡皮工具" Button
+    t =    30.66s     Synthesize event
+    t =    30.95s     Wait for dev.notecore.preview to idle
+    t =    30.96s Press "note-canvas" Other[0.35, 0.30] for 0.1 seconds, then drag to "note-canvas" Other[0.55, 0.46] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    30.96s     Wait for dev.notecore.preview to idle
+    t =    30.97s     Find the "note-canvas" Other
+    t =    30.99s     Check for interrupting elements affecting "note-canvas" Other
+    t =    31.01s     Synthesize event
+    t =    31.01s         Find the "note-canvas" Other
+    t =    31.03s         Find the "note-canvas" Other
+    t =    31.05s         Find the "note-canvas" Other
+    t =    31.06s         Find the "note-canvas" Other
+    t =    31.08s         Find the "note-canvas" Other
+    t =    31.61s     Wait for dev.notecore.preview to idle
+    t =    31.62s Waiting 10.0s for "note-canvas" Other to exist
+    t =    32.68s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    32.68s         Checking existence of `"note-canvas" Other`
+    t =    33.78s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    33.78s     Find the "note-canvas" Other
+    t =    33.82s Find the Target Application 'dev.notecore.preview'
+    t =    33.91s Added attachment named 'eraser-deleted-one-stroke'
+    t =    33.91s Tap "撤销" Button
+    t =    33.91s     Wait for dev.notecore.preview to idle
+    t =    33.91s     Find the "撤销" Button
+    t =    33.92s     Check for interrupting elements affecting "撤销" Button
+    t =    33.94s     Synthesize event
+    t =    34.23s     Wait for dev.notecore.preview to idle
+    t =    34.23s Waiting 10.0s for "note-canvas" Other to exist
+    t =    35.29s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    35.29s         Checking existence of `"note-canvas" Other`
+    t =    36.37s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    36.37s     Find the "note-canvas" Other
+    t =    36.38s Tap "重做" Button
+    t =    36.38s     Wait for dev.notecore.preview to idle
+    t =    36.38s     Find the "重做" Button
+    t =    36.39s     Check for interrupting elements affecting "重做" Button
+    t =    36.41s     Synthesize event
+    t =    36.70s     Wait for dev.notecore.preview to idle
+    t =    36.70s Waiting 10.0s for "note-canvas" Other to exist
+    t =    37.75s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    37.75s         Checking existence of `"note-canvas" Other`
+    t =    38.82s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    38.82s     Find the "note-canvas" Other
+    t =    38.85s Tap "撤销" Button
+    t =    38.85s     Wait for dev.notecore.preview to idle
+    t =    38.85s     Find the "撤销" Button
+    t =    38.87s     Check for interrupting elements affecting "撤销" Button
+    t =    38.89s     Synthesize event
+    t =    39.18s     Wait for dev.notecore.preview to idle
+    t =    39.18s Waiting 10.0s for "note-canvas" Other to exist
+    t =    40.23s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    40.23s         Checking existence of `"note-canvas" Other`
+    t =    41.33s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    41.33s     Find the "note-canvas" Other
+    t =    41.36s Waiting 10.0s for "钢笔工具" Button to exist
+    t =    42.42s     Checking `Expect predicate `existsNoRetry == 1` for object "钢笔工具" Button`
+    t =    42.42s         Checking existence of `"钢笔工具" Button`
+    t =    42.46s Find the "钢笔工具" Button
+    t =    42.49s Tap "钢笔工具" Button
+    t =    42.49s     Wait for dev.notecore.preview to idle
+    t =    42.49s     Find the "钢笔工具" Button
+    t =    42.50s     Check for interrupting elements affecting "钢笔工具" Button
+    t =    42.52s     Synthesize event
+    t =    42.81s     Wait for dev.notecore.preview to idle
+    t =    42.82s Find the Target Application 'dev.notecore.preview'
+    t =    42.93s Added attachment named 'page-one-two-strokes'
+    t =    42.93s Tap "加页" Button
+    t =    42.93s     Wait for dev.notecore.preview to idle
+    t =    42.93s     Find the "加页" Button
+    t =    42.94s     Check for interrupting elements affecting "加页" Button
+    t =    42.96s     Synthesize event
+    t =    43.25s     Wait for dev.notecore.preview to idle
+    t =    43.26s Waiting 10.0s for "当前页码" StaticText to exist
+    t =    44.33s     Checking `Expect predicate `existsNoRetry == 1` for object "当前页码" StaticText`
+    t =    44.33s         Checking existence of `"当前页码" StaticText`
+    t =    45.43s Checking `Expect predicate `value == "2/2"` for object "当前页码" StaticText`
+    t =    45.43s     Find the "当前页码" StaticText
+    t =    45.46s Waiting 10.0s for "note-canvas" Other to exist
+    t =    46.53s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    46.53s         Checking existence of `"note-canvas" Other`
+    t =    47.60s Checking `Expect predicate `value == "0笔"` for object "note-canvas" Other`
+    t =    47.60s     Find the "note-canvas" Other
+    t =    47.63s Waiting 10.0s for "note-canvas" Other to exist
+    t =    48.68s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    48.68s         Checking existence of `"note-canvas" Other`
+    t =    48.71s Find the "note-canvas" Other
+    t =    48.74s Press "note-canvas" Other[0.30, 0.45] for 0.1 seconds, then drag to "note-canvas" Other[0.60, 0.53] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    48.74s     Wait for dev.notecore.preview to idle
+    t =    48.74s     Find the "note-canvas" Other
+    t =    48.76s     Check for interrupting elements affecting "note-canvas" Other
+    t =    48.77s     Synthesize event
+    t =    48.77s         Find the "note-canvas" Other
+    t =    48.79s         Find the "note-canvas" Other
+    t =    48.80s         Find the "note-canvas" Other
+    t =    48.82s         Find the "note-canvas" Other
+    t =    48.84s         Find the "note-canvas" Other
+    t =    49.39s     Wait for dev.notecore.preview to idle
+    t =    49.39s Waiting 10.0s for "note-canvas" Other to exist
+    t =    50.44s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    50.44s         Checking existence of `"note-canvas" Other`
+    t =    51.54s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    51.54s     Find the "note-canvas" Other
+    t =    51.57s Tap "上一页" Button
+    t =    51.57s     Wait for dev.notecore.preview to idle
+    t =    51.57s     Find the "上一页" Button
+    t =    51.59s     Check for interrupting elements affecting "chevron.left" Button
+    t =    51.61s     Synthesize event
+    t =    51.90s     Wait for dev.notecore.preview to idle
+    t =    51.90s Waiting 10.0s for "当前页码" StaticText to exist
+    t =    52.96s     Checking `Expect predicate `existsNoRetry == 1` for object "当前页码" StaticText`
+    t =    52.96s         Checking existence of `"当前页码" StaticText`
+    t =    54.04s Checking `Expect predicate `value == "1/2"` for object "当前页码" StaticText`
+    t =    54.04s     Find the "当前页码" StaticText
+    t =    54.08s Waiting 10.0s for "note-canvas" Other to exist
+    t =    55.14s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    55.14s         Checking existence of `"note-canvas" Other`
+    t =    56.23s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    56.23s     Find the "note-canvas" Other
+    t =    56.28s Tap "下一页" Button
+    t =    56.28s     Wait for dev.notecore.preview to idle
+    t =    56.28s     Find the "下一页" Button
+    t =    56.31s     Check for interrupting elements affecting "chevron.right" Button
+    t =    56.32s     Synthesize event
+    t =    56.61s     Wait for dev.notecore.preview to idle
+    t =    56.61s Waiting 10.0s for "note-canvas" Other to exist
+    t =    57.67s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    57.67s         Checking existence of `"note-canvas" Other`
+    t =    58.76s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    58.77s     Find the "note-canvas" Other
+    t =    58.80s Tap "放大" Button
+    t =    58.80s     Wait for dev.notecore.preview to idle
+    t =    58.80s     Find the "放大" Button
+    t =    58.82s     Check for interrupting elements affecting "放大" Button
+    t =    58.84s     Synthesize event
+    t =    59.13s     Wait for dev.notecore.preview to idle
+    t =    59.13s Find the Target Application 'dev.notecore.preview'
+    t =    59.20s Added attachment named 'page-two-zoomed'
+    t =    59.20s Tap "缩小" Button
+    t =    59.20s     Wait for dev.notecore.preview to idle
+    t =    59.20s     Find the "缩小" Button
+    t =    59.22s     Check for interrupting elements affecting "缩小" Button
+    t =    59.23s     Synthesize event
+    t =    59.52s     Wait for dev.notecore.preview to idle
+    t =    59.52s Tap "适合页面" Button
+    t =    59.52s     Wait for dev.notecore.preview to idle
+    t =    59.52s     Find the "适合页面" Button
+    t =    59.54s     Check for interrupting elements affecting "适合页面" Button
+    t =    59.55s     Synthesize event
+    t =    59.85s     Wait for dev.notecore.preview to idle
+    t =    59.85s Pressing Home button
+    t =    61.42s Open dev.notecore.preview
+    t =    61.42s     Activate dev.notecore.preview
+    t =    61.47s         Wait for dev.notecore.preview to idle
+    t =    61.49s Wait for dev.notecore.preview to become Running Foreground
+    t =    61.50s Waiting 10.0s for "note-canvas" Other to exist
+    t =    62.54s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    62.54s         Checking existence of `"note-canvas" Other`
+    t =    63.63s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    63.63s     Find the "note-canvas" Other
+    t =    63.66s Tap "保存" Button
+    t =    63.66s     Wait for dev.notecore.preview to idle
+    t =    63.67s     Find the "保存" Button
+    t =    63.69s     Check for interrupting elements affecting "保存" Button
+    t =    63.71s     Synthesize event
+    t =    64.00s     Wait for dev.notecore.preview to idle
+    t =    65.04s Checking `Expect predicate `label == "已保存到本机 · 3 笔"` for object "note-status" StaticText`
+    t =    65.05s     Find the "note-status" StaticText
+    t =    65.08s Find the Target Application 'dev.notecore.preview'
+    t =    65.18s Added attachment named 'saved-three-strokes'
+    t =    65.18s Tap "返回" Button
+    t =    65.18s     Wait for dev.notecore.preview to idle
+    t =    65.18s     Find the "返回" Button
+    t =    65.20s     Check for interrupting elements affecting "返回" Button
+    t =    65.22s     Synthesize event
+    t =    65.51s     Wait for dev.notecore.preview to idle
+    t =    65.51s Waiting 15.0s for Button (First Match) to exist
+    t =    66.58s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    66.58s         Checking existence of `Button (First Match)`
+    t =    66.66s Tap Button (First Match)
+    t =    66.66s     Wait for dev.notecore.preview to idle
+    t =    66.66s     Find the Button (First Match)
+    t =    66.70s     Check for interrupting elements affecting "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button
+    t =    66.72s     Synthesize event
+    t =    67.01s     Wait for dev.notecore.preview to idle
+    t =    67.01s Waiting 10.0s for "当前页码" StaticText to exist
+    t =    68.06s     Checking `Expect predicate `existsNoRetry == 1` for object "当前页码" StaticText`
+    t =    68.06s         Checking existence of `"当前页码" StaticText`
+    t =    69.13s Checking `Expect predicate `value == "1/2"` for object "当前页码" StaticText`
+    t =    69.13s     Find the "当前页码" StaticText
+    t =    69.17s Waiting 10.0s for "note-canvas" Other to exist
+    t =    70.21s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    70.21s         Checking existence of `"note-canvas" Other`
+    t =    71.30s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    71.30s     Find the "note-canvas" Other
+    t =    71.31s Tap "下一页" Button
+    t =    71.31s     Wait for dev.notecore.preview to idle
+    t =    71.31s     Find the "下一页" Button
+    t =    71.32s     Check for interrupting elements affecting "chevron.right" Button
+    t =    71.34s     Synthesize event
+    t =    71.63s     Wait for dev.notecore.preview to idle
+    t =    71.63s Waiting 10.0s for "note-canvas" Other to exist
+    t =    72.69s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    72.69s         Checking existence of `"note-canvas" Other`
+    t =    73.74s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    73.75s     Find the "note-canvas" Other
+    t =    73.78s Tap "返回" Button
+    t =    73.78s     Wait for dev.notecore.preview to idle
+    t =    73.78s     Find the "返回" Button
+    t =    73.80s     Check for interrupting elements affecting "返回" Button
+    t =    73.82s     Synthesize event
+    t =    74.11s     Wait for dev.notecore.preview to idle
+    t =    74.11s Waiting 15.0s for "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button to exist
+    t =    75.18s     Checking `Expect predicate `existsNoRetry == 1` for object "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button`
+    t =    75.18s         Checking existence of `"AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button`
+    t =    75.25s Terminate dev.notecore.preview:11607
+    t =    76.33s Wait for dev.notecore.preview to become Not Running
+    t =    76.33s Open dev.notecore.preview
+    t =    76.33s     Launch dev.notecore.preview
+2026-12-19 21:04:13.798 xcodebuild[11593:185307] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-19 21:04:13.798 xcodebuild[11593:185307] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    76.55s         Setting up automation session
+    t =    78.18s         Wait for dev.notecore.preview to idle
+    t =    79.76s Waiting 15.0s for "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button to exist
+    t =    80.82s     Checking `Expect predicate `existsNoRetry == 1` for object "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button`
+    t =    80.82s         Checking existence of `"AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button`
+    t =    80.92s Tap "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button
+    t =    80.92s     Wait for dev.notecore.preview to idle
+    t =    80.93s     Find the "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button
+    t =    80.97s     Check for interrupting elements affecting "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button
+    t =    80.99s     Synthesize event
+    t =    81.31s     Wait for dev.notecore.preview to idle
+    t =    81.31s Waiting 10.0s for "当前页码" StaticText to exist
+    t =    82.36s     Checking `Expect predicate `existsNoRetry == 1` for object "当前页码" StaticText`
+    t =    82.36s         Checking existence of `"当前页码" StaticText`
+    t =    83.44s Checking `Expect predicate `value == "1/2"` for object "当前页码" StaticText`
+    t =    83.44s     Find the "当前页码" StaticText
+    t =    83.47s Waiting 10.0s for "note-canvas" Other to exist
+    t =    84.54s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    84.54s         Checking existence of `"note-canvas" Other`
+    t =    85.61s Checking `Expect predicate `value == "2笔"` for object "note-canvas" Other`
+    t =    85.61s     Find the "note-canvas" Other
+    t =    85.64s Tap "下一页" Button
+    t =    85.64s     Wait for dev.notecore.preview to idle
+    t =    85.64s     Find the "下一页" Button
+    t =    85.66s     Check for interrupting elements affecting "chevron.right" Button
+    t =    85.68s     Synthesize event
+    t =    85.98s     Wait for dev.notecore.preview to idle
+    t =    85.98s Waiting 10.0s for "note-canvas" Other to exist
+    t =    87.02s     Checking `Expect predicate `existsNoRetry == 1` for object "note-canvas" Other`
+    t =    87.02s         Checking existence of `"note-canvas" Other`
+    t =    88.11s Checking `Expect predicate `value == "1笔"` for object "note-canvas" Other`
+    t =    88.11s     Find the "note-canvas" Other
+    t =    88.14s Find the "note-title" Button
+    t =    88.16s Find the Target Application 'dev.notecore.preview'
+    t =    88.24s Added attachment named 'process-reopened-page-two'
+    t =    88.24s Tap "返回" Button
+    t =    88.24s     Wait for dev.notecore.preview to idle
+    t =    88.24s     Find the "返回" Button
+    t =    88.26s     Check for interrupting elements affecting "返回" Button
+    t =    88.27s     Synthesize event
+    t =    88.56s     Wait for dev.notecore.preview to idle
+    t =    88.56s Waiting 15.0s for "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button to exist
+    t =    89.60s     Checking `Expect predicate `existsNoRetry == 1` for object "AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button`
+    t =    89.60s         Checking existence of `"AppleUI-2948CD78-BF52-4141-81A0-DB7E84D2E8E3, December 19, 2026" Button`
+    t =    89.65s Tear Down
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testTwoPageInkHistoryBackgroundSaveAndProcessReopen]' passed (89.920 seconds).
+Test Suite 'PreviewJourneyUITests' passed at 2026-12-19 21:04:27.384.
+	 Executed 1 test, with 0 failures (0 unexpected) in 89.920 (89.922) seconds
+Test Suite 'NoteCorePreviewUITests.xctest' passed at 2026-12-19 21:04:27.385.
+	 Executed 1 test, with 0 failures (0 unexpected) in 89.920 (89.923) seconds
+Test Suite 'Selected tests' passed at 2026-12-19 21:04:27.386.
+	 Executed 1 test, with 0 failures (0 unexpected) in 89.920 (89.925) seconds
+2026-12-19 21:04:27.671 xcodebuild[11593:185307] [MT] IDETestOperationsObserverDebug: 92.986 elapsed -- Testing started completed.
+2026-12-19 21:04:27.671 xcodebuild[11593:185307] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-19 21:04:27.671 xcodebuild[11593:185307] [MT] IDETestOperationsObserverDebug: 92.986 sec, +92.986 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.19_21-02-54-+0800.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

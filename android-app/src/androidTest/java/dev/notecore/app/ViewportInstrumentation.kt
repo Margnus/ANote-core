@@ -46,6 +46,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var atomicCutFirstWrite = false
     private var atomicCutLegacyBackup = false
     private var pdfGeometryOnly = false
+    private var pdfPreviewOnly = false
     private var pdfFixture = "crop-rotations.pdf"
     private var pdfUserUnit = 1.0
     private var imageOwnershipOnly = false
@@ -101,6 +102,7 @@ class ViewportInstrumentation : Instrumentation() {
         mixedPressureToolsOnly = arguments?.getString("notecore_case") == "mixed_pressure_tools"
         mixedPressurePresentationOnly = arguments?.getString("notecore_case") == "mixed_pressure_presentation"
         pdfGeometryOnly = arguments?.getString("notecore_case") in listOf("pdf_geometry", "pdf_user_unit", "pdf_inherited")
+        pdfPreviewOnly = arguments?.getString("notecore_case") == "pdf_import_reader"
         if (arguments?.getString("notecore_case") == "pdf_user_unit") { pdfFixture = "user-unit-2.pdf"; pdfUserUnit = 2.0 }
         if (arguments?.getString("notecore_case") == "pdf_inherited") pdfFixture = "inherited-geometry.pdf"
         processCheckpointCase = arguments?.getString("notecore_case")?.takeIf { it.startsWith("process_checkpoint_") }
@@ -174,6 +176,11 @@ class ViewportInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, result); return
             }
             host = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (pdfPreviewOnly) {
+                result.putString("pdf_preview_observations", PdfPreviewHostChecks.verify(this, host))
+                result.putString("pdf_preview_status", "passed")
+                finish(Activity.RESULT_OK, result); return
+            }
             if (mixedPressurePresentationOnly) {
                 MixedPressureToolChecks.verifyPresentation(this, host)
                 result.putString("mixed_pressure_presentation",

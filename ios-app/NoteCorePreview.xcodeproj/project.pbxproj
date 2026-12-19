@@ -90,6 +90,7 @@
 				<string>000000000000000000000016</string>
 				<string>000000000000000000000018</string>
 				<string>000000000000000000000050</string>
+				<string>A10000000000000000000001</string>
 			</array>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
@@ -176,6 +177,7 @@
 				<string>000000000000000000000017</string>
 				<string>000000000000000000000019</string>
 				<string>000000000000000000000051</string>
+				<string>A10000000000000000000002</string>
 			</array>
 			<key>runOnlyForDeploymentPostprocessing</key>
 			<integer>0</integer>
@@ -490,6 +492,8 @@
 				<string>000000000000000000000090</string>
 				<string>000000000000000000000092</string>
 				<string>00000000000000000000006B</string>
+				<string>A10000000000000000000003</string>
+				<string>A10000000000000000000004</string>
 			</array>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
@@ -735,6 +739,8 @@
 				<string>000000000000000000000041</string>
 				<string>000000000000000000000044</string>
 				<string>00000000000000000000006C</string>
+				<string>A10000000000000000000005</string>
+				<string>A10000000000000000000006</string>
 			</array>
 			<key>runOnlyForDeploymentPostprocessing</key>
 			<integer>0</integer>
@@ -774,6 +780,24 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>000000000000000000000050</string>
+		</dict>
+		<key>A10000000000000000000001</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>PDFPreview.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>A10000000000000000000002</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>A10000000000000000000001</string>
 		</dict>
 		<key>000000000000000000000052</key>
 		<dict>
@@ -828,6 +852,42 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>000000000000000000000092</string>
+		</dict>
+		<key>A10000000000000000000003</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>image.pdf</string>
+			<key>path</key>
+			<string>../android-app/src/androidTest/assets/pdf/crop-rotations.pdf</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+		</dict>
+		<key>A10000000000000000000004</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>image.pdf</string>
+			<key>path</key>
+			<string>../android-app/src/androidTest/assets/pdf/password-aes256.pdf</string>
+			<key>sourceTree</key>
+			<string>SOURCE_ROOT</string>
+		</dict>
+		<key>A10000000000000000000005</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>A10000000000000000000003</string>
+		</dict>
+		<key>A10000000000000000000006</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>A10000000000000000000004</string>
 		</dict>
 		<key>000000000000000000000060</key>
 		<dict>

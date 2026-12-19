@@ -121,6 +121,8 @@ class MainActivity : Activity() {
             else { editor(note); save() }
         }, LinearLayout.LayoutParams(-1, dp(56)).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
         root.addView(button("导入备份") { importBackup() }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
+        root.addView(button("PDF 笔记（internal）") { startActivity(Intent(this, PdfLibraryActivity::class.java)) },
+            LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
         status = text("", 13f).apply { setPadding(dp(20), 0, dp(20), dp(8)) }
         root.addView(status)
         val retry = button(getString(R.string.retry_note_list), ::library).apply { visibility = View.GONE }
