@@ -1,0 +1,112 @@
+{
+  "schema": "c1-sdk-ci-provenance-v1",
+  "status": "passed",
+  "base_commit": "c682e952ebc76eb8733209a43f312642dfa9d52e",
+  "source_tree": "Base commit plus this uncommitted CI/provenance package. The pre-existing docs/开发执行计划.md and simulator android-emulator.log edits remained in the worktree but were not edited, staged, or relied on by these checks.",
+  "scope": "Offline static wiring, Python unit tests and temporary Git-repository counterexamples only. No Gradle build, emulator, device, Xcode runtime or GitHub Actions execution was performed by this package.",
+  "changes": {
+    "android_inputs": "Hashed and wired the historical RecoveryConsumer.kt and recovery-consumer.jar, C1 failure oracle, AppPorts/RenderPort refusal templates, verification_hash.py and C1AndroidFailureConsumer.java. The consumer's process-checkpoint-*/prepare.ncp discovery is mirrored by dynamic hashing and wildcard workflow paths; each discovered confirmed-final.ncp is hashed too.",
+    "apple_inputs": "Hashed and wired the fixed pin, both fixture paths expanded from pin.apple.fixture_sha256, ObjC support profile, audit scripts, Apple failure-consumer script and related tests.",
+    "workflow_paths": "Added missing jvmAndAndroidMain/shared jvmMain paths, gradlew and wrapper coverage, and iOS17's complete ci/test_*.py discovery glob. Added tools/verification_hash.py to iOS17 paths. Tests independently list formerly omitted critical inputs, and every hashed Android/Apple source input is reconciled with its main workflow path set; iOS17 is checked except for the apple-sdk.yml run-context file.",
+    "git_provenance": "Records HEAD, expected GITHUB_SHA, porcelain status, tracked-diff SHA-256 and dirty flag. Both SDK wrappers require matching HEAD and a clean tree before Gradle, then recheck HEAD and cleanliness after verification. The finally block best-effort records final Git state even when input hashing or the initial Git probe fails; run metadata is initialized before those steps."
+  },
+  "tests": {
+    "sdk_ci_guards": {
+      "passed": 16,
+      "log": "sdk-ci-guards.log",
+      "coverage": [
+        "Independently listed Android critical inputs are hashed and path-covered",
+        "Every hashed Android input is covered by android-sdk.yml",
+        "Android view-fixture glob matches consumer discovery and wildcard paths",
+        "Android source-set patterns cover hashed Kotlin sources",
+        "Independently listed Apple critical inputs and pin-expanded fixtures are covered by both SDK workflows",
+        "Every Apple hash is covered by apple-sdk.yml; all non-context inputs are covered by ios17.yml",
+        "Every ci/test_*.py discovered by iOS17 has a trigger path",
+        "Workflow * stays within one path segment while ** crosses directories",
+        "Clean temporary Git tree accepted; tracked modification and untracked file rejected",
+        "Expected-commit mismatch recorded",
+        "Dirty tree and commit mismatch stop both wrappers before Gradle and preserve initial/final Git evidence",
+        "Input-hash failure and Git-probe failure still write failed reports with run metadata without replacing the original error"
+      ]
+    },
+    "all_ci_tests": {
+      "passed": 48,
+      "log": "all-ci-tests.log"
+    },
+    "apple_sdk_tests": {
+      "passed": 8,
+      "log": "apple-sdk-tests.log"
+    },
+    "apple_runtime_tests": {
+      "passed": 6,
+      "log": "apple-runtime-tests.log"
+    },
+    "gradle_retry_tests": {
+      "passed": 7,
+      "log": "gradle-retry-tests.log"
+    },
+    "workflow_yaml": {
+      "parsed": [
+        ".github/workflows/android-sdk.yml",
+        ".github/workflows/apple-sdk.yml",
+        ".github/workflows/ios17.yml"
+      ],
+      "log": "workflow-yaml.log",
+      "actionlint_run": false
+    },
+    "portable_inputs": {
+      "status": "passed",
+      "report": "portable-inputs.json"
+    },
+    "architecture": {
+      "status": "passed",
+      "common_source_files": 79,
+      "imports_checked": 94,
+      "report": "architecture.json"
+    },
+    "python_compile": "passed for sdk_provenance.py, verify_android_sdk.py, verify_apple_sdk.py and test_sdk_ci_guards.py"
+  },
+  "source_sha256": {
+    "ci/sdk_provenance.py": "28682f94ea8ea0432d95341db0208602316382aa7cead4556060544dceb72f2a",
+    "ci/test_sdk_ci_guards.py": "29df06807439a63b29c3f8a4ee6e3c2d420e91bfab40bb6729fb173d296fb512",
+    "ci/verify_android_sdk.py": "9750400ad1957d10bb35cb49df36d932e406f51cb4ed589b586d0cf66e2948e2",
+    "ci/verify_apple_sdk.py": "4e5f66e9704487109a4c2b5d0602f9a927bb4d6349538b8fbbd8ae0dd04126dd",
+    ".github/workflows/android-sdk.yml": "b965abf024dc2aa58ca5cac6210b07118c8fb80422a300d0a4fee94c4be88c68",
+    ".github/workflows/apple-sdk.yml": "d19f91dcb0efc79282f8ef0b7fc6885bb75b46e89e787e20672cbf97114e68f9",
+    ".github/workflows/ios17.yml": "b08f5a3a8007dd76d4137d6f6cd69a330c1f15d77130bb2e9ec28153f9f78291",
+    "docs/C1未决事项.md": "94c80dea5411674bcf355fd2ecf079c703397cdf492533e0802fd8e7421aeec1",
+    "docs/当前开发状态.md": "31f8fd8ec8e2707187dc559b17d9529763c6d73b6df86a77c70f9da1d6bb7b00"
+  },
+  "evidence_sha256": {
+    "all-ci-tests.log": "8a84ad7afa475f74f2720d06aadd4834c1d0c3f9215b3413f29d157c829558f1",
+    "apple-runtime-tests.log": "065c7d15facfd20f14fb9182747be315f3349fa1d5e1a0e966047509f4bfa9b1",
+    "apple-sdk-tests.log": "637ad693971420b70a01476cd5d51065ecc3c7af270c41cfe91899ec8c2db4bd",
+    "gradle-retry-tests.log": "4a85012844a5a69d8570325c2fd9ee478a796ed4c491e557a1f76870d9ccceb0",
+    "sdk-ci-guards.log": "166122ee4d256ac84ae45c04eb62e675b689d585386fb1b1d3bcaa0b4ded9215",
+    "workflow-yaml.log": "33b673b053f04f7b64302604983d070b72b54f587a2aa1a73f0b345e515fe51f",
+    "architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab",
+    "portable-inputs.json": "3454a98063d4a79ca118921b1bd3245fb0f80e4f0722d5f0abc5d18b8f2462dc"
+  },
+  "ci_wiring": {
+    "github_actions_run_observed": false,
+    "pull_request_triggers_added": false,
+    "complete_toolchain_hermeticity_claimed": false,
+    "note": "Source/workflow input hashes do not pin the hosted runner image, JDK, Android SDK packages, Xcode, Gradle dependency cache or simulator runtimes."
+  },
+  "independent_review": {
+    "agent": "android-reviewer",
+    "initial_result": "Conditional pass with no blocking findings; identified input-closure self-reference, dynamic Android fixture discovery, failure-report/provenance gaps, final HEAD verification and iOS17 test-path coverage.",
+    "follow_up_result": "All five review items were confirmed implemented; no new blocking or concrete correctness issue was found.",
+    "scope": "Read-only static review. The reviewer did not run tests, Gradle, ADB or simulators."
+  },
+  "c1_gate_complete": false,
+  "production_sdk_frozen": false,
+  "formal_android_signature_and_binary_compatibility_complete": false,
+  "remaining_gates": [
+    "Observe an actual clean GitHub Actions run for the pushed commit and inspect its run id/attempt, git provenance and artifact hashes.",
+    "Exercise the success-path post-build clean-tree assertion in real Android and Apple SDK jobs; local counterexamples cover preflight and Git behavior, not generated-file behavior during Gradle.",
+    "Resolve or explicitly accept the Android build-tools mismatch: the workflow installs 36.0.0 while tools/verify_android_sdk_candidate.py references 36.1.0; no version was changed in this package.",
+    "Define and verify formal Android/Apple source and binary compatibility policy; the ObjC profile remains a preview anti-drift baseline only.",
+    "Complete current-candidate API 26 ART, exact iOS 17.0 runtime, signed physical-device/stylus and owner/failure-contract joint-review gates."
+  ]
+}

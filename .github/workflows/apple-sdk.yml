@@ -8,6 +8,9 @@ on:
       - '.github/workflows/apple-sdk.yml'
       - 'ci/verify_apple_sdk.py'
       - 'ci/gradle_download_retry.py'
+      - 'ci/test_gradle_download_retry.py'
+      - 'ci/sdk_provenance.py'
+      - 'ci/test_sdk_ci_guards.py'
       - 'ci/apple_runtime.py'
       - 'ci/test_apple_runtime.py'
       - 'ci/test_apple_sdk*.py'
@@ -16,6 +19,9 @@ on:
       - 'tools/audit_public_boundary.py'
       - 'tools/probes/C1AppleFailureConsumer.swift'
       - 'fixtures/sdk/c1-f9706fde-objc-support.json'
+      - 'reports/c1-pinned-sdk-20261117.json'
+      - 'reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/prepare.ncp'
+      - 'reports/view-pending-process-20261106/process-checkpoint-8c0eba7a-2fab-470d-8f94-7b9510b3b0e2/confirmed-final.ncp'
       - 'canvas-core/src/commonMain/**'
       - 'canvas-core/src/iosMain/**'
       - 'shared-core/src/commonMain/**'
@@ -25,6 +31,7 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
+      - 'gradlew'
       - 'gradle/wrapper/**'
 
 permissions:
@@ -53,6 +60,7 @@ jobs:
         run: |
           python3 -m unittest discover -s ci -p test_apple_runtime.py
           python3 -m unittest discover -s ci -p 'test_apple_sdk*.py'
+          python3 -m unittest discover -s ci -p test_sdk_ci_guards.py -v
       - name: Verify bounded download retry
         run: python3 -m unittest discover -s ci -p test_gradle_download_retry.py
       - name: Build isolated SDK and verify independent consumer

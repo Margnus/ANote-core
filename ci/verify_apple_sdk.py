@@ -9,6 +9,9 @@ import sys
 
 from gradle_download_retry import run_gradle
 from apple_runtime import select_runtime
+from sdk_provenance import (
+    assert_clean, git_provenance, github_run_metadata, record_final_provenance,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/apple-sdk-current'
@@ -18,6 +21,28 @@ from audit_sdk_type_closure import audit, check_support_profile
 from audit_public_boundary import inspect_header
 
 SUPPORT_PROFILE = ROOT / 'fixtures/sdk/c1-f9706fde-objc-support.json'
+APPLE_PIN = ROOT / 'reports/c1-pinned-sdk-20261117.json'
+APPLE_RUNTIME_INPUTS = (
+    'gradlew',
+    'ci/gradle_download_retry.py',
+    'ci/test_gradle_download_retry.py',
+    'ci/sdk_provenance.py',
+    'ci/test_sdk_ci_guards.py',
+    'ci/test_apple_sdk_startup.py',
+    'ci/test_apple_sdk_support_profile.py',
+    'tools/verify_c1_apple_failure_channels.py',
+    'tools/audit_sdk_type_closure.py',
+    'tools/audit_public_boundary.py',
+    'tools/probes/C1AppleFailureConsumer.swift',
+    'fixtures/sdk/c1-f9706fde-objc-support.json',
+    'reports/c1-pinned-sdk-20261117.json',
+)
+APPLE_FIXTURE_INPUTS = tuple(
+    json.loads(APPLE_PIN.read_text(encoding='utf-8'))['apple']['fixture_sha256'])
+# This binds the workflow definition to its own report. iOS17 runs the same
+# wrapper but does not execute apple-sdk.yml, so its path test treats this as
+# CI context rather than a runtime input.
+APPLE_WORKFLOW_CONTEXT_INPUTS = ('.github/workflows/apple-sdk.yml',)
 
 
 def sha(path):
@@ -30,13 +55,11 @@ def inputs():
         for source in ('commonMain', 'iosMain'):
             paths.update((ROOT / module / 'src' / source).rglob('*.kt'))
     paths.update(ROOT / p for p in ('build.gradle.kts', 'settings.gradle.kts', 'gradle.properties',
-        'canvas-core/build.gradle.kts', 'shared-core/build.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties',
-        'gradle/wrapper/gradle-wrapper.jar', 'gradlew', 'tools/verify_c1_apple_failure_channels.py',
-        'tools/probes/C1AppleFailureConsumer.swift', 'ci/verify_apple_sdk.py', 'ci/gradle_download_retry.py', 'ci/apple_runtime.py', 'ci/test_apple_runtime.py',
-        'ci/test_apple_sdk_startup.py', 'ci/test_apple_sdk_support_profile.py',
-        'tools/audit_sdk_type_closure.py', 'tools/audit_public_boundary.py',
-        '.github/workflows/apple-sdk.yml', '.github/workflows/ios17.yml', 'ci/prepare_ios17.py'))
-    paths.add(SUPPORT_PROFILE)
+        'canvas-core/build.gradle.kts', 'shared-core/build.gradle.kts',
+        'gradle/wrapper/gradle-wrapper.properties', 'gradle/wrapper/gradle-wrapper.jar',
+        'ci/verify_apple_sdk.py', 'ci/apple_runtime.py', 'ci/test_apple_runtime.py'))
+    paths.update(ROOT / p for p in (*APPLE_RUNTIME_INPUTS, *APPLE_FIXTURE_INPUTS,
+                                    *APPLE_WORKFLOW_CONTEXT_INPUTS))
     return {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted(paths)}
 
 
@@ -44,18 +67,25 @@ def main():
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
     assert platform.system() == 'Darwin' and platform.machine() == 'arm64'
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    before = inputs()
-    report = {'status': 'running', 'source_sha256': before, 'sdk_candidate': True,
+    report = {'status': 'running', 'source_sha256': {}, 'sdk_candidate': True,
               'c1_complete': False, 'physical_device_verified': False, 'production_sdk_frozen': False}
+    report.update(github_run_metadata(os.environ))
     try:
-        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-        assert commit == os.environ['GITHUB_SHA']
-        report.update(commit=commit, run_id=os.environ['GITHUB_RUN_ID'], stage='sdk-build')
+        before = inputs()
+        report['source_sha256'] = before
+        provenance = git_provenance(ROOT, os.environ.get('GITHUB_SHA'))
+        report['git'] = provenance
+        report['git']['worktree_clean_before_build'] = not provenance['dirty']
+        commit = provenance['head_commit']
+        report['commit'] = commit
+        assert provenance['head_matches_expected'], (provenance['head_commit'], provenance['expected_commit'])
+        assert_clean(provenance, 'before build')
+        report['stage'] = 'sdk-build'
         run_gradle(['./gradlew', '--no-daemon', '--console=plain', '-PenableAppleTargets=true',
             '-PsdkCandidate=true', ':shared-core:linkReleaseFrameworkIosSimulatorArm64',
             ':shared-core:linkReleaseFrameworkIosArm64'], ROOT, OUTPUT / 'sdk-build.log', 1800)
         directory = ROOT / 'build/sdk-candidate/shared-core/bin'
-        pin = json.loads((ROOT / 'reports/c1-pinned-sdk-20261117.json').read_text(encoding='utf-8'))
+        pin = json.loads(APPLE_PIN.read_text(encoding='utf-8'))
         pin['candidate_source_commit'] = commit
         for target in ('iosSimulatorArm64', 'iosArm64'):
             framework = directory / target / 'releaseFramework/NoteCanvasPrototype.framework'
@@ -91,11 +121,18 @@ def main():
         assert consumer['selected_typed_channels_and_recovery']['tool_commands_verified'] is True
         assert consumer['selected_typed_channels_and_recovery']['point_factory_invalid_values_refused'] is True
         assert inputs() == before, 'Source changed during SDK verification'
+        final_provenance = git_provenance(ROOT, os.environ['GITHUB_SHA'])
+        report['git_after'] = final_provenance
+        assert final_provenance['head_matches_expected'], (
+            final_provenance['head_commit'], final_provenance['expected_commit'])
+        assert_clean(final_provenance, 'after verification')
+        report['git']['worktree_clean_after_verification'] = True
         report.update(status='passed', stage='complete')
     except BaseException as error:
         report.update(status='failed', error=repr(error))
         raise
     finally:
+        record_final_provenance(report, ROOT, os.environ.get('GITHUB_SHA'), git_provenance)
         report['artifact_sha256'] = {p.relative_to(OUTPUT).as_posix(): sha(p) for p in OUTPUT.rglob('*')
                                     if p.is_file() and p != OUTPUT / 'report.json'}
         (OUTPUT / 'report.json').write_bytes((json.dumps(report, indent=2) + '\n').encode('utf-8'))

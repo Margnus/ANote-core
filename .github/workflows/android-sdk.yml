@@ -8,18 +8,32 @@ on:
       - '.github/workflows/android-sdk.yml'
       - 'ci/verify_android_sdk.py'
       - 'ci/gradle_download_retry.py'
+      - 'ci/sdk_provenance.py'
+      - 'ci/test_sdk_ci_guards.py'
       - 'tools/verify_android_sdk_candidate.py'
+      - 'tools/verification_hash.py'
       - 'tools/probes/C1AndroidFailureConsumer.java'
+      - 'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt'
+      - 'reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar'
+      - 'reports/c1-android-failure-channels-20261118.json'
+      - 'reports/sdk-maven-metadata-20261110/AppPorts.kt.txt'
+      - 'reports/sdk-maven-metadata-20261110/RenderPort.kt.txt'
+      - 'reports/view-pending-process-20261106/process-checkpoint-*/prepare.ncp'
+      - 'reports/view-pending-process-20261106/process-checkpoint-*/confirmed-final.ncp'
       - 'canvas-core/src/commonMain/**'
       - 'canvas-core/src/androidMain/**'
+      - 'canvas-core/src/jvmMain/**'
       - 'canvas-core/src/jvmAndAndroidMain/**'
       - 'shared-core/src/commonMain/**'
       - 'shared-core/src/androidMain/**'
+      - 'shared-core/src/jvmMain/**'
+      - 'shared-core/src/jvmAndAndroidMain/**'
       - 'canvas-core/build.gradle.kts'
       - 'shared-core/build.gradle.kts'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
+      - 'gradlew'
       - 'gradle/wrapper/**'
 
 permissions:
@@ -53,6 +67,8 @@ jobs:
           test -x "$JAVA_HOME_17_X64/bin/java"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Verify SDK input closure and provenance guards
+        run: python3 -m unittest discover -s ci -p test_sdk_ci_guards.py -v
       - name: Prepare isolated API26 runtime
         run: |
           mkdir -p build/android-sdk-ci

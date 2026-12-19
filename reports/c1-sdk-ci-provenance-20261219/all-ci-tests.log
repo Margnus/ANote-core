@@ -1,0 +1,8 @@
+..........................framework: explicit transient download failure; retrying identical command once
+..framework: explicit transient download failure; retrying identical command once
+...framework: explicit transient download failure; retrying identical command once
+.................
+----------------------------------------------------------------------
+Ran 48 tests in 0.431s
+
+OK

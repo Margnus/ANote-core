@@ -1,0 +1,21 @@
+test_clean_tree_and_matching_commit (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_expected_commit_mismatch_is_recorded (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_tracked_modification_is_rejected (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_untracked_file_is_rejected (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_android_runtime_inputs_are_hashed_and_trigger_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_android_source_sets_match_workflow_triggers (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_android_view_fixture_glob_matches_consumer_discovery (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_apple_runtime_inputs_are_hashed_and_trigger_both_workflows (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_every_android_hashed_input_triggers_its_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_every_apple_hash_is_explained_by_a_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_ios17_discovers_every_ci_test_for_push_paths (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_workflow_glob_star_does_not_cross_path_segments (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_commit_mismatch_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_dirty_tree_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_git_failure_preserves_original_error_and_writes_report (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_input_failure_still_writes_failed_report (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.409s
+
+OK
