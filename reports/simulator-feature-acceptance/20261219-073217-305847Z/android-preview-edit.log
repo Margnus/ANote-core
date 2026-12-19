@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: edit_observations={"checks":["invalid_parameters_keep_active_samples","typed_history_and_original_root_edits","capacity_refusal_keeps_active_input","admission_and_closed_failures_are_explicit"],"synthetic_memory_only":true}
+INSTRUMENTATION_RESULT: edit_status=passed
+INSTRUMENTATION_CODE: -1

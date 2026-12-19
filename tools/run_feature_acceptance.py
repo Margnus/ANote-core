@@ -39,7 +39,7 @@ ANDROID_STATUS = {
 }
 
 DEFAULT_JAVA_HOME = Path.home() / 'Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home'
-GRADLE_USER_HOME = ROOT / '.gradle-user-home'
+GRADLE_USER_HOME = Path(os.environ.get('GRADLE_USER_HOME') or Path.home() / '.gradle')
 
 FEATURES = [
     # Android instrumentation cases
@@ -304,16 +304,20 @@ def execute_feature(feature, output_dir, target, blocked_reason):
     }
 
 
-def write_reports(results, output_dir, targets, source_commit):
+def write_reports(results, output_dir, targets, source_commit, *, expected_total=None, complete=True):
     json_path = output_dir / 'report.json'
     markdown_path = output_dir / 'report.md'
+    total = len(results) if expected_total is None else expected_total
     payload = {
         'schema': 'simulator-feature-acceptance-1',
-        'status': 'passed' if all(item['passed'] for item in results) else 'failed',
+        'status': ('passed' if all(item['passed'] for item in results) else 'failed')
+                  if complete else 'running',
         'generated_at': datetime.now(timezone.utc).isoformat(),
         'source_commit': source_commit,
         'targets': targets,
-        'total': len(results),
+        'complete': complete,
+        'total': total,
+        'completed': len(results),
         'passed': sum(item['passed'] for item in results),
         'failed': sum(not item['passed'] for item in results),
         'results': results,
@@ -323,7 +327,9 @@ def write_reports(results, output_dir, targets, source_commit):
         '# 模拟器功能验收报告',
         '',
         f'- 生成时间：{payload["generated_at"]}',
+        f'- 状态：{payload["status"]}',
         f'- 总功能点：{payload["total"]}',
+        f'- 已完成：{payload["completed"]}',
         f'- 通过：{payload["passed"]}',
         f'- 失败：{payload["failed"]}',
         '',
@@ -390,12 +396,17 @@ def main():
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             setup_errors[platform] = f'{platform} setup failed: {error}'
 
-    results = [
-        execute_feature(feature, output_dir, targets.get(feature['platform']),
-                        setup_errors.get(feature['platform']))
-        for feature in selected
-    ]
-    json_path, markdown_path = write_reports(results, output_dir, targets, source_commit)
+    results = []
+    json_path, markdown_path = write_reports(
+        results, output_dir, targets, source_commit,
+        expected_total=len(selected), complete=False)
+    for index, feature in enumerate(selected):
+        results.append(execute_feature(
+            feature, output_dir, targets.get(feature['platform']),
+            setup_errors.get(feature['platform'])))
+        json_path, markdown_path = write_reports(
+            results, output_dir, targets, source_commit,
+            expected_total=len(selected), complete=index == len(selected) - 1)
     failed = [item for item in results if not item['passed']]
     print()
     print(f'[*] Report: {json_path}')

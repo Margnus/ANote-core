@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: mixed_s2={"checkpointSha256":"2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524","strokes":10000,"points":1000000,"nativeMixedDrawn":100,"originals":16,"work":97152944,"slices":12116,"presentedSampleColors":260,"uploadedRowStride":4096,"releaseCallbacks":1,"chargedBytesAfterReceipt":0}
+INSTRUMENTATION_RESULT: mixed_s2_status=passed
+INSTRUMENTATION_CODE: -1
