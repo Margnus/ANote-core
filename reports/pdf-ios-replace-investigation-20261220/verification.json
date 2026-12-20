@@ -1,0 +1,124 @@
+{
+  "schema": "pdf-ios-replace-investigation-1",
+  "status": "closed-without-product-change",
+  "result": "same-name replacement failure reproduced; App-side root not established",
+  "decision": "Discard both the Transferable item experiment and the temporary fixed-record UI test. Do not claim overwrite support or a proven system-wide bug.",
+  "verified_at": "2026-12-20T05:45:11Z",
+  "base_commit": "d3b597ac9f3ad3887e0d53b534b5bca17edb8fa7",
+  "source_changes_in_final_package": [],
+  "environment": {
+    "device": "iPhone 17 simulator",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "os_version": "iOS 27.0",
+    "os_build": "24A434",
+    "xcode_version": "27.3",
+    "xcode_build": "27C47"
+  },
+  "fixture": {
+    "record_id": "23e89d4f-676f-48cf-8153-39a73debf570",
+    "title": "notecore-pdf-picker",
+    "page_count": 4,
+    "used_page_range": "1",
+    "existing_saved_annotations": true,
+    "selection": "standard export"
+  },
+  "method": [
+    "Launch the existing App data container and open the known PDF record.",
+    "Generate and save a new timestamped filename; assert the first export reaches the existing success status.",
+    "Export the same page range again and enter exactly the same filename.",
+    "Tap the localized Replace confirmation and observe the system alert, App status and DocumentManager logs for 10 seconds.",
+    "Repeat with the export representation changed from PDFExportDocument/FileDocument to Data/Transferable item; restore all source afterwards."
+  ],
+  "runs": [
+    {
+      "representation": "PDFExportDocument: FileDocument",
+      "started_local": "2026-12-20 13:35:13 +0800",
+      "xcodebuild_result": 65,
+      "test_case_count": 1,
+      "failed_test_cases": 1,
+      "duration_seconds": 83.383,
+      "first_export_succeeded": true,
+      "replace_confirmation_tapped": true,
+      "failure": "OSStatus -48 after POSIX EEXIST (17); success status not published",
+      "xcresult": "/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.20_13-35-13-+0800.xcresult",
+      "result_json": "filedocument-test-results.json"
+    },
+    {
+      "representation": "Data: Transferable item",
+      "started_local": "2026-12-20 13:39:25 +0800",
+      "xcodebuild_result": 65,
+      "test_case_count": 1,
+      "failed_test_cases": 1,
+      "duration_seconds": 82.798,
+      "first_export_succeeded": true,
+      "replace_confirmation_tapped": true,
+      "failure": "OSStatus -48 after POSIX EEXIST (17); success status not published",
+      "xcresult": "/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.20_13-39-25-+0800.xcresult",
+      "result_json": "transferable-test-results.json"
+    }
+  ],
+  "build_experiment_note": "The first item-overload compile attempt used contentType instead of contentTypes and hit a SwiftUI type-check timeout before testing. It was corrected to contentTypes: [.pdf]; only the subsequent runtime run is counted above.",
+  "evidence_normalization": "Trailing spaces/tabs were stripped from experimental-source.diff only to satisfy the repository whitespace gate; no code tokens or added/removed lines were otherwise changed.",
+  "system_evidence": {
+    "log": "document-manager.log",
+    "observed_process": "com.apple.DocumentManager.Service",
+    "error_sequence": [
+      "TCFURLInfo::TranslateRawPOSIXError [17: File exists] -> -48",
+      "ProcessSelection returned status: -48",
+      "Move Operation failed: Error Domain=NSOSStatusErrorDomain Code=-48"
+    ],
+    "screenshot": "system-replace-error.jpg",
+    "screenshot_note": "JPEG was resized from the simulator PNG for repository size. The current model could not inspect image input directly; textual accessibility output and logs carry the assertion evidence."
+  },
+  "destination_observations": [
+    {
+      "filename": "notecore-replace-1797744937.pdf",
+      "size_bytes": 19351,
+      "mtime_epoch": 1797744942,
+      "second_attempt_failure_local_time": "2026-12-20 13:36:37 +0800",
+      "mtime_remained_after_failure": true,
+      "sha256_after_investigation": "93f3ea01f95cb3b2d638e897c799c1f81d5d5cc16983ddfda1482ad084749a1c"
+    },
+    {
+      "filename": "notecore-replace-1797745188.pdf",
+      "size_bytes": 19351,
+      "mtime_epoch": 1797745193,
+      "second_attempt_failure_local_time": "2026-12-20 13:40:48 +0800",
+      "mtime_remained_after_failure": true,
+      "sha256_after_investigation": "4a786007f025331ed96b03386b77e7a0e8bad6829f6290bd97be9d1050988853"
+    }
+  ],
+  "verification": {
+    "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "log": "full-python-tests.log",
+    "result": "75 tests passed",
+    "git_diff_check": "passed for the complete staged package"
+  },
+  "evidence_sha256": {
+    "document-manager.log": "a15459981532e6a99b5edc5d49ca4729aad398a6445b14a751ee62754c59f267",
+    "experimental-source.diff": "7fb88a16cb607d0fab56797ee6ae6b33963219f5129ee0048fcbf13ec7965fef",
+    "filedocument-test-results.json": "62f92800c6275f56d879bd9b350d34eb008e231e367dacb5faf5b82082b046ed",
+    "full-python-tests.log": "c4e23f3c7898189b3a67d6ddf8872532238dee9a807342bf5dcb7c306990755a",
+    "system-replace-error.jpg": "64c13ac433f467d5933495c537f3ad07242d57cf34aa3c0d5cdfccbfe56d698a",
+    "transferable-test-results.json": "ce29489cfee765f2d45b221e66d80afcc822eb653e538fc8eb90ab630e974389"
+  },
+  "not_run": [
+    "physical iPhone or iPad",
+    "iOS versions other than 27.0 simulator",
+    "Files-app copy/paste replacement control",
+    "UIKit UIDocumentPickerViewController export alternative",
+    "full iOS host or UI test suite after restoring the experimental code",
+    "Android tests, common JVM tests, ART, stylus, performance or memory validation"
+  ],
+  "boundaries": {
+    "overwrite_supported_or_accepted": false,
+    "system_wide_bug_proven": false,
+    "filewrapper_proven_correct_or_buggy": false,
+    "permanent_regression_test_added": false,
+    "source_pdf_hash_measured_in_this_investigation": false,
+    "production_sqlite_changed": false,
+    "formal_pdf_annotation_written": false,
+    "c1_or_product_acceptance_changed": false
+  },
+  "next_gate": "Obtain physical-device or another-runtime comparison, or approve a separate presenter/temporary-file ownership design. Until then retain unique-filename export evidence and keep same-name replacement outside acceptance."
+}

@@ -1,0 +1,100 @@
+diff --git a/ios-app/NoteCorePreview/PDFPreview.swift b/ios-app/NoteCorePreview/PDFPreview.swift
+index 4e1f3777..887bd396 100644
+--- a/ios-app/NoteCorePreview/PDFPreview.swift
++++ b/ios-app/NoteCorePreview/PDFPreview.swift
+@@ -684,7 +684,7 @@ final class PDFReaderModel: ObservableObject {
+     @Published private(set) var saveEnabled = false
+     @Published private(set) var canAnnotate = false
+     @Published private(set) var exporting = false
+-    @Published var exportDocument: PDFExportDocument?
++    @Published var exportDocument: Data?
+     let record: PDFDocumentRecord
+     private let store: PDFLibraryStore
+     private let document: PDFDocument?
+@@ -919,7 +919,7 @@ final class PDFReaderModel: ObservableObject {
+                 self.exporting = false
+                 switch result {
+                 case .success(let data):
+-                    self.exportDocument = PDFExportDocument(data: data)
++                    self.exportDocument = data
+                     self.annotationStatus = "已生成 \(selection.count) 页\(quality.label)合成 PDF，请选择保存位置"
+                 case .failure(let error):
+                     self.annotationStatus = Self.exportFailureStatus(error)
+@@ -1126,8 +1126,8 @@ struct PDFReaderView: View {
+         } message: {
+             Text("按 PDF 原页序合并重复页；导出为逐页合成的不可搜索 PDF。单页最多 1200 万像素。")
+         }
+-        .fileExporter(isPresented: $showExporter, document: model.exportDocument,
+-                      contentType: .pdf, defaultFilename: exportFilename) { result in
++        .fileExporter(isPresented: $showExporter, item: model.exportDocument,
++                      contentTypes: [.pdf], defaultFilename: exportFilename) { result in
+             switch result {
+             case .success: model.completeExport(saved: true)
+             case .failure: model.completeExport(saved: false)
+diff --git a/ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift b/ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift
+index 057865c2..6802d7b8 100644
+--- a/ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift
++++ b/ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift
+@@ -432,6 +432,62 @@ final class PreviewJourneyUITests: XCTestCase {
+         print("PDF-M3-EXPORT-RECORD: \(recordIdentifier)")
+     }
+
++    func testPDFReplaceExportInvestigation() throws {
++        app.terminate()
++        app.launch()
++        let entry = app.buttons["pdf-library-entry"]
++        XCTAssertTrue(entry.waitForExistence(timeout: 15))
++        entry.tap()
++        let record = app.buttons["pdf-document-23e89d4f-676f-48cf-8153-39a73debf570"]
++        XCTAssertTrue(record.waitForExistence(timeout: 10),
++                      "Expected existing annotated PDF record: \(app.debugDescription)")
++        record.tap()
++        let exportStatus = app.staticTexts["pdf-annotation-status"]
++        XCTAssertTrue(exportStatus.waitForExistence(timeout: 10))
++
++        let filename = "notecore-replace-\(Int(Date().timeIntervalSince1970))"
++        func exportOnce() -> XCUIApplication {
++            openExportRange("1")
++            let picker = frontmostSystemPicker()
++            setExportFilename(filename, in: picker)
++            let saveButton = picker.buttons["DOCPicker.actionButton"]
++            XCTAssertTrue(saveButton.waitForExistence(timeout: 15))
++            saveButton.tap()
++            return picker
++        }
++
++        let firstPicker = exportOnce()
++        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
++        label(exportStatus, "合成 PDF 已导出（标准），原 PDF 未更改")
++        XCTAssertFalse(savePanelIsPresent(firstPicker))
++
++        let secondPicker = exportOnce()
++        var replaceButton: XCUIElement?
++        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
++        for candidate in [secondPicker, app, springboard] {
++            for name in ["替换", "Replace"] {
++                let button = candidate.buttons[name]
++                if button.waitForExistence(timeout: 2) {
++                    replaceButton = button
++                    break
++                }
++            }
++            if replaceButton != nil { break }
++        }
++        print("PDF-REPLACE-BEFORE-CONFIRM\n\(secondPicker.debugDescription)")
++        if let replaceButton {
++            replaceButton.tap()
++        } else {
++            XCTFail("Replace confirmation missing")
++        }
++        Thread.sleep(forTimeInterval: 10)
++        screenshot("pdf-replace-investigation-after-confirm")
++        print("PDF-REPLACE-AFTER-CONFIRM PICKER\n\(secondPicker.debugDescription)")
++        print("PDF-REPLACE-AFTER-CONFIRM APP\n\(app.debugDescription)")
++        print("PDF-REPLACE-STATUS: \(exportStatus.label)")
++        XCTAssertEqual(exportStatus.label as? String, "合成 PDF 已导出（标准），原 PDF 未更改")
++    }
++
+     private func tapPenControl(_ identifier: String) {
+         let button = app.buttons[identifier]
+         XCTAssertTrue(button.waitForExistence(timeout: 10))

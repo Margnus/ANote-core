@@ -1,0 +1,18 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-20 13:36:26.430 E  com.apple.DocumentManager.Service[29844:58fd4] [com.apple.DesktopServices:CopyEngine] TCFURLInfo::TranslateRawPOSIXError [17: File exists] -> -48 (-48), path: 'N/A'
+(null)
+2026-12-20 13:36:37.082 E  com.apple.DocumentManager.Service[29844:58fd4] [com.apple.DesktopServices:CopyEngine] TCFURLInfo::TranslateRawPOSIXError [2: No such file or directory] -> -43 (-43), path: 'N/A'
+(null)
+2026-12-20 13:36:37.087 E  com.apple.DocumentManager.Service[29844:58fd4] [com.apple.DesktopServices:CopyEngine] TCFURLInfo::TranslateRawPOSIXError [17: File exists] -> -48 (-48), path: 'N/A'
+(null)
+2026-12-20 13:36:37.087 E  com.apple.DocumentManager.Service[29844:58fd4] [com.apple.DesktopServices:CopyEngine] ProcessSelection returned status: -48
+2026-12-20 13:36:37.087 E  com.apple.DocumentManager.Service[29844:58ff2] [com.apple.DocumentManager:UI] configureAndExecuteOperation(_:actionKind:sourceOperationItems:destinationNode:forceBounce:lastUsageUpdatePolicy:alertPresenting:completion:): Move Operation failed: Error Domain=NSOSStatusErrorDomain Code=-48 "(null)"
+2026-12-20 13:40:37.342 E  com.apple.DocumentManager.Service[30212:5a4fa] [com.apple.DesktopServices:CopyEngine] TCFURLInfo::TranslateRawPOSIXError [17: File exists] -> -48 (-48), path: 'N/A'
+(null)
+2026-12-20 13:40:48.031 E  com.apple.DocumentManager.Service[30212:5a4fa] [com.apple.DesktopServices:CopyEngine] TCFURLInfo::TranslateRawPOSIXError [2: No such file or directory] -> -43 (-43), path: 'N/A'
+(null)
+2026-12-20 13:40:48.036 E  com.apple.DocumentManager.Service[30212:5a4fa] [com.apple.DesktopServices:CopyEngine] TCFURLInfo::TranslateRawPOSIXError [17: File exists] -> -48 (-48), path: 'N/A'
+(null)
+2026-12-20 13:40:48.036 E  com.apple.DocumentManager.Service[30212:5a4fa] [com.apple.DesktopServices:CopyEngine] ProcessSelection returned status: -48
+2026-12-20 13:40:48.037 E  com.apple.DocumentManager.Service[30212:5a3ca] [com.apple.DocumentManager:UI] configureAndExecuteOperation(_:actionKind:sourceOperationItems:destinationNode:forceBounce:lastUsageUpdatePolicy:alertPresenting:completion:): Move Operation failed: Error Domain=NSOSStatusErrorDomain Code=-48 "(null)"
