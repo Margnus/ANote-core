@@ -31,6 +31,8 @@ JDK 17，`-PenableAndroidTargets=true`，Android SDK 为本机 `~/Library/Androi
   :android-app:assembleDebug :android-app:assembleDebugAndroidTest
 
 python3 tools/check_architecture.py
+python3 -m unittest discover -s ci -p 'test_*.py'
+python3 -m compileall -q tools ci
 git diff --check origin/main..HEAD
 ```
 
@@ -40,9 +42,10 @@ git diff --check origin/main..HEAD
 - shared-core：74 个套件、562 项，0 failure/error/skipped。
 - canvas-core：43 个套件、292 项，0 failure/error/skipped。
 - `compileDebugAndroidTestKotlin`、两个 APK 打包、架构检查和差异空白检查通过。
+- 完整 `ci` Python 77/77、`tools` 与 `ci` 的 `compileall` 通过。
 - 架构检查覆盖 79 个 commonMain 文件、94 个 import 及直接依赖方向，不是传递字节码审计。
 
-证据：[机器回执](verification.json)、[JUnit 汇总](junit-summary.json)、[App/common 测试日志](logs/app-common-tests.log)、[APK 构建日志](logs/assemble.log)、[架构检查](architecture-check.log)。
+证据：[机器回执](verification.json)、[JUnit 汇总](junit-summary.json)、[App/common 测试日志](logs/app-common-tests.log)、[APK 构建日志](logs/assemble.log)、[CI Python 日志](logs/ci-python.log)、[架构检查](architecture-check.log)。
 
 ## APK 与 B02 复用
 
@@ -50,6 +53,16 @@ git diff --check origin/main..HEAD
 - 测试 APK：525,100 字节，SHA-256 `dca5c2fad426631391e4e1391959020b400cabd6bedef9797aa9492b4935f5f9`
 
 [B02 API36 回执](../b02-android-alpha-20261220/verification.json)记录的 App tree、APK SHA-256 和 `tools/android_paged_smoke.py` SHA-256 与本候选完全一致，因此其双笔记、ACK、进程重启、切换、回收站恢复、PDF 入口及旧 NCP 摘要不变结果可直接绑定到本 APK。该设备运行仍属于 B02，不是 B01 新跑的设备证据，也不覆盖 B03。
+
+## 独立审查
+
+`android-reviewer` 对合并差异、单 owner/ACK/ledger、旧 NCP 只读迁移、同 ID 数据库优先、PDF 入口和 `ViewportInstrumentation` 完成只读审查：**通过，无阻断项**。审查采信本回执中的测试记录，未复跑 Gradle 或设备测试。
+
+以下三项为非阻塞后续建议，均来自 `ceb44389` 既有 alpha 列表交互，不是本次冲突解决引入，未在 B01 扩大修改：
+
+1. 重命名、删除、恢复的部分回调及恢复成功 Toast 未统一受 `viewGeneration` 约束，旧请求可能向新页面发送提示。
+2. “恢复上一版本”缺少按笔记的 in-flight/预期版本防护，ACK 前重复触发可能连续交换两代备份；建议补操作禁用或版本防护及回归测试。
+3. 回收站 scope 中导入备份后仍返回回收站，新导入的活跃笔记不可见；后续应切换到活跃范围或明确提示。
 
 ## 未覆盖
 

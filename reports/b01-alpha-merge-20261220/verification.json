@@ -2,7 +2,7 @@
   "card": "B01",
   "scope": "isolated merge rehearsal of feat/internal-alpha-storage ceb44389 with main; no direct main integration",
   "owner": "opencode",
-  "status": "verified_pending_independent_review",
+  "status": "b01_passed_pending_integration_owner",
   "recorded_at": "2026-12-20T07:29:40Z",
   "branch": "fix/b01-alpha-merge",
   "first_parent_start": "76f4bdf0",
@@ -23,6 +23,8 @@
     "./gradlew -PenableAndroidTargets=true :android-app:testDebugUnitTest :android-app:compileDebugAndroidTestKotlin :shared-core:jvmTest :canvas-core:jvmTest",
     "./gradlew -PenableAndroidTargets=true :android-app:assembleDebug :android-app:assembleDebugAndroidTest",
     "python3 tools/check_architecture.py",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "python3 -m compileall -q tools ci",
     "git diff --check origin/main..HEAD"
   ],
   "results": {
@@ -51,6 +53,8 @@
     "assembleDebug": "passed",
     "assembleDebugAndroidTest": "passed",
     "architecture_check": "passed: 79 commonMain files, 94 imports, expected dependency direction",
+    "ci_python": "77 tests passed",
+    "python_compileall": "passed for tools and ci",
     "diff_check": "passed"
   },
   "artifacts": {
@@ -80,6 +84,17 @@
     "PreviewFileIO migrates legacy NCP bytes without modifying them; database rows take precedence for the same ID.",
     "No commonMain source or dependency versions were changed by the merge."
   ],
+  "independent_review": {
+    "reviewer": "android-reviewer subagent",
+    "result": "passed_no_blocking_findings",
+    "scope": "origin/main..HEAD Android merge diff, owner/ACK/ledger, legacy read-only migration, same-ID precedence, PDF entry and ViewportInstrumentation; tests were reviewed as recorded evidence, not rerun by the reviewer",
+    "non_blocking_followups": [
+      "MainActivity rename/trash/restore failure toasts and restore success Toast are not all guarded by viewGeneration; stale callbacks can disturb a newer page.",
+      "Restore-version operations lack per-note in-flight/version protection; a repeated ACK before list refresh may swap the two retained generations twice.",
+      "Importing a backup while viewing TRASH returns the editor to the trash list, so the new ACTIVE note is hidden until the user switches back."
+    ],
+    "disposition": "Not changed in B01: the reviewed paths are unchanged from ceb44389 and these are alpha list-interaction hardening items, not merge regressions or blockers to the isolated merge rehearsal. Handle in a separately scoped change with regression tests."
+  },
   "excluded": [
     "B03 API26 and low-space/retry device validation",
     "fresh-install and row-level SQLite comparison beyond the cited B02 conditions",
