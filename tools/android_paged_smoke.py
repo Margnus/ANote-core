@@ -17,6 +17,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--serial', required=True)
     parser.add_argument('--adb', default='adb')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--alpha-library', action='store_true',
+                      help='Verify the internal Android SQLite candidate and preserve existing NCP files')
+    mode.add_argument('--reopen-only', action='store_true',
+                        help='Check two-page background and process recovery without export or import')
     args = parser.parse_args()
     if not args.serial.startswith('emulator-'):
         raise SystemExit('Dedicated emulator required')
@@ -76,6 +81,70 @@ def main():
     def files():
         return set(adb('shell', 'run-as', PACKAGE, 'ls', 'files/preview-notes').splitlines())
 
+    def rename(strokes):
+        # Rename to a unique title so process restart selects precisely this synthetic note.
+        click(text('未命名笔记'))
+        field = wait(lambda tree: find(tree, **{'class': 'android.widget.EditText'}), 'rename field')
+        click(field); adb('shell', 'input', 'keyevent', '123')
+        adb('shell', 'input', 'keyevent', *(['67'] * len(field.attrib.get('text', ''))))
+        title = 'NoteCorePaged_' + time.strftime('%Y%m%d_%H%M%S')
+        adb('shell', 'input', 'text', title); click(text('完成')); saved(strokes)
+        return title
+
+    def alpha_library():
+        def legacy():
+            # Compare raw bytes even for an undecodable old note. Never log names or contents.
+            names = sorted(n for n in files() if n.endswith(('.ncp', '.ncp.bak')))
+            assert names and all(re.fullmatch(r'[A-Za-z0-9-]+\.ncp(?:\.bak)?', n) for n in names)
+            return {n: adb('shell', 'run-as', PACKAGE, 'sha256sum', 'files/preview-notes/'+n).split()[0]
+                    for n in names}
+
+        def entry(title, trash=False):
+            prefix = ('回收站 · ' if trash else '') + title + '\n'
+            return wait(lambda tree: next((n for n in tree.iter('node')
+                        if n.get('text', '').startswith(prefix)), None), 'synthetic library row')
+
+        def verify_note(title, strokes):
+            click(entry(title)); text(title); count(strokes)
+            click(text('返回')); text('新建笔记')
+
+        before = legacy()
+        assert all(re.fullmatch('[a-f0-9]{64}', h) for h in before.values())
+        launch(); text('离线手写 · 内部 Alpha')
+        labels = []
+        for strokes in (2, 1):
+            click(text('新建笔记')); saved(0)
+            for i in range(strokes):
+                draw(i); count(i+1); saved(i+1)
+            title = rename(strokes)
+            text(title); labels.append(title)
+            click(text('返回')); entry(title)
+        assert len(set(labels)) == 2
+        assert 'alpha-library.sqlite' in files() and legacy() == before
+        pid = adb('shell', 'pidof', PACKAGE).strip()
+        launch()
+        assert pid and adb('shell', 'pidof', PACKAGE).strip() not in ('', pid)
+        first, second = labels
+        verify_note(first, 2); verify_note(second, 1)
+        x1, y1, x2, y2 = bounds(entry(first))
+        xy = [str((x1+x2)//2), str((y1+y2)//2)]
+        adb('shell', 'input', 'swipe', *xy, *xy, '900')
+        click(text('移到回收站')); text('移到回收站？'); click(text('移到回收站'))
+        wait(lambda tree: not any(n.get('text','').startswith(first+'\n') for n in tree.iter('node'))
+             and any(n.get('text','').startswith(second+'\n') for n in tree.iter('node')), 'trash ACK')
+        click(text('回收站')); click(entry(first, True)); click(text('恢复到笔记列表'))
+        wait(lambda tree: find(tree, text='返回笔记') is not None and not any(
+            first in n.get('text','') for n in tree.iter('node')), 'restore ACK')
+        click(text('返回笔记')); verify_note(first, 2)
+        click(text('PDF 笔记（internal）')); text('导入 PDF'); click(text('返回'))
+        text('新建笔记'); launch(); verify_note(first, 2); verify_note(second, 1)
+        assert legacy() == before
+        print(json.dumps(dict(status='passed', notes=2, strokes=[2,1], restored=True,
+                              pdf_library=True, unchanged_legacy_files=len(before))))
+
+    if args.alpha_library:
+        alpha_library()
+        return
     launch(); existing = files()
     click(text('新建笔记')); saved(0); page('1/1')
     created = [name for name in files()-existing if name.endswith('.ncp')]
@@ -84,13 +153,36 @@ def main():
     draw(0); count(1); saved(1)
     first = read(filename)
     click(text('加页')); page('2/2'); count(0); saved(1)
-    click(text('深蓝')); draw(0); count(1); saved(2)
+    if not args.reopen_only:
+        click(text('深蓝'))
+    draw(0); count(1); saved(2)
     two = read(filename)
     pages = [row.split('\t') for row in two.splitlines() if row.startswith('G\t')]
     assert len(pages) == 2 and pages[0][1] != pages[1][1]
     click(text('上一页')); page('1/2'); count(1)
     assert read(filename) == two  # Selection is presentation state, not a save/edit.
     click(text('下一页')); page('2/2'); count(1)
+    if args.reopen_only:
+        click(text('撤销')); count(0); saved(1)
+        click(text('重做')); count(1); saved(2)
+        title = rename(2)
+        final = read(filename)
+        assert title in final and len([row for row in final.splitlines() if row.startswith('S\t')]) == 2
+        pid = adb('shell', 'pidof', PACKAGE).strip()
+        assert pid
+        adb('shell', 'input', 'keyevent', 'HOME')
+        wait(lambda tree: not any(n.get('package') == PACKAGE for n in tree.iter('node')), 'background')
+        assert read(filename) == final
+        launch()
+        assert adb('shell', 'pidof', PACKAGE).strip() not in ('', pid)
+        entry = wait(lambda tree: next((n for n in tree.iter('node')
+                     if n.get('text', '').startswith(title+'\n')), None), 'synthetic entry')
+        click(entry); page('1/2'); count(1)
+        click(text('下一页')); page('2/2'); count(1)
+        assert read(filename) == final
+        print(json.dumps(dict(status='passed', pages=2, strokes=2, process_changed=True,
+                              sha256=hashlib.sha256(final.encode()).hexdigest())))
+        return
     click(text('复制页')); page('3/3'); count(1); saved(3)
     copied = read(filename)
     objects = [row.split('\t') for row in copied.splitlines() if row.startswith('S\t')]
@@ -113,13 +205,7 @@ def main():
     page('2/3')
     final = read(filename)
     assert [row.split('\t')[1] for row in final.splitlines() if row.startswith('G\t')][:2] == [pages[0][1], pages[1][1]]
-    # Rename to a unique title so process restart selects precisely this synthetic note.
-    click(text('未命名笔记'))
-    field = wait(lambda tree: find(tree, **{'class': 'android.widget.EditText'}), 'rename field')
-    click(field); adb('shell', 'input', 'keyevent', '123')
-    adb('shell', 'input', 'keyevent', *(['67'] * len(field.attrib.get('text', ''))))
-    title = 'NoteCorePaged_' + time.strftime('%Y%m%d_%H%M%S')
-    adb('shell', 'input', 'text', title); click(text('完成')); saved(3)
+    title = rename(3)
     final = read(filename)
     launch()
     entry = wait(lambda tree: next((n for n in tree.iter('node') if n.attrib.get('text', '').startswith(title+'\n')), None), title)
