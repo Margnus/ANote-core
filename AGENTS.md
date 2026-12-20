@@ -1,5 +1,7 @@
 # NoteCore development
 
+- For dispatch through release, use [上线任务板](docs/上线任务板.md) and [Agent推进规则](docs/Agent推进规则.md). Check branch ancestry before assuming integration. The Android internal alpha exception on ceb44389 does not waive C1 for production.
+
 - Follow docs/AI开发实施规范.md: plan globally, deliver verifiable milestones, and execute implementation/testing/fixes/review through completion within the authorized scope. Define acceptance before coding; close PoCs with an adoption/discard/integration decision. Test counts and unintegrated experiments are not product acceptance. This rule does not authorize spawning sub-agents.
 
 - Start with docs/当前开发状态.md and git status/fetch. Read only the relevant current design/plan sections; docs/历史* and docs/进度.md retain historical context. Update the current-state entry after each verified milestone, including evidence scope, remaining gates and the next concrete step.
