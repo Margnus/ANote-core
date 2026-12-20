@@ -143,6 +143,26 @@ def main() -> int:
             raise VerificationFailure('Export range EditText is missing')
         return field
 
+    def wait_for_quality_selection(selected: str) -> None:
+        descriptions = {
+            'standard': 'pdf-export-quality-standard',
+            'high': 'pdf-export-quality-high',
+        }
+        deadline = time.monotonic() + 10
+        payload = b''
+        while time.monotonic() < deadline:
+            nodes, payload = dump()
+            states = {}
+            for quality, description in descriptions.items():
+                node = find(nodes, description)
+                states[quality] = None if node is None else node.get('checked') == 'true'
+            if states == {quality: quality == selected for quality in descriptions}:
+                return
+            time.sleep(0.2)
+        (output / 'quality-selector-failure.xml').write_bytes(payload)
+        raise VerificationFailure(
+            f'Export quality selector did not settle on {selected}: {states}')
+
     def submit_range_with_keyboard() -> None:
         # Android's stylus text popup can cover the alert buttons after touch
         # input. Keyboard focus activates the same dialog positive button while
@@ -164,7 +184,7 @@ def main() -> int:
 
     def open_export_range() -> ET.Element:
         tap_when('pdf-export')
-        nodes, _ = wait_for('导出页范围')
+        nodes, _ = wait_for('导出页范围', contains=True)
         return range_field(nodes)
 
     def wait_for_save_picker() -> ET.Element:
@@ -192,6 +212,23 @@ def main() -> int:
         shell('am', 'start', '-n', f'{PACKAGE}/dev.notecore.app.MainActivity')
         tap_when('PDF 笔记（internal）')
         wait_for('导入 PDF')
+
+    def wait_for_import_fixture() -> tuple[list[ET.Element], bytes, ET.Element]:
+        # Repeated real-SAF runs leave many exported PDFs in Downloads. Scroll
+        # the directory instead of assuming the small source is first/visible.
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            nodes, payload = dump()
+            fixture = find(nodes, 'notecore-pdf-picker.pdf')
+            if fixture is not None and fixture.get('resource-id') == 'android:id/title':
+                return nodes, payload, fixture
+            directory = find(nodes, 'com.google.android.documentsui:id/dir_list')
+            if directory is not None:
+                swipe_node(directory, 0.5, 0.86, 0.5, 0.22)
+            time.sleep(0.5)
+        nodes, payload = dump()
+        (output / 'ui-failure.xml').write_bytes(payload)
+        raise VerificationFailure('Timed out scrolling to notecore-pdf-picker.pdf')
 
     def expect_page(page: int, name: str) -> None:
         label = f'{page}/4'
@@ -246,12 +283,8 @@ def main() -> int:
 
         launch_library()
         tap_when('导入 PDF')
-        nodes, payload = wait_for('notecore-pdf-picker.pdf', timeout=30)
+        nodes, payload, fixture = wait_for_import_fixture()
         save('system-picker', payload)
-        fixture = find(nodes, 'notecore-pdf-picker.pdf')
-        assert fixture is not None
-        if fixture.get('resource-id') != 'android:id/title':
-            raise VerificationFailure(f"Refusing to tap non-title fixture node: {fixture.attrib}")
         tap(fixture)
         expect_page(1, 'reader-page-1')
         observations['pages'].append({'page': 1, 'rendered': True, 'previous_enabled': False, 'next_enabled': True})
@@ -341,9 +374,18 @@ def main() -> int:
 
         field = open_export_range()
         replace_text(field, '4,2-3,2')
+        wait_for_quality_selection('standard')
+        tap_when('pdf-export-quality-high')
+        wait_for_quality_selection('high')
+        tap_when('pdf-export-quality-standard')
+        wait_for_quality_selection('standard')
+        tap_when('pdf-export-quality-high')
+        wait_for_quality_selection('high')
+        save('export-quality-high-selected', dump()[1])
+        observations['quality_selector_high_to_standard_to_high'] = True
         submit_range_with_keyboard()
         save_export_as(exported_name)
-        nodes, payload = wait_for('已导出 3 页合成 PDF', contains=True, timeout=120)
+        nodes, payload = wait_for('已导出 3 页高清合成 PDF', contains=True, timeout=120)
         save('export-complete', payload)
         exported_path = f'/sdcard/Download/{exported_name}'
         if not path_exists(exported_path):
@@ -357,6 +399,7 @@ def main() -> int:
             raise VerificationFailure('Exported artifact does not have a PDF header')
         observations.update({
             'export_range_input': '4,2-3,2',
+            'export_quality': 'high 2.0x',
             'exported_source_pages': [2, 3, 4],
             'export_page_count_expected': 3,
             'exported_name': exported_name,

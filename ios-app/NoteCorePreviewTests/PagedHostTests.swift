@@ -2830,11 +2830,27 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), original)
 
         try verifyPDFExportRanges()
+        try verifyPDFExportQualityRules()
         let exportSelection = try PDFPageRangeParser.parse("4,2-3,2", pageCount: record.pageCount)
         XCTAssertEqual(exportSelection, [1, 2, 3])
         let exportData = try store.exportComposite(
             for: record, selectedPages: exportSelection, pages: persisted)
         try verifyPDFCompositeExport(data: exportData, source: source)
+        let highData = try store.exportComposite(
+            for: record, selectedPages: [2], pages: persisted, quality: .high)
+        let highDocument = try XCTUnwrap(PDFDocument(data: highData))
+        XCTAssertEqual(highDocument.pageCount, 1)
+        let highBounds = try XCTUnwrap(highDocument.page(at: 0)).bounds(for: .mediaBox)
+        XCTAssertEqual(highBounds.width, 400, accuracy: 0.02)
+        XCTAssertEqual(highBounds.height, 300, accuracy: 0.02)
+        var cancellationRejected = false
+        do {
+            _ = try store.exportComposite(
+                for: record, selectedPages: [0], pages: persisted, isCancelled: { true })
+        } catch let failure as PDFCompositeExportFailure {
+            cancellationRejected = failure == .cancelled
+        }
+        XCTAssertTrue(cancellationRejected, "Cancelled export did not stop before rendering")
         XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original,
                        "Composite export changed the private PDF copy")
         XCTAssertEqual(try Data(contentsOf: store.annotationsURL(record.id)), annotationData,
@@ -2870,7 +2886,7 @@ final class PagedHostTests: XCTestCase {
         try await eventually("Reopened reader generates an export document") {
             !reopened.exporting && reopened.exportDocument != nil
         }
-        XCTAssertEqual(reopened.annotationStatus, "已生成 1 页，请选择保存位置")
+        XCTAssertEqual(reopened.annotationStatus, "已生成 1 页标准合成 PDF，请选择保存位置")
         reopened.completeExport(saved: false)
         XCTAssertNil(reopened.exportDocument)
         XCTAssertEqual(reopened.annotationStatus, "已取消或导出未完成，原 PDF 和批注未更改")
@@ -2953,6 +2969,33 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: annotationURL), corrupt,
                        "Failed annotation loading must not be silently overwritten")
         guarded.close()
+    }
+
+    private func verifyPDFExportQualityRules() throws {
+        let standard = try PDFExportQuality.standard.pixelSize(width: 180, height: 300)
+        XCTAssertEqual(standard.width, 270, accuracy: 0.001)
+        XCTAssertEqual(standard.height, 450, accuracy: 0.001)
+        let high = try PDFExportQuality.high.pixelSize(width: 180, height: 300)
+        XCTAssertEqual(high.width, 360, accuracy: 0.001)
+        XCTAssertEqual(high.height, 600, accuracy: 0.001)
+        XCTAssertEqual(PDFExportQuality.high.displayedSize(
+            mediaBox: CGSize(width: 400, height: 300), rotation: 90),
+                       CGSize(width: 300, height: 400))
+
+        func expect(_ expected: PDFCompositeExportFailure, width: Double, height: Double,
+                    quality: PDFExportQuality) {
+            do {
+                _ = try quality.pixelSize(width: width, height: height)
+                XCTFail("Expected \(expected) for \(width)x\(height) at \(quality)")
+            } catch let failure as PDFCompositeExportFailure {
+                XCTAssertEqual(failure, expected)
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+        expect(.sourceGeometry, width: 0, height: 300, quality: .standard)
+        expect(.pixelCapacity, width: 4000, height: 2000, quality: .high)
+        expect(.pixelCapacity, width: 6000, height: 3000, quality: .standard)
     }
 
     private func verifyPDFExportRanges() throws {

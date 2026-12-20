@@ -24,6 +24,8 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import java.io.File
 import java.util.concurrent.Executors
@@ -63,8 +65,9 @@ internal class PdfReaderActivity : Activity() {
     private var activePointerId = -1
     private var discardDialog: AlertDialog? = null
     private var rangeDialog: AlertDialog? = null
-    private var pendingExport: List<Int>? = null
+    private var pendingExport: PendingExport? = null
     private var exportInProgress = false
+    @Volatile private var exportToken = 0L
     @Volatile private var generation = 0L
     @Volatile private var destroyed = false
 
@@ -72,11 +75,13 @@ internal class PdfReaderActivity : Activity() {
         get() = strokesByPage.getOrNull(currentIndex)?.size ?: 0
     internal val hasUnsavedAnnotations: Boolean get() = dirty
 
+    private data class PendingExport(val selection: List<Int>, val quality: PdfExportQuality)
+
     private class RetainedState(
         val pageIndex: Int,
         val pages: Array<MutableList<PdfInkStroke>>,
         val dirty: Boolean,
-        val pendingExport: List<Int>?,
+        val pendingExport: PendingExport?,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -377,11 +382,33 @@ internal class PdfReaderActivity : Activity() {
             setSelection(text.length)
             hint = "例如 1-3,5"
         }
+        val standard = RadioButton(this).apply {
+            text = PdfExportQuality.STANDARD.label
+            contentDescription = "pdf-export-quality-standard"
+        }
+        val high = RadioButton(this).apply {
+            text = PdfExportQuality.HIGH.label
+            contentDescription = "pdf-export-quality-high"
+        }
+        val qualityGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            addView(standard)
+            addView(high)
+            // RadioGroup's checked-id tracking depends on the child IDs assigned
+            // while being added; check the default only after both addView calls.
+            check(standard.id)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+            addView(input)
+            addView(qualityGroup)
+        }
         rangeDialog?.dismiss()
         rangeDialog = AlertDialog.Builder(this)
-            .setTitle("导出页范围")
+            .setTitle("导出页范围与清晰度")
             .setMessage("按 PDF 原页序合并重复页；导出为逐页合成的不可搜索 PDF。")
-            .setView(input)
+            .setView(content)
             .setNegativeButton("取消", null)
             .setPositiveButton("选择保存位置", null)
             .create()
@@ -396,14 +423,17 @@ internal class PdfReaderActivity : Activity() {
                 annotationStatus.text = message
                 return@setOnClickListener
             }
-            pendingExport = selection
+            pendingExport = PendingExport(
+                selection = selection,
+                quality = if (high.isChecked) PdfExportQuality.HIGH else PdfExportQuality.STANDARD,
+            )
             rangeDialog?.dismiss()
             launchExportPicker()
         }
     }
 
     private fun launchExportPicker() {
-        if (pendingExport == null) return
+        val pending = pendingExport ?: return
         try {
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -412,7 +442,7 @@ internal class PdfReaderActivity : Activity() {
             }, REQUEST_EXPORT)
         } catch (_: Exception) {
             pendingExport = null
-            annotationStatus.text = "系统文件选择器不可用，尚未导出"
+            annotationStatus.text = "系统文件选择器不可用，尚未导出：${pending.selection.size} 页未写出"
         }
     }
 
@@ -430,25 +460,27 @@ internal class PdfReaderActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_EXPORT) return
-        val selection = pendingExport
+        val pending = pendingExport
         pendingExport = null
         if (resultCode != Activity.RESULT_OK) {
-            if (selection != null) annotationStatus.text = "已取消导出，原 PDF 和批注未更改"
+            if (pending != null) annotationStatus.text = "已取消导出，原 PDF 和批注未更改"
             return
         }
         val uri = data?.data
-        if (selection == null || uri == null) {
+        if (pending == null || uri == null) {
             annotationStatus.text = "导出会话已失效或未获取保存位置，请重新导出"
             return
         }
-        exportPages(selection, uri)
+        exportPages(pending, uri)
     }
 
-    private fun exportPages(selection: List<Int>, uri: android.net.Uri) {
+    private fun exportPages(pending: PendingExport, uri: android.net.Uri) {
         if (exportInProgress || destroyed) return
+        val selection = pending.selection
+        val token = ++exportToken
         exportInProgress = true
         updateAnnotationPageStatus()
-        annotationStatus.text = "正在生成 ${selection.size} 页合成 PDF…"
+        annotationStatus.text = "正在生成 ${selection.size} 页${pending.quality.label}合成 PDF…"
         val source = try {
             store.file(intent.getStringExtra(EXTRA_ID).orEmpty())
         } catch (_: Exception) {
@@ -462,7 +494,8 @@ internal class PdfReaderActivity : Activity() {
         }
         val temporary = File(cacheDir, "pdf-export-${System.nanoTime()}.pdf")
         worker.execute {
-            var failure = false
+            var failure: PdfExportFailure? = null
+            var failed = false
             try {
                 PdfCompositeExporter.export(
                     source = source,
@@ -471,22 +504,32 @@ internal class PdfReaderActivity : Activity() {
                     selectedPages = selection,
                     strokesByPage = snapshot,
                     temporary = temporary,
+                    quality = pending.quality,
+                    isCancelled = { destroyed || token != exportToken },
                 ) {
                     contentResolver.openOutputStream(uri, "wt")
                         ?: throw java.io.IOException("Could not open export destination")
                 }
+            } catch (error: PdfExportException) {
+                failed = true
+                failure = error.failure
             } catch (_: Exception) {
-                failure = true
+                failed = true
             }
-            val failed = failure
             main.post {
-                if (destroyed) return@post
+                if (destroyed || token != exportToken) return@post
                 exportInProgress = false
                 updateAnnotationPageStatus()
-                annotationStatus.text = if (failed) {
-                    "导出失败，原 PDF 和批注未更改；请重试"
-                } else {
-                    "已导出 ${selection.size} 页合成 PDF，原 PDF 未更改"
+                annotationStatus.text = when (failure) {
+                    PdfExportFailure.PIXEL_CAPACITY ->
+                        "页面尺寸超过 ${PdfExportQuality.MAX_PAGE_PIXELS / 10_000} 万像素上限，当前清晰度无法导出；尚未写出文件"
+                    PdfExportFailure.SOURCE_GEOMETRY -> "源 PDF 页面尺寸无效，未生成导出文件"
+                    PdfExportFailure.CANCELLED -> "导出已取消，原 PDF 和批注未更改，可重新导出"
+                    null -> if (failed) {
+                        "导出失败，原 PDF 和批注未更改；请重试"
+                    } else {
+                        "已导出 ${selection.size} 页${pending.quality.label}合成 PDF，原 PDF 未更改"
+                    }
                 }
             }
         }
@@ -544,6 +587,7 @@ internal class PdfReaderActivity : Activity() {
     override fun onDestroy() {
         destroyed = true
         generation++
+        exportToken++
         discardDialog?.dismiss()
         discardDialog = null
         rangeDialog?.dismiss()

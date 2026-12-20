@@ -3,6 +3,7 @@ package dev.notecore.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import org.json.JSONObject
@@ -64,6 +65,123 @@ internal object PdfExportHostChecks {
             rendered.forEach { it.recycle() }
         }
 
+        verifyQualityRules()
+        val highOutput = File(directory, "high-quality.pdf")
+        PdfCompositeExporter.export(
+            source = source,
+            expectedSha256 = record.sha256,
+            expectedPageCount = record.pageCount,
+            selectedPages = listOf(2),
+            strokesByPage = pages,
+            temporary = File(directory, "high-quality.tmp"),
+            quality = PdfExportQuality.HIGH,
+        ) { FileOutputStream(highOutput) }
+        ParcelFileDescriptor.open(highOutput, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                check(renderer.pageCount == 1) { "High-quality export did not reopen with one page" }
+                renderer.openPage(0).use { page ->
+                    check(page.width == 300 && page.height == 180) {
+                        "High-quality export changed output page geometry: ${page.width}x${page.height}"
+                    }
+                    val scale = 3.0
+                    val bitmap = Bitmap.createBitmap(
+                        (page.width * scale).toInt(), (page.height * scale).toInt(),
+                        Bitmap.Config.ARGB_8888)
+                    try {
+                        Canvas(bitmap).drawColor(Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        assertInkNear(bitmap, 0.25, 0.35)
+                        assertInkNear(bitmap, 0.65, 0.55)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+            }
+        }
+
+        val oversizedSource = File(directory, "oversized-source.pdf")
+        writeSinglePagePdf(oversizedSource, 4000, 2000)
+        var capacityDestinationOpened = false
+        var capacityRejected = false
+        val capacityTemporary = File(directory, "oversized.tmp")
+        try {
+            PdfCompositeExporter.export(
+                source = oversizedSource,
+                expectedSha256 = sha256(oversizedSource),
+                expectedPageCount = 1,
+                selectedPages = listOf(0),
+                strokesByPage = listOf(emptyList()),
+                temporary = capacityTemporary,
+                quality = PdfExportQuality.HIGH,
+            ) {
+                capacityDestinationOpened = true
+                FileOutputStream(File(directory, "must-not-write-oversized.pdf"))
+            }
+        } catch (failure: PdfExportException) {
+            capacityRejected = failure.failure == PdfExportFailure.PIXEL_CAPACITY
+        }
+        check(capacityRejected && !capacityDestinationOpened) {
+            "Oversized source did not fail before opening the destination"
+        }
+        check(!capacityTemporary.exists()) { "Oversized export left its temporary PDF behind" }
+
+        var cancellationDestinationOpened = false
+        val cancelledTemporary = File(directory, "cancelled.tmp")
+        var cancellationRejected = false
+        try {
+            PdfCompositeExporter.export(
+                source = source,
+                expectedSha256 = record.sha256,
+                expectedPageCount = record.pageCount,
+                selectedPages = listOf(0),
+                strokesByPage = pages,
+                temporary = cancelledTemporary,
+                isCancelled = { true },
+            ) {
+                cancellationDestinationOpened = true
+                FileOutputStream(File(directory, "must-not-publish.pdf"))
+            }
+        } catch (failure: PdfExportException) {
+            cancellationRejected = failure.failure == PdfExportFailure.CANCELLED
+        }
+        check(cancellationRejected && !cancellationDestinationOpened) {
+            "Cancelled export reached its destination"
+        }
+        check(!cancelledTemporary.exists()) { "Cancelled export left its temporary PDF behind" }
+
+        var cancellationChecks = 0
+        var midRenderDestinationOpened = false
+        var midRenderCancellationRejected = false
+        val midRenderTemporary = File(directory, "cancelled-between-pages.tmp")
+        try {
+            PdfCompositeExporter.export(
+                source = source,
+                expectedSha256 = record.sha256,
+                expectedPageCount = record.pageCount,
+                selectedPages = listOf(0, 1),
+                strokesByPage = pages,
+                temporary = midRenderTemporary,
+                isCancelled = {
+                    cancellationChecks++
+                    // Initial hash/render-entry checks pass; cancel after the
+                    // first selected page has been rendered, before page two.
+                    cancellationChecks >= 3
+                },
+            ) {
+                midRenderDestinationOpened = true
+                FileOutputStream(File(directory, "must-not-publish-mid-render.pdf"))
+            }
+        } catch (failure: PdfExportException) {
+            midRenderCancellationRejected = failure.failure == PdfExportFailure.CANCELLED
+        }
+        check(midRenderCancellationRejected && cancellationChecks >= 3 &&
+            !midRenderDestinationOpened) {
+            "Between-page cancellation did not stop before the destination"
+        }
+        check(!midRenderTemporary.exists()) {
+            "Between-page cancellation left its temporary PDF behind"
+        }
+
         val sourceHash = sha256(source)
         var destinationOpened = false
         var failedAsExpected = false
@@ -117,7 +235,40 @@ internal object PdfExportHostChecks {
             put("empty_page_and_annotation_endpoints_verified", true)
             put("destination_io_failure_cleanup", true)
             put("source_hash_recheck_and_unchanged", true)
+            put("quality_levels", "standard 1.5x and high 2.0x; high output geometry and ink checked")
+            put("pixel_capacity_full_export_destination_preflight", true)
+            put("cancellation_before_first_page_and_between_pages", true)
+            put("destroy_or_token_late_callback",
+                "implemented with volatile token/destroyed guard; not deterministically instrumented here")
         }
+    }
+
+    private fun writeSinglePagePdf(file: File, width: Int, height: Int) {
+        val document = PdfDocument()
+        try {
+            val page = document.startPage(
+                PdfDocument.PageInfo.Builder(width, height, 1).create())
+            document.finishPage(page)
+            FileOutputStream(file).use { output -> document.writeTo(output) }
+        } finally {
+            document.close()
+        }
+    }
+
+    private fun verifyQualityRules() {
+        check(PdfExportQuality.STANDARD.pixelSize(180, 300) == 270 to 450)
+        check(PdfExportQuality.HIGH.pixelSize(180, 300) == 360 to 600)
+        fun expect(failure: PdfExportFailure, width: Int, height: Int, quality: PdfExportQuality) {
+            try {
+                quality.pixelSize(width, height)
+                error("Expected $failure for ${width}x$height at $quality")
+            } catch (error: PdfExportException) {
+                check(error.failure == failure) { "Expected $failure, got ${error.failure}" }
+            }
+        }
+        expect(PdfExportFailure.SOURCE_GEOMETRY, 0, 300, PdfExportQuality.STANDARD)
+        expect(PdfExportFailure.PIXEL_CAPACITY, 4000, 2000, PdfExportQuality.HIGH)
+        expect(PdfExportFailure.PIXEL_CAPACITY, 6000, 3000, PdfExportQuality.STANDARD)
     }
 
     private fun verifyRanges() {

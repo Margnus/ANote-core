@@ -1,0 +1,616 @@
+{
+  "schema": "pdf-m3-independent-export-verification-1",
+  "status": "passed",
+  "generated_at": "2026-12-20T03:41:35.439509+00:00",
+  "source_fixture": "android-app/src/androidTest/assets/pdf/crop-rotations.pdf",
+  "source_sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "range_input": "4,2-3,2",
+  "source_pages": [
+    2,
+    3,
+    4
+  ],
+  "independent_parser": {
+    "pypdf": "7.4.2",
+    "pillow": "13.0.0",
+    "python": "3.13.18",
+    "machine": "macOS-27.3-arm64-arm-64bit-Mach-O"
+  },
+  "artifacts": {
+    "android": {
+      "path": "exported-composite.pdf",
+      "sha256": "3799fb0c778fc71da59d87f2ec415170d0c9e849614fa0186db8b738bc15992e",
+      "bytes": 58404,
+      "opens_with_pypdf_strict": true,
+      "encrypted": false,
+      "page_count": 3,
+      "source_pages_in_output_order": [
+        2,
+        3,
+        4
+      ],
+      "requested_quality": "high",
+      "requested_raster_scale": 2.0,
+      "raster_dimensions_match_quality": true,
+      "pages": [
+        {
+          "output_page": 1,
+          "media_box": [
+            0.0,
+            0.0,
+            180.0,
+            300.0
+          ],
+          "rotation": null,
+          "text_characters": 0,
+          "formal_annotation_count": 0,
+          "embedded_image_count": 1,
+          "expected_raster_pixels_for_quality": [
+            360,
+            600
+          ],
+          "vector_paint_operators": [],
+          "text_operators": [],
+          "source_page": 2,
+          "image_pixels": [
+            360,
+            600
+          ],
+          "marker_corners": [
+            [
+              "L",
+              "T"
+            ],
+            [
+              "L",
+              "B"
+            ],
+            [
+              "R",
+              "T"
+            ],
+            [
+              "R",
+              "B"
+            ]
+          ],
+          "markers": {
+            "red": {
+              "pixels": 1024,
+              "bbox": [
+                16,
+                16,
+                47,
+                47
+              ]
+            },
+            "green": {
+              "pixels": 1024,
+              "bbox": [
+                16,
+                552,
+                47,
+                583
+              ]
+            },
+            "blue": {
+              "pixels": 1024,
+              "bbox": [
+                312,
+                16,
+                343,
+                47
+              ]
+            },
+            "magenta": {
+              "pixels": 1024,
+              "bbox": [
+                312,
+                552,
+                343,
+                583
+              ]
+            }
+          },
+          "ink_pixels": 790,
+          "ink_bbox": [
+            90,
+            250,
+            252,
+            349
+          ],
+          "saved_point_count": 43,
+          "saved_stroke_width": 0.012,
+          "expected_ink_bbox_pixels": [
+            89.782,
+            249.926,
+            252.972,
+            350.348
+          ],
+          "bbox_error_pixels": [
+            0.218,
+            0.074,
+            0.972,
+            1.348
+          ],
+          "ink_position_matches_saved_geometry": true
+        },
+        {
+          "output_page": 2,
+          "media_box": [
+            0.0,
+            0.0,
+            300.0,
+            180.0
+          ],
+          "rotation": null,
+          "text_characters": 0,
+          "formal_annotation_count": 0,
+          "embedded_image_count": 1,
+          "expected_raster_pixels_for_quality": [
+            600,
+            360
+          ],
+          "vector_paint_operators": [],
+          "text_operators": [],
+          "source_page": 3,
+          "image_pixels": [
+            600,
+            360
+          ],
+          "marker_corners": [
+            [
+              "R",
+              "T"
+            ],
+            [
+              "L",
+              "T"
+            ],
+            [
+              "R",
+              "B"
+            ],
+            [
+              "L",
+              "B"
+            ]
+          ],
+          "markers": {
+            "red": {
+              "pixels": 1024,
+              "bbox": [
+                552,
+                16,
+                583,
+                47
+              ]
+            },
+            "green": {
+              "pixels": 1024,
+              "bbox": [
+                16,
+                16,
+                47,
+                47
+              ]
+            },
+            "blue": {
+              "pixels": 1024,
+              "bbox": [
+                552,
+                312,
+                583,
+                343
+              ]
+            },
+            "magenta": {
+              "pixels": 1024,
+              "bbox": [
+                16,
+                312,
+                47,
+                343
+              ]
+            }
+          },
+          "ink_pixels": 0,
+          "ink_bbox": null,
+          "ink_absent": true
+        },
+        {
+          "output_page": 3,
+          "media_box": [
+            0.0,
+            0.0,
+            180.0,
+            300.0
+          ],
+          "rotation": null,
+          "text_characters": 0,
+          "formal_annotation_count": 0,
+          "embedded_image_count": 1,
+          "expected_raster_pixels_for_quality": [
+            360,
+            600
+          ],
+          "vector_paint_operators": [],
+          "text_operators": [],
+          "source_page": 4,
+          "image_pixels": [
+            360,
+            600
+          ],
+          "marker_corners": [
+            [
+              "R",
+              "B"
+            ],
+            [
+              "R",
+              "T"
+            ],
+            [
+              "L",
+              "B"
+            ],
+            [
+              "L",
+              "T"
+            ]
+          ],
+          "markers": {
+            "red": {
+              "pixels": 1024,
+              "bbox": [
+                312,
+                552,
+                343,
+                583
+              ]
+            },
+            "green": {
+              "pixels": 1024,
+              "bbox": [
+                312,
+                16,
+                343,
+                47
+              ]
+            },
+            "blue": {
+              "pixels": 1024,
+              "bbox": [
+                16,
+                552,
+                47,
+                583
+              ]
+            },
+            "magenta": {
+              "pixels": 1024,
+              "bbox": [
+                16,
+                16,
+                47,
+                47
+              ]
+            }
+          },
+          "ink_pixels": 0,
+          "ink_bbox": null,
+          "ink_absent": true
+        }
+      ]
+    },
+    "ios": {
+      "path": "notecore-pdf-m3-1797736386.pdf",
+      "sha256": "9225119c17adbecb3cca78d4d62c49e315585735d8a5f57ca1e4a1e559a94731",
+      "bytes": 88399,
+      "opens_with_pypdf_strict": true,
+      "encrypted": false,
+      "page_count": 3,
+      "source_pages_in_output_order": [
+        2,
+        3,
+        4
+      ],
+      "requested_quality": "high",
+      "requested_raster_scale": 2.0,
+      "raster_dimensions_match_quality": true,
+      "pages": [
+        {
+          "output_page": 1,
+          "media_box": [
+            0.0,
+            0.0,
+            300.0,
+            400.0
+          ],
+          "rotation": null,
+          "text_characters": 0,
+          "formal_annotation_count": 0,
+          "embedded_image_count": 1,
+          "expected_raster_pixels_for_quality": [
+            600,
+            800
+          ],
+          "vector_paint_operators": [],
+          "text_operators": [],
+          "source_page": 2,
+          "image_pixels": [
+            600,
+            800
+          ],
+          "marker_corners": [
+            [
+              "L",
+              "T"
+            ],
+            [
+              "L",
+              "B"
+            ],
+            [
+              "R",
+              "T"
+            ],
+            [
+              "R",
+              "B"
+            ]
+          ],
+          "markers": {
+            "red": {
+              "pixels": 1024,
+              "bbox": [
+                116,
+                96,
+                147,
+                127
+              ]
+            },
+            "green": {
+              "pixels": 1024,
+              "bbox": [
+                116,
+                632,
+                147,
+                663
+              ]
+            },
+            "blue": {
+              "pixels": 1024,
+              "bbox": [
+                412,
+                96,
+                443,
+                127
+              ]
+            },
+            "magenta": {
+              "pixels": 1024,
+              "bbox": [
+                412,
+                632,
+                443,
+                663
+              ]
+            }
+          },
+          "ink_pixels": 1999,
+          "ink_bbox": [
+            176,
+            296,
+            392,
+            483
+          ],
+          "saved_point_count": 19,
+          "saved_stroke_width": 0.012,
+          "expected_ink_bbox_pixels": [
+            176.294,
+            296.135,
+            393.547,
+            483.759
+          ],
+          "bbox_error_pixels": [
+            0.294,
+            0.135,
+            1.547,
+            0.759
+          ],
+          "ink_position_matches_saved_geometry": true
+        },
+        {
+          "output_page": 2,
+          "media_box": [
+            0.0,
+            0.0,
+            400.0,
+            300.0
+          ],
+          "rotation": null,
+          "text_characters": 0,
+          "formal_annotation_count": 0,
+          "embedded_image_count": 1,
+          "expected_raster_pixels_for_quality": [
+            800,
+            600
+          ],
+          "vector_paint_operators": [],
+          "text_operators": [],
+          "source_page": 3,
+          "image_pixels": [
+            800,
+            600
+          ],
+          "marker_corners": [
+            [
+              "R",
+              "T"
+            ],
+            [
+              "L",
+              "T"
+            ],
+            [
+              "R",
+              "B"
+            ],
+            [
+              "L",
+              "B"
+            ]
+          ],
+          "markers": {
+            "red": {
+              "pixels": 1024,
+              "bbox": [
+                672,
+                116,
+                703,
+                147
+              ]
+            },
+            "green": {
+              "pixels": 1024,
+              "bbox": [
+                136,
+                116,
+                167,
+                147
+              ]
+            },
+            "blue": {
+              "pixels": 1024,
+              "bbox": [
+                672,
+                412,
+                703,
+                443
+              ]
+            },
+            "magenta": {
+              "pixels": 1024,
+              "bbox": [
+                136,
+                412,
+                167,
+                443
+              ]
+            }
+          },
+          "ink_pixels": 0,
+          "ink_bbox": null,
+          "ink_absent": true
+        },
+        {
+          "output_page": 3,
+          "media_box": [
+            0.0,
+            0.0,
+            300.0,
+            400.0
+          ],
+          "rotation": null,
+          "text_characters": 0,
+          "formal_annotation_count": 0,
+          "embedded_image_count": 1,
+          "expected_raster_pixels_for_quality": [
+            600,
+            800
+          ],
+          "vector_paint_operators": [],
+          "text_operators": [],
+          "source_page": 4,
+          "image_pixels": [
+            600,
+            800
+          ],
+          "marker_corners": [
+            [
+              "R",
+              "B"
+            ],
+            [
+              "R",
+              "T"
+            ],
+            [
+              "L",
+              "B"
+            ],
+            [
+              "L",
+              "T"
+            ]
+          ],
+          "markers": {
+            "red": {
+              "pixels": 1024,
+              "bbox": [
+                452,
+                672,
+                483,
+                703
+              ]
+            },
+            "green": {
+              "pixels": 1024,
+              "bbox": [
+                452,
+                136,
+                483,
+                167
+              ]
+            },
+            "blue": {
+              "pixels": 1024,
+              "bbox": [
+                156,
+                672,
+                187,
+                703
+              ]
+            },
+            "magenta": {
+              "pixels": 1024,
+              "bbox": [
+                156,
+                136,
+                187,
+                167
+              ]
+            }
+          },
+          "ink_pixels": 0,
+          "ink_bbox": null,
+          "ink_absent": true
+        }
+      ]
+    }
+  },
+  "evidence_files": {
+    "android": {
+      "pdf": "android-composite.pdf",
+      "annotations": "android-annotations.json",
+      "annotations_sha256": "83d8a5d524b3c1afe186dc0484f88cef0226f6ac1cd70f1bda69d7a3ca794030"
+    },
+    "ios": {
+      "pdf": "ios-composite.pdf",
+      "annotations": "ios-annotations.json",
+      "annotations_sha256": "9e1cf71664e53ee0e1a137d682d684e7f6a6349ddc0d066a41b198c43e7ad964"
+    }
+  },
+  "ios_private_source": {
+    "path": "864fed79-7ea3-4149-b495-67c01c0114b0.pdf",
+    "sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+    "unchanged": true
+  },
+  "ios_cancelled_export": {
+    "expected_path": "/Users/lixiaofan/Library/Developer/CoreSimulator/Devices/7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0/data/Containers/Shared/AppGroup/D79C5857-39C6-4C7B-B8DE-A74F768888B0/File Provider Storage/NoteCore-UI-Backup/notecore-pdf-m3-1797736386-cancelled.pdf",
+    "matching_files": [],
+    "without_file": true
+  },
+  "scope": "Independent pypdf/Pillow checks of real Android SAF and iOS Files exports: strict opening, three-page source order, no text or formal annotations, one flattened image per page, saved-ink position and absence on unannotated pages. This is not a physical-device, stylus, OCR, PDF annotation write-back or full 30-feature regression claim."
+}

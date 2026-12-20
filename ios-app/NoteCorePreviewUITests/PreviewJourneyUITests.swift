@@ -80,10 +80,10 @@ final class PreviewJourneyUITests: XCTestCase {
         field.typeText(value)
     }
 
-    private func openExportRange(_ range: String) {
+    private func openExportRange(_ range: String, quality: String = "标准导出（1.5×）") {
         app.buttons["pdf-export"].tap()
         replaceRangeText(range)
-        app.alerts.buttons["选择保存位置"].tap()
+        app.alerts.buttons[quality].tap()
     }
 
     private func setExportFilename(_ filename: String, in picker: XCUIApplication) {
@@ -415,7 +415,7 @@ final class PreviewJourneyUITests: XCTestCase {
         label(exportStatus, "已取消或导出未完成，原 PDF 和批注未更改")
         print("PDF-M3-CANCEL-FILENAME: \(cancelledFilename)")
 
-        openExportRange("4,2-3,2")
+        openExportRange("4,2-3,2", quality: "高清导出（2.0×）")
         let savePicker = frontmostSystemPicker()
         setExportFilename(exportedFilename, in: savePicker)
         screenshot("pdf-export-save-picker-success")
@@ -424,7 +424,7 @@ final class PreviewJourneyUITests: XCTestCase {
                       "System Save action is missing: \(savePicker.debugDescription)")
         saveButton.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
-        label(exportStatus, "合成 PDF 已导出，原 PDF 未更改")
+        label(exportStatus, "合成 PDF 已导出（高清），原 PDF 未更改")
         value(app.otherElements["pdf-annotation-canvas"], "第 2 页 1 笔")
         screenshot("pdf-export-success-three-pages")
 
