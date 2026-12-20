@@ -22,6 +22,7 @@ ANDROID_VIEW_PREPARE_GLOB = f'{VIEW_DIR}/process-checkpoint-*/prepare.ncp'
 ANDROID_VIEW_CONFIRMED_GLOB = f'{VIEW_DIR}/process-checkpoint-*/confirmed-final.ncp'
 ANDROID_RUNTIME_INPUTS = (
     'gradlew',
+    'gradlew.bat',
     'ci/gradle_download_retry.py',
     'ci/sdk_provenance.py',
     'ci/test_sdk_ci_guards.py',
