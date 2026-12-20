@@ -1,0 +1,11 @@
+Writing result bundle at path:
+	/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/pdf-ui-clean-50eofj91/ui.xcresult
+
+2026-12-20 15:29:17.559 xcodebuild[47715:579168] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-20 15:29:17.559 xcodebuild[47715:579168] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-20 15:30:47.873 xcodebuild[47715:579168] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-20 15:30:47.873 xcodebuild[47715:579168] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-20 15:32:33.581 xcodebuild[47715:579168] [MT] IDETestOperationsObserverDebug: 259.651 elapsed -- Testing started completed.
+2026-12-20 15:32:33.581 xcodebuild[47715:579168] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-20 15:32:33.581 xcodebuild[47715:579168] [MT] IDETestOperationsObserverDebug: 259.651 sec, +259.651 sec -- end
+Testing started

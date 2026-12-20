@@ -1,0 +1,95 @@
+{
+  "card": "A06 PDF picker and iOS 17 raster-text follow-up",
+  "status": "local_passed_cloud_verification_required",
+  "candidate_code_commit": "875312c1636f9105cfc2805f44ad585230c64658",
+  "branch": "fix/main-ci-worktree-picker",
+  "remote_verified_at_push": true,
+  "scope": "Merged origin/main through 72985428; local Python guards, iOS Simulator host tests and one clean iOS 27 PDF system-picker journey.",
+  "fixture": {
+    "source": "android-app/src/androidTest/assets/pdf/crop-rotations.pdf",
+    "picker_name": "notecore-pdf-picker.pdf",
+    "sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+    "provider_directory": "NoteCore-UI-Backup",
+    "unrelated_file_overwrite": false
+  },
+  "checks": [
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": "passed",
+      "tests": 80,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "command": "python3 -m py_compile ci/verify_apple_candidate.py ci/test_apple_candidate_results.py tools/ios_pdf_picker_fixture.py tools/verify_pdf_system_picker_android.py",
+      "result": "passed"
+    },
+    {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "common_source_files": 79,
+      "imports_checked": 94
+    },
+    {
+      "command": "python3 tools/verify_portable_inputs.py",
+      "result": "passed",
+      "text_reads": 297,
+      "text_writes": 246
+    },
+    {
+      "command": "JAVA_HOME=$(/usr/libexec/java_home -v 17) GRADLE_USER_HOME=$PWD/.gradle-user-home ./gradlew --no-daemon --console=plain -PenableAppleTargets=true :shared-core:linkDebugFrameworkIosSimulatorArm64",
+      "result": "passed",
+      "note": "An earlier invocation with KONAN_DATA_DIR=$PWD/.konan failed because both repository and ~/.konan 2.2.21 platform libraries were visible. Reusing the default ~/.konan succeeded without changing Kotlin/Native versions or compiler flags."
+    },
+    {
+      "command": "xcodebuild -quiet -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios-app/build CODE_SIGNING_ALLOWED=NO build",
+      "result": "passed"
+    },
+    {
+      "command": "python3 tools/package_ios_preview.py --record-success",
+      "result": "passed",
+      "artifact_sha256": "156b78960685c5e50fc4bfb764bb8c2a460f035104e5d071650298b0e110d393",
+      "xcode": "Xcode 27.3 27C47"
+    },
+    {
+      "command": "python3 tools/verify_ios_host.py --device 7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+      "result": "passed",
+      "tests": 93,
+      "failed": 0,
+      "skipped": 0,
+      "runtime": "iOS 27.0 Simulator",
+      "xcresult": "ios-app/build/host-tests/run-0d2c90d8ede746afaeeba036f3782106.xcresult",
+      "report": "reports/ios-host-tests.json"
+    },
+    {
+      "command": "python3 /private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/run_pdf_ui_probe.py",
+      "result": "passed",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "device": "iPhone 17, iOS 27.0 Simulator",
+      "clean_device_created_and_deleted": true,
+      "test": "PreviewJourneyUITests/testPDFSystemPickerImportAndReopen()",
+      "evidence": [
+        "reports/a06-pdf-picker-20261220/summary.json",
+        "reports/a06-pdf-picker-20261220/tests.json",
+        "reports/a06-pdf-picker-20261220/ui.log"
+      ]
+    }
+  ],
+  "implementation_notes": [
+    "Global search submission did not expose the copied file. The UI now opens the local On My iPhone/iPad root when necessary, enters NoteCore-UI-Backup, and still requires the exact PDF cell.",
+    "The shared fixture publisher initializes or waits for one real local File Provider store and refuses symlink redirection and unrelated existing content.",
+    "The iOS host uses the merged content-stream scanner: source text is a positive control, output must draw an image and contain no text operators or unresolved XObject. This avoids treating iOS 17 OCR text in page.string as a retained text layer."
+  ],
+  "not_verified": [
+    "GitHub-hosted iOS 17.0 and iOS 18.5 behavior for candidate commit 875312c1",
+    "All three ordinary UI journeys together in one hosted run; this local probe ran only the PDF journey",
+    "Android ART, API 26/36 and full Android regression for this merge",
+    "Physical iPhone/iPad, real touch/Pencil, performance, memory and signature gates",
+    "Production SQLite, formal PDF annotation write-back and C1 completion"
+  ],
+  "c1_complete": false,
+  "production_sqlite_connected": false,
+  "goal_complete": false
+}
