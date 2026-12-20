@@ -103,6 +103,7 @@ EXPECTED = {
     'testNativeRendererChangesPageCacheAndAppliesFullAffineDotWidth()',
     'testPagedSaveCloseAndNewOwnerReadAllPages()',
     'testPDFPreviewImportValidationAndReaderPaging()',
+    'testPDFExportLateResultsCannotPublishAfterInvalidationOrClose()',
     'testUnsupportedBrushAndCorruptUTF8DoNotCreateCopyOrChangeSource()',
 }
 

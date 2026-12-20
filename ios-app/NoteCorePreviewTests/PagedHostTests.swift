@@ -2971,6 +2971,70 @@ final class PagedHostTests: XCTestCase {
         guarded.close()
     }
 
+    @MainActor func testPDFExportLateResultsCannotPublishAfterInvalidationOrClose() throws {
+        let directory = directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = PDFLibraryStore(directory: directory)
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "crop-rotations", withExtension: "pdf"))
+        let record = try store.importPDF(from: source)
+        let reader = PDFReaderModel(record: record, store: store)
+        let exportedData = Data("late-result-current".utf8)
+        let success = Result<Data, Error>.success(exportedData)
+        let failure = Result<Data, Error>.failure(PDFCompositeExportFailure.cancelled)
+        let generating = "正在生成 1 页标准合成 PDF…"
+        let cancelled = "导出已取消，原 PDF 和批注未更改，可重新导出"
+        let exported = "已生成 1 页标准合成 PDF，请选择保存位置"
+
+        let firstSession = reader.beginExportSession(selectionCount: 1, quality: .standard)
+        XCTAssertTrue(reader.exporting)
+        XCTAssertEqual(reader.annotationStatus, generating)
+        XCTAssertFalse(reader.finishExport(success, session: firstSession - 1,
+                                            selectionCount: 1, quality: .standard))
+        XCTAssertFalse(reader.finishExport(failure, session: firstSession - 1,
+                                           selectionCount: 1, quality: .standard))
+        XCTAssertEqual(reader.annotationStatus, generating)
+        XCTAssertTrue(reader.exporting)
+        XCTAssertNil(reader.exportDocument)
+
+        XCTAssertTrue(reader.finishExport(failure, session: firstSession,
+                                          selectionCount: 1, quality: .standard))
+        XCTAssertFalse(reader.exporting)
+        XCTAssertEqual(reader.annotationStatus, cancelled)
+
+        let secondSession = reader.beginExportSession(selectionCount: 1, quality: .standard)
+        XCTAssertGreaterThan(secondSession, firstSession)
+        XCTAssertFalse(reader.finishExport(success, session: firstSession,
+                                           selectionCount: 1, quality: .standard))
+        XCTAssertFalse(reader.finishExport(failure, session: firstSession,
+                                           selectionCount: 1, quality: .standard))
+        XCTAssertEqual(reader.annotationStatus, generating,
+                       "An old result overwrote the newer export status")
+        XCTAssertTrue(reader.exporting, "An old result cleared the newer export busy state")
+        XCTAssertNil(reader.exportDocument)
+
+        XCTAssertTrue(reader.finishExport(success, session: secondSession,
+                                          selectionCount: 1, quality: .standard))
+        XCTAssertFalse(reader.exporting)
+        XCTAssertEqual(reader.exportDocument?.data, exportedData)
+        XCTAssertEqual(reader.annotationStatus, exported)
+        reader.completeExport(saved: false)
+        XCTAssertNil(reader.exportDocument)
+
+        let thirdSession = reader.beginExportSession(selectionCount: 1, quality: .standard)
+        XCTAssertEqual(reader.annotationStatus, generating)
+        reader.close()
+        let closedSession = reader.exportSession
+        XCTAssertNotEqual(closedSession, thirdSession)
+        XCTAssertFalse(reader.finishExport(success, session: closedSession,
+                                           selectionCount: 1, quality: .standard),
+                       "Closed reader accepted success bearing its current session token")
+        XCTAssertFalse(reader.finishExport(failure, session: closedSession,
+                                           selectionCount: 1, quality: .standard),
+                       "Closed reader accepted failure bearing its current session token")
+        XCTAssertEqual(reader.annotationStatus, generating)
+        XCTAssertNil(reader.exportDocument)
+    }
+
     private func verifyPDFExportQualityRules() throws {
         let standard = try PDFExportQuality.standard.pixelSize(width: 180, height: 300)
         XCTAssertEqual(standard.width, 270, accuracy: 0.001)

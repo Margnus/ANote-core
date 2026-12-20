@@ -475,12 +475,8 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun exportPages(pending: PendingExport, uri: android.net.Uri) {
-        if (exportInProgress || destroyed) return
         val selection = pending.selection
-        val token = ++exportToken
-        exportInProgress = true
-        updateAnnotationPageStatus()
-        annotationStatus.text = "正在生成 ${selection.size} 页${pending.quality.label}合成 PDF…"
+        val token = beginExportSession(selection.size, pending.quality) ?: return
         val source = try {
             store.file(intent.getStringExtra(EXTRA_ID).orEmpty())
         } catch (_: Exception) {
@@ -517,22 +513,44 @@ internal class PdfReaderActivity : Activity() {
                 failed = true
             }
             main.post {
-                if (destroyed || token != exportToken) return@post
-                exportInProgress = false
-                updateAnnotationPageStatus()
-                annotationStatus.text = when (failure) {
-                    PdfExportFailure.PIXEL_CAPACITY ->
-                        "页面尺寸超过 ${PdfExportQuality.MAX_PAGE_PIXELS / 10_000} 万像素上限，当前清晰度无法导出；尚未写出文件"
-                    PdfExportFailure.SOURCE_GEOMETRY -> "源 PDF 页面尺寸无效，未生成导出文件"
-                    PdfExportFailure.CANCELLED -> "导出已取消，原 PDF 和批注未更改，可重新导出"
-                    null -> if (failed) {
-                        "导出失败，原 PDF 和批注未更改；请重试"
-                    } else {
-                        "已导出 ${selection.size} 页${pending.quality.label}合成 PDF，原 PDF 未更改"
-                    }
-                }
+                publishExportResult(token, failure, failed, selection.size, pending.quality)
             }
         }
+    }
+
+    internal fun beginExportSession(selectionCount: Int, quality: PdfExportQuality): Long? {
+        if (exportInProgress || destroyed) return null
+        val token = ++exportToken
+        exportInProgress = true
+        updateAnnotationPageStatus()
+        annotationStatus.text = "正在生成 $selectionCount 页${quality.label}合成 PDF…"
+        return token
+    }
+
+    internal val currentExportToken: Long get() = exportToken
+
+    internal fun publishExportResult(
+        token: Long,
+        failure: PdfExportFailure?,
+        failed: Boolean,
+        selectionCount: Int,
+        quality: PdfExportQuality,
+    ): Boolean {
+        if (destroyed || token != exportToken) return false
+        exportInProgress = false
+        updateAnnotationPageStatus()
+        annotationStatus.text = when (failure) {
+            PdfExportFailure.PIXEL_CAPACITY ->
+                "页面尺寸超过 ${PdfExportQuality.MAX_PAGE_PIXELS / 10_000} 万像素上限，当前清晰度无法导出；尚未写出文件"
+            PdfExportFailure.SOURCE_GEOMETRY -> "源 PDF 页面尺寸无效，未生成导出文件"
+            PdfExportFailure.CANCELLED -> "导出已取消，原 PDF 和批注未更改，可重新导出"
+            null -> if (failed) {
+                "导出失败，原 PDF 和批注未更改；请重试"
+            } else {
+                "已导出 $selectionCount 页${quality.label}合成 PDF，原 PDF 未更改"
+            }
+        }
+        return true
     }
 
     private fun requestExit() {

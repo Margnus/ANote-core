@@ -700,7 +700,7 @@ final class PDFReaderModel: ObservableObject {
         return queue
     }()
     private var generation = 0
-    private var exportSession = 0
+    private(set) var exportSession = 0
     private var exportQuality = PDFExportQuality.standard
     private var exportCancellation: PDFExportCancellation?
     private var started = false
@@ -899,14 +899,9 @@ final class PDFReaderModel: ObservableObject {
 
     func exportPages(_ selection: [Int], quality: PDFExportQuality = .standard) {
         guard beginExport(), !selection.isEmpty else { return }
-        exportSession += 1
-        let session = exportSession
+        let session = beginExportSession(selectionCount: selection.count, quality: quality)
         let cancellation = PDFExportCancellation()
         exportCancellation = cancellation
-        exportQuality = quality
-        exporting = true
-        exportDocument = nil
-        annotationStatus = "正在生成 \(selection.count) 页\(quality.label)合成 PDF…"
         let snapshot = strokesByPage
         let record = record
         let store = store
@@ -915,17 +910,36 @@ final class PDFReaderModel: ObservableObject {
                 for: record, selectedPages: selection, pages: snapshot,
                 quality: quality, isCancelled: { cancellation.isCancelled }) }
             DispatchQueue.main.async { [weak self] in
-                guard let self, !self.closed, session == self.exportSession else { return }
-                self.exporting = false
-                switch result {
-                case .success(let data):
-                    self.exportDocument = PDFExportDocument(data: data)
-                    self.annotationStatus = "已生成 \(selection.count) 页\(quality.label)合成 PDF，请选择保存位置"
-                case .failure(let error):
-                    self.annotationStatus = Self.exportFailureStatus(error)
-                }
+                self?.finishExport(result, session: session,
+                                  selectionCount: selection.count, quality: quality)
             }
         }
+    }
+
+    @discardableResult
+    internal func beginExportSession(selectionCount: Int, quality: PDFExportQuality) -> Int {
+        exportSession += 1
+        let session = exportSession
+        exportQuality = quality
+        exporting = true
+        exportDocument = nil
+        annotationStatus = "正在生成 \(selectionCount) 页\(quality.label)合成 PDF…"
+        return session
+    }
+
+    @discardableResult
+    internal func finishExport(_ result: Result<Data, Error>, session: Int,
+                               selectionCount: Int, quality: PDFExportQuality) -> Bool {
+        guard !closed, session == exportSession else { return false }
+        exporting = false
+        switch result {
+        case .success(let data):
+            exportDocument = PDFExportDocument(data: data)
+            annotationStatus = "已生成 \(selectionCount) 页\(quality.label)合成 PDF，请选择保存位置"
+        case .failure(let error):
+            annotationStatus = Self.exportFailureStatus(error)
+        }
+        return true
     }
 
     private static func exportFailureStatus(_ error: Error) -> String {

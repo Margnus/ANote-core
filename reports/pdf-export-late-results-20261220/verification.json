@@ -1,0 +1,128 @@
+{
+  "card": "pdf-export-late-results",
+  "date": "2026-12-20",
+  "branch": "fix/pdf-m3-late-results",
+  "base_commit": "221953b6fd0c0ad0b3d62e4e291fdc7278d44e86",
+  "scope": "Deterministic Android/iOS tests for export completion after stale token invalidation or Activity/model closure. No PDF format, export I/O, cancellation, annotation write-back, storage or production SQLite expansion.",
+  "implementation": {
+    "android": "Extracted beginExportSession and publishExportResult from exportPages; added an internal currentExportToken getter for the post-destroy current-token case. The original destroyed/token guard and state updates are unchanged.",
+    "ios": "Extracted beginExportSession and finishExport from exportPages; made exportSession readable to tests. The original closed/session guard and state updates are unchanged. Tests call the session seam directly and do not call exportPages/start or start real render/export work.",
+    "product_defect_found": false,
+    "purpose": "Pin the existing rejection behavior and prevent old success/failure results from clearing a newer export's busy state, replacing its document or overwriting status."
+  },
+  "cases": [
+    "Wrong/old token success and failure are rejected before any state publication.",
+    "A valid current-token cancellation failure clears busy state and publishes the cancelled status.",
+    "After a second export starts, the first token's success, cancellation and generic failure are rejected; the second session remains busy with generating status and no exported document.",
+    "The current token's successful result publishes normally on both platforms; iOS also publishes the injected PDFExportDocument.",
+    "After destroy/close, success and failure bearing the post-close current token are rejected, proving the destroyed/closed guard independently of token mismatch; Android additionally asserts busy state is not cleared."
+  ],
+  "verification": {
+    "android": {
+      "command": "ANDROID_HOME=/Users/lixiaofan/Library/Android/sdk JAVA_HOME=/Users/lixiaofan/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home ./gradlew -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests dev.notecore.app.PdfExportResultTimingTest --no-daemon",
+      "result": "BUILD SUCCESSFUL",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "runner": "RobolectricTestRunner",
+      "sdk": 35,
+      "looper_mode": "PAUSED",
+      "xml_time_seconds": 3.079,
+      "evidence": "android-test-results.xml",
+      "scope": "JVM/Robolectric deterministic state and guard test; not Android ART, instrumented UI, real SAF or physical-device evidence."
+    },
+    "ios": {
+      "command": "xcodebuild -quiet -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -sdk iphonesimulator -destination platform=iOS Simulator,id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -only-testing:NoteCorePreviewTests/PagedHostTests/testPDFExportLateResultsCannotPublishAfterInvalidationOrClose -only-testing:NoteCorePreviewTests/PagedHostTests/testPDFPreviewImportValidationAndReaderPaging -parallel-testing-enabled NO -derivedDataPath ios-app/build/host-tests CODE_SIGNING_ALLOWED=NO -resultBundlePath ios-app/build/host-tests/pdf-late-deterministic.xcresult -collect-test-diagnostics never test",
+      "result": "Passed",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "device": "NoteCorePreview simulator (iPhone 17)",
+      "device_udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+      "os_version": "27.0",
+      "xcode": "27.3 (27C47)",
+      "evidence": "ios-xcresult-summary.json",
+      "scope": "One deterministic timing test plus the existing PDF import/annotation/export host method. The injected success Data verifies publication only, not PDF validity; real composite export remains covered by the existing host method."
+    },
+    "python": {
+      "full_ci_command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "full_ci": {
+        "ran": 60,
+        "failures": 0,
+        "errors": 0,
+        "result": "OK",
+        "evidence": "python-ci.log"
+      },
+      "apple_catalog_command": "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py'",
+      "apple_catalog": {
+        "ran": 9,
+        "failures": 0,
+        "errors": 0,
+        "result": "OK"
+      },
+      "catalog": {
+        "swift_host_source_methods": 105,
+        "expected_host_execution": 94,
+        "s2_window_cases_excluded_from_ordinary_host_selection": 11,
+        "ordinary_ui_tests": 3,
+        "ordinary_ui_executed_this_card": false
+      }
+    },
+    "compileall": {
+      "command": "python3 -m compileall -q ci tools",
+      "result": "passed"
+    },
+    "architecture": {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "common_source_files": 79,
+      "imports_checked": 94,
+      "errors": 0,
+      "evidence": "architecture.json",
+      "scope": "commonMain imports and direct project dependencies, not a transitive bytecode audit."
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    "common_tests": "Not rerun because this card changes only app sources/tests, tools and documentation; no canvas-core/shared-core source changed."
+  },
+  "iteration_notes": [
+    "The first Gradle invocation without ANDROID_HOME failed during configuration because the new worktree had no local.properties SDK path. It was rerun with the machine's existing Android SDK; build configuration was not changed.",
+    "An initial Android test invoked real exportPages with a non-PDF fixture. Its assertions passed, but Robolectric emitted an unrelated uncaught native NoSuchMethodError. The test was changed to beginExportSession so no export/render worker is started; final XML contains only Java 21 warnings for unused SDK 36/37 checks.",
+    "An initial iOS test called real exportPages and could race its worker with injected results. It was changed to beginExportSession before final verification."
+  ],
+  "review": {
+    "full_diff": "Reviewed production extraction, token/session checks, test cleanup, catalog registration, report scope and documentation counts.",
+    "ios_read_only_review": "No blocker, major or minor correctness findings.",
+    "android_read_only_review": "No blocker or major findings. Three minor test-robustness suggestions were adopted: assert busy state after destroyed rejection, pass failed=true for PdfExportException/cancelled samples and add a generic failed sample, and always destroy the Activity if worker reflection fails. Android test was rerun successfully afterward."
+  },
+  "source_sha256": {
+    "android-app/src/main/java/dev/notecore/app/PdfReaderActivity.kt": "d8944f4e9cf6ead00e0c3023f234924ca5fa77ba97fc58832ff6bf04f07abdd4",
+    "android-app/src/test/java/dev/notecore/app/PdfExportResultTimingTest.kt": "1ad7a1d939e49812c40bd330a62352f610da9c4a36e07fdd3dc13edae6458787",
+    "ios-app/NoteCorePreview/PDFPreview.swift": "aab3d5c19d66ae3acb0b52b9b71933b6deb692942be98ac47209710512b93847",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "ff7de619235a775ca22cf36e1ab7a164c015fa534a7039a8696f69764199eac4",
+    "tools/verify_ios_host.py": "e83d83d4e88cf2daa0e76f038694aabb81a3ecfaaf0655bd6a041400a5e6f4c1",
+    "docs/当前开发状态.md": "6724ef01dad347ed132605ac43b18297cb492d63a3098bc6700727e242cf7c57"
+  },
+  "evidence_sha256": {
+    "android-test-results.xml": "6ee84997200544483a0f9ff7fc01583320360c16625824b00b4c646eb153615b",
+    "ios-xcresult-summary.json": "f96abca878b3f4a01b753efa088c64e5cf252fd80ff3a8e84feff9565ff0193d",
+    "python-ci.log": "94dc16ba2be2ef42d5de0e728be9120f9f7fd4188b174d8b42b61c5271f7c41c",
+    "architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+  },
+  "not_verified": [
+    "Full iOS 94-test ordinary host suite and 11 S2 window cases were not run.",
+    "Android instrumented tests, API 26/36 ART behavior, real SAF flows and physical devices were not run by this card.",
+    "No new real mid-flight cancellation/deallocation, touch-column, stylus, continuous memory, performance or endurance evidence was produced.",
+    "No physical 4 GB Android phone, active-stylus Android tablet, Apple Pencil iPad or iPad signing gate was closed.",
+    "No C1 compatibility-level/owner approval, production SQLite wiring, formal PDF annotation write-back or requirement-ledger completion is claimed."
+  ],
+  "remaining_gates": [
+    "C1-3 compatibility guarantees, historical comparison scope and owner/failure-contract joint review remain open.",
+    "Production SQLite/DEV-041 wiring still requires complete C1.",
+    "Physical device, stylus, signing, performance, memory, endurance and Android storage-retention gates remain as recorded in docs/当前开发状态.md and docs/C1未决事项.md."
+  ]
+}
