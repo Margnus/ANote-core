@@ -102,6 +102,7 @@ EXPECTED = {
     'testLegacyNoEditPreservesBytesThenEditMigratesOriginalExtent()',
     'testNativeRendererChangesPageCacheAndAppliesFullAffineDotWidth()',
     'testPagedSaveCloseAndNewOwnerReadAllPages()',
+    'testPDFPreviewImportValidationAndReaderPaging()',
     'testUnsupportedBrushAndCorruptUTF8DoNotCreateCopyOrChangeSource()',
 }
 

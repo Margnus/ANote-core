@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import Mock
 
 from verify_apple_candidate import (
-    JOURNEY_TEST, expected_ordinary_ui_tests, ordinary_ui_notes, run_host_tests, sha, verify_ordinary_ui_tests,
+    JOURNEY_TEST, PDF_JOURNEY_TEST, expected_ordinary_ui_tests, ordinary_ui_notes, run_host_tests, sha,
+    verify_ordinary_ui_tests,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from verify_ios_host import expected_host_tests
@@ -34,15 +35,19 @@ class HostCatalogTest(unittest.TestCase):
 
 
 class OrdinaryUIEvidenceTest(unittest.TestCase):
-    def test_both_source_cases_are_required_and_must_pass(self):
+    def test_all_source_cases_are_required_and_must_pass(self):
         expected = expected_ordinary_ui_tests()
         success = [{'name': name, 'nodeType': 'Test Case', 'result': 'Passed'} for name in sorted(expected)]
-        summary = {'result': 'Passed', 'totalTestCount': 2, 'failedTests': 0, 'skippedTests': 0, 'expectedFailures': 0}
+        summary = {'result': 'Passed', 'totalTestCount': len(expected), 'failedTests': 0,
+                   'skippedTests': 0, 'expectedFailures': 0}
         verify_ordinary_ui_tests(summary, {'testNodes': [{'children': success}]}, expected)
-        missing = [case for case in success if case['name'] == JOURNEY_TEST]
-        for invalid in (missing, missing * 2, [*success, *missing], [success[0], {**success[1], 'result': 'Skipped'}]):
-            with self.assertRaises(AssertionError):
-                verify_ordinary_ui_tests(summary, {'testNodes': invalid}, expected)
+        for required in (JOURNEY_TEST, PDF_JOURNEY_TEST):
+            missing = [case for case in success if case['name'] == required]
+            for invalid in (missing, missing * 2, [*success, *missing],
+                            [success[0], {**success[1], 'result': 'Skipped'}]):
+                with self.subTest(required=required, invalid=invalid):
+                    with self.assertRaises(AssertionError):
+                        verify_ordinary_ui_tests(summary, {'testNodes': invalid}, expected)
 
     def test_saved_notes_are_matched_by_title_and_originals_preserved(self):
         with tempfile.TemporaryDirectory() as temporary:

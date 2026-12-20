@@ -1,0 +1,68 @@
+{
+  "card": "pdf-ios-test-catalog",
+  "date": "2026-12-20",
+  "base_commit": "090b61f4df76c5f94344058b40aa175de33b3bbe",
+  "scope": "Test-only synchronization of the Apple host catalog and ordinary UI source guard after PDF tests were added. No Swift product or test implementation changes, no PDF annotation feature expansion and no Android changes.",
+  "before_failure": {
+    "host_missing": [
+      "testPDFPreviewImportValidationAndReaderPaging()"
+    ],
+    "ordinary_ui": "PreviewJourneyUITests.swift contained three test methods while expected_ordinary_ui_tests() required exactly two.",
+    "reproduction": "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py' -v produced one host catalog error and one ordinary UI assertion failure on 090b61f4."
+  },
+  "catalog": {
+    "swift_host_source_methods": 104,
+    "expected_host_execution": 93,
+    "s2_window_cases_excluded_from_ordinary_host_selection": 11,
+    "ordinary_ui_tests": 3,
+    "required_ordinary_ui": [
+      "testPenSlotAttributesPersistAcrossProcessRestart() via the existing pen-slot pattern",
+      "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()",
+      "testPDFSystemPickerImportAndReopen()"
+    ],
+    "ordinary_ui_ncp_notes_expected": 2,
+    "ordinary_ui_ncp_note_reason": "The PDF journey stores PDF documents and annotations separately and must not add a third NCP note."
+  },
+  "verification": {
+    "targeted_python": {
+      "command": "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py' -v",
+      "tests": 9,
+      "status": "passed",
+      "log": "targeted-tests.log",
+      "log_sha256": "c50a3f4ae05f77ccdfab7f5c7273d855d13eb65a99bef7c745b4f8803205a3f7"
+    },
+    "full_ci_python": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "tests": 60,
+      "status": "passed",
+      "log": "python-tests.log",
+      "log_sha256": "38704a7b804684daa58cb0c4a0a560c24c3359c53b039760377f5d881d2e6b23",
+      "count_note": "This is the complete test_*.py discovery under ci on this origin/main-based branch. The separate unmerged Android member-baseline card contributes 19 additional tests and is not part of this worktree."
+    },
+    "python_compileall": {
+      "command": "python3 -m compileall -q ci tools",
+      "status": "passed"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    "negative_controls": {
+      "ordinary_ui_replacement_missing_pdf": "rejected",
+      "ordinary_ui_unregistered_extra": "rejected",
+      "ordinary_ui_duplicate": "rejected",
+      "host_missing_obsolete_duplicate": "covered by the passing HostCatalogTest refusal test"
+    }
+  },
+  "source_sha256": {
+    "ci/test_apple_candidate_results.py": "6cb44084dfd32e6e6c421006a870c13b80e9674799e226d44e234c8a7c122e2d",
+    "ci/verify_apple_candidate.py": "75ca87f8c29eab1258d672549af30dde5b0362972fb26268c95f0356302ef4af",
+    "tools/verify_ios_host.py": "7084a76b9a66b945e90fcf46f5335e00f1e284abd8c55347d08be2a8b3f5ccf0"
+  },
+  "not_verified": [
+    "No xcodebuild, iOS simulator, host XCTest or ordinary XCUITest was run by this card.",
+    "The 93 selected host tests, 11 S2 window cases and 3 ordinary UI tests are catalog counts, not claims of executed or passing iOS runtime tests.",
+    "No physical iPad, Apple Pencil, signature, device performance, memory or endurance gate was advanced.",
+    "No C1-3 compatibility, cross-version ABI, owner-approval or production storage gate was closed."
+  ]
+}

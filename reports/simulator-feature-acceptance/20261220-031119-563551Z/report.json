@@ -1,0 +1,32 @@
+{
+  "schema": "simulator-feature-acceptance-1",
+  "status": "passed",
+  "generated_at": "2026-12-20T03:11:32.645457+00:00",
+  "source_commit": "85ab04ef8d9a5a7d18e93dca628f84a86f34ecd4",
+  "targets": {
+    "ios": {
+      "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0"
+    }
+  },
+  "complete": true,
+  "total": 1,
+  "completed": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "ios-pdf-import-reader",
+      "name": "PDF 副本校验 / 翻页 / 批注 / 范围导出",
+      "platform": "ios",
+      "group": "PDF",
+      "command": "xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -only-testing:NoteCorePreviewTests/PagedHostTests/testPDFPreviewImportValidationAndReaderPaging",
+      "started_at": "2026-12-20T03:11:19.808222+00:00",
+      "finished_at": "2026-12-20T03:11:32.645333+00:00",
+      "duration_seconds": 12.837,
+      "returncode": 0,
+      "passed": true,
+      "log": "reports/simulator-feature-acceptance/20261220-031119-563551Z/ios-pdf-import-reader.log",
+      "summary": ".\nTest Suite 'PagedHostTests' passed at 2026-12-20 11:11:32.248.\n\t Executed 1 test, with 0 failures (0 unexpected) in 0.523 (0.524) seconds\nTest Suite 'NoteCorePreviewTests.xctest' passed at 2026-12-20 11:11:32.248.\n\t Executed 1 test, with 0 failures (0 unexpected) in 0.523 (0.525) seconds\nTest Suite 'Selected tests' passed at 2026-12-20 11:11:32.249.\n\t Executed 1 test, with 0 failures (0 unexpected) in 0.523 (0.525) seconds\n2026-12-20 11:11:32.566 xcodebuild[13504:171717] [MT] IDETestOperationsObserverDebug: 4.829 elapsed -- Testing started completed.\n2026-12-20 11:11:32.566 xcodebuild[13504:171717] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start\n2026-12-20 11:11:32.566 xcodebuild[13504:171717] [MT] IDETestOperationsObserverDebug: 4.829 sec, +4.829 sec -- end\n\nTest session results, code coverage, and logs:\n\t/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.20_11-11-20-+0800.xcresult\n\n** TEST SUCCEEDED **\n\nTesting started\n"
+    }
+  ]
+}

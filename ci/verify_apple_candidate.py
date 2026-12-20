@@ -15,6 +15,7 @@ from apple_runtime import select_runtime, verify_test_runtime
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/apple-candidate'
 JOURNEY_TEST = 'testTwoPageInkHistoryBackgroundSaveAndProcessReopen()'
+PDF_JOURNEY_TEST = 'testPDFSystemPickerImportAndReopen()'
 
 
 def sha(path):
@@ -60,7 +61,7 @@ def expected_ordinary_ui_tests():
     methods = re.findall(r'^    func (test\w+)\(\)', source, re.MULTILINE)
     expected = {method + '()' for method in methods}
     pen_test = r'testPenSlot\w+Persists?AcrossProcessRestart\(\)'
-    assert len(methods) == len(expected) == 2 and JOURNEY_TEST in expected
+    assert len(methods) == len(expected) == 3 and {JOURNEY_TEST, PDF_JOURNEY_TEST} <= expected
     assert any(re.fullmatch(pen_test, test) for test in expected)
     return expected
 

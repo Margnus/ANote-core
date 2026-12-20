@@ -6,9 +6,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -28,6 +30,7 @@ internal object PdfPreviewHostChecks {
         val sourceHashBefore = sha256(source)
         val existingRecords = store.list()
         val existingCount = existingRecords.size
+        lateinit var exportObservations: JSONObject
         val uniqueTitle = "pdf-host-${UUID.randomUUID()}"
         val record = store.import(Uri.fromFile(source), "$uniqueTitle.pdf")
         check(record.pageCount == 4) { "Expected four PDF pages, got ${record.pageCount}" }
@@ -79,10 +82,10 @@ internal object PdfPreviewHostChecks {
                 recordButton = findButtonByDescription(library.entries, "打开 PDF：$uniqueTitle")
                 recordButton != null
             }
-            val readerMonitor = Instrumentation.ActivityMonitor(PdfReaderActivity::class.java.name, null, false)
+            var readerMonitor = Instrumentation.ActivityMonitor(PdfReaderActivity::class.java.name, null, false)
             instrumentation.addMonitor(readerMonitor)
             instrumentation.runOnMainSync { requireNotNull(recordButton).performClick() }
-            val reader = readerMonitor.waitForActivityWithTimeout(5000) as? PdfReaderActivity
+            var reader = readerMonitor.waitForActivityWithTimeout(5000) as? PdfReaderActivity
                 ?: error("PDF reader did not open from library record")
             try {
                 awaitRender(instrumentation, reader, 1)
@@ -117,6 +120,151 @@ internal object PdfPreviewHostChecks {
                 checkMain(instrumentation) { !reader.nextButton.isEnabled && reader.previousButton.isEnabled }
                 instrumentation.runOnMainSync { reader.previousButton.performClick() }
                 awaitRender(instrumentation, reader, 3)
+
+                drawAnnotation(instrumentation, reader, 0.25f, 0.35f, 0.65f, 0.55f)
+                checkMain(instrumentation) {
+                    reader.pageStrokeCount == 1 && reader.hasUnsavedAnnotations &&
+                        reader.saveButton.isEnabled
+                }
+                instrumentation.runOnMainSync { reader.nextButton.performClick() }
+                awaitRender(instrumentation, reader, 4)
+                checkMain(instrumentation) { reader.pageStrokeCount == 0 }
+                drawAnnotation(instrumentation, reader, 0.30f, 0.40f, 0.60f, 0.60f)
+                instrumentation.runOnMainSync { reader.previousButton.performClick() }
+                awaitRender(instrumentation, reader, 3)
+                checkMain(instrumentation) { reader.pageStrokeCount == 1 }
+
+                instrumentation.removeMonitor(readerMonitor)
+                val recreationMonitor = Instrumentation.ActivityMonitor(
+                    PdfReaderActivity::class.java.name, null, false)
+                instrumentation.addMonitor(recreationMonitor)
+                readerMonitor = recreationMonitor
+                instrumentation.runOnMainSync { reader.recreate() }
+                reader = recreationMonitor.waitForActivityWithTimeout(5000) as? PdfReaderActivity
+                    ?: error("PDF reader did not recreate")
+                awaitRender(instrumentation, reader, 3)
+                checkMain(instrumentation) {
+                    reader.pageLabel.text.toString() == "3/4" &&
+                        reader.pageStrokeCount == 1 && reader.hasUnsavedAnnotations &&
+                        reader.saveButton.isEnabled
+                }
+
+                val annotationFile = File(libraryDirectory, "${record.id}.annotations.json")
+                val annotationStore = PdfAnnotationStore(libraryDirectory)
+                annotationStore.save(record, List(record.pageCount) { emptyList() })
+                val previousAnnotation = annotationFile.readText(Charsets.UTF_8)
+                val stagingFile = File(libraryDirectory, "${record.id}.annotations.json.tmp")
+                check(stagingFile.mkdirs()) { "Could not block annotation staging write" }
+                File(stagingFile, "blocker").writeText("keep staging directory non-empty")
+                checkMain(instrumentation) { !reader.saveAnnotations() }
+                checkMain(instrumentation) {
+                    reader.hasUnsavedAnnotations && reader.pageStrokeCount == 1 &&
+                        reader.annotationStatus.text.toString() == "批注保存失败，当前笔迹仍保留，请重试"
+                }
+                check(annotationFile.readText(Charsets.UTF_8) == previousAnnotation) {
+                    "Failed staging write damaged the previous annotation file"
+                }
+                check(stagingFile.deleteRecursively()) {
+                    "Could not remove blocked annotation staging path"
+                }
+                checkMain(instrumentation) { reader.saveAnnotations() && !reader.hasUnsavedAnnotations }
+                checkMain(instrumentation) {
+                    reader.annotationStatus.text.toString() == "批注已保存 · 共 2 笔"
+                }
+                checkMain(instrumentation) { reader.saveAnnotations() }
+                check(annotationFile.isFile)
+                val annotationJson = JSONObject(annotationFile.readText(Charsets.UTF_8))
+                check(annotationJson.getInt("schema") == 1)
+                check(annotationJson.getString("id") == record.id)
+                check(annotationJson.getString("source_sha256") == record.sha256)
+                check(annotationJson.getInt("page_count") == 4)
+                check(annotationJson.getJSONArray("pages").length() == 2)
+                fun savedStroke(pageIndex: Int): JSONObject {
+                    val pages = annotationJson.getJSONArray("pages")
+                    for (index in 0 until pages.length()) {
+                        val page = pages.getJSONObject(index)
+                        if (page.getInt("page_index") == pageIndex) {
+                            return page.getJSONArray("strokes").getJSONObject(0)
+                        }
+                    }
+                    error("Missing saved stroke for page index $pageIndex")
+                }
+                fun assertEndpoint(stroke: JSONObject, pointIndex: Int, x: Double, y: Double) {
+                    val point = stroke.getJSONArray("points").getJSONArray(pointIndex)
+                    check(kotlin.math.abs(point.getDouble(0) - x) < 0.002) {
+                        "X mapping mismatch at $pointIndex: ${point.getDouble(0)} != $x"
+                    }
+                    check(kotlin.math.abs(point.getDouble(1) - y) < 0.002) {
+                        "Y mapping mismatch at $pointIndex: ${point.getDouble(1)} != $y"
+                    }
+                }
+                val thirdPageStroke = savedStroke(2)
+                val fourthPageStroke = savedStroke(3)
+                check(thirdPageStroke.getString("color") == "#1D4ED8")
+                check(thirdPageStroke.getDouble("width") == 0.012)
+                assertEndpoint(thirdPageStroke, 0, 0.25, 0.35)
+                assertEndpoint(thirdPageStroke,
+                    thirdPageStroke.getJSONArray("points").length() - 1, 0.65, 0.55)
+                assertEndpoint(fourthPageStroke, 0, 0.30, 0.40)
+                assertEndpoint(fourthPageStroke,
+                    fourthPageStroke.getJSONArray("points").length() - 1, 0.60, 0.60)
+                check(store.list().any { it == record }) {
+                    "Annotation JSON was mistaken for PDF metadata after save"
+                }
+                check(sha256(File(libraryDirectory, "${record.id}.pdf")) == sourceHashBefore) {
+                    "Saving annotations modified the private PDF copy"
+                }
+                exportObservations = PdfExportHostChecks.verify(
+                    root = root,
+                    source = File(libraryDirectory, "${record.id}.pdf"),
+                    record = record,
+                    pages = annotationStore.load(record).toList(),
+                )
+
+                instrumentation.runOnMainSync { reader.finish() }
+                instrumentation.removeMonitor(readerMonitor)
+                val reopenMonitor = Instrumentation.ActivityMonitor(PdfReaderActivity::class.java.name, null, false)
+                instrumentation.addMonitor(reopenMonitor)
+                instrumentation.runOnMainSync { requireNotNull(recordButton).performClick() }
+                val reopened = reopenMonitor.waitForActivityWithTimeout(5000) as? PdfReaderActivity
+                    ?: error("PDF reader did not reopen after annotation save")
+                try {
+                    awaitRender(instrumentation, reopened, 1)
+                    instrumentation.runOnMainSync { reopened.nextButton.performClick() }
+                    awaitRender(instrumentation, reopened, 2)
+                    instrumentation.runOnMainSync { reopened.nextButton.performClick() }
+                    awaitRender(instrumentation, reopened, 3)
+                    checkMain(instrumentation) { reopened.pageStrokeCount == 1 }
+                    instrumentation.runOnMainSync { reopened.nextButton.performClick() }
+                    awaitRender(instrumentation, reopened, 4)
+                    checkMain(instrumentation) { reopened.pageStrokeCount == 1 }
+                } finally {
+                    instrumentation.runOnMainSync { reopened.finish() }
+                    instrumentation.removeMonitor(reopenMonitor)
+                }
+
+                annotationFile.writeText("{corrupt annotation")
+                val guardedMonitor = Instrumentation.ActivityMonitor(
+                    PdfReaderActivity::class.java.name, null, false)
+                instrumentation.addMonitor(guardedMonitor)
+                instrumentation.runOnMainSync { requireNotNull(recordButton).performClick() }
+                val guarded = guardedMonitor.waitForActivityWithTimeout(5000) as? PdfReaderActivity
+                    ?: error("PDF reader did not open with corrupt annotations")
+                try {
+                    awaitRender(instrumentation, guarded, 1)
+                    checkMain(instrumentation) {
+                        !guarded.saveButton.isEnabled &&
+                            guarded.annotationStatus.text.toString() ==
+                            "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
+                    }
+                    checkMain(instrumentation) { !guarded.saveAnnotations() }
+                    check(annotationFile.readText() == "{corrupt annotation") {
+                        "Corrupt annotation data was silently overwritten"
+                    }
+                } finally {
+                    instrumentation.runOnMainSync { guarded.finish() }
+                    instrumentation.removeMonitor(guardedMonitor)
+                }
             } finally {
                 instrumentation.runOnMainSync { reader.finish() }
                 instrumentation.removeMonitor(readerMonitor)
@@ -125,6 +273,11 @@ internal object PdfPreviewHostChecks {
             instrumentation.runOnMainSync { library.finish() }
             instrumentation.removeMonitor(monitor)
         }
+        verifyAnnotationValidation(root, record)
+        check(File(libraryDirectory, "${record.id}.annotations.json").delete()) {
+            "Cannot remove test annotation JSON"
+        }
+        File(libraryDirectory, "${record.id}.annotations.json.tmp").delete()
         check(File(libraryDirectory, "${record.id}.json").delete()) { "Cannot remove test PDF metadata" }
         check(File(libraryDirectory, "${record.id}.pdf").delete()) { "Cannot remove test PDF copy" }
         root.deleteRecursively()
@@ -139,8 +292,86 @@ internal object PdfPreviewHostChecks {
             put("failures_visible_in_library", true)
             put("stale_render_rejected", true)
             put("reader_pages_verified", "1-2-3-4")
-            put("scope", "actual Android PdfRenderer, private copy store and visible failure UI; system picker selection and annotation/export not asserted")
+            put("annotation_pages_verified", "3 and 4; one normalized stroke each")
+            put("annotation_save_failure_retry", true)
+            put("annotation_reopen_verified", true)
+            put("annotation_validation_rejected", "binding, duplicate page, bounds, style, malformed JSON")
+            put("corrupt_annotations_not_overwritten", true)
+            put("pdf_copy_unchanged_by_annotation_save", true)
+            put("composite_export", exportObservations)
+            put("scope", "actual Android PdfRenderer, MotionEvent annotation dispatch, private copy/annotation stores and visible failure UI; real system picker/process restart and export are covered separately or not asserted")
         }.toString()
+    }
+
+    private fun verifyAnnotationValidation(root: File, record: PdfDocumentRecord) {
+        val directory = File(root, "annotation-validation").apply { check(mkdirs()) }
+        val store = PdfAnnotationStore(directory)
+        val target = store.file(record.id)
+        fun page(
+            index: Any = 0,
+            color: Any = "#1D4ED8",
+            width: Any = 0.012,
+            x: Any = 0.2,
+        ): JSONObject {
+            val point = JSONArray().put(x).put(0.4)
+            val stroke = JSONObject()
+                .put("color", color)
+                .put("width", width)
+                .put("points", JSONArray().put(point))
+            return JSONObject()
+                .put("page_index", index)
+                .put("strokes", JSONArray().put(stroke))
+        }
+        fun encoded(
+            id: String = record.id,
+            sha256: String = record.sha256,
+            pageCount: Any = record.pageCount,
+            schema: Any = 1,
+            pages: JSONArray,
+        ): String = JSONObject()
+            .put("schema", schema)
+            .put("id", id)
+            .put("source_sha256", sha256)
+            .put("page_count", pageCount)
+            .put("pages", pages)
+            .toString()
+
+        val validPage = page()
+        target.writeText(encoded(pages = JSONArray().put(validPage)))
+        check(store.load(record).sumOf { it.size } == 1) { "Valid annotation was rejected" }
+
+        val invalid = listOf(
+            encoded(id = UUID.randomUUID().toString(), pages = JSONArray().put(validPage)),
+            encoded(sha256 = "0".repeat(64), pages = JSONArray().put(validPage)),
+            encoded(pageCount = 3, pages = JSONArray().put(validPage)),
+            encoded(pages = JSONArray().put(validPage).put(validPage)),
+            encoded(pages = JSONArray().put(page(x = 1.2))),
+            encoded(pages = JSONArray().put(page(color = "#000000"))),
+            encoded(pages = JSONArray().put(page(width = 0.02))),
+            encoded(pages = JSONArray().put(page(width = "0.012"))),
+            encoded(schema = 1.9, pages = JSONArray().put(validPage)),
+            encoded(pageCount = "4", pages = JSONArray().put(validPage)),
+            encoded(pages = JSONArray().put(page(index = -0.9))),
+            encoded(pages = JSONArray().put(page(x = "0.2"))),
+            encoded(pages = JSONArray().put(validPage)) + "{}",
+            encoded(pages = JSONArray().put(validPage)) + "// trailing comment",
+            encoded(pages = JSONArray().put(validPage)) + "/* trailing comment */",
+            encoded(pages = JSONArray().put(validPage)) + "# trailing comment",
+            encoded(pages = JSONArray().put(validPage)) + "\u0000{}",
+            "{not json",
+        )
+        for (payload in invalid) {
+            target.writeText(payload)
+            var rejected = false
+            try {
+                store.load(record)
+            } catch (_: Exception) {
+                rejected = true
+            }
+            check(rejected) { "Invalid annotation data was accepted: $payload" }
+        }
+        check(target.delete())
+        directory.deleteRecursively()
     }
 
     private fun expectFailure(expected: PdfImportFailure, action: () -> Unit) {
@@ -149,6 +380,70 @@ internal object PdfPreviewHostChecks {
             error("Expected PDF import failure $expected")
         } catch (failure: PdfImportException) {
             check(failure.failure == expected) { "Expected $expected, got ${failure.failure}" }
+        }
+    }
+
+    private fun drawAnnotation(
+        instrumentation: Instrumentation,
+        reader: PdfReaderActivity,
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+    ) {
+        instrumentation.runOnMainSync {
+            val overlay = reader.annotationOverlay
+            val drawable = requireNotNull(reader.imageView.drawable) { "Rendered PDF drawable is unavailable" }
+            // Derive the oracle from ImageView's FIT_CENTER matrix, not the overlay's mapping.
+            val rect = android.graphics.RectF(
+                0f, 0f, drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat())
+            reader.imageView.imageMatrix.mapRect(rect)
+            val imageLocation = IntArray(2)
+            val overlayLocation = IntArray(2)
+            reader.imageView.getLocationOnScreen(imageLocation)
+            overlay.getLocationOnScreen(overlayLocation)
+            rect.offset(
+                (imageLocation[0] - overlayLocation[0]).toFloat(),
+                (imageLocation[1] - overlayLocation[1]).toFloat(),
+            )
+            check(rect.width() > 0f && rect.height() > 0f) { "PDF content rectangle is empty" }
+            val downTime = SystemClock.uptimeMillis()
+            fun point(x: Float, y: Float) = android.graphics.PointF(
+                rect.left + rect.width() * x,
+                rect.top + rect.height() * y,
+            )
+            val start = point(startX, startY)
+            val end = point(endX, endY)
+            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, start.x, start.y, 0)
+            try {
+                check(overlay.dispatchTouchEvent(down)) { "Annotation DOWN was not consumed" }
+            } finally {
+                down.recycle()
+            }
+            check(!reader.saveAnnotations()) { "Save must be rejected while a stroke is active" }
+            check(reader.hasUnsavedAnnotations && !reader.saveButton.isEnabled) {
+                "An active stroke must remain dirty and cannot be saved as clean"
+            }
+            for (step in 1..8) {
+                val fraction = step / 8f
+                val move = MotionEvent.obtain(
+                    downTime, downTime + step, MotionEvent.ACTION_MOVE,
+                    start.x + (end.x - start.x) * fraction,
+                    start.y + (end.y - start.y) * fraction, 0,
+                )
+                try {
+                    check(overlay.dispatchTouchEvent(move)) { "Annotation MOVE was not consumed" }
+                } finally {
+                    move.recycle()
+                }
+            }
+            val up = MotionEvent.obtain(downTime, downTime + 10, MotionEvent.ACTION_UP, end.x, end.y, 0)
+            try {
+                check(overlay.dispatchTouchEvent(up)) { "Annotation UP was not consumed" }
+            } finally {
+                up.recycle()
+            }
+            overlay.invalidate()
         }
     }
 

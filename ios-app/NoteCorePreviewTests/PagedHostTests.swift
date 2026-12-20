@@ -1,4 +1,5 @@
 import CryptoKit
+import PDFKit
 import SQLite3
 import XCTest
 import UIKit
@@ -2652,7 +2653,11 @@ final class PagedHostTests: XCTestCase {
     @MainActor func testPDFPreviewImportValidationAndReaderPaging() async throws {
         let directory = directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = PDFLibraryStore(directory: directory)
+        var failAnnotationWrite = false
+        let store = PDFLibraryStore(directory: directory, writeAnnotationData: { data, destination in
+            if failAnnotationWrite { throw CocoaError(.fileWriteOutOfSpace) }
+            try data.write(to: destination, options: .atomic)
+        })
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "crop-rotations", withExtension: "pdf"))
         let original = try Data(contentsOf: source)
         let originalHash = SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined()
@@ -2675,10 +2680,10 @@ final class PagedHostTests: XCTestCase {
         let remaining = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         XCTAssertFalse(remaining.contains { $0.pathExtension == "import" })
 
-        let partialCopyStore = PDFLibraryStore(directory: directory) { _, destination in
+        let partialCopyStore = PDFLibraryStore(directory: directory, copyItem: { _, destination in
             try Data("partial copy".utf8).write(to: destination)
             throw CocoaError(.fileWriteOutOfSpace)
-        }
+        })
         assertPDFImportFailure(.io) { try partialCopyStore.importPDF(from: source) }
         XCTAssertEqual(try store.list(), [record])
         let afterPartialCopy = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
@@ -2723,7 +2728,391 @@ final class PagedHostTests: XCTestCase {
         reader.previous()
         try await eventually("PDF previous page renders") { reader.renderStatus == "第 3 页已渲染" }
         XCTAssertEqual(reader.pageLabel, "3/4")
+
+        XCTAssertTrue(reader.canAnnotate)
+        let canvasSize = CGSize(width: 300, height: 600)
+        func mappedPoint(_ x: CGFloat, _ y: CGFloat) throws -> PDFInkPoint {
+            let image = try XCTUnwrap(reader.image)
+            // Independent geometric oracle: derive the displayed rectangle without
+            // calling PDFReaderModel.aspectFitRect or pagePoint for the expected value.
+            let scale = min(canvasSize.width / image.size.width,
+                            canvasSize.height / image.size.height)
+            let rect = CGRect(
+                x: (canvasSize.width - image.size.width * scale) / 2,
+                y: (canvasSize.height - image.size.height * scale) / 2,
+                width: image.size.width * scale,
+                height: image.size.height * scale)
+            let screen = CGPoint(x: rect.minX + rect.width * x,
+                                 y: rect.minY + rect.height * y)
+            let mapped = try XCTUnwrap(reader.pagePoint(at: screen, in: canvasSize))
+            XCTAssertEqual(mapped.x, Double(x), accuracy: 0.002)
+            XCTAssertEqual(mapped.y, Double(y), accuracy: 0.002)
+            return mapped
+        }
+        let thirdStart = try mappedPoint(0.25, 0.35)
+        reader.beginAnnotation(at: thirdStart)
+        XCTAssertFalse(reader.saveAnnotations(), "Save must be rejected while a stroke is active")
+        XCTAssertFalse(reader.saveEnabled)
+        reader.appendAnnotation(at: try mappedPoint(0.50, 0.45))
+        reader.endAnnotation(at: try mappedPoint(0.65, 0.55))
+        XCTAssertEqual(reader.pageStrokes.count, 1)
+        XCTAssertTrue(reader.hasUnsavedChanges)
+        XCTAssertTrue(reader.saveEnabled)
+        reader.next()
+        try await eventually("PDF page 4 renders for isolated ink") { reader.renderStatus == "第 4 页已渲染" }
+        XCTAssertEqual(reader.pageStrokes.count, 0)
+        reader.beginAnnotation(at: try mappedPoint(0.30, 0.40))
+        reader.endAnnotation(at: try mappedPoint(0.60, 0.60))
+        reader.previous()
+        try await eventually("PDF page 3 renders before save") { reader.renderStatus == "第 3 页已渲染" }
+        XCTAssertEqual(reader.pageStrokes.count, 1)
+        XCTAssertFalse(reader.beginExport(), "Unsaved ink must not be silently omitted from export")
+
+        try store.saveAnnotations(for: record,
+                                  pages: Array(repeating: [], count: record.pageCount))
+        let previousAnnotation = try Data(contentsOf: store.annotationsURL(record.id))
+        failAnnotationWrite = true
+        XCTAssertFalse(reader.saveAnnotations())
+        XCTAssertEqual(reader.annotationStatus, "批注保存失败，当前笔迹仍保留，请重试")
+        XCTAssertTrue(reader.hasUnsavedChanges)
+        XCTAssertEqual(reader.pageStrokes.count, 1)
+        XCTAssertEqual(try Data(contentsOf: store.annotationsURL(record.id)), previousAnnotation,
+                       "A failed save damaged the previous annotation file")
+        failAnnotationWrite = false
+        XCTAssertTrue(reader.saveAnnotations())
+        XCTAssertFalse(reader.hasUnsavedChanges)
+        XCTAssertEqual(reader.annotationStatus, "批注已保存 · 共 2 笔")
+
+        reader.beginAnnotation(at: try mappedPoint(0.10, 0.10))
+        reader.endAnnotation(at: try mappedPoint(0.20, 0.20))
+        XCTAssertTrue(reader.saveAnnotations(), "A modified save must replace the old page array")
+        XCTAssertEqual(reader.annotationStatus, "批注已保存 · 共 3 笔")
+        XCTAssertTrue(reader.saveAnnotations(), "Repeated save must remain a replacement, not an append")
+
+        let annotationData = try Data(contentsOf: store.annotationsURL(record.id))
+        let rawObject = try XCTUnwrap(JSONSerialization.jsonObject(with: annotationData) as? [String: Any])
+        XCTAssertEqual(rawObject["schema"] as? Int, 1)
+        XCTAssertEqual(rawObject["id"] as? String, record.id)
+        XCTAssertEqual(rawObject["source_sha256"] as? String, record.sha256)
+        XCTAssertEqual(rawObject["page_count"] as? Int, 4)
+        let rawPages = try XCTUnwrap(rawObject["pages"] as? [[String: Any]])
+        XCTAssertEqual(rawPages.count, 2, "Saving twice must not duplicate page entries")
+        func rawPage(_ index: Int) throws -> [String: Any] {
+            try XCTUnwrap(rawPages.first { $0["page_index"] as? Int == index })
+        }
+        func rawStroke(_ pageIndex: Int, strokeIndex: Int) throws -> [String: Any] {
+            let page = try rawPage(pageIndex)
+            let strokes = try XCTUnwrap(page["strokes"] as? [[String: Any]])
+            return try XCTUnwrap(strokes[strokeIndex])
+        }
+        func assertEndpoint(_ stroke: [String: Any], pointIndex: Int,
+                            x: Double, y: Double) throws {
+            let points = try XCTUnwrap(stroke["points"] as? [[Any]])
+            let point = try XCTUnwrap(points[pointIndex] as? [Any])
+            XCTAssertEqual(try XCTUnwrap(point[0] as? Double), x, accuracy: 0.002)
+            XCTAssertEqual(try XCTUnwrap(point[1] as? Double), y, accuracy: 0.002)
+        }
+        let rawThird = try rawStroke(2, strokeIndex: 0)
+        XCTAssertEqual(rawThird["color"] as? String, "#1D4ED8")
+        XCTAssertEqual(try XCTUnwrap(rawThird["width"] as? Double), 0.012, accuracy: 0.0000001)
+        let thirdPoints = try XCTUnwrap(rawThird["points"] as? [[Any]])
+        try assertEndpoint(rawThird, pointIndex: 0, x: 0.25, y: 0.35)
+        try assertEndpoint(rawThird, pointIndex: thirdPoints.count - 1, x: 0.65, y: 0.55)
+        let rawFourth = try rawStroke(3, strokeIndex: 0)
+        try assertEndpoint(rawFourth, pointIndex: 0, x: 0.30, y: 0.40)
+        let fourthPoints = try XCTUnwrap(rawFourth["points"] as? [[Any]])
+        try assertEndpoint(rawFourth, pointIndex: fourthPoints.count - 1, x: 0.60, y: 0.60)
+
+        let persisted = try store.loadAnnotations(for: record)
+        XCTAssertEqual(persisted.map(\.count), [0, 0, 2, 1])
+        XCTAssertEqual(try store.list(), [record], "Annotation JSON was mistaken for PDF metadata")
+        XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original)
+        XCTAssertEqual(try Data(contentsOf: source), original)
+
+        try verifyPDFExportRanges()
+        try verifyPDFExportQualityRules()
+        let exportSelection = try PDFPageRangeParser.parse("4,2-3,2", pageCount: record.pageCount)
+        XCTAssertEqual(exportSelection, [1, 2, 3])
+        let exportData = try store.exportComposite(
+            for: record, selectedPages: exportSelection, pages: persisted)
+        try verifyPDFCompositeExport(data: exportData, source: source)
+        let highData = try store.exportComposite(
+            for: record, selectedPages: [2], pages: persisted, quality: .high)
+        let highDocument = try XCTUnwrap(PDFDocument(data: highData))
+        XCTAssertEqual(highDocument.pageCount, 1)
+        let highBounds = try XCTUnwrap(highDocument.page(at: 0)).bounds(for: .mediaBox)
+        XCTAssertEqual(highBounds.width, 400, accuracy: 0.02)
+        XCTAssertEqual(highBounds.height, 300, accuracy: 0.02)
+        var cancellationRejected = false
+        do {
+            _ = try store.exportComposite(
+                for: record, selectedPages: [0], pages: persisted, isCancelled: { true })
+        } catch let failure as PDFCompositeExportFailure {
+            cancellationRejected = failure == .cancelled
+        }
+        XCTAssertTrue(cancellationRejected, "Cancelled export did not stop before rendering")
+        XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original,
+                       "Composite export changed the private PDF copy")
+        XCTAssertEqual(try Data(contentsOf: store.annotationsURL(record.id)), annotationData,
+                       "Composite export changed saved annotations")
+
+        let changedSourceRecord = try store.importPDF(from: source)
+        var changedBytes = original
+        changedBytes[123] ^= 0x01
+        try changedBytes.write(to: store.fileURL(changedSourceRecord.id), options: .atomic)
+        XCTAssertThrowsError(try store.exportComposite(
+            for: changedSourceRecord, selectedPages: [0],
+            pages: Array(repeating: [PDFInkStroke](), count: record.pageCount))) { error in
+            guard let failure = error as? PDFCompositeExportFailure, failure == .sourceChanged else {
+                return XCTFail("Expected sourceChanged, got \(error)")
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original)
         reader.close()
+
+        let reopened = PDFReaderModel(record: record, store: store)
+        reopened.start()
+        try await eventually("Reopened PDF first page renders") { reopened.renderStatus == "第 1 页已渲染" }
+        reopened.next()
+        try await eventually("Reopened PDF page 2 renders") { reopened.renderStatus == "第 2 页已渲染" }
+        reopened.next()
+        try await eventually("Reopened PDF page 3 renders") { reopened.renderStatus == "第 3 页已渲染" }
+        XCTAssertEqual(reopened.pageStrokes.count, 2)
+        reopened.next()
+        try await eventually("Reopened PDF page 4 renders") { reopened.renderStatus == "第 4 页已渲染" }
+        XCTAssertEqual(reopened.pageStrokes.count, 1)
+        XCTAssertFalse(reopened.hasUnsavedChanges)
+        reopened.exportPages([0])
+        try await eventually("Reopened reader generates an export document") {
+            !reopened.exporting && reopened.exportDocument != nil
+        }
+        XCTAssertEqual(reopened.annotationStatus, "已生成 1 页标准合成 PDF，请选择保存位置")
+        reopened.completeExport(saved: false)
+        XCTAssertNil(reopened.exportDocument)
+        XCTAssertEqual(reopened.annotationStatus, "已取消或导出未完成，原 PDF 和批注未更改")
+        reopened.close()
+
+        func makePage(pageIndex: Any = 0,
+                      points: Any = [[0.2, 0.4]],
+                      color: Any = "#1D4ED8",
+                      width: Any = 0.012) -> [String: Any] {
+            [
+                "page_index": pageIndex,
+                "strokes": [[
+                    "color": color,
+                    "width": width,
+                    "points": points,
+                ]],
+            ]
+        }
+        func makeData(id: String, sourceSHA256: String, pageCount: Any,
+                      schema: Any = 1,
+                      pages: [[String: Any]]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "schema": schema,
+                "id": id,
+                "source_sha256": sourceSHA256,
+                "page_count": pageCount,
+                "pages": pages,
+            ])
+        }
+        let validPage = makePage()
+        let trailingJSON = try makeData(id: record.id, sourceSHA256: record.sha256,
+                                        pageCount: 4, pages: [validPage]) + Data("{}".utf8)
+        let invalidAnnotations = try [
+            makeData(id: "00000000-0000-0000-0000-000000000000",
+                     sourceSHA256: record.sha256, pageCount: 4, pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: String(repeating: "0", count: 64),
+                     pageCount: 4, pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 3, pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [validPage, validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(points: [[1.2, 0.4]])]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(color: "#000000")]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(width: 0.02)]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(width: "0.012")]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4, schema: 1.9,
+                     pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: "4",
+                     pages: [validPage]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(pageIndex: -0.9)]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(points: [["0.2", 0.4]])]),
+            makeData(id: record.id, sourceSHA256: record.sha256, pageCount: 4,
+                     pages: [makePage(points: [[0.2, 0.4, 0.6]])]),
+            trailingJSON,
+            Data("{not json".utf8),
+        ]
+        let annotationURL = store.annotationsURL(record.id)
+        for invalidData in invalidAnnotations {
+            try invalidData.write(to: annotationURL, options: .atomic)
+            XCTAssertThrowsError(try store.loadAnnotations(for: record),
+                                  "Invalid annotation data must be rejected")
+        }
+        let corrupt = Data("{corrupt annotation".utf8)
+        try corrupt.write(to: annotationURL, options: .atomic)
+        let guarded = PDFReaderModel(record: record, store: store)
+        guarded.start()
+        try await eventually("Corrupt annotations block editing") {
+            guarded.renderStatus == "第 1 页已渲染"
+        }
+        XCTAssertFalse(guarded.canAnnotate)
+        XCTAssertFalse(guarded.saveAnnotations())
+        XCTAssertEqual(guarded.annotationStatus, "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑")
+        XCTAssertFalse(guarded.beginExport(), "Corrupt annotations must block export rather than being omitted")
+        XCTAssertEqual(guarded.annotationStatus, "批注数据不可用，为避免误导出，请先修复批注文件")
+        XCTAssertEqual(try Data(contentsOf: annotationURL), corrupt,
+                       "Failed annotation loading must not be silently overwritten")
+        guarded.close()
+    }
+
+    private func verifyPDFExportQualityRules() throws {
+        let standard = try PDFExportQuality.standard.pixelSize(width: 180, height: 300)
+        XCTAssertEqual(standard.width, 270, accuracy: 0.001)
+        XCTAssertEqual(standard.height, 450, accuracy: 0.001)
+        let high = try PDFExportQuality.high.pixelSize(width: 180, height: 300)
+        XCTAssertEqual(high.width, 360, accuracy: 0.001)
+        XCTAssertEqual(high.height, 600, accuracy: 0.001)
+        XCTAssertEqual(PDFExportQuality.high.displayedSize(
+            mediaBox: CGSize(width: 400, height: 300), rotation: 90),
+                       CGSize(width: 300, height: 400))
+
+        func expect(_ expected: PDFCompositeExportFailure, width: Double, height: Double,
+                    quality: PDFExportQuality) {
+            do {
+                _ = try quality.pixelSize(width: width, height: height)
+                XCTFail("Expected \(expected) for \(width)x\(height) at \(quality)")
+            } catch let failure as PDFCompositeExportFailure {
+                XCTAssertEqual(failure, expected)
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+        expect(.sourceGeometry, width: 0, height: 300, quality: .standard)
+        expect(.pixelCapacity, width: 4000, height: 2000, quality: .high)
+        expect(.pixelCapacity, width: 6000, height: 3000, quality: .standard)
+    }
+
+    private func verifyPDFExportRanges() throws {
+        XCTAssertEqual(try PDFPageRangeParser.parse(" 2 , 4-4 ", pageCount: 4), [1, 3])
+        XCTAssertEqual(try PDFPageRangeParser.parse("1-2,2-3", pageCount: 4), [0, 1, 2])
+        func expect(_ expected: PDFRangeFailure, _ input: String, pageCount: Int = 4) {
+            do {
+                _ = try PDFPageRangeParser.parse(input, pageCount: pageCount)
+                XCTFail("Expected \(expected) for \(input)")
+            } catch let failure as PDFRangeFailure {
+                XCTAssertEqual(String(describing: failure), String(describing: expected),
+                               "Wrong range failure for \(input)")
+            } catch {
+                XCTFail("Unexpected error for \(input): \(error)")
+            }
+        }
+        expect(.empty, "  ")
+        expect(.format, "1,,2")
+        expect(.format, "a")
+        expect(.format, "1-")
+        expect(.reversed, "3-2")
+        expect(.outOfBounds, "0")
+        expect(.outOfBounds, "1-5")
+        expect(.outOfBounds, "999999999999999999999")
+        expect(.capacity, "1-4097", pageCount: 5000)
+    }
+
+    private func verifyPDFCompositeExport(data: Data, source: URL) throws {
+        let sourceDocument = try XCTUnwrap(PDFDocument(url: source))
+        let exported = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertFalse(exported.isEncrypted)
+        XCTAssertEqual(exported.pageCount, 3)
+        let sourceIndices = [1, 2, 3]
+        // PDFKit's mediaBox thumbnail applies page rotation but not the crop box;
+        // these are the reader's displayed dimensions for the 400x300 fixture.
+        let expectedSizes = [
+            CGSize(width: 300, height: 400),
+            CGSize(width: 400, height: 300),
+            CGSize(width: 300, height: 400),
+        ]
+        for (outputIndex, sourceIndex) in sourceIndices.enumerated() {
+            let outputPage = try XCTUnwrap(exported.page(at: outputIndex))
+            let sourcePage = try XCTUnwrap(sourceDocument.page(at: sourceIndex))
+            XCTAssertEqual(sourcePage.rotation, [90, 180, 270][outputIndex])
+            let outputBounds = outputPage.bounds(for: .mediaBox)
+            let expectedSize = expectedSizes[outputIndex]
+            XCTAssertEqual(outputBounds.width, expectedSize.width, accuracy: 0.02,
+                           "Output page \(outputIndex + 1) width/order differs from displayed source page \(sourceIndex + 1)")
+            XCTAssertEqual(outputBounds.height, expectedSize.height, accuracy: 0.02,
+                           "Output page \(outputIndex + 1) height/order differs from displayed source page \(sourceIndex + 1)")
+            XCTAssertTrue(outputPage.annotations.isEmpty, "Export must not write editable PDF ink annotations")
+            XCTAssertTrue(outputPage.string?.isEmpty ?? true, "Raster composite must not retain searchable text")
+        }
+
+        let emptyPage = try exportPixels(try XCTUnwrap(exported.page(at: 0)))
+        XCTAssertEqual(countExportInk(emptyPage), 0, "Source page 2 has no annotations but exported blue ink")
+        let thirdPage = try exportPixels(try XCTUnwrap(exported.page(at: 1)))
+        assertExportInk(thirdPage, x: 0.25, y: 0.35)
+        assertExportInk(thirdPage, x: 0.65, y: 0.55)
+        let fourthPage = try exportPixels(try XCTUnwrap(exported.page(at: 2)))
+        assertExportInk(fourthPage, x: 0.30, y: 0.40)
+        assertExportInk(fourthPage, x: 0.60, y: 0.60)
+    }
+
+    private func exportPixels(_ page: PDFPage) throws -> (width: Int, height: Int, bytes: [UInt8]) {
+        let bounds = page.bounds(for: .mediaBox)
+        let thumbnail = page.thumbnail(of: CGSize(width: bounds.width * 3, height: bounds.height * 3),
+                                       for: .mediaBox)
+        let image = try XCTUnwrap(thumbnail.cgImage)
+        let width = image.width
+        let height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(
+            data: &bytes, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        let bitmapContext = try XCTUnwrap(context)
+        bitmapContext.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (width, height, bytes)
+    }
+
+    private func isExportInk(_ bytes: [UInt8], at pixelIndex: Int) -> Bool {
+        let offset = pixelIndex * 4
+        let red = Int(bytes[offset])
+        let green = Int(bytes[offset + 1])
+        let blue = Int(bytes[offset + 2])
+        return red >= 8 && red <= 80 && green >= 50 && green <= 125 &&
+            blue >= 160 && blue <= 245 && green - red > 15 &&
+            blue - red > 70 && blue - green > 45
+    }
+
+    private func countExportInk(_ bitmap: (width: Int, height: Int, bytes: [UInt8])) -> Int {
+        var count = 0
+        for index in stride(from: 0, to: bitmap.width * bitmap.height, by: 1) {
+            if isExportInk(bitmap.bytes, at: index) { count += 1 }
+        }
+        return count
+    }
+
+    private func assertExportInk(_ bitmap: (width: Int, height: Int, bytes: [UInt8]),
+                                 x: Double, y: Double) {
+        let radius = 0.055 * Double(min(bitmap.width, bitmap.height))
+        let centerX = x * Double(bitmap.width)
+        let centerY = y * Double(bitmap.height)
+        let minX = max(0, Int(centerX - radius))
+        let maxX = min(bitmap.width - 1, Int(centerX + radius))
+        let minY = max(0, Int(centerY - radius))
+        let maxY = min(bitmap.height - 1, Int(centerY + radius))
+        var count = 0
+        for pixelY in minY...maxY {
+            for pixelX in minX...maxX {
+                let index = pixelY * bitmap.width + pixelX
+                if isExportInk(bitmap.bytes, at: index) { count += 1 }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(count, 3,
+                                     "No exported ink near normalized endpoint (\(x), \(y)); matching pixels=\(count)")
     }
 
     private func assertPDFImportFailure(_ expected: PDFImportFailure, _ action: () throws -> Void) {

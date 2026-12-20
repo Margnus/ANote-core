@@ -1,0 +1,14 @@
+test_current_source_matches_explicit_catalog (test_apple_candidate_results.HostCatalogTest) ... ok
+test_missing_obsolete_and_duplicate_tests_are_refused (test_apple_candidate_results.HostCatalogTest) ... ok
+test_failed_xctest_keeps_assertions_and_original_error (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_missing_bundle_does_not_invent_results (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_result_extraction_failure_preserves_execution_error (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_success_returns_both_authoritative_payloads (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_timeout_keeps_available_results (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_all_source_cases_are_required_and_must_pass (test_apple_candidate_results.OrdinaryUIEvidenceTest) ... ok
+test_saved_notes_are_matched_by_title_and_originals_preserved (test_apple_candidate_results.OrdinaryUIEvidenceTest) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.009s
+
+OK
