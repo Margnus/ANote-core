@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.notecore.app.SqliteNoteStoreTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-19T12:24:00.732Z" hostname="lixiaofandeMac-mini.local" time="0.411">
+  <properties/>
+  <testcase name="trashCatalogFailureRetainsPreviousRowsInsteadOfClearingTheList" classname="dev.notecore.app.SqliteNoteStoreTest" time="0.059"/>
+  <testcase name="failedCatalogRefreshAfterAckKeepsRowButClearsStaleUnsavedMarker" classname="dev.notecore.app.SqliteNoteStoreTest" time="0.058"/>
+  <testcase name="saveAckLibraryRenameSearchTrashAndNewOwnerReopenUseSqlite" classname="dev.notecore.app.SqliteNoteStoreTest" time="0.118"/>
+  <testcase name="databaseFailureRetainsAcceptedSnapshotAndExplicitRetryCommits" classname="dev.notecore.app.SqliteNoteStoreTest" time="0.053"/>
+  <testcase name="persistedPendingRecoveryBlocksPreviousRestoreAfterReleaseAndRestart" classname="dev.notecore.app.SqliteNoteStoreTest" time="0.123"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+java.lang.Throwable: Explicit termination method 'SQLiteConnection.close' not called
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
+	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
+	at dalvik.system.CloseGuard.open(CloseGuard.java)
+	at android.database.sqlite.SQLiteConnection.$$robo$$android_database_sqlite_SQLiteConnection$__constructor__(SQLiteConnection.java:195)
+	at android.database.sqlite.SQLiteConnection.<init>(SQLiteConnection.java:186)
+	at android.database.sqlite.SQLiteConnection.$$robo$$android_database_sqlite_SQLiteConnection$open(SQLiteConnection.java:215)
+	at android.database.sqlite.SQLiteConnection.open(SQLiteConnection.java)
+	at android.database.sqlite.SQLiteConnectionPool.$$robo$$android_database_sqlite_SQLiteConnectionPool$openConnectionLocked(SQLiteConnectionPool.java:535)
+	at android.database.sqlite.SQLiteConnectionPool.openConnectionLocked(SQLiteConnectionPool.java)
+	at android.database.sqlite.SQLiteConnectionPool.$$robo$$android_database_sqlite_SQLiteConnectionPool$open(SQLiteConnectionPool.java:222)
+	at android.database.sqlite.SQLiteConnectionPool.open(SQLiteConnectionPool.java)
+	at android.database.sqlite.SQLiteConnectionPool.$$robo$$android_database_sqlite_SQLiteConnectionPool$open(SQLiteConnectionPool.java:214)
+	at android.database.sqlite.SQLiteConnectionPool.open(SQLiteConnectionPool.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openInner(SQLiteDatabase.java:1163)
+	at android.database.sqlite.SQLiteDatabase.openInner(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$open(SQLiteDatabase.java:1143)
+	at android.database.sqlite.SQLiteDatabase.open(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openDatabase(SQLiteDatabase.java:1034)
+	at android.database.sqlite.SQLiteDatabase.openDatabase(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openOrCreateDatabase(SQLiteDatabase.java:1051)
+	at android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openOrCreateDatabase(SQLiteDatabase.java:1043)
+	at android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(SQLiteDatabase.java)
+	at dev.notecore.app.AlphaNoteDatabase.open(AlphaNoteDatabase.kt:49)
+	at dev.notecore.app.AlphaNoteDatabase.save(AlphaNoteDatabase.kt:225)
+	at dev.notecore.app.PreviewFileIO.write(PreviewFileIO.kt:100)
+	at dev.notecore.app.NoteStore.pumpWrites$lambda$3(NoteStore.kt:685)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor.submit$lambda$0(BoundedOwnerExecutor.kt:97)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor$TypedWork.execute(BoundedOwnerExecutor.kt:41)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor.workerLoop(BoundedOwnerExecutor.kt:138)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor._init_$lambda$0(BoundedOwnerExecutor.kt:73)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+java.lang.Throwable: Explicit termination method 'SQLiteConnectionPool.close' not called
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
+	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
+	at dalvik.system.CloseGuard.open(CloseGuard.java)
+	at android.database.sqlite.SQLiteConnectionPool.$$robo$$android_database_sqlite_SQLiteConnectionPool$open(SQLiteConnectionPool.java:233)
+	at android.database.sqlite.SQLiteConnectionPool.open(SQLiteConnectionPool.java)
+	at android.database.sqlite.SQLiteConnectionPool.$$robo$$android_database_sqlite_SQLiteConnectionPool$open(SQLiteConnectionPool.java:214)
+	at android.database.sqlite.SQLiteConnectionPool.open(SQLiteConnectionPool.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openInner(SQLiteDatabase.java:1163)
+	at android.database.sqlite.SQLiteDatabase.openInner(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$open(SQLiteDatabase.java:1143)
+	at android.database.sqlite.SQLiteDatabase.open(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openDatabase(SQLiteDatabase.java:1034)
+	at android.database.sqlite.SQLiteDatabase.openDatabase(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openOrCreateDatabase(SQLiteDatabase.java:1051)
+	at android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openOrCreateDatabase(SQLiteDatabase.java:1043)
+	at android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(SQLiteDatabase.java)
+	at dev.notecore.app.AlphaNoteDatabase.open(AlphaNoteDatabase.kt:49)
+	at dev.notecore.app.AlphaNoteDatabase.save(AlphaNoteDatabase.kt:225)
+	at dev.notecore.app.PreviewFileIO.write(PreviewFileIO.kt:100)
+	at dev.notecore.app.NoteStore.pumpWrites$lambda$3(NoteStore.kt:685)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor.submit$lambda$0(BoundedOwnerExecutor.kt:97)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor$TypedWork.execute(BoundedOwnerExecutor.kt:41)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor.workerLoop(BoundedOwnerExecutor.kt:138)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor._init_$lambda$0(BoundedOwnerExecutor.kt:73)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+java.lang.Throwable: Explicit termination method 'close' not called
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
+	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
+	at dalvik.system.CloseGuard.open(CloseGuard.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openInner(SQLiteDatabase.java:1164)
+	at android.database.sqlite.SQLiteDatabase.openInner(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$open(SQLiteDatabase.java:1143)
+	at android.database.sqlite.SQLiteDatabase.open(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openDatabase(SQLiteDatabase.java:1034)
+	at android.database.sqlite.SQLiteDatabase.openDatabase(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openOrCreateDatabase(SQLiteDatabase.java:1051)
+	at android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(SQLiteDatabase.java)
+	at android.database.sqlite.SQLiteDatabase.$$robo$$android_database_sqlite_SQLiteDatabase$openOrCreateDatabase(SQLiteDatabase.java:1043)
+	at android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(SQLiteDatabase.java)
+	at dev.notecore.app.AlphaNoteDatabase.open(AlphaNoteDatabase.kt:49)
+	at dev.notecore.app.AlphaNoteDatabase.save(AlphaNoteDatabase.kt:225)
+	at dev.notecore.app.PreviewFileIO.write(PreviewFileIO.kt:100)
+	at dev.notecore.app.NoteStore.pumpWrites$lambda$3(NoteStore.kt:685)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor.submit$lambda$0(BoundedOwnerExecutor.kt:97)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor$TypedWork.execute(BoundedOwnerExecutor.kt:41)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor.workerLoop(BoundedOwnerExecutor.kt:138)
+	at dev.notecore.canvas.prototype.BoundedOwnerExecutor._init_$lambda$0(BoundedOwnerExecutor.kt:73)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+]]></system-err>
+</testsuite>

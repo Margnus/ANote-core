@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.notecore.app.StoreOwnerAdmissionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-19T12:24:01.147Z" hostname="lixiaofandeMac-mini.local" time="0.074">
+  <properties/>
+  <testcase name="invalidConfigurationDoesNotLeaveAnUnownedStorageWorker" classname="dev.notecore.app.StoreOwnerAdmissionTest" time="0.007"/>
+  <testcase name="backgroundSingletonLookupRefusesAndPreservesTheMainOwner" classname="dev.notecore.app.StoreOwnerAdmissionTest" time="0.013"/>
+  <testcase name="backgroundConstructionRefusesBeforeCreatingAnExecutor" classname="dev.notecore.app.StoreOwnerAdmissionTest" time="0.007"/>
+  <testcase name="delayedCaptureCannotOverwriteCurrentAuthorityAfterLatestWriteAcknowledged" classname="dev.notecore.app.StoreOwnerAdmissionTest" time="0.047"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.notecore.app.PreviewImportOutcomeTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-19T12:23:53.523Z" hostname="lixiaofandeMac-mini.local" time="0.097">
+  <properties/>
+  <testcase name="writeFailureIsNotReportedAsSourceRefusalOrConfirmedRollback" classname="dev.notecore.app.PreviewImportOutcomeTest" time="0.019"/>
+  <testcase name="originalStoreDeliversKnownFailureThenImportsAndReopensOnSameWorker" classname="dev.notecore.app.PreviewImportOutcomeTest" time="0.048"/>
+  <testcase name="knownReadRefusalsCloseSourcesAndPreserveExistingFiles" classname="dev.notecore.app.PreviewImportOutcomeTest" time="0.007"/>
+  <testcase name="sourceCharacterAndByteCapacityRefusalsCloseWithoutCreatingCopies" classname="dev.notecore.app.PreviewImportOutcomeTest" time="0.017"/>
+  <testcase name="openPermissionFailureIsKnownButUnexpectedFaultsStillEscape" classname="dev.notecore.app.PreviewImportOutcomeTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

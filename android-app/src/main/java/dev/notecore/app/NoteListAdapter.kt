@@ -11,7 +11,8 @@ import java.util.Date
 
 /** Native visible-row recycling; metadata list is bounded, no view is created per stored document. */
 internal class NoteListAdapter(private val rowHeight: Int, private val createRow: () -> Button,
-                               private val open: (String) -> Unit) : BaseAdapter() {
+                               private val open: (String) -> Unit,
+                               private val onActions: (NoteSummary) -> Unit = {}) : BaseAdapter() {
     private var notes: List<NoteSummary> = emptyList()
     private val dates = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     internal var createdRowCount = 0; private set
@@ -29,8 +30,13 @@ internal class NoteListAdapter(private val rowHeight: Int, private val createRow
             createdRowCount++; it.layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowHeight)
         }
         val note = notes[position]
-        row.text = row.context.getString(R.string.note_list_row, note.title, dates.format(Date(note.modified)))
-        row.setOnClickListener { open(note.id) } // Rebind immutable ID; recycled positions cannot open the old row.
+        val displayTitle = note.title + if (note.unsavedRecovery) "（未保存）" else ""
+        val title = if (note.deletedAt == null) displayTitle else "回收站 · $displayTitle"
+        row.text = row.context.getString(R.string.note_list_row, title, dates.format(Date(note.deletedAt ?: note.modified)))
+        row.setOnClickListener {
+            if (note.deletedAt == null) open(note.id) else onActions(note)
+        } // Rebind immutable ID; recycled positions cannot open the old row.
+        row.setOnLongClickListener { onActions(note); true }
         return row
     }
 }
