@@ -1,0 +1,143 @@
+{
+  "status": "passed",
+  "api": 36,
+  "serial": "emulator-5554",
+  "package": "dev.notecore.preview",
+  "checks": [
+    "create-save-back",
+    "reopen-before-restore",
+    "restore-previous-ack-refresh",
+    "library-rename-ack-refresh",
+    "title-search-scoped-to-active",
+    "trash-ack-refresh",
+    "trash-restore-ack-refresh",
+    "new-process-library-read",
+    "final-restart",
+    "no-fatal-or-sqlite-exception-logcat"
+  ],
+  "observations": [
+    {
+      "device": {
+        "fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+        "android_sdk": "36",
+        "abi": "arm64-v8a",
+        "installed_apk_sha256": "d7f60b9d03f2ef7bc9f76a78ef3de327978628ad5091874ab775fc0890a19b75"
+      }
+    },
+    {
+      "legacy_sha256_before": "5c7c6cbb2a43830e7693ed948e32d8757166a03af086985a5d179ae644c04d6e",
+      "title": "AlphaDevice202714",
+      "renamed": "AlphaDevice202714R"
+    },
+    {
+      "saved_strokes": 0,
+      "status": "已保存到本机 · 0 笔"
+    },
+    {
+      "saved_strokes": 0,
+      "status": "已保存到本机 · 0 笔"
+    },
+    {
+      "stroke_injection": {
+        "index": 0,
+        "attempt": 1,
+        "before": 0,
+        "after": 1
+      }
+    },
+    {
+      "saved_strokes": 1,
+      "status": "已保存到本机 · 1 笔"
+    },
+    {
+      "stroke_injection": {
+        "index": 1,
+        "attempt": 1,
+        "before": 1,
+        "after": 2
+      }
+    },
+    {
+      "saved_strokes": 2,
+      "status": "已保存到本机 · 2 笔"
+    },
+    {
+      "stroke_count": 2
+    },
+    {
+      "stroke_count": 2
+    },
+    {
+      "stroke_count": 1
+    },
+    {
+      "stroke_count": 1
+    },
+    {
+      "database_before_legacy": {
+        "user_version": 1,
+        "app_row": [
+          "c196c88e-1bb5-4d18-8ec8-1a48fccc25b3",
+          "AlphaDevice202714R",
+          3,
+          null,
+          "app",
+          3337
+        ],
+        "backup_rows": [
+          [
+            "AlphaDevice202714",
+            3336
+          ]
+        ],
+        "legacy_row": [
+          [
+            "58911053-0056-4ead-8d38-618b8be3b88e",
+            "未命名笔记",
+            null,
+            "legacy-ncp",
+            414,
+            "5c7c6cbb2a43830e7693ed948e32d8757166a03af086985a5d179ae644c04d6e"
+          ]
+        ]
+      }
+    },
+    {
+      "stroke_count": 1
+    },
+    {
+      "legacy_sha256_after": "5c7c6cbb2a43830e7693ed948e32d8757166a03af086985a5d179ae644c04d6e"
+    },
+    {
+      "database_after_legacy": {
+        "user_version": 1,
+        "app_row": [
+          "c196c88e-1bb5-4d18-8ec8-1a48fccc25b3",
+          "AlphaDevice202714R",
+          3,
+          null,
+          "app",
+          3337
+        ],
+        "backup_rows": [
+          [
+            "AlphaDevice202714",
+            3336
+          ]
+        ],
+        "legacy_row": [
+          [
+            "58911053-0056-4ead-8d38-618b8be3b88e",
+            "未命名笔记",
+            null,
+            "legacy-ncp",
+            414,
+            "5c7c6cbb2a43830e7693ed948e32d8757166a03af086985a5d179ae644c04d6e"
+          ]
+        ]
+      }
+    }
+  ],
+  "legacy_source_preserved": true,
+  "physical_device": false
+}

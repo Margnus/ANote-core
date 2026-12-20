@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.notecore.app.SqliteLibraryStorageTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-19T12:23:53.623Z" hostname="lixiaofandeMac-mini.local" time="7.104">
+  <properties/>
+  <testcase name="invalidLegacyRemainsVisibleAndCannotBeHiddenByTrashMigration" classname="dev.notecore.app.SqliteLibraryStorageTest" time="0.041"/>
+  <testcase name="checkpointRetryAndReopenPreserveOnePreviousGenerationAndTrash" classname="dev.notecore.app.SqliteLibraryStorageTest" time="0.022"/>
+  <testcase name="largeCheckpointDoesNotCrossCursorWindowAndBackupRestorePreservesBytes" classname="dev.notecore.app.SqliteLibraryStorageTest" time="6.799"/>
+  <testcase name="legacyBackupIsCopiedWithoutMovingOrModifyingEitherSource" classname="dev.notecore.app.SqliteLibraryStorageTest" time="0.012"/>
+  <testcase name="trashedAppRowSuppressesSameIdLegacyFileInActiveCatalog" classname="dev.notecore.app.SqliteLibraryStorageTest" time="0.009"/>
+  <testcase name="oversizedStoredBlobIsRefusedBeforeCheckpointAllocation" classname="dev.notecore.app.SqliteLibraryStorageTest" time="0.048"/>
+  <testcase name="directoryEnumerationStopsAtIndependentTotalEntryLimit" classname="dev.notecore.app.SqliteLibraryStorageTest" time="0.173"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

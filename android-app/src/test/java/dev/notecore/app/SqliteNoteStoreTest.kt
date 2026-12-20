@@ -1,0 +1,353 @@
+package dev.notecore.app
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import android.os.Looper
+import dev.notecore.document.PagedPreviewNotebook
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@LooperMode(LooperMode.Mode.PAUSED)
+class SqliteNoteStoreTest {
+    private val context: Application = RuntimeEnvironment.getApplication()
+
+    private fun until(done: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (!done() && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue(done(), "Storage owner did not finish the requested operation")
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun stop(store: NoteStore) {
+        store.stopTestBackend()
+        until { store.ownerRetirementStatus().workerStopped }
+    }
+
+    private fun checkpointBytes(databaseFile: File, table: String, id: String): ByteArray {
+        SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+            database.rawQuery("SELECT checkpoint FROM $table WHERE id = ?", arrayOf(id)).use { cursor ->
+                assertTrue(cursor.moveToFirst(), "Missing checkpoint in $table")
+                return cursor.getBlob(0)
+            }
+        }
+    }
+
+    @Test fun saveAckLibraryRenameSearchTrashAndNewOwnerReopenUseSqlite() {
+        val directory = Files.createTempDirectory("sqlite-store-").toFile()
+        val first = NoteStore.isolated(context, directory, useSqlite = true)
+        var firstStopped = false
+        var second: NoteStore? = null
+        try {
+            val note = first.create()
+            assertTrue(note.rename("Original title"))
+            var saved = false
+            var saveError: String? = "pending"
+            assertTrue(first.save(note.captureRecovery()) { _, failure -> saved = true; saveError = failure })
+            until { saved && first.ownerRetirementStatus().pendingWrites == 0 }
+            assertNull(saveError)
+            assertTrue(first.releaseActive(note))
+            assertTrue(File(directory, "alpha-library.sqlite").isFile)
+
+            var listed: List<NoteSummary>? = null
+            first.list(NoteLibraryFilter(query = "original")) { rows, failure ->
+                assertNull(failure); listed = rows
+            }
+            until { listed != null }
+            assertEquals(listOf(note.documentId), listed.orEmpty().map { it.id })
+
+            var renamed = false
+            var renameError: String? = "pending"
+            first.renameStored(note.documentId, "Renamed title") { failure -> renamed = true; renameError = failure }
+            until { renamed }
+            assertNull(renameError)
+
+            var opened: OpenedDocument? = null
+            var openDone = false
+            var openError: String? = "pending"
+            first.open(note.documentId) { document, failure -> opened = document; openError = failure; openDone = true }
+            until { openDone }
+            assertNull(openError)
+            assertEquals("Renamed title", opened?.root?.title)
+
+            var trashed = false
+            var trashError: String? = "pending"
+            first.setTrashed(note.documentId, true) { failure -> trashed = true; trashError = failure }
+            until { trashed }
+            assertNull(trashError)
+            var active: List<NoteSummary>? = null
+            first.list { rows, failure -> assertNull(failure); active = rows }
+            until { active != null }
+            assertTrue(active.orEmpty().isEmpty())
+
+            var restored = false
+            first.setTrashed(note.documentId, false) { failure -> restored = true; assertNull(failure) }
+            until { restored }
+
+            stop(first)
+            firstStopped = true
+            second = NoteStore.isolated(context, directory, useSqlite = true)
+            var reopened: OpenedDocument? = null
+            second.open(note.documentId) { document, failure -> reopened = document; assertNull(failure) }
+            until { reopened != null }
+            assertEquals("Renamed title", reopened?.root?.title)
+            assertEquals(note.documentId, reopened?.root?.id?.value)
+        } finally {
+            if (!firstStopped) stop(first)
+            second?.let { stop(it) }
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun persistedPendingRecoveryBlocksPreviousRestoreAfterReleaseAndRestart() {
+        val directory = Files.createTempDirectory("sqlite-pending-restore-").toFile()
+        val first = NoteStore.isolated(context, directory, useSqlite = true)
+        var firstStopped = false
+        var second: NoteStore? = null
+        try {
+            val id = "pending-restore"
+            val seed = PagedPreviewNotebook.create(id, "Pending base", "pending-seed")
+            val root = seed.snapshot()
+            assertTrue(seed.retire())
+            var armed = false
+            var probing = false
+            lateinit var note: PagedPreviewNotebook
+            note = PagedPreviewNotebook(root, "pending-session") {
+                if (armed && !probing) {
+                    probing = true
+                    val hasPending = try { note.hasPendingStroke } finally { probing = false }
+                    if (hasPending) {
+                        armed = false
+                        throw IllegalStateException("Synthetic unavailable commit owner")
+                    }
+                }
+            }
+            first.attachActive(note)
+
+            var saved = false
+            assertTrue(first.save(note.captureRecovery()) { _, failure -> assertNull(failure); saved = true })
+            until { saved && first.ownerRetirementStatus().pendingWrites == 0 }
+            assertTrue(note.rename("Pending second"))
+            saved = false
+            assertTrue(first.save(note.captureRecovery()) { _, failure -> assertNull(failure); saved = true })
+            until { saved && first.ownerRetirementStatus().pendingWrites == 0 }
+
+            assertTrue(note.beginStroke(10.0, 10.0, .5f, 10))
+            armed = true
+            assertFailsWith<IllegalStateException> { note.endStroke(20.0, 20.0, .5f, 20) }
+            assertTrue(note.hasPendingStroke)
+            val recovery = note.captureRecovery()
+            saved = false
+            assertTrue(first.save(recovery) { _, failure -> assertNull(failure); saved = true })
+            until { saved && first.ownerRetirementStatus().pendingWrites == 0 }
+            assertTrue(first.releaseActive(note))
+
+            val databaseFile = File(directory, "alpha-library.sqlite")
+            val pendingBefore = checkpointBytes(databaseFile, "note_document", id)
+            val previousBefore = checkpointBytes(databaseFile, "note_backup", id)
+            var restoreDone = false
+            var restoreError: String? = null
+            first.restorePrevious(id) { failure -> restoreDone = true; restoreError = failure }
+            until { restoreDone }
+            assertTrue(restoreError.orEmpty().contains("尚未提交"))
+            assertContentEquals(pendingBefore, checkpointBytes(databaseFile, "note_document", id))
+            assertContentEquals(previousBefore, checkpointBytes(databaseFile, "note_backup", id))
+
+            stop(first)
+            firstStopped = true
+            second = NoteStore.isolated(context, directory, useSqlite = true)
+            var restartDone = false
+            var restartError: String? = null
+            second.restorePrevious(id) { failure -> restartDone = true; restartError = failure }
+            until { restartDone }
+            assertTrue(restartError.orEmpty().contains("尚未提交"))
+            assertContentEquals(pendingBefore, checkpointBytes(databaseFile, "note_document", id))
+            assertContentEquals(previousBefore, checkpointBytes(databaseFile, "note_backup", id))
+
+            var opened: OpenedDocument? = null
+            var openDone = false
+            second.open(id) { document, failure ->
+                assertNull(failure); opened = document; openDone = true
+            }
+            until { openDone }
+            val adopted = assertNotNull(opened)
+            assertNotNull(adopted.recovery.pending)
+            val recovered = assertNotNull(PagedPreviewNotebook.openRecovery(adopted.recovery, "pending-resume").notebook)
+            assertTrue(recovered.retryPendingStroke())
+            assertEquals(1, recovered.totalStrokeCount)
+            second.attachActive(recovered)
+            saved = false
+            assertTrue(second.save(recovered.capture()) { _, failure -> assertNull(failure); saved = true })
+            until { saved && second.ownerRetirementStatus().pendingWrites == 0 }
+            assertTrue(second.releaseActive(recovered))
+
+            var committed: OpenedDocument? = null
+            var committedOpenDone = false
+            second.open(id) { document, failure ->
+                assertNull(failure); committed = document; committedOpenDone = true
+            }
+            until { committedOpenDone }
+            assertEquals(1, assertNotNull(committed).root.scene.objectCount)
+            assertNull(committed?.recovery?.pending)
+        } finally {
+            if (!firstStopped) stop(first)
+            second?.let { stop(it) }
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun failedCatalogRefreshAfterAckKeepsRowButClearsStaleUnsavedMarker() {
+        val directory = Files.createTempDirectory("sqlite-stale-catalog-").toFile()
+        val databasePath = File(directory, "alpha-library.sqlite")
+        assertTrue(databasePath.mkdirs())
+        val catalogFailures = AtomicInteger(0)
+        val store = NoteStore.isolated(context, directory, beforeCatalogRead = {
+            if (catalogFailures.get() > 0) {
+                catalogFailures.decrementAndGet()
+                throw IllegalStateException("Synthetic catalog read failure")
+            }
+        }, useSqlite = true)
+        try {
+            val note = store.create()
+            assertTrue(note.rename("Stale title"))
+            var saved = false
+            assertTrue(store.save(note.captureRecovery()) { _, _ -> saved = true })
+            until { saved && store.ownerRetirementStatus().retryRequired == 1 }
+
+            var calls = 0
+            var rows: List<NoteSummary>? = null
+            var failure: String? = null
+            store.list { value, error -> calls++; rows = value; failure = error }
+            until { calls == 1 }
+            assertTrue(failure != null)
+            assertEquals("Stale title", rows.orEmpty().single().title)
+            assertTrue(rows.orEmpty().single().unsavedRecovery)
+
+            assertTrue(databasePath.deleteRecursively())
+            catalogFailures.set(2)
+            assertTrue(store.retryRetainedWrites())
+            // Submit before main-looper delivery: the save result is ACKed first, while this list
+            // captured the old pending snapshot at admission and then fails on the worker.
+            store.list { value, error -> calls++; rows = value; failure = error }
+            until { calls == 2 }
+            assertTrue(failure != null)
+            assertEquals(0, store.ownerRetirementStatus().pendingWrites)
+            assertTrue(store.saveStates().isEmpty())
+            val interleaved = rows.orEmpty().single()
+            assertEquals(note.documentId, interleaved.id)
+            assertEquals("Stale title", interleaved.title)
+            assertTrue(!interleaved.unsavedRecovery)
+
+            assertTrue(store.releaseActive(note))
+            failure = null
+            store.list { value, error -> calls++; rows = value; failure = error }
+            until { calls == 3 }
+            assertTrue(failure != null)
+            val row = rows.orEmpty().single()
+            assertEquals(note.documentId, row.id)
+            assertEquals("Stale title", row.title)
+            assertTrue(!row.unsavedRecovery)
+        } finally {
+            if (!store.ownerRetirementStatus().workerStopped) stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun trashCatalogFailureRetainsPreviousRowsInsteadOfClearingTheList() {
+        val directory = Files.createTempDirectory("sqlite-trash-catalog-failure-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = store.create()
+            assertTrue(note.rename("Original title"))
+            var saved = false
+            assertTrue(store.save(note.captureRecovery()) { _, failure -> assertNull(failure); saved = true })
+            until { saved && store.ownerRetirementStatus().pendingWrites == 0 }
+            assertTrue(store.releaseActive(note))
+            var trashed = false
+            store.setTrashed(note.documentId, true) { failure -> assertNull(failure); trashed = true }
+            until { trashed }
+
+            var calls = 0
+            var rows: List<NoteSummary>? = null
+            var failure: String? = null
+            store.list(NoteLibraryFilter(scope = NoteListScope.TRASH)) { value, error ->
+                calls++; rows = value; failure = error
+            }
+            until { calls == 1 }
+            assertNull(failure)
+            assertEquals(listOf(note.documentId), rows.orEmpty().map { it.id })
+
+            val databaseFile = File(directory, "alpha-library.sqlite")
+            SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                db.execSQL("ALTER TABLE note_document RENAME TO unavailable_note_document")
+            }
+            store.list(NoteLibraryFilter(scope = NoteListScope.TRASH, query = "Original")) { value, error ->
+                calls++; rows = value; failure = error
+            }
+            until { calls == 2 }
+            assertTrue(failure != null)
+            assertEquals(listOf(note.documentId), rows.orEmpty().map { it.id })
+            stop(store)
+        } finally {
+            if (!store.ownerRetirementStatus().workerStopped) stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun databaseFailureRetainsAcceptedSnapshotAndExplicitRetryCommits() {
+        val directory = Files.createTempDirectory("sqlite-store-failure-").toFile()
+        val databasePath = File(directory, "alpha-library.sqlite")
+        assertTrue(databasePath.mkdirs())
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = store.create()
+            var saveAcknowledged = false
+            var saveError: String? = "pending"
+            assertTrue(store.save(note.captureRecovery()) { _, failure ->
+                saveAcknowledged = true; saveError = failure
+            })
+            until { saveAcknowledged && store.ownerRetirementStatus().retryRequired == 1 }
+            assertTrue(saveError != null)
+            val retained = store.saveStates().single()
+            assertTrue(retained.retryRequired && !retained.inFlight)
+            assertTrue(retained.snapshot.sameContent(note.captureRecovery()))
+
+            assertTrue(databasePath.deleteRecursively())
+            assertTrue(store.retryRetainedWrites())
+            until { store.ownerRetirementStatus().pendingWrites == 0 }
+            assertTrue(store.saveStates().isEmpty())
+            assertTrue(store.releaseActive(note))
+            assertTrue(File(directory, "alpha-library.sqlite").isFile)
+
+            var opened: OpenedDocument? = null
+            var openDone = false
+            store.open(note.documentId) { document, failure ->
+                assertNull(failure); opened = document; openDone = true
+            }
+            until { openDone }
+            assertEquals(note.documentId, opened?.root?.id?.value)
+            stop(store)
+        } finally {
+            if (store.ownerRetirementStatus().workerStopped.not()) stop(store)
+            directory.deleteRecursively()
+        }
+    }
+}

@@ -1,0 +1,220 @@
+{
+  "status": "passed",
+  "scope": "ADR-0024 Android internal-alpha SQLite checkpoint save and minimum library vertical slice, including independent-review fixes",
+  "source_base_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+  "implementation_files_sha256": {
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "9517125cf797723d6d720dcf662f71efafa85a0b8221f4b406839a3294f37855",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt": "91982164f79605948110f37cf05288dec9533e5e9ecfb5bb764d4eb4af01367f",
+    "android-app/src/main/java/dev/notecore/app/NoteListAdapter.kt": "3b6d18480164a1449fe31903998e171d27d22bdca7f99a2452d838d045dc112b",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "3708e6be7c43e7adbb78e316a5055b50dfe9e7e3472d9ed2be3ec045e774620b",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt": "7b6e543a5dc52578ffd3443a234fe9b14cd88e877a34b24a06abb08268d9e5b5",
+    "android-app/src/test/java/dev/notecore/app/SqliteLibraryStorageTest.kt": "348fcaa1d43de13f3e8240f2a660d30fd39f1d3f041980dfa4718ccc4bfbcdaf",
+    "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt": "7b92d8866a096704523b5e9d9c6fd17198e3517324597a59ad8e5a9fb6d772a2",
+    "android-app/src/androidTest/java/dev/notecore/app/SqliteLargeBlobHostChecks.kt": "4f24595e38809d011b05130e663a1515ff76115a3d8e71e5ab61065c76d57ef9",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "c519a4e2bf8a68d9593744cc59d3bac31e8ba5e2e4d7008c398eca1aefa78caa",
+    "docs/adr/0024-android-internal-alpha-sqlite-and-library.md": "e58b6dbb2502ac27a61fbd6a2d54b66e0f8b19d176505fba7d0a6a9d1f5de511",
+    "reports/android-api36-alpha-sqlite-20261219/device_flow.py": "3e8b44fefe52702663a81925563261a74f14840ef071d3e642b729df928b336b",
+    "android-app/src/androidTest/java/dev/notecore/app/StorageRetentionHostChecks.kt": "b6b4887f17772248bb832abfde91a3007c2aef2456089d76dda81dc89b4b2741",
+    "android-app/src/androidTest/java/dev/notecore/app/CatalogRetentionHostChecks.kt": "17813829f41af315707645774d24a07337fcafe14783e777ef4ba9bd587e7349"
+  },
+  "apk": {
+    "path": "android-app/build/outputs/apk/debug/android-app-debug.apk",
+    "bytes": 1712152,
+    "sha256": "d7f60b9d03f2ef7bc9f76a78ef3de327978628ad5091874ab775fc0890a19b75"
+  },
+  "commands": [
+    {
+      "command": ":android-app:testDebugUnitTest -PenableAndroidTargets=true",
+      "result": 0,
+      "summary": {
+        "suites": 13,
+        "tests": 60,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "command": ":shared-core:jvmTest -PenableAndroidTargets=true",
+      "result": 0,
+      "summary": {
+        "suites": 74,
+        "tests": 562,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "command": ":android-app:assembleDebug -PenableAndroidTargets=true",
+      "result": 0
+    },
+    {
+      "command": ":android-app:assembleDebugAndroidTest -PenableAndroidTargets=true",
+      "result": 0
+    },
+    {
+      "command": "python3 tools/check_architecture.py",
+      "result": 0,
+      "summary": {
+        "common_source_files": 79,
+        "imports_checked": 94,
+        "project_dependency_direction": "shared-core -> canvas-core only",
+        "scope": "commonMain imports and direct project dependencies; not a transitive bytecode audit"
+      }
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": 0,
+      "summary": {
+        "tests": 60,
+        "failures": 0,
+        "errors": 0
+      },
+      "log": "ci-tests-after-ff.log"
+    }
+  ],
+  "device": {
+    "physical": false,
+    "api": 36,
+    "serial": "emulator-5554",
+    "package": "dev.notecore.preview",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:user/release-keys",
+    "android_sdk": "36",
+    "abi": "arm64-v8a",
+    "installed_apk_sha256": "d7f60b9d03f2ef7bc9f76a78ef3de327978628ad5091874ab775fc0890a19b75",
+    "flow_status": "passed",
+    "checks": [
+      "create-save-back",
+      "reopen-before-restore",
+      "restore-previous-ack-refresh",
+      "library-rename-ack-refresh",
+      "title-search-scoped-to-active",
+      "trash-ack-refresh",
+      "trash-restore-ack-refresh",
+      "new-process-library-read",
+      "final-restart",
+      "no-fatal-or-sqlite-exception-logcat"
+    ]
+  },
+  "large_blob": {
+    "baseline_failure": "SQLiteBlobTooBigException at AlphaNoteDatabase.query/moveToFirst on API36",
+    "fixed": {
+      "bytes": 17825792,
+      "first_reopen": true,
+      "second_save_reopen": true,
+      "previous_restore": true,
+      "api": 36,
+      "phases_ms": {
+        "fixture": 47,
+        "first_save": 58,
+        "first_load": 1422,
+        "second_save": 3338,
+        "identical_retry": 11,
+        "second_load": 1081,
+        "previous_load": 1024,
+        "restore": 6360,
+        "restored_load": 1117
+      }
+    },
+    "scope": "database byte-level fixture, not valid 17 MiB document UI, memory or performance acceptance",
+    "raw_baseline": "large-blob-baseline.txt",
+    "raw_fixed": "large-blob-final-no-backup.txt",
+    "fixture_location": "noBackupFilesDir after cacheDir was purged under /data storage pressure",
+    "fixture_environment_failure": {
+      "raw": "large-blob-cache-purge-failure.txt",
+      "error": "SQLiteReadOnlyDatabaseException: SQLITE_READONLY_DBMOVED during restorePrevious",
+      "evidence": "/data 95% used, about 346 MiB available; installd cache purge unlinked the open cacheDir database inode",
+      "product_database_implicated": false,
+      "resolution": "moved only the instrumented fixture to noBackupFilesDir and reran; App APK unchanged"
+    }
+  },
+  "review_fixes": [
+    "metadata queries no longer project full checkpoint BLOB",
+    "64 KiB substr reads and SQL-side backup/restore copies",
+    "ACTIVE and TRASH retain separate prior catalogs after failed refresh",
+    "all database IDs exclude same-ID legacy files from active scan",
+    "current checkpoint is re-decoded and pending recovery blocks generation swap across ACK, ledger removal, owner release and restart",
+    "unknown restore results ask for reopen verification and prohibit blind repeated swaps",
+    "capacity scan counts all directory entries and combined DB/legacy rows; per-ID excludes avoid unbounded full-ID loading",
+    "ACKed stale synthetic rows clear unsaved marker after failed refresh without polluting title",
+    "whitespace-only search uses the unfiltered empty-library message",
+    "SQLite rejects oversized checkpoint length before full ByteArray allocation",
+    "failed and capacity catalog results re-read current retained state at delivery, preventing ACK-era stale markers and older snapshots from being restored",
+    "rename/trash unknown outcomes ask for refresh/reopen verification instead of claiming no change",
+    "StorageRetentionHostChecks and CatalogRetentionHostChecks assert NoteSummary.title separately from unsavedRecovery"
+  ],
+  "legacy_ncp": {
+    "id": "58911053-0056-4ead-8d38-618b8be3b88e",
+    "bytes": 414,
+    "sha256": "5c7c6cbb2a43830e7693ed948e32d8757166a03af086985a5d179ae644c04d6e",
+    "source_changed": false,
+    "database_origin": "legacy-ncp",
+    "migrated_checkpoint_matches_source": true
+  },
+  "known_capacity_limit": "Each library scope rejects scans over 2000 disk rows and retains the previous list. No pagination, permanent purge or bulk recovery exists in this slice; rows remain stored but full UI recovery beyond that boundary is not promised.",
+  "requirements_status": "unchanged; no whole requirement, DEV-041, DATA-01/04, DEV-042, C1 or public release accepted by this slice",
+  "not_covered": [
+    "physical Android/stylus/iPad devices",
+    "API26 and other OEM SQLite/CursorWindow behavior",
+    "iOS SQLite alignment",
+    "large-checkpoint latency and memory-performance baselines",
+    "frame/memory/storage-tail/power-loss endurance",
+    "full operation manifest, resource tables/GC and cross-platform exchange",
+    "multi-process concurrency and database corruption recovery",
+    "more than 2000 rows per scope with a UI recovery exit",
+    "folders, full-text search and large-library paging/cover performance",
+    "image/text/PDF objects, PDF annotation/export, cloud sync and public release"
+  ],
+  "generated_at_utc": "2026-12-19T12:33:43.361248+00:00",
+  "test_apk": {
+    "path": "android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk",
+    "bytes": 939635,
+    "sha256": "17087e5ac51bc334e22c455df09ef55534cd90fefe620ae95da8b9ca38454fda"
+  },
+  "original_branch_base_commit": "c682e952ebc76eb8733209a43f312642dfa9d52e",
+  "remote_integration": {
+    "mode": "fast-forward before feature commit, followed by autostash reapply",
+    "integrated_origin_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+    "app_or_shared_core_product_sources_changed_by_remote": false,
+    "ci_python_tests": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "tests": 60,
+      "failures": 0,
+      "errors": 0,
+      "log": "ci-tests-after-ff.log"
+    }
+  },
+  "review_regression": {
+    "test": "dev.notecore.app.SqliteNoteStoreTest.failedCatalogRefreshAfterAckKeepsRowButClearsStaleUnsavedMarker",
+    "failed_before_fix": true,
+    "before_fix_log": "interleaving-regression-before-fix.log",
+    "before_fix_result": "5 tests completed, 1 failed at the stale unsavedRecovery assertion",
+    "after_fix_result": "5 tests passed in the targeted class; full Android App suite remained 13 classes / 60 tests",
+    "after_fix_log": "sqlite-note-store-targeted-final.log"
+  },
+  "storage_retention_host_checks": {
+    "api": 36,
+    "status": "passed",
+    "instrumentation": "am instrument -w -e notecore_case storage_retention dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation",
+    "raw": "storage-retention-final.txt",
+    "coverage": [
+      "catalog capacity retains 2000 persisted rows plus 8 retained rows",
+      "failed catalog exposes original titles with unsavedRecovery=true",
+      "existing pending-recovery/read-failure/backup checks"
+    ],
+    "scope": "existing isolated file-backend host checks synchronized to NoteSummary title/status split; not additional SQLite-specific acceptance"
+  },
+  "independent_review": {
+    "final_conclusion": "passed",
+    "remaining_required_fixes": 0,
+    "closed_findings": [
+      "failed/capacity catalog delivery now uses the current owner snapshot instead of request-time previous rows",
+      "rename/trash distinguish NotExecuted from OutcomeUnknown",
+      "two instrumentation assertions now use original title plus unsavedRecovery"
+    ],
+    "non_blocking_followups": [
+      "dedicated capacity/rejected-branch and OutcomeUnknown-message injection coverage was not added"
+    ]
+  }
+}

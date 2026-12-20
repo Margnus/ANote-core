@@ -1,10 +1,12 @@
 package dev.notecore.app
 
 import android.content.ContentResolver
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
 import java.io.BufferedOutputStream
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.FileInputStream
@@ -31,6 +33,10 @@ internal fun isLocalPreviewDocumentId(id: String): Boolean = id.length in 1..128
     id.all { it == '-' || it in '0'..'9' || it in 'A'..'Z' || it in 'a'..'z' }
 
 internal class CatalogCapacityRefusal : RuntimeException()
+
+// The directory also holds SQLite and its sidecars. This bounds enumeration of unrelated entries;
+// the separately enforced total visible-note limit remains PreviewCatalogBudget.maxDiskRows.
+internal val maxPreviewDirectoryEntries = PreviewCatalogBudget.maxDiskRows + 16
 internal enum class PreviewWriteBoundary {
     PREFIX_WRITTEN_BEFORE_SYNC, SYNCED_BEFORE_REPLACE, LEGACY_BACKUP_BEFORE_REMOVAL, VERIFIED_BEFORE_RETURN
 }
@@ -44,7 +50,9 @@ internal enum class LocalReadFailure(val message: String) {
     INVALID_UTF8("笔记文本编码无效，原文件已保留"),
     WRONG_DOCUMENT("笔记身份与文件不一致，原文件已保留"),
     INVALID_LOCAL_IDENTITY("笔记身份不适用于本机文件，原文件已保留"),
-    IO_FAILURE("笔记文件读取失败，请检查文件后重试")
+    IO_FAILURE("笔记文件读取失败，请检查文件后重试"),
+    DATABASE_FAILURE("本地资料库读写失败，原笔记仍保留；请重试或导出备份"),
+    TRASHED("笔记在回收站中，请先恢复到笔记列表")
 }
 internal sealed interface LocalRecoveryRead {
     data class Opened(val snapshot: PagedPreviewSnapshot) : LocalRecoveryRead
@@ -54,7 +62,7 @@ internal sealed interface LocalImportResult {
     data class Imported(val root: DocumentRoot) : LocalImportResult
     data class Refused(val reason: LocalReadFailure) : LocalImportResult
 }
-private class ReadRefused(val reason: LocalReadFailure) : IOException(reason.name)
+internal class ReadRefused(val reason: LocalReadFailure) : IOException(reason.name)
 private fun PreviewReadFailure.localReason(): LocalReadFailure = when (this) {
     PreviewReadFailure.CHARACTER_CAPACITY -> LocalReadFailure.CHARACTER_CAPACITY
     PreviewReadFailure.INVALID_OR_UNSUPPORTED_FORMAT -> LocalReadFailure.INVALID_FORMAT
@@ -63,7 +71,8 @@ private fun PreviewReadFailure.localReason(): LocalReadFailure = when (this) {
 
 /** Serial worker capability. Contains immutable filesystem/resolver handles, no UI or owner ledger. */
 internal class PreviewFileIO(private val directory: File, private val resolver: ContentResolver, private val beforeRead: () -> Unit = {},
-    private val observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null) {
+    private val observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
+    private val sqlite: AlphaNoteDatabase? = null) {
     private fun ensureDirectory() { check(directory.isDirectory || directory.mkdirs()) { "Storage directory unavailable" } }
     private fun file(id: String): File {
         require(isLocalPreviewDocumentId(id))
@@ -84,6 +93,17 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         null // An entry may disappear between enumeration and inspection.
     }
     fun write(snapshot: PreviewSaveSnapshot) {
+        val database = sqlite
+        if (database != null) {
+            val encoded = snapshot.encode().toByteArray(Charsets.UTF_8)
+            require(encoded.size <= PagedPreviewCodec.MAX_UTF8_BYTES) { "Checkpoint exceeds the preview byte capacity" }
+            database.save(snapshot.documentId, snapshot.title, snapshot.version, encoded)
+            return
+        }
+        writeToFile(snapshot)
+    }
+
+    private fun writeToFile(snapshot: PreviewSaveSnapshot) {
         ensureDirectory()
         val base = file(snapshot.documentId)
         checkStorageEntries(base)
@@ -143,7 +163,8 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
           catch (_: CharacterCodingException) { return LocalImportResult.Refused(LocalReadFailure.INVALID_UTF8) }
           catch (_: IOException) { return LocalImportResult.Refused(LocalReadFailure.IO_FAILURE) }
           catch (_: SecurityException) { return LocalImportResult.Refused(LocalReadFailure.IO_FAILURE) }
-        val id = UUID.randomUUID().toString(); check(!file(id).exists())
+        val id = UUID.randomUUID().toString()
+        if (sqlite != null) check(!sqlite.contains(id)) else check(!file(id).exists())
         val copied = PagedPreviewCodec.copyAsNew(source, SceneId(id),
             source.pages().associate { it.id to PageId(UUID.randomUUID().toString()) },
             source.pages().associate { it.layerId to LayerId(UUID.randomUUID().toString()) },
@@ -152,11 +173,29 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         write(PagedPreviewSnapshot.fromRoot(copied))
         return LocalImportResult.Imported(copied)
     }
-    fun catalog(): List<NoteSummary> {
+    fun catalog(scope: NoteListScope = NoteListScope.ACTIVE): List<NoteSummary> {
+        val database = sqlite ?: run {
+            require(scope == NoteListScope.ACTIVE) { "Trash requires the SQLite library" }
+            return fileCatalog()
+        }
+        val rows = database.rows(scope, PreviewCatalogBudget.maxDiskRows + 1)
+        if (rows.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
+        val stored = rows.map { NoteSummary(it.id, it.title, it.modifiedAt, it.deletedAt, it.hasPrevious) }
+        if (scope == NoteListScope.TRASH) return stored
+        // Every directory candidate counts before database exclusion; a large set of DB-owned files
+        // cannot make enumeration or the exclusion set unbounded. Each lookup uses the primary key.
+        val legacy = legacyCatalog(database)
+        if (stored.size + legacy.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
+        return (stored + legacy).sortedByDescending { it.modified }
+    }
+
+    private fun fileCatalog(): List<NoteSummary> {
         ensureDirectory()
         val ids = linkedSetOf<String>()
         Files.newDirectoryStream(directory.toPath()).use { stream ->
+            var entries = 0
             for (path in stream) {
+                if (++entries > maxPreviewDirectoryEntries) throw CatalogCapacityRefusal()
                 val name = path.fileName.toString()
                 if (name.endsWith(".ncp.new")) {
                     // A process can leave a first write behind before the document has a visible ID.
@@ -183,6 +222,31 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
             NoteSummary(id, title, file(id).lastModified())
         }
     }
+
+    /** SQLite migration enumeration is deliberately read-only: no orphan staging cleanup or .bak move. */
+    private fun legacyCatalog(database: AlphaNoteDatabase): List<NoteSummary> {
+        if (!directory.isDirectory) return emptyList() // The database alone is authoritative once opened.
+        val ids = linkedSetOf<String>()
+        Files.newDirectoryStream(directory.toPath()).use { stream ->
+            var entries = 0
+            for (path in stream) {
+                if (++entries > maxPreviewDirectoryEntries) throw CatalogCapacityRefusal()
+                val name = path.fileName.toString()
+                if (!name.endsWith(".ncp") && !name.endsWith(".ncp.bak")) continue
+                val id = name.removeSuffix(".bak").removeSuffix(".ncp")
+                if (!isLocalPreviewDocumentId(id) || entryAttributes(path)?.isRegularFile != true) continue
+                ids.add(id)
+                if (ids.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
+            }
+        }
+        return ids.filterNot { database.contains(it) }.map { id ->
+            val title = try { readHeader(id).title }
+                catch (_: IOException) { "待恢复的笔记" }
+                catch (_: IllegalArgumentException) { "待恢复的笔记" }
+            NoteSummary(id, title, file(id).lastModified())
+        }
+    }
+
     private fun readHeader(id: String): PagedPreviewHeader {
         val base = file(id)
         checkStorageEntries(base)
@@ -205,6 +269,11 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         require(it.pending == null) { "Pending recovery requires the original owner" }; it.root
     }
     fun readRecovery(id: String): PagedPreviewSnapshot {
+        if (sqlite != null) return readSqliteRecovery(id)
+        return readFileRecovery(id)
+    }
+
+    private fun readFileRecovery(id: String): PagedPreviewSnapshot {
         val base = file(id)
         checkStorageEntries(base)
         val backup = backupFile(base).takeIf { entryAttributes(it.toPath()) != null }
@@ -217,6 +286,40 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         Files.deleteIfExists(stagingFile(base).toPath())
         return snapshot
     }
+
+    private fun decodeStoredCheckpoint(bytes: ByteArray, id: String): PagedPreviewSnapshot {
+        if (bytes.size > PagedPreviewCodec.MAX_UTF8_BYTES) throw ReadRefused(LocalReadFailure.BYTE_CAPACITY)
+        val snapshot = readSnapshot(ByteArrayInputStream(bytes), allowRecovery = true)
+        if (snapshot.documentId != id) throw ReadRefused(LocalReadFailure.WRONG_DOCUMENT)
+        return snapshot
+    }
+
+    private fun readLegacyBytesForMigration(id: String): Pair<ByteArray, Long> {
+        val base = file(id)
+        checkStorageEntries(base)
+        val source = backupFile(base).takeIf { entryAttributes(it.toPath()) != null } ?: base
+        val bytes = FileInputStream(source).use { input ->
+            if (input.channel.size() > PagedPreviewCodec.MAX_UTF8_BYTES.toLong()) {
+                throw ReadRefused(LocalReadFailure.BYTE_CAPACITY)
+            }
+            BoundedPreviewInput(input).readBytes()
+        }
+        return bytes to base.lastModified()
+    }
+
+    private fun readSqliteRecovery(id: String): PagedPreviewSnapshot {
+        val database = checkNotNull(sqlite)
+        database.load(id)?.let { current ->
+            if (current.deletedAt != null) throw ReadRefused(LocalReadFailure.TRASHED)
+            return decodeStoredCheckpoint(current.checkpoint, id)
+        }
+        val (legacyBytes, modifiedAt) = readLegacyBytesForMigration(id)
+        val migrated = decodeStoredCheckpoint(legacyBytes, id)
+        if (database.insertLegacyIfAbsent(id, migrated.title, migrated.version, modifiedAt, legacyBytes)) return migrated
+        val current = database.load(id) ?: throw IOException("Legacy migration lost a database race")
+        return decodeStoredCheckpoint(current.checkpoint, id)
+    }
+
     fun acceptRecovery(snapshot: PagedPreviewSnapshot, id: String): LocalRecoveryRead {
         val content = PreviewDocumentReader.accept(snapshot.root)
         val reason = content.failure
@@ -233,7 +336,51 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
             beforeRead()
             LocalRecoveryRead.Opened(readRecovery(id))
         } catch (refusal: ReadRefused) { LocalRecoveryRead.Refused(refusal.reason) }
+          catch (_: SQLiteException) { LocalRecoveryRead.Refused(LocalReadFailure.DATABASE_FAILURE) }
           catch (_: IOException) { LocalRecoveryRead.Refused(LocalReadFailure.IO_FAILURE) }
+    }
+
+    fun setTrashed(id: String, trashed: Boolean) {
+        val database = checkNotNull(sqlite) { "Trash requires SQLite" }
+        if (!database.contains(id)) readRecovery(id) // Copy a legacy document before hiding it.
+        database.setDeleted(id, trashed)
+    }
+
+    fun renameStored(id: String, title: String, budget: DocumentBudget): PagedPreviewSnapshot {
+        checkNotNull(sqlite) { "Library rename requires SQLite" }
+        val current = readRecovery(id)
+        if (current.pending != null) throw IllegalStateException("Pending recovery must be opened by its owner before rename")
+        val opened = PagedPreviewNotebook.openRecovery(current, UUID.randomUUID().toString(), budget)
+        val note = opened.notebook ?: throw IllegalArgumentException("Unsupported preview adoption: ${opened.failure}")
+        if (!note.rename(title)) {
+            note.retire()
+            throw IllegalArgumentException(note.lastFailure.previewMessage())
+        }
+        val renamed = note.capture()
+        check(note.retire())
+        write(renamed)
+        return renamed
+    }
+
+    internal data class PreviousRestoreResult(val refusal: String?)
+
+    /** A known safe refusal; a null refusal means the generation swap committed. */
+    fun restorePrevious(id: String): PreviousRestoreResult {
+        val database = checkNotNull(sqlite) { "Previous-version restore requires SQLite" }
+        val current = readRecovery(id)
+        if (current.pending != null) {
+            return PreviousRestoreResult("当前笔记含已持久化但尚未提交的笔迹；恢复上一版本可能覆盖该恢复记录，请先打开当前笔记完成提交")
+        }
+        val previous = database.loadPrevious(id) ?: throw NoSuchElementException("No previous saved version")
+        // A pending previous generation is allowed to become current: opening it adopts the exact
+        // recovery command, and the same current-pending guard then prevents another swap.
+        decodeStoredCheckpoint(previous.checkpoint, id)
+        database.restorePrevious(id)
+        return PreviousRestoreResult(null)
+    }
+
+    fun close() {
+        sqlite?.close()
     }
 
 }
