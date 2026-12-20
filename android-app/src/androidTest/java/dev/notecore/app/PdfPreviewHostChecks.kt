@@ -30,6 +30,7 @@ internal object PdfPreviewHostChecks {
         val sourceHashBefore = sha256(source)
         val existingRecords = store.list()
         val existingCount = existingRecords.size
+        lateinit var exportObservations: JSONObject
         val uniqueTitle = "pdf-host-${UUID.randomUUID()}"
         val record = store.import(Uri.fromFile(source), "$uniqueTitle.pdf")
         check(record.pageCount == 4) { "Expected four PDF pages, got ${record.pageCount}" }
@@ -213,6 +214,12 @@ internal object PdfPreviewHostChecks {
                 check(sha256(File(libraryDirectory, "${record.id}.pdf")) == sourceHashBefore) {
                     "Saving annotations modified the private PDF copy"
                 }
+                exportObservations = PdfExportHostChecks.verify(
+                    root = root,
+                    source = File(libraryDirectory, "${record.id}.pdf"),
+                    record = record,
+                    pages = annotationStore.load(record).toList(),
+                )
 
                 instrumentation.runOnMainSync { reader.finish() }
                 instrumentation.removeMonitor(readerMonitor)
@@ -291,6 +298,7 @@ internal object PdfPreviewHostChecks {
             put("annotation_validation_rejected", "binding, duplicate page, bounds, style, malformed JSON")
             put("corrupt_annotations_not_overwritten", true)
             put("pdf_copy_unchanged_by_annotation_save", true)
+            put("composite_export", exportObservations)
             put("scope", "actual Android PdfRenderer, MotionEvent annotation dispatch, private copy/annotation stores and visible failure UI; real system picker/process restart and export are covered separately or not asserted")
         }.toString()
     }

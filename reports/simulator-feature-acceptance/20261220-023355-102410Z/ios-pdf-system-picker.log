@@ -1,0 +1,648 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -destination id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0 -derivedDataPath ios-app/build -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "-only-testing:NoteCorePreviewUITests/PreviewJourneyUITests/testPDFSystemPickerImportAndReopen"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'NoteCorePreviewUITests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreviewTests' in project 'NoteCorePreview'
+        ➜ Explicit dependency on target 'NoteCorePreview' in project 'NoteCorePreview'
+    Target 'NoteCorePreview' in project 'NoteCorePreview' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: f3ee9dcb88c923d00f7e045345a40cf6
+Build description path: /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/XCBuildData/f3ee9dcb88c923d00f7e045345a40cf6.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app/NoteCorePreview.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist (in target 'NoteCorePreview' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreview.build/empty-NoteCorePreview.plist -producttype com.apple.product-type.application -genpkginfo /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/Info.plist
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/empty-NoteCorePreviewTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Info.plist
+
+CopySwiftLibs /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/NoteCorePreviewTests --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/PlugIns --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/SystemExtensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Extensions --scan-folder /Users/lixiaofan/StudioProjects/notecore/shared-core/build/bin/iosSimulatorArm64/debugFramework/NoteCanvasPrototype.framework --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreview.app/PlugIns/NoteCorePreviewTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist (in target 'NoteCorePreviewUITests' from project 'NoteCorePreview')
+    cd /Users/lixiaofan/StudioProjects/notecore/ios-app
+    builtin-infoPlistUtility /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/empty-NoteCorePreviewUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/NoteCorePreview.build/Debug-iphonesimulator/NoteCorePreviewUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Products/Debug-iphonesimulator/NoteCorePreviewUITests-Runner.app/PlugIns/NoteCorePreviewUITests.xctest/Info.plist
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/lixiaofan/StudioProjects/notecore/ios-app/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+2026-12-20 10:36:57.838152+0800 NoteCorePreviewUITests-Runner[10553:137350] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-20 10:36:59.754.
+Test Suite 'NoteCorePreviewUITests.xctest' started at 2026-12-20 10:36:59.754.
+Test Suite 'PreviewJourneyUITests' started at 2026-12-20 10:36:59.754.
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPDFSystemPickerImportAndReopen]' started.
+    t =     0.00s Start Test at 2026-12-20 10:36:59.756
+    t =     0.02s Set Up
+    t =     0.02s     Setting device orientation to Portrait
+    t =     0.03s         Wait for com.apple.springboard to idle
+    t =     0.03s Open dev.notecore.preview
+    t =     0.03s     Launch dev.notecore.preview
+2026-12-20 10:36:59.826 xcodebuild[10545:137290] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-20 10:36:59.826 xcodebuild[10545:137290] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     0.48s         Setting up automation session
+objc[10553]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.lLuXX2/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106440398) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.lLuXX2/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x106600310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     2.28s         Wait for dev.notecore.preview to idle
+    t =     3.87s Waiting 15.0s for "pdf-library-entry" Button to exist
+    t =     4.94s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-library-entry" Button`
+    t =     4.94s         Checking existence of `"pdf-library-entry" Button`
+    t =     5.00s Tap "pdf-library-entry" Button
+    t =     5.01s     Wait for dev.notecore.preview to idle
+    t =     5.01s     Find the "pdf-library-entry" Button
+    t =     5.03s     Check for interrupting elements affecting "pdf-library-entry" Button
+    t =     5.04s     Synthesize event
+    t =     5.35s     Wait for dev.notecore.preview to idle
+    t =     5.78s Waiting 10.0s for "import-pdf" Button to exist
+    t =     6.84s     Checking `Expect predicate `existsNoRetry == 1` for object "import-pdf" Button`
+    t =     6.84s         Checking existence of `"import-pdf" Button`
+    t =     6.88s Get all elements bound by index for: Elements matching predicate 'identifier BEGINSWITH "pdf-document-"'
+    t =     6.90s Find the Button (Element at index 0)
+    t =     6.92s Find the Button (Element at index 1)
+    t =     6.93s Find the Button (Element at index 2)
+    t =     6.95s Find the Button (Element at index 3)
+    t =     6.97s Find the Button (Element at index 4)
+    t =     6.99s Find the Button (Element at index 5)
+    t =     7.00s Find the Button (Element at index 6)
+    t =     7.02s Find the Button (Element at index 7)
+    t =     7.04s Tap "import-pdf" Button
+    t =     7.04s     Wait for dev.notecore.preview to idle
+    t =     7.04s     Find the "import-pdf" Button
+    t =     7.06s     Check for interrupting elements affecting "import-pdf" Button
+    t =     7.08s     Synthesize event
+    t =     7.37s     Wait for dev.notecore.preview to idle
+    t =     7.62s Wait for com.apple.DocumentManagerUICore.Service to become Running Foreground
+    t =    10.01s Waiting 8.0s for Cell (First Match) to exist
+    t =    11.07s     Checking `Expect predicate `existsNoRetry == 1` for object Cell (First Match)`
+    t =    11.07s         Checking existence of `Cell (First Match)`
+    t =    11.38s Waiting 20.0s for Cell (First Match) to exist
+    t =    12.44s     Checking `Expect predicate `existsNoRetry == 1` for object Cell (First Match)`
+    t =    12.44s         Checking existence of `Cell (First Match)`
+    t =    12.48s Tap Cell (First Match)
+    t =    12.48s     Wait for com.apple.DocumentManagerUICore.Service to idle
+    t =    12.48s     Find the Cell (First Match)
+    t =    12.51s     Check for interrupting elements affecting "notecore-pdf-picker, pdf" Cell
+    t =    12.51s         Wait for dev.notecore.preview to idle
+    t =    12.57s     Synthesize event
+    t =    12.86s     Wait for com.apple.DocumentManagerUICore.Service to idle
+    t =    13.12s Waiting 20.0s for "pdf-status" StaticText to exist
+    t =    14.14s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-status" StaticText`
+    t =    14.14s         Checking existence of `"pdf-status" StaticText`
+    t =    15.19s Checking `Expect predicate `label CONTAINS "已导入：4 页" AND label CONTAINS "SHA-256 8c29b75c7131"` for object "pdf-status" StaticText`
+    t =    15.19s     Find the "pdf-status" StaticText
+    t =    15.24s     Find the "pdf-status" StaticText
+    t =    15.27s Get all elements bound by index for: Elements matching predicate 'identifier BEGINSWITH "pdf-document-"'
+    t =    15.29s Find the Button (Element at index 0)
+    t =    15.30s Find the Button (Element at index 1)
+    t =    15.32s Find the Button (Element at index 2)
+    t =    15.34s Find the Button (Element at index 3)
+    t =    15.36s Find the Button (Element at index 4)
+    t =    15.38s Find the Button (Element at index 5)
+    t =    15.40s Find the Button (Element at index 6)
+    t =    15.42s Find the Button (Element at index 7)
+    t =    15.44s Find the "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    15.46s Tap "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    15.46s     Wait for dev.notecore.preview to idle
+    t =    15.46s     Find the "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    15.49s     Check for interrupting elements affecting "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    15.51s     Synthesize event
+    t =    15.80s     Wait for dev.notecore.preview to idle
+    t =    16.17s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    17.22s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    17.22s         Checking existence of `"pdf-page-label" StaticText`
+    t =    18.31s Checking `Expect predicate `value == "1/4"` for object "pdf-page-label" StaticText`
+    t =    18.31s     Find the "pdf-page-label" StaticText
+    t =    18.33s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    19.39s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    19.40s         Checking existence of `"pdf-render-status" StaticText`
+    t =    20.47s Checking `Expect predicate `label == "第 1 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    20.47s     Find the "pdf-render-status" StaticText
+    t =    20.49s Find the "pdf-previous" Button
+    t =    20.50s Find the "pdf-next" Button
+    t =    20.51s Tap "pdf-next" Button
+    t =    20.51s     Wait for dev.notecore.preview to idle
+    t =    20.51s     Find the "pdf-next" Button
+    t =    20.52s     Check for interrupting elements affecting "pdf-next" Button
+    t =    20.53s     Synthesize event
+    t =    20.83s     Wait for dev.notecore.preview to idle
+    t =    20.83s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    21.89s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    21.89s         Checking existence of `"pdf-page-label" StaticText`
+    t =    22.99s Checking `Expect predicate `value == "2/4"` for object "pdf-page-label" StaticText`
+    t =    22.99s     Find the "pdf-page-label" StaticText
+    t =    23.00s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    24.06s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    24.06s         Checking existence of `"pdf-render-status" StaticText`
+    t =    25.14s Checking `Expect predicate `label == "第 2 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    25.14s     Find the "pdf-render-status" StaticText
+    t =    25.16s Find the "pdf-previous" Button
+    t =    25.17s Find the "pdf-next" Button
+    t =    25.18s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    26.22s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    26.22s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    26.24s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    27.29s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    27.29s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    28.34s Checking `Expect predicate `value == "第 2 页 0 笔"` for object "pdf-annotation-canvas" Other`
+    t =    28.34s     Find the "pdf-annotation-canvas" Other
+    t =    28.37s Press "pdf-annotation-canvas" Other[0.30, 0.40] for 0.1 seconds, then drag to "pdf-annotation-canvas" Other[0.65, 0.58] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    28.37s     Wait for dev.notecore.preview to idle
+    t =    28.38s     Find the "pdf-annotation-canvas" Other
+    t =    28.39s     Check for interrupting elements affecting "pdf-annotation-canvas" Other
+    t =    28.41s     Synthesize event
+    t =    28.41s         Find the "pdf-annotation-canvas" Other
+    t =    28.42s         Find the "pdf-annotation-canvas" Other
+    t =    28.43s         Find the "pdf-annotation-canvas" Other
+    t =    28.44s         Find the "pdf-annotation-canvas" Other
+    t =    28.46s         Find the "pdf-annotation-canvas" Other
+    t =    29.10s     Wait for dev.notecore.preview to idle
+    t =    29.11s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    30.16s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    30.16s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    31.23s Checking `Expect predicate `value == "第 2 页 1 笔"` for object "pdf-annotation-canvas" Other`
+    t =    31.23s     Find the "pdf-annotation-canvas" Other
+    t =    31.25s Tap "pdf-save-annotations" Button
+    t =    31.25s     Wait for dev.notecore.preview to idle
+    t =    31.25s     Find the "pdf-save-annotations" Button
+    t =    31.26s     Check for interrupting elements affecting "pdf-save-annotations" Button
+    t =    31.28s     Synthesize event
+    t =    31.57s     Wait for dev.notecore.preview to idle
+    t =    31.57s Waiting 10.0s for "pdf-annotation-status" StaticText to exist
+    t =    32.61s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-status" StaticText`
+    t =    32.61s         Checking existence of `"pdf-annotation-status" StaticText`
+    t =    33.67s Checking `Expect predicate `label == "批注已保存 · 共 1 笔"` for object "pdf-annotation-status" StaticText`
+    t =    33.67s     Find the "pdf-annotation-status" StaticText
+    t =    33.76s Added attachment named 'pdf-system-picker-page-two-annotated'
+    t =    33.76s Tap "pdf-next" Button
+    t =    33.76s     Wait for dev.notecore.preview to idle
+    t =    33.76s     Find the "pdf-next" Button
+    t =    33.77s     Check for interrupting elements affecting "pdf-next" Button
+    t =    33.78s     Synthesize event
+    t =    34.07s     Wait for dev.notecore.preview to idle
+    t =    34.08s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    35.14s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    35.14s         Checking existence of `"pdf-page-label" StaticText`
+    t =    36.19s Checking `Expect predicate `value == "3/4"` for object "pdf-page-label" StaticText`
+    t =    36.19s     Find the "pdf-page-label" StaticText
+    t =    36.20s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    37.26s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    37.26s         Checking existence of `"pdf-render-status" StaticText`
+    t =    38.32s Checking `Expect predicate `label == "第 3 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    38.32s     Find the "pdf-render-status" StaticText
+    t =    38.33s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    39.41s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    39.41s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    40.47s Checking `Expect predicate `value == "第 3 页 0 笔"` for object "pdf-annotation-canvas" Other`
+    t =    40.47s     Find the "pdf-annotation-canvas" Other
+    t =    40.50s Tap "pdf-previous" Button
+    t =    40.50s     Wait for dev.notecore.preview to idle
+    t =    40.50s     Find the "pdf-previous" Button
+    t =    40.52s     Check for interrupting elements affecting "pdf-previous" Button
+    t =    40.54s     Synthesize event
+    t =    40.83s     Wait for dev.notecore.preview to idle
+    t =    40.83s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    41.89s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    41.89s         Checking existence of `"pdf-page-label" StaticText`
+    t =    42.96s Checking `Expect predicate `value == "2/4"` for object "pdf-page-label" StaticText`
+    t =    42.96s     Find the "pdf-page-label" StaticText
+    t =    42.98s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    44.02s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    44.02s         Checking existence of `"pdf-render-status" StaticText`
+    t =    45.07s Checking `Expect predicate `label == "第 2 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    45.07s     Find the "pdf-render-status" StaticText
+    t =    45.09s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    46.12s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    46.12s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    47.17s Checking `Expect predicate `value == "第 2 页 1 笔"` for object "pdf-annotation-canvas" Other`
+    t =    47.18s     Find the "pdf-annotation-canvas" Other
+    t =    47.20s Press "pdf-annotation-canvas" Other[0.32, 0.64] for 0.1 seconds, then drag to "pdf-annotation-canvas" Other[0.62, 0.72] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    47.20s     Wait for dev.notecore.preview to idle
+    t =    47.21s     Find the "pdf-annotation-canvas" Other
+    t =    47.22s     Check for interrupting elements affecting "pdf-annotation-canvas" Other
+    t =    47.24s     Synthesize event
+    t =    47.24s         Find the "pdf-annotation-canvas" Other
+    t =    47.25s         Find the "pdf-annotation-canvas" Other
+    t =    47.26s         Find the "pdf-annotation-canvas" Other
+    t =    47.27s         Find the "pdf-annotation-canvas" Other
+    t =    47.29s         Find the "pdf-annotation-canvas" Other
+    t =    47.83s     Wait for dev.notecore.preview to idle
+    t =    47.84s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    48.87s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    48.87s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    49.94s Checking `Expect predicate `value == "第 2 页 2 笔"` for object "pdf-annotation-canvas" Other`
+    t =    49.94s     Find the "pdf-annotation-canvas" Other
+    t =    49.97s Tap "pdf-back" Button
+    t =    49.97s     Wait for dev.notecore.preview to idle
+    t =    49.97s     Find the "pdf-back" Button
+    t =    49.99s     Check for interrupting elements affecting "pdf-back" Button
+    t =    50.00s     Synthesize event
+    t =    50.29s     Wait for dev.notecore.preview to idle
+    t =    50.72s Waiting 10.0s for "有未保存批注" Alert to exist
+    t =    51.76s     Checking `Expect predicate `existsNoRetry == 1` for object "有未保存批注" Alert`
+    t =    51.76s         Checking existence of `"有未保存批注" Alert`
+    t =    51.78s Tap "放弃并返回" Button
+    t =    51.79s     Wait for dev.notecore.preview to idle
+    t =    51.79s     Find the "放弃并返回" Button
+    t =    51.80s     Check for interrupting elements affecting "放弃并返回" Button
+    t =    51.82s     Synthesize event
+    t =    52.11s     Wait for dev.notecore.preview to idle
+    t =    52.85s Waiting 10.0s for "import-pdf" Button to exist
+    t =    53.89s     Checking `Expect predicate `existsNoRetry == 1` for object "import-pdf" Button`
+    t =    53.89s         Checking existence of `"import-pdf" Button`
+    t =    53.94s Terminate dev.notecore.preview:10558
+    t =    55.01s Wait for dev.notecore.preview to become Not Running
+    t =    55.01s Open dev.notecore.preview
+    t =    55.01s     Launch dev.notecore.preview
+2026-12-20 10:37:54.770 xcodebuild[10545:137290] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-20 10:37:54.770 xcodebuild[10545:137290] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    55.23s         Setting up automation session
+    t =    56.89s         Wait for dev.notecore.preview to idle
+    t =    58.46s Waiting 15.0s for "pdf-library-entry" Button to exist
+    t =    59.49s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-library-entry" Button`
+    t =    59.49s         Checking existence of `"pdf-library-entry" Button`
+    t =    59.59s Tap "pdf-library-entry" Button
+    t =    59.59s     Wait for dev.notecore.preview to idle
+    t =    59.59s     Find the "pdf-library-entry" Button
+    t =    59.61s     Check for interrupting elements affecting "pdf-library-entry" Button
+    t =    59.63s     Synthesize event
+    t =    59.94s     Wait for dev.notecore.preview to idle
+    t =    60.35s Waiting 10.0s for "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button to exist
+    t =    61.38s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button`
+    t =    61.38s         Checking existence of `"pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button`
+    t =    61.44s Tap "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    61.44s     Wait for dev.notecore.preview to idle
+    t =    61.44s     Find the "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    61.47s     Check for interrupting elements affecting "pdf-document-23e89d4f-676f-48cf-8153-39a73debf570" Button
+    t =    61.49s     Synthesize event
+    t =    61.78s     Wait for dev.notecore.preview to idle
+    t =    62.12s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    63.15s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    63.15s         Checking existence of `"pdf-page-label" StaticText`
+    t =    64.22s Checking `Expect predicate `value == "1/4"` for object "pdf-page-label" StaticText`
+    t =    64.22s     Find the "pdf-page-label" StaticText
+    t =    64.25s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    65.29s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    65.29s         Checking existence of `"pdf-render-status" StaticText`
+    t =    66.36s Checking `Expect predicate `label == "第 1 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    66.36s     Find the "pdf-render-status" StaticText
+    t =    66.43s Added attachment named 'pdf-system-picker-process-reopen-page-one'
+    t =    66.43s Tap "pdf-next" Button
+    t =    66.43s     Wait for dev.notecore.preview to idle
+    t =    66.43s     Find the "pdf-next" Button
+    t =    66.44s     Check for interrupting elements affecting "pdf-next" Button
+    t =    66.46s     Synthesize event
+    t =    66.74s     Wait for dev.notecore.preview to idle
+    t =    66.74s Waiting 10.0s for "pdf-page-label" StaticText to exist
+    t =    67.79s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-page-label" StaticText`
+    t =    67.79s         Checking existence of `"pdf-page-label" StaticText`
+    t =    68.84s Checking `Expect predicate `value == "2/4"` for object "pdf-page-label" StaticText`
+    t =    68.84s     Find the "pdf-page-label" StaticText
+    t =    68.86s Waiting 10.0s for "pdf-render-status" StaticText to exist
+    t =    69.91s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-render-status" StaticText`
+    t =    69.91s         Checking existence of `"pdf-render-status" StaticText`
+    t =    70.96s Checking `Expect predicate `label == "第 2 页已渲染"` for object "pdf-render-status" StaticText`
+    t =    70.96s     Find the "pdf-render-status" StaticText
+    t =    70.98s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =    72.04s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =    72.04s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =    73.11s Checking `Expect predicate `value == "第 2 页 1 笔"` for object "pdf-annotation-canvas" Other`
+    t =    73.11s     Find the "pdf-annotation-canvas" Other
+    t =    73.23s Added attachment named 'pdf-system-picker-process-reopen-annotation'
+    t =    73.23s Tap "pdf-export" Button
+    t =    73.23s     Wait for dev.notecore.preview to idle
+    t =    73.23s     Find the "pdf-export" Button
+    t =    73.24s     Check for interrupting elements affecting "pdf-export" Button
+    t =    73.25s     Synthesize event
+    t =    73.54s     Wait for dev.notecore.preview to idle
+    t =    73.82s Waiting 10.0s for TextField (First Match) to exist
+    t =    74.86s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    74.86s         Checking existence of `TextField (First Match)`
+    t =    74.91s Find the TextField (First Match)
+    t =    74.93s Tap "例如 1-3,5" TextField
+    t =    74.93s     Wait for dev.notecore.preview to idle
+    t =    74.93s     Find the "例如 1-3,5" TextField
+    t =    74.96s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =    74.99s     Synthesize event
+    t =    75.28s     Wait for dev.notecore.preview to idle
+    t =    76.00s Type '' into "例如 1-3,5" TextField
+    t =    76.00s     Wait for dev.notecore.preview to idle
+    t =    76.01s     Find the "例如 1-3,5" TextField
+    t =    76.05s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =    76.09s     Synthesize event
+    t =    76.37s     Wait for dev.notecore.preview to idle
+    t =    76.58s Type '3-2' into "例如 1-3,5" TextField
+    t =    76.58s     Wait for dev.notecore.preview to idle
+    t =    76.58s     Find the "例如 1-3,5" TextField
+    t =    76.60s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =    76.63s     Synthesize event
+    t =    76.88s     Wait for dev.notecore.preview to idle
+    t =    76.88s Tap "选择保存位置" Button
+    t =    76.88s     Wait for dev.notecore.preview to idle
+    t =    76.88s     Find the "选择保存位置" Button
+    t =    76.91s     Check for interrupting elements affecting "选择保存位置" Button
+    t =    76.93s     Synthesize event
+    t =    77.21s     Wait for dev.notecore.preview to idle
+    t =    77.52s Waiting 10.0s for "pdf-annotation-status" StaticText to exist
+    t =    78.56s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-status" StaticText`
+    t =    78.56s         Checking existence of `"pdf-annotation-status" StaticText`
+    t =    79.64s Checking `Expect predicate `label == "范围起点不能大于终点"` for object "pdf-annotation-status" StaticText`
+    t =    79.64s     Find the "pdf-annotation-status" StaticText
+    t =    79.76s Added attachment named 'pdf-export-reversed-range-error'
+    t =    79.76s Tap "pdf-export" Button
+    t =    79.76s     Wait for dev.notecore.preview to idle
+    t =    79.76s     Find the "pdf-export" Button
+    t =    79.77s     Check for interrupting elements affecting "pdf-export" Button
+    t =    79.78s     Synthesize event
+    t =    80.07s     Wait for dev.notecore.preview to idle
+    t =    80.36s Waiting 10.0s for TextField (First Match) to exist
+    t =    81.40s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    81.40s         Checking existence of `TextField (First Match)`
+    t =    81.45s Find the TextField (First Match)
+    t =    81.47s Tap "例如 1-3,5" TextField
+    t =    81.47s     Wait for dev.notecore.preview to idle
+    t =    81.47s     Find the "例如 1-3,5" TextField
+    t =    81.50s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =    81.52s     Synthesize event
+    t =    81.81s     Wait for dev.notecore.preview to idle
+    t =    82.54s Type '' into "例如 1-3,5" TextField
+    t =    82.54s     Wait for dev.notecore.preview to idle
+    t =    82.54s     Find the "例如 1-3,5" TextField
+    t =    82.58s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =    82.62s     Synthesize event
+    t =    82.90s     Wait for dev.notecore.preview to idle
+    t =    83.11s Type '4,2-3,2' into "例如 1-3,5" TextField
+    t =    83.11s     Wait for dev.notecore.preview to idle
+    t =    83.12s     Find the "例如 1-3,5" TextField
+    t =    83.15s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =    83.18s     Synthesize event
+    t =    83.50s     Wait for dev.notecore.preview to idle
+    t =    83.50s Tap "选择保存位置" Button
+    t =    83.50s     Wait for dev.notecore.preview to idle
+    t =    83.51s     Find the "选择保存位置" Button
+    t =    83.53s     Check for interrupting elements affecting "选择保存位置" Button
+    t =    83.56s     Synthesize event
+    t =    83.84s     Wait for dev.notecore.preview to idle
+    t =    85.16s Checking existence of `"Save" Button`
+    t =    85.17s Checking existence of `"存储" Button`
+    t =    85.18s Checking existence of `"保存" Button`
+    t =    85.18s Checking existence of `"Cancel" Button`
+    t =    85.19s Checking existence of `"取消" Button`
+    t =    85.20s Checking existence of `"Save" Button`
+    t =    86.13s Checking existence of `"存储" Button`
+    t =    86.13s Checking existence of `"保存" Button`
+    t =    86.13s Checking existence of `"Cancel" Button`
+    t =    86.13s Checking existence of `"取消" Button`
+    t =    86.13s Checking existence of `"Save" Button`
+    t =    87.14s Checking existence of `"Save" Button` (retry 1)
+    t =    88.15s Checking existence of `"Save" Button` (retry 2)
+    t =    88.15s Checking existence of `"存储" Button`
+    t =    89.16s Checking existence of `"存储" Button` (retry 1)
+    t =    90.16s Checking existence of `"存储" Button` (retry 2)
+    t =    90.17s Checking existence of `"保存" Button`
+    t =    91.17s Checking existence of `"保存" Button` (retry 1)
+    t =    92.19s Checking existence of `"保存" Button` (retry 2)
+    t =    92.19s Checking existence of `"Cancel" Button`
+    t =    93.20s Checking existence of `"Cancel" Button` (retry 1)
+    t =    94.21s Checking existence of `"Cancel" Button` (retry 2)
+    t =    94.21s Checking existence of `"取消" Button`
+    t =    95.21s Checking existence of `"取消" Button` (retry 1)
+    t =    96.22s Checking existence of `"取消" Button` (retry 2)
+    t =    96.23s Checking existence of `"Save" Button`
+    t =    97.23s Checking existence of `"Save" Button` (retry 1)
+    t =    98.24s Checking existence of `"Save" Button` (retry 2)
+    t =    98.24s Checking existence of `"存储" Button`
+    t =    99.25s Checking existence of `"存储" Button` (retry 1)
+    t =   100.26s Checking existence of `"存储" Button` (retry 2)
+    t =   100.26s Checking existence of `"保存" Button`
+    t =   101.26s Checking existence of `"保存" Button` (retry 1)
+    t =   102.27s Checking existence of `"保存" Button` (retry 2)
+    t =   102.27s Checking existence of `"Cancel" Button`
+    t =   103.28s Checking existence of `"Cancel" Button` (retry 1)
+    t =   104.29s Checking existence of `"Cancel" Button` (retry 2)
+    t =   104.29s Checking existence of `"取消" Button`
+    t =   105.29s Checking existence of `"取消" Button` (retry 1)
+    t =   106.30s Checking existence of `"取消" Button` (retry 2)
+    t =   106.81s Checking existence of `"Save" Button`
+    t =   106.89s Checking existence of `"存储" Button`
+    t =   106.94s Checking existence of `"保存" Button`
+    t =   106.98s Checking existence of `"Cancel" Button`
+    t =   107.02s Checking existence of `"取消" Button`
+    t =   107.06s Waiting 15.0s for "DOCPicker.filenameTextField" TextField to exist
+    t =   108.09s     Checking `Expect predicate `existsNoRetry == 1` for object "DOCPicker.filenameTextField" TextField`
+    t =   108.09s         Checking existence of `"DOCPicker.filenameTextField" TextField`
+    t =   108.16s Find the "DOCPicker.filenameTextField" TextField
+    t =   108.20s Tap "DOCPicker.filenameTextField" TextField
+    t =   108.20s     Wait for dev.notecore.preview to idle
+    t =   108.20s     Find the "DOCPicker.filenameTextField" TextField
+    t =   108.24s     Check for interrupting elements affecting "DOCPicker.filenameTextField" TextField
+    t =   108.28s     Synthesize event
+    t =   108.57s     Wait for dev.notecore.preview to idle
+    t =   108.92s Type '...' into "DOCPicker.filenameTextField" TextField
+    t =   108.92s     Wait for dev.notecore.preview to idle
+    t =   108.92s     Find the "DOCPicker.filenameTextField" TextField
+    t =   109.23s     Check for interrupting elements affecting "DOCPicker.filenameTextField" TextField
+    t =   109.27s     Synthesize event
+    t =   110.89s     Wait for dev.notecore.preview to idle
+    t =   110.89s Type 'notecore-pdf-m3-17...' into "DOCPicker.filenameTextField" TextField
+    t =   110.89s     Wait for dev.notecore.preview to idle
+    t =   110.89s     Find the "DOCPicker.filenameTextField" TextField
+    t =   110.97s     Check for interrupting elements affecting "DOCPicker.filenameTextField" TextField
+    t =   111.01s     Synthesize event
+    t =   111.81s     Wait for dev.notecore.preview to idle
+    t =   111.88s Added attachment named 'pdf-export-save-picker-cancel'
+    t =   111.88s Waiting 2.0s for "Cancel" Button to exist
+    t =   112.91s     Checking `Expect predicate `existsNoRetry == 1` for object "Cancel" Button`
+    t =   112.91s         Checking existence of `"Cancel" Button`
+    t =   112.99s         Capturing element debug description
+    t =   113.88s     Checking `Expect predicate `existsNoRetry == 1` for object "Cancel" Button`
+    t =   113.88s         Checking existence of `"Cancel" Button`
+    t =   113.96s         Capturing element debug description
+    t =   113.96s     Checking existence of `"Cancel" Button`
+    t =   114.01s Collecting debug information to assist test failure triage
+    t =   114.01s     Requesting snapshot of accessibility hierarchy for app with pid 10600
+    t =   114.09s Waiting 2.0s for "取消" Button to exist
+    t =   115.11s     Checking `Expect predicate `existsNoRetry == 1` for object "取消" Button`
+    t =   115.11s         Checking existence of `"取消" Button`
+    t =   115.16s         Capturing element debug description
+    t =   116.09s     Checking `Expect predicate `existsNoRetry == 1` for object "取消" Button`
+    t =   116.09s         Checking existence of `"取消" Button`
+    t =   116.15s         Capturing element debug description
+    t =   116.15s     Checking existence of `"取消" Button`
+    t =   116.19s Collecting debug information to assist test failure triage
+    t =   116.19s     Requesting snapshot of accessibility hierarchy for app with pid 10600
+    t =   116.27s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   116.31s Press Target Application 'dev.notecore.preview'[0.50, 0.13] for 0.1 seconds, then drag to Target Application 'dev.notecore.preview'[0.50, 0.58] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   116.31s     Wait for dev.notecore.preview to idle
+    t =   116.31s     Find the Target Application 'dev.notecore.preview'
+    t =   116.35s     Check for interrupting elements affecting "NoteCore 预览" Application
+    t =   116.39s     Synthesize event
+    t =   116.40s         Find the Target Application 'dev.notecore.preview'
+    t =   116.44s         Find the Target Application 'dev.notecore.preview'
+    t =   116.47s         Find the Target Application 'dev.notecore.preview'
+    t =   116.51s         Find the Target Application 'dev.notecore.preview'
+    t =   116.55s         Find the Target Application 'dev.notecore.preview'
+    t =   117.72s     Wait for dev.notecore.preview to idle
+    t =   118.07s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   119.15s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   119.73s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   120.31s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   120.36s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   120.40s Press Target Application 'dev.notecore.preview'[0.50, 0.07] for 0.1 seconds, then drag to Target Application 'dev.notecore.preview'[0.50, 0.58] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   120.40s     Wait for dev.notecore.preview to idle
+    t =   120.40s     Find the Target Application 'dev.notecore.preview'
+    t =   120.44s     Check for interrupting elements affecting "NoteCore 预览" Application
+    t =   120.47s     Synthesize event
+    t =   120.48s         Find the Target Application 'dev.notecore.preview'
+    t =   120.51s         Find the Target Application 'dev.notecore.preview'
+    t =   120.54s         Find the Target Application 'dev.notecore.preview'
+    t =   120.58s         Find the Target Application 'dev.notecore.preview'
+    t =   120.61s         Find the Target Application 'dev.notecore.preview'
+    t =   121.87s     Wait for dev.notecore.preview to idle
+    t =   122.21s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   122.25s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   122.26s Checking existence of `"DOCPicker.actionButton" Button`
+    t =   122.27s Wait for dev.notecore.preview to become Running Foreground
+    t =   122.27s Waiting 10.0s for "pdf-annotation-status" StaticText to exist
+    t =   123.28s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-status" StaticText`
+    t =   123.28s         Checking existence of `"pdf-annotation-status" StaticText`
+    t =   124.37s Checking `Expect predicate `label == "已取消或导出未完成，原 PDF 和批注未更改"` for object "pdf-annotation-status" StaticText`
+    t =   124.37s     Find the "pdf-annotation-status" StaticText
+PDF-M3-CANCEL-FILENAME: notecore-pdf-m3-1797734299-cancelled.pdf
+    t =   124.41s Tap "pdf-export" Button
+    t =   124.41s     Wait for dev.notecore.preview to idle
+    t =   124.41s     Find the "pdf-export" Button
+    t =   124.43s     Check for interrupting elements affecting "pdf-export" Button
+    t =   124.44s     Synthesize event
+    t =   124.73s     Wait for dev.notecore.preview to idle
+    t =   125.05s Waiting 10.0s for TextField (First Match) to exist
+    t =   126.11s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =   126.11s         Checking existence of `TextField (First Match)`
+    t =   126.14s Find the TextField (First Match)
+    t =   126.16s Tap "例如 1-3,5" TextField
+    t =   126.16s     Wait for dev.notecore.preview to idle
+    t =   126.17s     Find the "例如 1-3,5" TextField
+    t =   126.19s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =   126.22s     Synthesize event
+    t =   126.51s     Wait for dev.notecore.preview to idle
+    t =   127.23s Type '' into "例如 1-3,5" TextField
+    t =   127.23s     Wait for dev.notecore.preview to idle
+    t =   127.23s     Find the "例如 1-3,5" TextField
+    t =   127.26s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =   127.29s     Synthesize event
+    t =   127.58s     Wait for dev.notecore.preview to idle
+    t =   127.78s Type '4,2-3,2' into "例如 1-3,5" TextField
+    t =   127.78s     Wait for dev.notecore.preview to idle
+    t =   127.78s     Find the "例如 1-3,5" TextField
+    t =   127.80s     Check for interrupting elements affecting "例如 1-3,5" TextField
+    t =   127.83s     Synthesize event
+    t =   128.15s     Wait for dev.notecore.preview to idle
+    t =   128.15s Tap "选择保存位置" Button
+    t =   128.15s     Wait for dev.notecore.preview to idle
+    t =   128.15s     Find the "选择保存位置" Button
+    t =   128.18s     Check for interrupting elements affecting "选择保存位置" Button
+    t =   128.21s     Synthesize event
+    t =   128.49s     Wait for dev.notecore.preview to idle
+    t =   129.77s Checking existence of `"Save" Button`
+    t =   130.49s Checking existence of `"存储" Button`
+    t =   130.53s Checking existence of `"保存" Button`
+    t =   130.57s Checking existence of `"Cancel" Button`
+    t =   130.62s Checking existence of `"取消" Button`
+    t =   130.66s Waiting 15.0s for "DOCPicker.filenameTextField" TextField to exist
+    t =   131.71s     Checking `Expect predicate `existsNoRetry == 1` for object "DOCPicker.filenameTextField" TextField`
+    t =   131.71s         Checking existence of `"DOCPicker.filenameTextField" TextField`
+    t =   131.76s Find the "DOCPicker.filenameTextField" TextField
+    t =   131.80s Tap "DOCPicker.filenameTextField" TextField
+    t =   131.80s     Wait for dev.notecore.preview to idle
+    t =   131.80s     Find the "DOCPicker.filenameTextField" TextField
+    t =   131.84s     Check for interrupting elements affecting "DOCPicker.filenameTextField" TextField
+    t =   131.88s     Synthesize event
+    t =   132.16s     Wait for dev.notecore.preview to idle
+    t =   132.55s Type '...' into "DOCPicker.filenameTextField" TextField
+    t =   132.55s     Wait for dev.notecore.preview to idle
+    t =   132.55s     Find the "DOCPicker.filenameTextField" TextField
+    t =   132.59s     Check for interrupting elements affecting "DOCPicker.filenameTextField" TextField
+    t =   132.63s     Synthesize event
+    t =   134.23s     Wait for dev.notecore.preview to idle
+    t =   134.24s Type 'notecore-pdf-m3-17...' into "DOCPicker.filenameTextField" TextField
+    t =   134.24s     Wait for dev.notecore.preview to idle
+    t =   134.24s     Find the "DOCPicker.filenameTextField" TextField
+    t =   134.30s     Check for interrupting elements affecting "DOCPicker.filenameTextField" TextField
+    t =   134.34s     Synthesize event
+    t =   134.98s     Wait for dev.notecore.preview to idle
+    t =   135.05s Added attachment named 'pdf-export-save-picker-success'
+    t =   135.05s Waiting 15.0s for "DOCPicker.actionButton" Button to exist
+    t =   136.09s     Checking `Expect predicate `existsNoRetry == 1` for object "DOCPicker.actionButton" Button`
+    t =   136.09s         Checking existence of `"DOCPicker.actionButton" Button`
+    t =   136.17s Tap "DOCPicker.actionButton" Button
+    t =   136.17s     Wait for dev.notecore.preview to idle
+    t =   136.17s     Find the "DOCPicker.actionButton" Button
+    t =   136.21s     Check for interrupting elements affecting "DOCPicker.actionButton" Button
+    t =   136.25s     Synthesize event
+    t =   136.54s     Wait for dev.notecore.preview to idle
+    t =   136.92s Wait for dev.notecore.preview to become Running Foreground
+    t =   136.92s Waiting 10.0s for "pdf-annotation-status" StaticText to exist
+    t =   137.96s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-status" StaticText`
+    t =   137.96s         Checking existence of `"pdf-annotation-status" StaticText`
+    t =   139.14s Checking `Expect predicate `label == "合成 PDF 已导出，原 PDF 未更改"` for object "pdf-annotation-status" StaticText`
+    t =   139.14s     Find the "pdf-annotation-status" StaticText
+    t =   139.18s Waiting 10.0s for "pdf-annotation-canvas" Other to exist
+    t =   140.22s     Checking `Expect predicate `existsNoRetry == 1` for object "pdf-annotation-canvas" Other`
+    t =   140.22s         Checking existence of `"pdf-annotation-canvas" Other`
+    t =   141.29s Checking `Expect predicate `value == "第 2 页 1 笔"` for object "pdf-annotation-canvas" Other`
+    t =   141.29s     Find the "pdf-annotation-canvas" Other
+    t =   141.38s Added attachment named 'pdf-export-success-three-pages'
+PDF-M3-EXPORT-FILENAME: notecore-pdf-m3-1797734299.pdf
+PDF-M3-EXPORT-RECORD: pdf-document-23e89d4f-676f-48cf-8153-39a73debf570
+    t =   141.38s Tear Down
+Test Case '-[NoteCorePreviewUITests.PreviewJourneyUITests testPDFSystemPickerImportAndReopen]' passed (141.683 seconds).
+Test Suite 'PreviewJourneyUITests' passed at 2026-12-20 10:39:21.440.
+	 Executed 1 test, with 0 failures (0 unexpected) in 141.683 (141.686) seconds
+Test Suite 'NoteCorePreviewUITests.xctest' passed at 2026-12-20 10:39:21.441.
+	 Executed 1 test, with 0 failures (0 unexpected) in 141.683 (141.686) seconds
+Test Suite 'Selected tests' passed at 2026-12-20 10:39:21.441.
+	 Executed 1 test, with 0 failures (0 unexpected) in 141.683 (141.688) seconds
+2026-12-20 10:39:21.726 xcodebuild[10545:137290] [MT] IDETestOperationsObserverDebug: 144.766 elapsed -- Testing started completed.
+2026-12-20 10:39:21.726 xcodebuild[10545:137290] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-20 10:39:21.726 xcodebuild[10545:137290] [MT] IDETestOperationsObserverDebug: 144.766 sec, +144.766 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/lixiaofan/StudioProjects/notecore/ios-app/build/Logs/Test/Test-NoteCorePreview-2026.12.20_10-36-56-+0800.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

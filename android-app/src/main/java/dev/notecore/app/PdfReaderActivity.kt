@@ -3,6 +3,7 @@ package dev.notecore.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -19,6 +20,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -40,6 +42,7 @@ internal class PdfReaderActivity : Activity() {
     internal lateinit var previousButton: Button
     internal lateinit var nextButton: Button
     internal lateinit var saveButton: Button
+    internal lateinit var exportButton: Button
     internal lateinit var imageView: ImageView
     internal lateinit var annotationOverlay: PdfAnnotationOverlayView
     private val worker = Executors.newSingleThreadExecutor { runnable ->
@@ -59,6 +62,9 @@ internal class PdfReaderActivity : Activity() {
     private var dirty = false
     private var activePointerId = -1
     private var discardDialog: AlertDialog? = null
+    private var rangeDialog: AlertDialog? = null
+    private var pendingExport: List<Int>? = null
+    private var exportInProgress = false
     @Volatile private var generation = 0L
     @Volatile private var destroyed = false
 
@@ -70,6 +76,7 @@ internal class PdfReaderActivity : Activity() {
         val pageIndex: Int,
         val pages: Array<MutableList<PdfInkStroke>>,
         val dirty: Boolean,
+        val pendingExport: List<Int>?,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +101,7 @@ internal class PdfReaderActivity : Activity() {
             currentIndex = retained.pageIndex.coerceIn(0 until pageCount)
             strokesByPage = retained.pages
             dirty = retained.dirty
+            pendingExport = retained.pendingExport
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -140,6 +148,10 @@ internal class PdfReaderActivity : Activity() {
             contentDescription = "pdf-save-annotations"
             isEnabled = false
         }
+        exportButton = button("导出 PDF") { requestExport() }.apply {
+            contentDescription = "pdf-export"
+            isEnabled = false
+        }
         annotationStatus = TextView(this).apply {
             text = annotationFailure ?: "第 1 页 0 笔"
             textSize = 13f
@@ -148,6 +160,7 @@ internal class PdfReaderActivity : Activity() {
             contentDescription = "pdf-annotation-status"
         }
         annotationBar.addView(saveButton)
+        annotationBar.addView(exportButton)
         annotationBar.addView(annotationStatus, LinearLayout.LayoutParams(0, dp(44), 1f))
         root.addView(annotationBar)
         imageView = ImageView(this).apply {
@@ -268,7 +281,7 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun handleAnnotationTouch(event: MotionEvent): Boolean {
-        if (!annotationsLoaded || currentBitmap == null || destroyed) return false
+        if (!annotationsLoaded || currentBitmap == null || destroyed || exportInProgress) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (activePointerId != -1) return false
@@ -325,6 +338,7 @@ internal class PdfReaderActivity : Activity() {
             "第 ${currentIndex + 1} 页 $count 笔"
         }
         saveButton.isEnabled = dirty && activePointerId == -1
+        exportButton.isEnabled = !exportInProgress
     }
 
     internal fun saveAnnotations(): Boolean {
@@ -345,6 +359,136 @@ internal class PdfReaderActivity : Activity() {
             annotationStatus.text = "批注保存失败，当前笔迹仍保留，请重试"
             saveButton.isEnabled = activePointerId == -1
             false
+        }
+    }
+
+    private fun requestExport() {
+        if (exportInProgress) return
+        if (!annotationsLoaded) {
+            annotationStatus.text = "批注数据不可用，为避免误导出，请先修复批注文件"
+            return
+        }
+        if (activePointerId != -1 || dirty) {
+            annotationStatus.text = "请先结束当前笔画并保存批注，再导出"
+            return
+        }
+        val input = EditText(this).apply {
+            setText("1-$pageCount")
+            setSelection(text.length)
+            hint = "例如 1-3,5"
+        }
+        rangeDialog?.dismiss()
+        rangeDialog = AlertDialog.Builder(this)
+            .setTitle("导出页范围")
+            .setMessage("按 PDF 原页序合并重复页；导出为逐页合成的不可搜索 PDF。")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("选择保存位置", null)
+            .create()
+        rangeDialog?.setOnDismissListener { rangeDialog = null }
+        rangeDialog?.show()
+        rangeDialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            val selection = try {
+                PdfPageRangeParser.parse(input.text.toString(), pageCount)
+            } catch (failure: PdfRangeException) {
+                val message = PdfPageRangeParser.message(failure.failure, pageCount)
+                input.error = message
+                annotationStatus.text = message
+                return@setOnClickListener
+            }
+            pendingExport = selection
+            rangeDialog?.dismiss()
+            launchExportPicker()
+        }
+    }
+
+    private fun launchExportPicker() {
+        if (pendingExport == null) return
+        try {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_TITLE, suggestedExportName())
+            }, REQUEST_EXPORT)
+        } catch (_: Exception) {
+            pendingExport = null
+            annotationStatus.text = "系统文件选择器不可用，尚未导出"
+        }
+    }
+
+    private fun suggestedExportName(): String {
+        val base = intent.getStringExtra(EXTRA_TITLE)
+            ?.substringBeforeLast('.')
+            ?.replace(Regex("[\\r\\n/]"), " ")
+            ?.trim()
+            .orEmpty()
+            .ifEmpty { "PDF" }
+        return "$base-export.pdf"
+    }
+
+    @Deprecated("Framework result callback keeps the preview dependency-free")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_EXPORT) return
+        val selection = pendingExport
+        pendingExport = null
+        if (resultCode != Activity.RESULT_OK) {
+            if (selection != null) annotationStatus.text = "已取消导出，原 PDF 和批注未更改"
+            return
+        }
+        val uri = data?.data
+        if (selection == null || uri == null) {
+            annotationStatus.text = "导出会话已失效或未获取保存位置，请重新导出"
+            return
+        }
+        exportPages(selection, uri)
+    }
+
+    private fun exportPages(selection: List<Int>, uri: android.net.Uri) {
+        if (exportInProgress || destroyed) return
+        exportInProgress = true
+        updateAnnotationPageStatus()
+        annotationStatus.text = "正在生成 ${selection.size} 页合成 PDF…"
+        val source = try {
+            store.file(intent.getStringExtra(EXTRA_ID).orEmpty())
+        } catch (_: Exception) {
+            exportInProgress = false
+            updateAnnotationPageStatus()
+            annotationStatus.text = "无法读取私有 PDF，导出未开始"
+            return
+        }
+        val snapshot = strokesByPage.map { page ->
+            page.map { stroke -> PdfInkStroke(stroke.points.toMutableList(), stroke.color, stroke.widthRatio) }
+        }
+        val temporary = File(cacheDir, "pdf-export-${System.nanoTime()}.pdf")
+        worker.execute {
+            var failure = false
+            try {
+                PdfCompositeExporter.export(
+                    source = source,
+                    expectedSha256 = sourceSha256,
+                    expectedPageCount = pageCount,
+                    selectedPages = selection,
+                    strokesByPage = snapshot,
+                    temporary = temporary,
+                ) {
+                    contentResolver.openOutputStream(uri, "wt")
+                        ?: throw java.io.IOException("Could not open export destination")
+                }
+            } catch (_: Exception) {
+                failure = true
+            }
+            val failed = failure
+            main.post {
+                if (destroyed) return@post
+                exportInProgress = false
+                updateAnnotationPageStatus()
+                annotationStatus.text = if (failed) {
+                    "导出失败，原 PDF 和批注未更改；请重试"
+                } else {
+                    "已导出 ${selection.size} 页合成 PDF，原 PDF 未更改"
+                }
+            }
         }
     }
 
@@ -394,7 +538,7 @@ internal class PdfReaderActivity : Activity() {
 
     override fun onRetainNonConfigurationInstance(): Any? {
         if (!annotationsLoaded) return null
-        return RetainedState(currentIndex, strokesByPage, dirty)
+        return RetainedState(currentIndex, strokesByPage, dirty, pendingExport)
     }
 
     override fun onDestroy() {
@@ -402,6 +546,8 @@ internal class PdfReaderActivity : Activity() {
         generation++
         discardDialog?.dismiss()
         discardDialog = null
+        rangeDialog?.dismiss()
+        rangeDialog = null
         main.removeCallbacksAndMessages(null)
         closeOnWorker()
         super.onDestroy()
@@ -412,6 +558,7 @@ internal class PdfReaderActivity : Activity() {
         const val EXTRA_TITLE = "pdf_title"
         const val EXTRA_PAGE_COUNT = "pdf_page_count"
         const val EXTRA_SHA256 = "pdf_sha256"
+        private const val REQUEST_EXPORT = 4402
     }
 }
 

@@ -1,0 +1,38 @@
+{
+  "schema": "simulator-feature-acceptance-1",
+  "status": "passed",
+  "generated_at": "2026-12-20T02:49:15.659762+00:00",
+  "source_commit": "090b61f4df76c5f94344058b40aa175de33b3bbe",
+  "targets": {
+    "android": {
+      "serial": "emulator-5554",
+      "avd": "NoteCorePreview",
+      "api": 36,
+      "apk_sha256": {
+        "android-app-debug.apk": "9ac8eb8015bcec1e120d27f9ffc863ceff25806255533a34bcbaea4810c59367",
+        "android-app-debug-androidTest.apk": "8f9386e78f35f05b8b11ec514729296b1599be5efd48f935806cc04498a267a8"
+      }
+    }
+  },
+  "complete": true,
+  "total": 1,
+  "completed": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "android-pdf-import-reader",
+      "name": "PDF 副本校验 / 翻页 / 批注 / 范围导出",
+      "platform": "android",
+      "group": "PDF",
+      "command": "/Users/lixiaofan/Library/Android/sdk/platform-tools/adb -s emulator-5554 shell am instrument -w -r -e notecore_case pdf_import_reader dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation",
+      "started_at": "2026-12-20T02:49:12.287288+00:00",
+      "finished_at": "2026-12-20T02:49:15.659575+00:00",
+      "duration_seconds": 3.372,
+      "returncode": 0,
+      "passed": true,
+      "log": "reports/simulator-feature-acceptance/20261220-024857-919431Z/android-pdf-import-reader.log",
+      "summary": "es_visible_in_library\":true,\"stale_render_rejected\":true,\"reader_pages_verified\":\"1-2-3-4\",\"annotation_pages_verified\":\"3 and 4; one normalized stroke each\",\"annotation_save_failure_retry\":true,\"annotation_reopen_verified\":true,\"annotation_validation_rejected\":\"binding, duplicate page, bounds, style, malformed JSON\",\"corrupt_annotations_not_overwritten\":true,\"pdf_copy_unchanged_by_annotation_save\":true,\"composite_export\":{\"range_syntax\":\"single pages, ranges, whitespace, merged duplicates and source order\",\"exported_pages\":\"2,3,4\",\"page_count_and_dimensions_verified\":true,\"empty_page_and_annotation_endpoints_verified\":true,\"destination_io_failure_cleanup\":true,\"source_hash_recheck_and_unchanged\":true},\"scope\":\"actual Android PdfRenderer, MotionEvent annotation dispatch, private copy\\/annotation stores and visible failure UI; real system picker\\/process restart and export are covered separately or not asserted\"}\nINSTRUMENTATION_RESULT: pdf_preview_status=passed\nINSTRUMENTATION_CODE: -1\n"
+    }
+  ]
+}
