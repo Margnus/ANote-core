@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive Android's real ACTION_OPEN_DOCUMENT picker and retain UI hierarchy evidence."""
+"""Drive Android's real SAF import/create-document flows and retain evidence."""
 from __future__ import annotations
 
 import argparse
@@ -36,7 +36,7 @@ def main() -> int:
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     output = args.output or ROOT / 'reports' / (
-        'pdf-m2-android-system-picker-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
+        'pdf-m3-android-system-export-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
     output.mkdir(parents=True, exist_ok=False)
 
     def adb(*arguments: str, binary: bool = False) -> bytes | str:
@@ -116,6 +116,72 @@ def main() -> int:
         assert node is not None
         tap(node)
 
+    def path_exists(path: str) -> bool:
+        result = subprocess.run([ADB, '-s', args.serial, 'shell', 'test', '-f', path],
+                                 capture_output=True, timeout=30)
+        return result.returncode == 0
+
+    def replace_text(node: ET.Element, value: str, *, hide_ime: bool = True) -> None:
+        if node.get('focused') != 'true':
+            tap(node)
+            time.sleep(0.5)
+        shell('input', 'keyevent', '123')  # MOVE_END
+        old_length = len(node.get('text', ''))
+        if old_length + 4 > 0:
+            shell('input', 'keyevent', *(['67'] * (old_length + 4)))  # DEL
+        shell('input', 'text', value)
+        time.sleep(0.6)
+        # The dialog/picker pans when the IME appears. Let that animation finish
+        # and hide the IME before callers reacquire button bounds.
+        if hide_ime and 'mInputShown=true' in shell('dumpsys', 'input_method'):
+            shell('input', 'keyevent', '4')
+            time.sleep(0.8)
+
+    def range_field(nodes: list[ET.Element]) -> ET.Element:
+        field = next((node for node in nodes if node.get('class') == 'android.widget.EditText'), None)
+        if field is None:
+            raise VerificationFailure('Export range EditText is missing')
+        return field
+
+    def submit_range_with_keyboard() -> None:
+        # Android's stylus text popup can cover the alert buttons after touch
+        # input. Keyboard focus activates the same dialog positive button while
+        # leaving the system SAF picker itself untouched.
+        if 'mInputShown=true' in shell('dumpsys', 'input_method'):
+            shell('input', 'keyevent', '4')
+            time.sleep(0.8)
+        for _ in range(6):
+            nodes, _ = dump()
+            positive = find(nodes, 'android:id/button1')
+            if positive is not None and positive.get('focused') == 'true':
+                break
+            shell('input', 'keyevent', '61')  # TAB
+            time.sleep(0.25)
+        else:
+            raise VerificationFailure('Could not move keyboard focus to export positive button')
+        shell('input', 'keyevent', '66')  # ENTER
+        time.sleep(0.8)
+
+    def open_export_range() -> ET.Element:
+        tap_when('pdf-export')
+        nodes, _ = wait_for('导出页范围')
+        return range_field(nodes)
+
+    def wait_for_save_picker() -> ET.Element:
+        nodes, payload = wait_for('notecore-pdf-picker-export', contains=True, timeout=30)
+        save('export-save-picker', payload)
+        field = next((node for node in nodes
+                      if node.get('class') == 'android.widget.EditText' and
+                      node.get('resource-id') == 'android:id/title'), None)
+        if field is None:
+            raise VerificationFailure('SAF export filename field is missing')
+        return field
+
+    def save_export_as(filename: str) -> None:
+        field = wait_for_save_picker()
+        replace_text(field, filename)
+        tap_when('android:id/button1')
+
     def launch_library() -> None:
         # A cancelled picker can survive force-stopping its host task. Back out
         # of any picker/viewer left by an earlier attempt before launching anew.
@@ -153,7 +219,7 @@ def main() -> int:
 
     started = datetime.now(timezone.utc)
     observations: dict[str, object] = {
-        'schema': 'pdf-m2-android-system-picker-1',
+        'schema': 'pdf-m3-android-system-export-1',
         'status': 'running',
         'serial': args.serial,
         'source': SOURCE,
@@ -236,6 +302,70 @@ def main() -> int:
         observations['library_and_process_reopen'] = True
         observations['annotation_process_reopen'] = True
 
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        cancelled_name = f'notecore-pdf-m3-{stamp}-cancelled.pdf'
+        exported_name = f'notecore-pdf-m3-{stamp}.pdf'
+        field = open_export_range()
+        replace_text(field, '3-2')
+        submit_range_with_keyboard()
+        time.sleep(1.0)
+        # The validation is shown both as EditText.error and in the reader
+        # status. UIAutomator dumps only the focused dialog window, so dismiss
+        # the dialog before asserting the reader's visible error text.
+        save('export-reversed-range-error', dump()[1])
+        tap_when('android:id/button2')
+        nodes, payload = wait_for('范围起点不能大于终点')
+        save('export-reversed-range-status', payload)
+        observations['reversed_range_visible_error'] = True
+
+        field = open_export_range()
+        replace_text(field, '4,2-3,2')
+        submit_range_with_keyboard()
+        cancel_field = wait_for_save_picker()
+        replace_text(cancel_field, cancelled_name)
+        cancelled = False
+        for _ in range(2):
+            shell('input', 'keyevent', '4')
+            try:
+                wait_for('已取消导出', contains=True, timeout=6)
+                cancelled = True
+                break
+            except VerificationFailure:
+                continue
+        if not cancelled:
+            raise VerificationFailure('System save-picker cancellation did not return a visible result')
+        cancelled_path = f'/sdcard/Download/{cancelled_name}'
+        if path_exists(cancelled_path):
+            raise VerificationFailure('Cancelled export left the selected PDF behind')
+        observations['export_cancel_without_file'] = True
+
+        field = open_export_range()
+        replace_text(field, '4,2-3,2')
+        submit_range_with_keyboard()
+        save_export_as(exported_name)
+        nodes, payload = wait_for('已导出 3 页合成 PDF', contains=True, timeout=120)
+        save('export-complete', payload)
+        exported_path = f'/sdcard/Download/{exported_name}'
+        if not path_exists(exported_path):
+            raise VerificationFailure('Reported successful export but the Downloads file is missing')
+        exported_hash = shell('sha256sum', exported_path).split()[0]
+        adb('pull', exported_path, str(output / 'exported-composite.pdf'))
+        exported_file = output / 'exported-composite.pdf'
+        if sha256_file(exported_file) != exported_hash:
+            raise VerificationFailure('Pulled export differs from the device file')
+        if not exported_file.read_bytes().startswith(b'%PDF'):
+            raise VerificationFailure('Exported artifact does not have a PDF header')
+        observations.update({
+            'export_range_input': '4,2-3,2',
+            'exported_source_pages': [2, 3, 4],
+            'export_page_count_expected': 3,
+            'exported_name': exported_name,
+            'exported_sha256': exported_hash,
+            'exported_bytes': exported_file.stat().st_size,
+            'reversed_range_visible_error': True,
+            'export_success_visible': True,
+        })
+
         names = shell('run-as', PACKAGE, 'ls', 'files/pdf-library').splitlines()
         records = []
         for name in names:
@@ -271,7 +401,10 @@ def main() -> int:
             'page_indexes': [page['page_index'] for page in annotation_pages],
             'stroke_count': len(strokes),
             'point_count': len(strokes[0]['points']),
+            'evidence': 'annotations.json',
         }
+        (output / 'annotations.json').write_text(
+            json.dumps(annotation, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         after = source_hash()
         if after != before:
             raise VerificationFailure('System picker import modified the Downloads fixture')
@@ -283,9 +416,10 @@ def main() -> int:
             'record_byte_count': newest['byteCount'],
             'original_unchanged': True,
             'status': 'passed',
-            'scope': ('Real Android system document picker, actual PdfRenderer, real swipe ink input, '
-                      'explicit save, page isolation and force-stop/relaunch annotation reopen; '
-                      'not physical device, stylus, PDF annotation write-back or export acceptance.'),
+            'scope': ('Real Android ACTION_OPEN_DOCUMENT import and ACTION_CREATE_DOCUMENT export, '
+                      'actual PdfRenderer, real swipe ink, explicit save, process reopen, reversed-range '
+                      'validation, save cancellation and three-page raster composite export; not physical '
+                      'device, stylus, searchable text or formal PDF annotation write-back.'),
         })
     except Exception as error:
         observations['status'] = 'failed'

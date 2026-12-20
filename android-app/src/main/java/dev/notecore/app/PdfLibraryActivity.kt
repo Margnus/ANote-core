@@ -80,7 +80,7 @@ internal class PdfLibraryActivity : Activity() {
                     statusView.text = finalStatus ?: if (records.isEmpty()) {
                         "导入成功后会显示在这里。"
                     } else {
-                        "共 ${records.size} 份 PDF；可翻页、批注并保存，导出将在后续阶段接入。"
+                        "共 ${records.size} 份 PDF；可翻页、批注、保存并导出合成 PDF。"
                     }
                 }.onFailure {
                     statusView.text = "PDF 列表读取失败，原文件仍保留"

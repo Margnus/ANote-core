@@ -54,6 +54,87 @@ enum PDFAnnotationValidationError: Error {
     case invalidStroke
 }
 
+enum PDFRangeFailure: Error {
+    case empty, format, reversed, outOfBounds, capacity
+
+    func message(pageCount: Int) -> String {
+        switch self {
+        case .empty: return "请输入至少一个页码或范围"
+        case .format: return "页码格式无效，请使用如 1-3,5"
+        case .reversed: return "范围起点不能大于终点"
+        case .outOfBounds: return "页码超出范围，请输入 1-\(pageCount)"
+        case .capacity: return "一次最多导出 4096 页"
+        }
+    }
+}
+
+/// One-based inclusive ranges, normalized in source-page order without duplicates.
+enum PDFPageRangeParser {
+    static let maxSelectedPages = 4096
+    private static let tokenPattern = try! NSRegularExpression(pattern: "^([0-9]+)(?:-([0-9]+))?$")
+
+    static func parse(_ input: String, pageCount: Int) throws -> [Int] {
+        if input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { throw PDFRangeFailure.empty }
+        var ranges: [(first: Int, last: Int)] = []
+        for rawToken in input.split(separator: ",", omittingEmptySubsequences: false) {
+            let token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+            let range = NSRange(token.startIndex..., in: token)
+            guard let match = tokenPattern.firstMatch(in: token, range: range),
+                  match.numberOfRanges == 3 else {
+                throw PDFRangeFailure.format
+            }
+            guard let first = integer(in: token, at: match.range(at: 1)) else {
+                throw PDFRangeFailure.outOfBounds
+            }
+            let lastRange = match.range(at: 2)
+            let last = lastRange.location == NSNotFound
+                ? first : integer(in: token, at: lastRange)
+            guard let last else { throw PDFRangeFailure.outOfBounds }
+            if last < first { throw PDFRangeFailure.reversed }
+            guard first >= 1, last <= Int64(pageCount) else { throw PDFRangeFailure.outOfBounds }
+            ranges.append((Int(first), Int(last)))
+        }
+        ranges.sort { $0.first < $1.first }
+        var merged: [(first: Int, last: Int)] = []
+        for range in ranges {
+            if let previous = merged.last, range.first <= previous.last + 1 {
+                merged[merged.count - 1].last = max(previous.last, range.last)
+            } else {
+                merged.append(range)
+            }
+        }
+        guard merged.reduce(0, { $0 + $1.last - $1.first + 1 }) <= maxSelectedPages else {
+            throw PDFRangeFailure.capacity
+        }
+        return merged.flatMap { Array(($0.first - 1)..<$0.last) }
+    }
+
+    private static func integer(in token: String, at range: NSRange) -> Int64? {
+        guard let swiftRange = Range(range, in: token) else { return nil }
+        return Int64(token[swiftRange])
+    }
+}
+
+struct PDFExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.pdf] }
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        self.data = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+enum PDFCompositeExportFailure: Error {
+    case sourceChanged, invalidDocument, rendering
+}
+
 private struct PDFAnnotationPage: Codable {
     let pageIndex: Int
     let strokes: [PDFInkStroke]
@@ -218,6 +299,108 @@ final class PDFLibraryStore {
         }
     }
 
+    func exportComposite(for record: PDFDocumentRecord, selectedPages: [Int],
+                         pages: [[PDFInkStroke]]) throws -> Data {
+        guard pages.count == record.pageCount, !selectedPages.isEmpty,
+              selectedPages.allSatisfy({ $0 >= 0 && $0 < record.pageCount }) else {
+            throw PDFCompositeExportFailure.invalidDocument
+        }
+        let source = fileURL(record.id)
+        guard try sha256(source, expectedSize: record.byteCount) == record.sha256 else {
+            throw PDFCompositeExportFailure.sourceChanged
+        }
+        guard let document = PDFDocument(url: source), !document.isEncrypted, !document.isLocked,
+              document.pageCount == record.pageCount else {
+            throw PDFCompositeExportFailure.invalidDocument
+        }
+        var renderingFailure: Error?
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 300))
+        let data = renderer.pdfData { context in
+            for sourceIndex in selectedPages {
+                do {
+                    try autoreleasepool {
+                        guard let page = document.page(at: sourceIndex) else {
+                            throw PDFCompositeExportFailure.invalidDocument
+                        }
+                        let media = page.bounds(for: .mediaBox)
+                        guard media.width.isFinite, media.height.isFinite,
+                              media.width > 0, media.height > 0 else {
+                            throw PDFCompositeExportFailure.rendering
+                        }
+                        let scale = min(2.0, 1800.0 / max(media.width, media.height))
+                        let thumbnailSize = CGSize(width: max(1, media.width * scale),
+                                                   height: max(1, media.height * scale))
+                        guard let image = page.thumbnail(of: thumbnailSize, for: .mediaBox).cgImage else {
+                            throw PDFCompositeExportFailure.rendering
+                        }
+                        let uiImage = UIImage(cgImage: image)
+                        guard uiImage.size.width > 0, uiImage.size.height > 0 else {
+                            throw PDFCompositeExportFailure.rendering
+                        }
+                        let imageBounds = CGRect(origin: .zero, size: uiImage.size)
+                        let imageFormat = UIGraphicsImageRendererFormat()
+                        imageFormat.scale = 1
+                        imageFormat.opaque = true
+                        let flattened = UIGraphicsImageRenderer(size: uiImage.size, format: imageFormat).image { _ in
+                            UIColor.white.setFill()
+                            UIRectFill(imageBounds)
+                            uiImage.draw(in: imageBounds)
+                            drawExportStrokes(pages[sourceIndex], in: imageBounds)
+                        }
+                        // Preserve the rendered image's aspect ratio, which is also the
+                        // coordinate space used by the reader's normalized ink overlay.
+                        let factor = max(media.width, media.height) /
+                            max(uiImage.size.width, uiImage.size.height)
+                        let outputSize = CGSize(width: uiImage.size.width * factor,
+                                                 height: uiImage.size.height * factor)
+                        let bounds = CGRect(origin: .zero, size: outputSize)
+                        context.beginPage(withBounds: bounds, pageInfo: [:])
+                        flattened.draw(in: bounds)
+                    }
+                } catch {
+                    renderingFailure = error
+                    return
+                }
+            }
+        }
+        if let renderingFailure { throw renderingFailure }
+        guard let exported = PDFDocument(data: data), !exported.isEncrypted,
+              exported.pageCount == selectedPages.count else {
+            throw PDFCompositeExportFailure.rendering
+        }
+        guard try sha256(source, expectedSize: record.byteCount) == record.sha256 else {
+            throw PDFCompositeExportFailure.sourceChanged
+        }
+        return data
+    }
+
+    private func drawExportStrokes(_ strokes: [PDFInkStroke], in bounds: CGRect) {
+        let ink = UIColor(red: 29 / 255, green: 78 / 255, blue: 216 / 255, alpha: 1)
+        ink.setStroke()
+        ink.setFill()
+        for stroke in strokes {
+            guard !stroke.points.isEmpty else { continue }
+            func point(_ value: PDFInkPoint) -> CGPoint {
+                CGPoint(x: bounds.minX + CGFloat(value.x) * bounds.width,
+                        y: bounds.minY + CGFloat(value.y) * bounds.height)
+            }
+            if stroke.points.count == 1 {
+                let center = point(stroke.points[0])
+                let radius = CGFloat(stroke.width) * min(bounds.width, bounds.height) / 2
+                UIBezierPath(ovalIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                            width: radius * 2, height: radius * 2)).fill()
+                continue
+            }
+            let path = UIBezierPath()
+            path.move(to: point(stroke.points[0]))
+            for value in stroke.points.dropFirst() { path.addLine(to: point(value)) }
+            path.lineWidth = CGFloat(stroke.width) * min(bounds.width, bounds.height)
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            path.stroke()
+        }
+    }
+
     func importPDF(from source: URL, displayName: String? = nil) throws -> PDFDocumentRecord {
         let id = UUID().uuidString.lowercased()
         let staging = directory.appendingPathComponent(id).appendingPathExtension("import")
@@ -289,7 +472,7 @@ final class PDFLibraryStore {
         return document.pageCount
     }
 
-    private func sha256(_ url: URL, expectedSize: Int64) throws -> String {
+    func sha256(_ url: URL, expectedSize: Int64) throws -> String {
         guard let stream = InputStream(url: url) else { throw PDFImportFailure.io }
         stream.open()
         defer { stream.close() }
@@ -341,7 +524,7 @@ final class PDFLibraryModel: ObservableObject {
     func refresh(finalStatus: String? = nil) {
         do {
             records = try store.list()
-            status = finalStatus ?? (records.isEmpty ? "导入成功后会显示在这里。" : "共 \(records.count) 份 PDF；可翻页、批注并保存，导出将在后续阶段接入。")
+            status = finalStatus ?? (records.isEmpty ? "导入成功后会显示在这里。" : "共 \(records.count) 份 PDF；可翻页、批注、保存并导出合成 PDF。")
         } catch {
             status = "PDF 列表读取失败，原文件仍保留"
         }
@@ -430,6 +613,8 @@ final class PDFReaderModel: ObservableObject {
     @Published private(set) var annotationStatus = "第 1 页 0 笔"
     @Published private(set) var saveEnabled = false
     @Published private(set) var canAnnotate = false
+    @Published private(set) var exporting = false
+    @Published var exportDocument: PDFExportDocument?
     let record: PDFDocumentRecord
     private let store: PDFLibraryStore
     private let document: PDFDocument?
@@ -445,7 +630,9 @@ final class PDFReaderModel: ObservableObject {
         return queue
     }()
     private var generation = 0
+    private var exportSession = 0
     private var started = false
+    private var closed = false
 
     init(record: PDFDocumentRecord, store: PDFLibraryStore) {
         self.record = record
@@ -613,8 +800,81 @@ final class PDFReaderModel: ObservableObject {
         }
     }
 
+    func beginExport() -> Bool {
+        guard annotationsLoaded else {
+            annotationStatus = "批注数据不可用，为避免误导出，请先修复批注文件"
+            return false
+        }
+        guard activeStrokeIndex == nil, !dirty else {
+            annotationStatus = "请先结束当前笔画并保存批注，再导出"
+            return false
+        }
+        guard !exporting else { return false }
+        return true
+    }
+
+    func validateExportRange(_ input: String) -> [Int]? {
+        do {
+            return try PDFPageRangeParser.parse(input, pageCount: pageCount)
+        } catch let failure as PDFRangeFailure {
+            annotationStatus = failure.message(pageCount: pageCount)
+            return nil
+        } catch {
+            annotationStatus = PDFRangeFailure.format.message(pageCount: pageCount)
+            return nil
+        }
+    }
+
+    func exportPages(_ selection: [Int]) {
+        guard beginExport(), !selection.isEmpty else { return }
+        exportSession += 1
+        exporting = true
+        exportDocument = nil
+        annotationStatus = "正在生成 \(selection.count) 页合成 PDF…"
+        let snapshot = strokesByPage
+        let record = record
+        let store = store
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try store.exportComposite(
+                for: record, selectedPages: selection, pages: snapshot) }
+            DispatchQueue.main.async {
+                guard !self.closed else { return }
+                self.exporting = false
+                switch result {
+                case .success(let data):
+                    self.exportDocument = PDFExportDocument(data: data)
+                    self.annotationStatus = "已生成 \(selection.count) 页，请选择保存位置"
+                case .failure:
+                    self.annotationStatus = "导出失败，原 PDF 和批注未更改；请重试"
+                }
+            }
+        }
+    }
+
+    func completeExport(saved: Bool) {
+        exportSession += 1
+        exportDocument = nil
+        annotationStatus = saved
+            ? "合成 PDF 已导出，原 PDF 未更改"
+            : "已取消或导出未完成，原 PDF 和批注未更改"
+    }
+
+    func exportPickerDismissed() {
+        guard exportDocument != nil else { return }
+        let session = exportSession
+        // SwiftUI can omit the completion callback for an interactive
+        // dismissal. Allow the system success/failure callback to settle
+        // first, and ignore this fallback if another export has started.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { [weak self] in
+            guard let self, !self.closed, self.exportSession == session,
+                  self.exportDocument != nil else { return }
+            self.completeExport(saved: false)
+        }
+    }
+
     func close() {
         activeStrokeIndex = nil
+        closed = true
         generation += 1
         queue.cancelAllOperations()
     }
@@ -651,6 +911,9 @@ struct PDFReaderView: View {
     @StateObject private var model: PDFReaderModel
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDiscard = false
+    @State private var showExportRange = false
+    @State private var rangeText = ""
+    @State private var showExporter = false
     @GestureState private var dragActive = false
 
     init(record: PDFDocumentRecord, store: PDFLibraryStore) {
@@ -676,6 +939,14 @@ struct PDFReaderView: View {
                 Button("保存批注") { _ = model.saveAnnotations() }
                     .disabled(!model.saveEnabled)
                     .accessibilityIdentifier("pdf-save-annotations")
+                Button("导出 PDF") {
+                    if model.beginExport() {
+                        rangeText = "1-\(model.pageCount)"
+                        showExportRange = true
+                    }
+                }
+                .disabled(model.exporting)
+                .accessibilityIdentifier("pdf-export")
                 Text(model.annotationStatus).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("pdf-annotation-status")
                 Spacer()
@@ -739,12 +1010,44 @@ struct PDFReaderView: View {
         } message: {
             Text("保存后返回，或放弃本次未保存的修改。")
         }
+        .alert("导出页范围", isPresented: $showExportRange) {
+            TextField("例如 1-3,5", text: $rangeText)
+                .accessibilityIdentifier("pdf-export-range")
+            Button("取消", role: .cancel) {}
+            Button("选择保存位置") {
+                if let selection = model.validateExportRange(rangeText) {
+                    model.exportPages(selection)
+                }
+            }
+        } message: {
+            Text("按 PDF 原页序合并重复页；导出为逐页合成的不可搜索 PDF。")
+        }
+        .fileExporter(isPresented: $showExporter, document: model.exportDocument,
+                      contentType: .pdf, defaultFilename: exportFilename) { result in
+            switch result {
+            case .success: model.completeExport(saved: true)
+            case .failure: model.completeExport(saved: false)
+            }
+        }
+        .onChange(of: model.exportDocument != nil) { _, ready in
+            if ready { showExporter = true }
+        }
+        .onChange(of: showExporter) { _, presented in
+            if !presented { model.exportPickerDismissed() }
+        }
         .background(PDFReaderPopGestureGate())
         .onAppear { model.start() }
         .onDisappear { model.close() }
     }
 
     private var recordTitle: String { model.record.title }
+
+    private var exportFilename: String {
+        let base = (model.record.title as NSString).deletingPathExtension
+            .replacingOccurrences(of: "/", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (base.isEmpty ? "PDF" : base) + "-export.pdf"
+    }
 
     private func drawAnnotations(context: inout GraphicsContext, size: CGSize, image: UIImage) {
         let rect = PDFReaderModel.aspectFitRect(imageSize: image.size, in: size)

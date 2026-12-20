@@ -23,10 +23,110 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func screenshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    private func frontmostSystemPicker(timeout: TimeInterval = 30) -> XCUIApplication {
+        let candidates = [
+            app,
+            XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service"),
+            XCUIApplication(bundleIdentifier: "com.apple.DocumentManager.Service"),
+            XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp"),
+        ]
+        let saveLabels = ["Save", "存储", "保存"]
+        let cancelLabels = ["Cancel", "取消"]
+        let deadline = Date().addingTimeInterval(timeout)
+        Thread.sleep(forTimeInterval: 1.0)
+        while Date() < deadline {
+            for candidate in candidates {
+                let hasSave = saveLabels.contains { candidate.buttons[$0].exists }
+                let hasCancel = cancelLabels.contains { candidate.buttons[$0].exists }
+                if hasSave || hasCancel { return candidate }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        for (index, candidate) in candidates.enumerated() {
+            print("PDF-SYSTEM-PICKER-\(index)\n\(candidate.debugDescription)")
+        }
+        XCTFail("System save panel buttons are missing")
+        return app
+    }
+
+    private func tapSystemButton(_ labels: [String], in picker: XCUIApplication,
+                                 timeout: TimeInterval = 10) -> Bool {
+        for label in labels {
+            let button = picker.buttons[label]
+            if button.waitForExistence(timeout: timeout) {
+                button.tap()
+                return true
+            }
+        }
+        return false
+    }
+
+    private func replaceRangeText(_ value: String) {
+        // SwiftUI alerts currently omit the TextField's accessibility identifier
+        // from the exposed element; the alert has exactly one text field.
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let oldValue = field.value as? String ?? ""
+        field.tap()
+        if !oldValue.isEmpty {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: oldValue.count + 2))
+        }
+        field.typeText(value)
+    }
+
+    private func openExportRange(_ range: String) {
+        app.buttons["pdf-export"].tap()
+        replaceRangeText(range)
+        app.alerts.buttons["选择保存位置"].tap()
+    }
+
+    private func setExportFilename(_ filename: String, in picker: XCUIApplication) {
+        let field = picker.textFields["DOCPicker.filenameTextField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        let oldValue = field.value as? String ?? ""
+        field.tap()
+        let deleteCount = max(oldValue.count, 80) + 4
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: deleteCount))
+        let stem = filename.hasSuffix(".pdf") ? String(filename.dropLast(4)) : filename
+        field.typeText(stem)
+    }
+
+    private func savePanelIsPresent(_ picker: XCUIApplication) -> Bool {
+        picker.buttons["DOCPicker.actionButton"].exists
+    }
+
+    private func waitForSavePanelToClose(_ picker: XCUIApplication, timeout: TimeInterval = 15) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if !savePanelIsPresent(picker) { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return !savePanelIsPresent(picker)
+    }
+
+    private func cancelExportPicker(_ picker: XCUIApplication) {
+        if tapSystemButton(["Cancel", "取消"], in: picker, timeout: 2) {
+            XCTAssertTrue(waitForSavePanelToClose(picker), "Cancel did not close the save panel")
+            return
+        }
+        // iOS 27's exporter has no visible Cancel button at the initial
+        // location. The first downward drag may only dismiss the filename
+        // keyboard; repeat from the sheet's top edge to dismiss the sheet.
+        for attempt in 0..<3 where savePanelIsPresent(picker) {
+            let start = picker.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: attempt == 0 ? 0.13 : 0.075))
+            let end = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            _ = waitForSavePanelToClose(picker, timeout: 2)
+        }
+        XCTAssertFalse(savePanelIsPresent(picker),
+                       "System save panel did not close: \(picker.debugDescription)")
     }
 
     private func chooseTool(_ name: String) {
@@ -294,6 +394,42 @@ final class PreviewJourneyUITests: XCTestCase {
         label(app.staticTexts["pdf-render-status"], "第 2 页已渲染")
         value(app.otherElements["pdf-annotation-canvas"], "第 2 页 1 笔")
         screenshot("pdf-system-picker-process-reopen-annotation")
+
+        let exportStatus = app.staticTexts["pdf-annotation-status"]
+        openExportRange("3-2")
+        // SwiftUI alerts dismiss even when the range validation fails; the
+        // reader status remains visible and is the authoritative error text.
+        label(exportStatus, "范围起点不能大于终点")
+        screenshot("pdf-export-reversed-range-error")
+
+        let stamp = String(Int(Date().timeIntervalSince1970))
+        let cancelledFilename = "notecore-pdf-m3-\(stamp)-cancelled.pdf"
+        let exportedFilename = "notecore-pdf-m3-\(stamp).pdf"
+
+        openExportRange("4,2-3,2")
+        let cancelledPicker = frontmostSystemPicker()
+        setExportFilename(cancelledFilename, in: cancelledPicker)
+        screenshot("pdf-export-save-picker-cancel")
+        cancelExportPicker(cancelledPicker)
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+        label(exportStatus, "已取消或导出未完成，原 PDF 和批注未更改")
+        print("PDF-M3-CANCEL-FILENAME: \(cancelledFilename)")
+
+        openExportRange("4,2-3,2")
+        let savePicker = frontmostSystemPicker()
+        setExportFilename(exportedFilename, in: savePicker)
+        screenshot("pdf-export-save-picker-success")
+        let saveButton = savePicker.buttons["DOCPicker.actionButton"]
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 15),
+                      "System Save action is missing: \(savePicker.debugDescription)")
+        saveButton.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        label(exportStatus, "合成 PDF 已导出，原 PDF 未更改")
+        value(app.otherElements["pdf-annotation-canvas"], "第 2 页 1 笔")
+        screenshot("pdf-export-success-three-pages")
+
+        print("PDF-M3-EXPORT-FILENAME: \(exportedFilename)")
+        print("PDF-M3-EXPORT-RECORD: \(recordIdentifier)")
     }
 
     private func tapPenControl(_ identifier: String) {
