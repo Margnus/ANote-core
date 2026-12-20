@@ -52,6 +52,39 @@ jobs:
         run: python3 -m unittest discover -s ci -p test_apple_candidate_results.py
       - name: Build and test current Apple candidate
         run: python3 ci/verify_apple_candidate.py
+      - name: Expose failure cause in check annotation
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          output = Path('build/apple-candidate')
+          try:
+              report = json.loads((output / 'report.json').read_text(encoding='utf-8'))
+              stage = str(report.get('stage', ''))
+              message = f"stage={stage} error={report.get('error')}"
+          except Exception as error:
+              stage = ''
+              message = f'report unavailable: {error!r}'
+          log_name = {
+              'kotlin_native_build': 'native-build.log',
+              'isolated_simulator': 'simulator-boot.log',
+              'canvas-core_native_tests': 'canvas-core-native.log',
+              'shared-core_native_tests': 'shared-core-native.log',
+              'swift_app_host_tests': 'app-host.log',
+              'ordinary_app_ui_tests': 'ordinary-ui.log',
+          }.get(stage)
+          if log_name is None and stage.endswith('_native_tests'):
+              log_name = stage[:-len('_native_tests')] + '-native.log'
+          if log_name:
+              path = output / log_name
+              if path.is_file():
+                  lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+                  message += f'\n{log_name} tail:\n' + '\n'.join(lines[-60:])
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=Apple candidate failure::{message[:60000]}')
+          PY
       - name: Retain evidence, including failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
