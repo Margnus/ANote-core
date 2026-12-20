@@ -1,0 +1,20 @@
+# Display-normalized transcript: trailing spaces were removed so this evidence file does not itself fail git diff --check.
+# The examined main report files remain unchanged. The original git diff --check command exited 2.
+reports/simulator-feature-acceptance/20261220-031119-563551Z/ios-boot.log:3: new blank line at EOF.
+reports/simulator-feature-acceptance/20261220-031119-563551Z/ios-pdf-import-reader.log:72: trailing whitespace.
++
+reports/simulator-feature-acceptance/20261220-031119-563551Z/ios-pdf-import-reader.log:191: trailing whitespace.
++
+reports/simulator-feature-acceptance/20261220-031119-563551Z/ios-pdf-import-reader.log:274: trailing whitespace.
++2697 |
+reports/simulator-feature-acceptance/20261220-031119-563551Z/ios-pdf-import-reader.log:292: trailing whitespace.
++
+reports/simulator-feature-acceptance/20261220-031140-443337Z/ios-boot.log:3: new blank line at EOF.
+reports/simulator-feature-acceptance/20261220-031140-443337Z/ios-pdf-system-picker.log:188: trailing whitespace.
++    t =    29.69s Press "pdf-annotation-canvas" Other[0.30, 0.40] for 0.1 seconds, then drag to "pdf-annotation-canvas" Other[0.65, 0.58] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds
+reports/simulator-feature-acceptance/20261220-031140-443337Z/ios-pdf-system-picker.log:258: trailing whitespace.
++    t =    48.61s Press "pdf-annotation-canvas" Other[0.32, 0.64] for 0.1 seconds, then drag to "pdf-annotation-canvas" Other[0.62, 0.72] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds
+reports/simulator-feature-acceptance/20261220-031140-443337Z/ios-pdf-system-picker.log:514: trailing whitespace.
++    t =   118.39s Press Target Application 'dev.notecore.preview'[0.50, 0.13] for 0.1 seconds, then drag to Target Application 'dev.notecore.preview'[0.50, 0.58] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds
+reports/simulator-feature-acceptance/20261220-031140-443337Z/ios-pdf-system-picker.log:530: trailing whitespace.
++    t =   122.51s Press Target Application 'dev.notecore.preview'[0.50, 0.07] for 0.1 seconds, then drag to Target Application 'dev.notecore.preview'[0.50, 0.58] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds

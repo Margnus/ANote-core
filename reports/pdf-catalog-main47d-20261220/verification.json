@@ -1,0 +1,71 @@
+{
+  "schema": "pdf-ios-test-catalog-integration-verification-1",
+  "date": "2026-12-20",
+  "verified_at": "2026-12-20T04:06:21Z",
+  "status": "passed-scoped",
+  "previous_integration_commit": "5744cc0af4d4c3ce9eac1d97b1de5f36e14f9acb",
+  "integrated_main_commit": "47d433611b5986c3b0fc89526e0e90766f623fcc",
+  "merge_commit": "85aac66c625fd81aabed06ee24f7e9c93342556d",
+  "merge_parents": [
+    "5744cc0af4d4c3ce9eac1d97b1de5f36e14f9acb",
+    "47d433611b5986c3b0fc89526e0e90766f623fcc"
+  ],
+  "summary": "Merged the PDF iOS catalog/test-guard fix with main 47d43361 containing PDF M3 quality and capacity changes. The merge was clean and required no product, test-source or catalog edit. The latest host and UI test source changes remain compatible with the explicit catalog guard.",
+  "source_changes_after_merge": [],
+  "commands": [
+    {
+      "command": "git merge --no-edit origin/main",
+      "result": "clean merge; no conflict resolution edits"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py' -v",
+      "result": "9 tests passed",
+      "log": "targeted-python.log",
+      "log_sha256": "dd01a4242506f80c3a1d9922b4c540c0c92915a8ab90aba1db476792f385b090"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "result": "60 tests passed",
+      "log": "full-python.log",
+      "log_sha256": "66c0cc4fb473d90ac161dcbc8555284871c5681e14fd843cac56b3681c8f4488"
+    },
+    {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "report": "architecture.json",
+      "report_sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+    },
+    {
+      "command": "python3 -m compileall -q tools ci",
+      "result": "exit 0"
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0",
+      "log": "worktree-diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": "git diff --check HEAD^2 HEAD",
+      "result": "exit 0; branch changes relative to integrated main have no whitespace errors",
+      "log": "branch-diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": "git diff --check HEAD^1 HEAD",
+      "result": "exit 2 from whitespace errors in incoming main raw iOS reports; these files were not modified by this fix and were left unchanged",
+      "log": "incoming-main-whitespace.normalized.log",
+      "log_sha256": "7d07f423c5e61e6a5a9a7506de11637e3a3598c1b89ddc4c0d3584b28f140cd0",
+      "log_normalization": "Trailing spaces were stripped from the diff-check transcript and two explanatory header lines were added so the committed evidence itself is whitespace-clean; examined main files remain byte-for-byte unchanged."
+    }
+  ],
+  "not_verified": [
+    "No xcodebuild, iOS simulator, host XCTest or XCUITest was run during this integration.",
+    "Catalog counts and Python guard tests are not iOS runtime execution evidence.",
+    "No Android Gradle, device, stylus, memory, endurance, signing or C1 gate was advanced.",
+    "No PDF functional behavior was revalidated by this integration; main's separate device reports remain scoped to their recorded APKs and runs.",
+    "Incoming main raw-log whitespace warnings were not cleaned up because they belong to concurrent acceptance artifacts."
+  ],
+  "original_card_receipt": "../pdf-ios-test-catalog-20261220/verification.json",
+  "previous_integration_receipt": "../pdf-ios-test-catalog-integration-20261220/verification.json"
+}
