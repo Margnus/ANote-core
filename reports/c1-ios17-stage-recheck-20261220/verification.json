@@ -1,0 +1,86 @@
+{
+  "schema": "c1-ios17-stage-recheck-1",
+  "status": "historical-success-confirmed-old-failure-unresolved",
+  "scope": "Reconcile the stale C1-5 statement that the minimum-iOS staging-corruption rerun was still running. Compare the old and later public GitHub run metadata and the relevant Git blobs. No simulator, compile, artifact extraction or production SQLite test was executed in this package.",
+  "verified_at": "2026-12-20T05:50:16Z",
+  "base_commit": "d3b597ac9f3ad3887e0d53b534b5bca17edb8fa7",
+  "old_run": {
+    "run_id": 49084557319,
+    "url": "https://github.com/Margnus/ANote-core/actions/runs/49084557319",
+    "head_sha": "10365ccf5c1c99144da3b3a3cb397de8c0eb25a0",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "storage_job_id": 150986920032,
+    "sqlite_s2_step_conclusion": "success",
+    "sqlite_original_app_step_conclusion": "success",
+    "final_outcome_gate_conclusion": "failure",
+    "interpretation": "Both SQLite steps use continue-on-error: true, so a failed step can have conclusion success while outcome remains failure. The final gate proves that at least one of their outcomes was failure; job metadata alone does not identify which one or the assertion/error.",
+    "logs_and_artifacts": "Anonymous log and artifact downloads returned HTTP 401 in this environment. No raw failure report was inspected, so the old functional root cause is not established.",
+    "used_as_current_defect_evidence": false
+  },
+  "successful_later_run": {
+    "run_id": 50471700373,
+    "url": "https://github.com/Margnus/ANote-core/actions/runs/50471700373",
+    "head_sha": "0eeb6c9dab591fa86c66118374af7c54c1d6fc56",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "storage_job_id": 155734035813,
+    "storage_job_name": "Minimum iOS / storage-sdk",
+    "required_runtime": "com.apple.CoreSimulator.SimRuntime.iOS-17-0",
+    "runtime_binding": "The push workflow expression selects iOS 17.0; Acquire and boot requested iOS17 runtime and Verify exact runtime selection and evidence checks both succeeded.",
+    "sqlite_s2_step_conclusion": "success",
+    "sqlite_original_app_step_conclusion": "success",
+    "final_outcome_gate_conclusion": "skipped",
+    "interpretation": "The final failure gate is skipped only when neither SQLite outcome is failure. Together with both step conclusions and overall job success, this confirms both S2 wrappers passed at 0eeb6c9d.",
+    "existing_summary": "../c1-sdk-ci-cloud-20261219/verification.json"
+  },
+  "source_identity": {
+    "git_blob_ids": {
+      "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": {
+        "10365ccf": "05e07278ffacff0db5efe20b616496d789975db3",
+        "0eeb6c9d": "05e07278ffacff0db5efe20b616496d789975db3",
+        "d3b597ac": "05e07278ffacff0db5efe20b616496d789975db3"
+      },
+      "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": {
+        "10365ccf": "7bf4b09e68f2ba4c262797e3e2e4cf0621a218a4",
+        "0eeb6c9d": "7bf4b09e68f2ba4c262797e3e2e4cf0621a218a4",
+        "d3b597ac": "7bf4b09e68f2ba4c262797e3e2e4cf0621a218a4"
+      },
+      "tools/verify_apple_s2_window.py": {
+        "10365ccf": "c158671dd8277dfeeef0c377b90837347d4d79f5",
+        "0eeb6c9d": "568ba836f27b238d1c959d7d2d527caf2c4e97d1",
+        "d3b597ac": "568ba836f27b238d1c959d7d2d527caf2c4e97d1"
+      }
+    },
+    "script_change_old_to_success": "The only diff in tools/verify_apple_s2_window.py between 10365ccf and 0eeb6c9d is two common-source paths moved to commonMain/appIntegration; the damagedStageRefused assertion is unchanged.",
+    "current_main_test_identity": "The two Swift test/handoff files and the Python wrapper have identical blob IDs at 0eeb6c9d and d3b597ac. The workflow blob differs, and this comparison does not establish that all production inputs or the current workflow are unchanged."
+  },
+  "verification_commands": [
+    "git fetch origin",
+    "git merge-base --is-ancestor 0eeb6c9d origin/main",
+    "git rev-parse 10365ccf:<path> 0eeb6c9d:<path> d3b597ac:<path>",
+    "git diff 10365ccf..0eeb6c9d -- tools/verify_apple_s2_window.py ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift",
+    "python3 -m unittest discover -s ci -p 'test_*.py'"
+  ],
+  "python_tests": {
+    "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "result": "75 tests passed",
+    "log": "full-python-tests.log",
+    "log_sha256": "590c8f66cd0cb653a430e3c7d311309bcb88c6df10c274d0defc430cf9baab4e"
+  },
+  "git_diff_check": "passed for tracked documentation before staging; complete staged package checked before commit",
+  "boundaries": {
+    "new_ios17_execution": false,
+    "current_d3b597ac_cloud_run": false,
+    "old_failure_root_cause_diagnosed": false,
+    "old_failure_reproduced_or_fixed": false,
+    "staging_corruption_test_proven_flaky_or_stable": false,
+    "physical_directory_durability_verified": false,
+    "actual_concurrent_memory_or_write_tail_latency_verified": false,
+    "production_sqlite_connected": false,
+    "c1_5_or_c1_accepted_as_complete": false
+  },
+  "next_gate": "Keep physical directory durability, concurrent memory/write-tail latency and production joint-protocol wiring as C1-5/C1 post-freeze work. Do not describe the old failed run as still running or as a diagnosed current code failure without its raw logs."
+}
