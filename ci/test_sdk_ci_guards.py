@@ -28,6 +28,7 @@ from verify_apple_sdk import (
 # Independently list files omitted by the original wiring. Iterating only the
 # wrapper's own constants would not detect that those constants were incomplete.
 CRITICAL_ANDROID_INPUTS = (
+    'gradlew.bat',
     'ci/test_sdk_api_register.py',
     'ci/test_sdk_android_jvm_surface.py',
     'tools/audit_sdk_api_register.py',
@@ -110,6 +111,14 @@ class SdkInputClosureTest(unittest.TestCase):
         for relative in CRITICAL_ANDROID_INPUTS:
             self.assertIn(relative, source_inputs)
             self.assertTrue(covered(relative, patterns), relative)
+
+    def test_windows_wrapper_blob_is_normalized_for_crlf_checkout(self):
+        # A CRLF blob with text eol=crlf looks clean only until Git rehashes
+        # it; the cleaned LF content then makes every line appear modified.
+        blob = subprocess.check_output(['git', 'show', ':gradlew.bat'], cwd=ROOT)
+        self.assertNotIn(b'\r', blob)
+        working = (ROOT / 'gradlew.bat').read_bytes()
+        self.assertIn(b'\r\n', working)
 
     def test_every_android_hashed_input_triggers_its_workflow(self):
         patterns = workflow_patterns('android-sdk.yml')

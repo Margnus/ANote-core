@@ -316,15 +316,32 @@ final class PreviewJourneyUITests: XCTestCase {
         let picker = XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")
         XCTAssertTrue(picker.wait(for: .runningForeground, timeout: 20))
         let fixture = picker.cells.matching(NSPredicate(format: "label CONTAINS %@", "notecore-pdf-picker")).firstMatch
-        if !fixture.waitForExistence(timeout: 8) {
-            let search = picker.searchFields.firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 10), "PDF fixture and picker search are unavailable")
-            search.tap()
-            search.typeText("notecore-pdf-picker")
+        if !fixture.waitForExistence(timeout: 3) {
+            // Raw files copied into the simulator's File Provider storage are
+            // visible in their folder without being indexed by global search.
+            let localStorage = picker.cells.matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "DOC.sidebar.item.On My")).firstMatch
+            if !localStorage.waitForExistence(timeout: 2) {
+                _ = tapSystemButton(["Browse", "浏览"], in: picker, timeout: 3)
+            }
+            if localStorage.waitForExistence(timeout: 3) {
+                localStorage.tap()
+            } else {
+                let localRoot = picker.otherElements.matching(
+                    NSPredicate(format: "identifier BEGINSWITH %@",
+                                "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage")).firstMatch
+                XCTAssertTrue(localRoot.waitForExistence(timeout: 10),
+                              "On My device location is unavailable: \(picker.debugDescription)")
+            }
+            let fixtureFolder = picker.cells.matching(
+                NSPredicate(format: "label CONTAINS %@", "NoteCore-UI-Backup")).firstMatch
+            XCTAssertTrue(fixtureFolder.waitForExistence(timeout: 10),
+                          "PDF fixture folder is missing: \(picker.debugDescription)")
+            fixtureFolder.tap()
         }
         if !fixture.waitForExistence(timeout: 20) {
             print("PDF-PICKER-FIXTURE-MISSING\n\(picker.debugDescription)")
-            XCTFail("PDF fixture not visible in system document picker search")
+            XCTFail("PDF fixture not visible in system document picker folder")
             return
         }
         fixture.tap()

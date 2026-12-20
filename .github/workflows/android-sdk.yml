@@ -46,6 +46,7 @@ on:
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - 'gradlew'
+      - 'gradlew.bat'
       - 'gradle/wrapper/**'
 
 permissions:

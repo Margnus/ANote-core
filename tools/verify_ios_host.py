@@ -157,7 +157,8 @@ def inputs():
              ROOT/'build.gradle.kts', ROOT/'settings.gradle.kts', ROOT/'gradle.properties',
              ROOT/'canvas-core/build.gradle.kts', ROOT/'shared-core/build.gradle.kts',
              ROOT/'fixtures/transfer/android-paged-v2.ncp', ROOT/'fixtures/transfer/android-paged-v2.json',
-             ROOT/'fixtures/geometry/brush-paths.json', Path(__file__)]
+             ROOT/'fixtures/geometry/brush-paths.json',
+             ROOT/'android-app/src/androidTest/assets/pdf/crop-rotations.pdf', Path(__file__)]
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(files)}
 
 

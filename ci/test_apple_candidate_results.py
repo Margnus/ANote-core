@@ -1,6 +1,7 @@
 """Host-result retention and ordinary UI evidence checks."""
 import json
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -8,7 +9,8 @@ import unittest
 from unittest.mock import Mock
 
 from verify_apple_candidate import (
-    JOURNEY_TEST, PDF_JOURNEY_TEST, expected_ordinary_ui_tests, ordinary_ui_notes, run_host_tests, sha,
+    JOURNEY_TEST, PDF_JOURNEY_TEST, expected_ordinary_ui_tests, file_provider_stores,
+    ordinary_ui_notes, publish_pdf_picker_fixture, run_host_tests, sha,
     verify_ordinary_ui_tests,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -68,6 +70,45 @@ class OrdinaryUIEvidenceTest(unittest.TestCase):
             original.write_text('modified note', encoding='utf-8')
             with self.assertRaisesRegex(AssertionError, 'Original files changed'):
                 ordinary_ui_notes(notes, originals)
+
+
+class PDFPickerFixtureTest(unittest.TestCase):
+    def test_discovers_local_provider_and_publishes_idempotently(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            device_root = Path(temporary)
+            group = device_root / 'data/Containers/Shared/AppGroup/ABC'
+            group.mkdir(parents=True)
+            (group / 'File Provider Storage').mkdir()
+            with (group / '.com.apple.mobile_container_manager.metadata.plist').open('wb') as stream:
+                plistlib.dump({'MCMMetadataIdentifier': 'group.com.apple.FileProvider.LocalStorage'}, stream)
+            pending = device_root / 'data/Containers/Shared/AppGroup/PENDING'
+            pending.mkdir()
+            with (pending / '.com.apple.mobile_container_manager.metadata.plist').open('wb') as stream:
+                plistlib.dump({'MCMMetadataIdentifier': 'group.com.apple.FileProvider.LocalStorage'}, stream)
+            self.assertEqual(file_provider_stores(device_root), [group / 'File Provider Storage'])
+            target = publish_pdf_picker_fixture(file_provider_stores(device_root))
+            self.assertEqual(target.name, 'notecore-pdf-picker.pdf')
+            first = target.read_bytes()
+            self.assertEqual(publish_pdf_picker_fixture(file_provider_stores(device_root)), target)
+            self.assertEqual(target.read_bytes(), first)
+
+    def test_existing_unrelated_fixture_is_never_replaced(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            store = Path(temporary)
+            target = store / 'NoteCore-UI-Backup/notecore-pdf-picker.pdf'
+            target.parent.mkdir()
+            target.write_bytes(b'unrelated user file')
+            with self.assertRaisesRegex(RuntimeError, 'Refusing to replace'):
+                publish_pdf_picker_fixture([store])
+            self.assertEqual(target.read_bytes(), b'unrelated user file')
+
+    def test_missing_or_multiple_provider_stores_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            store = Path(temporary)
+            with self.assertRaisesRegex(RuntimeError, 'Expected one'):
+                publish_pdf_picker_fixture([])
+            with self.assertRaisesRegex(RuntimeError, 'Expected one'):
+                publish_pdf_picker_fixture([store, store])
 
 
 class HostResultRetentionTest(unittest.TestCase):

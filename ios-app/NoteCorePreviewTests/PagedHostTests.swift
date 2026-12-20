@@ -3047,7 +3047,10 @@ final class PagedHostTests: XCTestCase {
             XCTAssertEqual(outputBounds.height, expectedSize.height, accuracy: 0.02,
                            "Output page \(outputIndex + 1) height/order differs from displayed source page \(sourceIndex + 1)")
             XCTAssertTrue(outputPage.annotations.isEmpty, "Export must not write editable PDF ink annotations")
-            XCTAssertTrue(outputPage.string?.isEmpty ?? true, "Raster composite must not retain searchable text")
+            XCTAssertGreaterThan(textShowingOperatorCount(sourcePage), 0,
+                                  "Source fixture must exercise the text-operator scanner")
+            XCTAssertEqual(textShowingOperatorCount(outputPage), 0,
+                           "Raster composite must not retain text-showing operators; extracted text can include OCR: \(String(reflecting: outputPage.string))")
         }
 
         let emptyPage = try exportPixels(try XCTUnwrap(exported.page(at: 0)))
@@ -3124,6 +3127,31 @@ final class PagedHostTests: XCTestCase {
         }
     }
 
+}
+
+private final class PDFTextOperatorCounter {
+    var count = 0
+}
+
+private let pdfTextOperatorCallback: CGPDFOperatorCallback = { _, info in
+    guard let info else { return }
+    Unmanaged<PDFTextOperatorCounter>.fromOpaque(info).takeUnretainedValue().count += 1
+}
+
+/// PDFKit on iOS 17 can expose OCR text from a raster image through page.string.
+/// Inspect the actual content operators instead of treating that as retained text.
+private func textShowingOperatorCount(_ page: PDFPage) -> Int {
+    guard let pageRef = page.pageRef else { return -1 }
+    let content = CGPDFContentStreamCreateWithPage(pageRef)
+    let table = CGPDFOperatorTableCreate()!
+    for operation in ["Tj", "TJ", "'", "\""] {
+        CGPDFOperatorTableSetCallback(table, operation, pdfTextOperatorCallback)
+    }
+    let counter = PDFTextOperatorCounter()
+    let scanner = CGPDFScannerCreate(
+        content, table, Unmanaged.passUnretained(counter).toOpaque())
+    _ = CGPDFScannerScan(scanner)
+    return counter.count
 }
 
 

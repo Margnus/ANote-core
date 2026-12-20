@@ -16,6 +16,7 @@ on:
       - 'shared-core/**'
       - 'ios-app/**'
       - 'fixtures/**'
+      - 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
