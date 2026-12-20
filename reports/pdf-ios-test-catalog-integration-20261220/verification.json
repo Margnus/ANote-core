@@ -1,0 +1,43 @@
+{
+  "schema": "pdf-ios-test-catalog-integration-verification-1",
+  "date": "2026-12-20",
+  "status": "passed-scoped",
+  "catalog_fix_commit": "c8963fd914168fea36801c6a3e31a40dd6358ead",
+  "integrated_main_commit": "85ab04ef8d9a5a7d18e93dca628f84a86f34ecd4",
+  "merge_commit": "b3787498b5e8aed6c571471b242fe790da96be4c",
+  "summary": "Merged the already verified PDF iOS catalog/test-guard fix into the latest origin/main containing PDF M3. The merge completed without conflicts and required no additional source or catalog edits. Complete ci Python discovery and the targeted Apple candidate guard tests pass on the merged tree.",
+  "commands": [
+    {
+      "command": "git merge --no-edit origin/main",
+      "result": "clean merge; no conflict resolution edits"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "result": "60 tests passed",
+      "log": "full-python.log",
+      "log_sha256": "a2feab96f56a8a8401796b287df64e1876a642effcf7f4f9b54052ba99f872df"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py' -v",
+      "result": "9 tests passed",
+      "log": "targeted-python.log",
+      "log_sha256": "dd01a4242506f80c3a1d9922b4c540c0c92915a8ab90aba1db476792f385b090"
+    },
+    {
+      "command": "python3 -m compileall -q tools ci",
+      "result": "exit 0"
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0"
+    }
+  ],
+  "source_changes_after_merge": [],
+  "not_verified": [
+    "No xcodebuild, iOS simulator, host XCTest or XCUITest was run during this integration.",
+    "Catalog counts are not iOS runtime execution evidence.",
+    "No Android Gradle, device, stylus, memory, endurance, signing or C1 gate was advanced.",
+    "This integration receipt does not replace the original card's negative controls or runtime boundaries."
+  ],
+  "original_card_receipt": "../pdf-ios-test-catalog-20261220/verification.json"
+}
