@@ -18,7 +18,7 @@
 
 - A01 由集成负责人执行。输入为 `git log -1 origin/main`、`git branch -a --contains ceb44389`、`git diff --stat 20d411b4..origin/main -- android-app ios-app shared-core canvas-core`、`adb devices -l` 和 `xcrun xctrace list devices`。按来源区分模拟器、真机和离线设备。输出一张“候选 / 平台 / 已验 / 差异影响 / 缺失 / 恢复动作”表。只存脱敏信息。
 - 若转 A06，先核最新 hosted run 是否覆盖 7969164a 后的实际输入。按配置、构建、安装、测试或证据上传定位首因。修改守卫时运行 `python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py'` 并保留失败反例。无托管回执时只能记本地通过。
-- 若转 B01，先 `git merge-tree --write-tree --name-only HEAD ceb44389`，返回 1 有冲突时逐块对照两侧。检查 MainActivity 的新建、列表、重开、PDF 选择器与返回路径，逐条核自动合并的 ViewportInstrumentation。运行 `./gradlew :android-app:testDebugUnitTest --tests '*SqliteLibraryStorageTest' --tests '*SqliteNoteStoreTest'`，再跑 App 单测、相关公共测试与 `python3 tools/check_architecture.py`。原分支报告可用 `git show ceb44389:reports/android-api36-alpha-sqlite-20261219/verification.json` 查看。合并候选另做 B02/B03。
+- 若转 B01，先 `git merge-tree --write-tree --name-only HEAD ceb44389`，返回 1 有冲突时逐块对照两侧。检查 MainActivity 的新建、列表、重开、PDF 选择器与返回路径，逐条核自动合并的 ViewportInstrumentation。运行 `./gradlew -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests '*SqliteLibraryStorageTest' --tests '*SqliteNoteStoreTest'`，再跑 App 单测、相关公共测试与 `python3 tools/check_architecture.py`。原分支报告可用 `git show ceb44389:reports/android-api36-alpha-sqlite-20261219/verification.json` 查看。合并候选另做 B02/B03。
 - D03 示例拆为 DATA-02/Android 写入确认、DATA-02/Apple 写入确认、各端失败重试、双端内容核对。先写 r1 确认，再写 r2 注入失败，确保 UI 不报成功、重启可读 r1、未确认内容按契约保留，重试后读回 r2，迟到 r1 不得覆盖。DATA-09 另验升级，不混入保存结果。
 
 ## 回执和估算
