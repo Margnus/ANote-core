@@ -1,0 +1,41 @@
+{
+  "scope": "API36 internal alpha, independent integration build only",
+  "base": "72985428",
+  "feature": "ceb44389",
+  "local_merge": "bf68add19ab73989bbc813527cc46d60c79e0908",
+  "android_app_tree": "9c63d99ccc1e5278483b5efea1b47dbb738de116",
+  "apk_and_installed_sha256": "3a1a3927bee571ff15f3a1f8b6cb8d7b8a843085c94472b49ec4922e29908cd6",
+  "tool_sha256": "1eed07df3e644d8b30ecbef32a228d53864cb5e7703f384cfc428745685f15b5",
+  "command": "python3 tools/android_paged_smoke.py --serial emulator-5554 --adb \"$ADB\" --alpha-library",
+  "conditions": "Existing synthetic library and two legacy NCP files. Install -r, no data clearing. SQLite file already existed.",
+  "checks": [
+    "two uniquely named notes",
+    "save ACK",
+    "process PID changed",
+    "switch and verify counts",
+    "trash first and restore",
+    "PDF library and return",
+    "second process restart",
+    "legacy digests unchanged"
+  ],
+  "result": {
+    "status": "passed",
+    "notes": 2,
+    "strokes": [
+      2,
+      1
+    ],
+    "restored": true,
+    "pdf_library": true,
+    "unchanged_legacy_files": 2
+  },
+  "excluded": [
+    "API26",
+    "space failure",
+    "PDF import",
+    "fresh install",
+    "SQLite row byte comparison",
+    "physical hardware",
+    "C1"
+  ]
+}
