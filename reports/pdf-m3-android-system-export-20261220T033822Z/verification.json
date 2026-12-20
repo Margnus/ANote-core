@@ -1,0 +1,62 @@
+{
+  "schema": "pdf-m3-android-system-export-1",
+  "status": "passed",
+  "serial": "emulator-5554",
+  "source": "/sdcard/Download/notecore-pdf-picker.pdf",
+  "source_sha256_before": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "system_picker": "com.android.documentsui / ACTION_OPEN_DOCUMENT",
+  "pages": [
+    {
+      "page": 1,
+      "rendered": true,
+      "previous_enabled": false,
+      "next_enabled": true
+    },
+    {
+      "page": 2,
+      "rendered": true,
+      "previous_enabled": true,
+      "next_enabled": true
+    }
+  ],
+  "app_apk_sha256": "7cf81043b4aac6d92acd74197435a33f4dfc5571ce469d6d29dd17c5ac52bccc",
+  "annotation_saved": true,
+  "annotation_page_isolation": true,
+  "unsaved_discard_protection": true,
+  "library_and_process_reopen": true,
+  "annotation_process_reopen": true,
+  "reversed_range_visible_error": true,
+  "export_cancel_without_file": true,
+  "quality_selector_high_to_standard_to_high": true,
+  "export_range_input": "4,2-3,2",
+  "export_quality": "high 2.0x",
+  "exported_source_pages": [
+    2,
+    3,
+    4
+  ],
+  "export_page_count_expected": 3,
+  "exported_name": "notecore-pdf-m3-20261220T033932Z.pdf",
+  "exported_sha256": "3799fb0c778fc71da59d87f2ec415170d0c9e849614fa0186db8b738bc15992e",
+  "exported_bytes": 58404,
+  "export_success_visible": true,
+  "annotation_file": {
+    "schema": 1,
+    "page_indexes": [
+      1
+    ],
+    "stroke_count": 1,
+    "point_count": 43,
+    "evidence": "annotations.json"
+  },
+  "source_sha256_after": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "private_copy_sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+  "record_id": "c04ed791-6af0-4373-9b74-df507d745643",
+  "record_page_count": 4,
+  "record_byte_count": 4296,
+  "original_unchanged": true,
+  "scope": "Real Android ACTION_OPEN_DOCUMENT import and ACTION_CREATE_DOCUMENT export, actual PdfRenderer, real swipe ink, explicit save, process reopen, reversed-range validation, save cancellation and three-page raster composite export; not physical device, stylus, searchable text or formal PDF annotation write-back.",
+  "started_at": "2026-12-20T03:38:22.675776+00:00",
+  "finished_at": "2026-12-20T03:41:09.449196+00:00",
+  "duration_seconds": 166.773
+}

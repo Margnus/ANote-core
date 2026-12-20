@@ -3,6 +3,7 @@ package dev.notecore.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -15,7 +16,6 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import kotlin.math.ceil
-import kotlin.math.max
 import kotlin.math.min
 
 internal enum class PdfRangeFailure { EMPTY, FORMAT, REVERSED, OUT_OF_BOUNDS, CAPACITY }
@@ -66,6 +66,45 @@ internal object PdfPageRangeParser {
     }
 }
 
+internal enum class PdfExportQuality(val label: String, val scale: Double) {
+    STANDARD("标准", 1.5),
+    HIGH("高清", 2.0),
+    ;
+
+    fun pixelSize(pageWidth: Int, pageHeight: Int): Pair<Int, Int> {
+        if (pageWidth <= 0 || pageHeight <= 0) {
+            throw PdfExportException(PdfExportFailure.SOURCE_GEOMETRY)
+        }
+        val scaledWidth = ceil(pageWidth * scale)
+        val scaledHeight = ceil(pageHeight * scale)
+        if (!scaledWidth.isFinite() || !scaledHeight.isFinite() ||
+            scaledWidth < 1.0 || scaledHeight < 1.0 ||
+            scaledWidth > Int.MAX_VALUE || scaledHeight > Int.MAX_VALUE
+        ) {
+            throw PdfExportException(PdfExportFailure.PIXEL_CAPACITY)
+        }
+        val width = scaledWidth.toInt()
+        val height = scaledHeight.toInt()
+        val pixels = width.toLong() * height.toLong()
+        if (pixels > MAX_PAGE_PIXELS || pixels * 4 > MAX_RETAINED_ARGB_BYTES) {
+            throw PdfExportException(PdfExportFailure.PIXEL_CAPACITY)
+        }
+        return width to height
+    }
+
+    internal companion object {
+        const val MAX_PAGE_PIXELS = 12_000_000L
+        const val MAX_RETAINED_ARGB_BYTES = 48_000_000L
+    }
+}
+
+internal enum class PdfExportFailure { PIXEL_CAPACITY, SOURCE_GEOMETRY, CANCELLED }
+
+internal class PdfExportException(
+    val failure: PdfExportFailure,
+    cause: Throwable? = null,
+) : java.io.IOException(failure.name, cause)
+
 /**
  * Raster composite export, not PDF annotation write-back. Each output page contains
  * a rendered source page and the same normalized ink geometry as the reader overlay.
@@ -78,16 +117,25 @@ internal object PdfCompositeExporter {
         selectedPages: List<Int>,
         strokesByPage: List<List<PdfInkStroke>>,
         temporary: File,
+        quality: PdfExportQuality = PdfExportQuality.STANDARD,
+        isCancelled: () -> Boolean = { false },
         openDestination: () -> OutputStream,
     ) {
         try {
+            if (isCancelled()) throw PdfExportException(PdfExportFailure.CANCELLED)
             require(sha256(source) == expectedSha256) { "PDF source hash changed" }
-            render(source, expectedPageCount, selectedPages, strokesByPage, temporary)
+            render(source, expectedPageCount, selectedPages, strokesByPage, temporary, quality, isCancelled)
+            if (isCancelled()) throw PdfExportException(PdfExportFailure.CANCELLED)
             ParcelFileDescriptor.open(temporary, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
                     require(renderer.pageCount == selectedPages.size) { "Exported PDF page count mismatch" }
                 }
             }
+            if (isCancelled()) throw PdfExportException(PdfExportFailure.CANCELLED)
+            // The SAF destination is user-selected and cannot be safely rolled
+            // back after opening (it may replace an existing document). Finish
+            // the validated copy once opened; stale UI publication is suppressed
+            // by the Activity token if cancellation happened during the copy.
             FileInputStream(temporary).use { input ->
                 openDestination().use { output -> input.copyTo(output) }
             }
@@ -103,6 +151,8 @@ internal object PdfCompositeExporter {
         selectedPages: List<Int>,
         strokesByPage: List<List<PdfInkStroke>>,
         destination: File,
+        quality: PdfExportQuality,
+        isCancelled: () -> Boolean,
     ) {
         ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
@@ -110,30 +160,37 @@ internal object PdfCompositeExporter {
                 val document = PdfDocument()
                 try {
                     selectedPages.forEachIndexed { outputIndex, sourceIndex ->
+                        if (isCancelled()) throw PdfExportException(PdfExportFailure.CANCELLED)
                         var bitmap: Bitmap? = null
-                        renderer.openPage(sourceIndex).use { page ->
-                            val scale = min(2.0, 1800.0 / max(page.width, page.height).toDouble())
-                            val pixelWidth = max(1, ceil(page.width * scale).toInt())
-                            val pixelHeight = max(1, ceil(page.height * scale).toInt())
-                            bitmap = Bitmap.createBitmap(pixelWidth, pixelHeight, Bitmap.Config.ARGB_8888)
-                            val pageBitmap = requireNotNull(bitmap)
-                            Canvas(pageBitmap).drawColor(Color.WHITE)
-                            page.render(pageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            // Flatten ink into the page bitmap as well: the output PDF
-                            // must not retain editable vector stroke objects.
-                            drawStrokes(Canvas(pageBitmap), pixelWidth.toFloat(), pixelHeight.toFloat(),
-                                strokesByPage[sourceIndex])
-                            val outputWidth = page.width
-                            val outputHeight = page.height
-                            val outputPage = document.startPage(
-                                PdfDocument.PageInfo.Builder(outputWidth, outputHeight, outputIndex + 1).create())
-                            val canvas = outputPage.canvas
-                            canvas.drawBitmap(pageBitmap, null,
-                                RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()), null)
-                            document.finishPage(outputPage)
+                        try {
+                            renderer.openPage(sourceIndex).use { page ->
+                                val (pixelWidth, pixelHeight) = quality.pixelSize(page.width, page.height)
+                                bitmap = Bitmap.createBitmap(pixelWidth, pixelHeight, Bitmap.Config.ARGB_8888)
+                                val pageBitmap = requireNotNull(bitmap)
+                                Canvas(pageBitmap).drawColor(Color.WHITE)
+                                val transform = Matrix().apply {
+                                    setScale(pixelWidth.toFloat() / page.width,
+                                        pixelHeight.toFloat() / page.height)
+                                }
+                                page.render(pageBitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                // Flatten ink into the page bitmap as well: the output PDF
+                                // must not retain editable vector stroke objects.
+                                drawStrokes(Canvas(pageBitmap), pixelWidth.toFloat(), pixelHeight.toFloat(),
+                                    strokesByPage[sourceIndex])
+                                val outputWidth = page.width
+                                val outputHeight = page.height
+                                val outputPage = document.startPage(
+                                    PdfDocument.PageInfo.Builder(outputWidth, outputHeight, outputIndex + 1).create())
+                                val canvas = outputPage.canvas
+                                canvas.drawBitmap(pageBitmap, null,
+                                    RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()), null)
+                                document.finishPage(outputPage)
+                            }
+                        } finally {
+                            bitmap?.recycle()
                         }
-                        bitmap?.recycle()
                     }
+                    if (isCancelled()) throw PdfExportException(PdfExportFailure.CANCELLED)
                     FileOutputStream(destination).use { output ->
                         document.writeTo(output)
                         output.flush()

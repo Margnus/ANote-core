@@ -131,8 +131,54 @@ struct PDFExportDocument: FileDocument {
     }
 }
 
-enum PDFCompositeExportFailure: Error {
+enum PDFExportQuality: String, Equatable {
+    case standard, high
+
+    var label: String {
+        switch self {
+        case .standard: return "标准"
+        case .high: return "高清"
+        }
+    }
+
+    var scale: Double {
+        switch self {
+        case .standard: return 1.5
+        case .high: return 2.0
+        }
+    }
+
+    static let maxPagePixels = 12_000_000
+    static let maxRetainedARGBBytes = 48_000_000
+
+    func pixelSize(width: Double, height: Double) throws -> CGSize {
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else {
+            throw PDFCompositeExportFailure.sourceGeometry
+        }
+        let scaledWidth = ceil(width * scale)
+        let scaledHeight = ceil(height * scale)
+        let pixels = scaledWidth * scaledHeight
+        guard scaledWidth.isFinite, scaledHeight.isFinite,
+              scaledWidth >= 1, scaledHeight >= 1,
+              pixels.isFinite, pixels <= Double(Self.maxPagePixels),
+              pixels * 4 <= Double(Self.maxRetainedARGBBytes) else {
+            throw PDFCompositeExportFailure.pixelCapacity
+        }
+        return CGSize(width: scaledWidth, height: scaledHeight)
+    }
+
+    func displayedSize(mediaBox: CGSize, rotation: Int) -> CGSize {
+        let normalizedRotation = ((rotation % 360) + 360) % 360
+        if normalizedRotation == 90 || normalizedRotation == 270 {
+            return CGSize(width: mediaBox.height, height: mediaBox.width)
+        }
+        return mediaBox
+    }
+}
+
+enum PDFCompositeExportFailure: Error, Equatable {
     case sourceChanged, invalidDocument, rendering
+    case pixelCapacity, sourceGeometry, cancelled
 }
 
 private struct PDFAnnotationPage: Codable {
@@ -300,11 +346,16 @@ final class PDFLibraryStore {
     }
 
     func exportComposite(for record: PDFDocumentRecord, selectedPages: [Int],
-                         pages: [[PDFInkStroke]]) throws -> Data {
+                         pages: [[PDFInkStroke]], quality: PDFExportQuality = .standard,
+                         isCancelled: () -> Bool = { false }) throws -> Data {
         guard pages.count == record.pageCount, !selectedPages.isEmpty,
               selectedPages.allSatisfy({ $0 >= 0 && $0 < record.pageCount }) else {
             throw PDFCompositeExportFailure.invalidDocument
         }
+        func checkCancelled() throws {
+            if isCancelled() { throw PDFCompositeExportFailure.cancelled }
+        }
+        try checkCancelled()
         let source = fileURL(record.id)
         guard try sha256(source, expectedSize: record.byteCount) == record.sha256 else {
             throw PDFCompositeExportFailure.sourceChanged
@@ -318,6 +369,7 @@ final class PDFLibraryStore {
         let data = renderer.pdfData { context in
             for sourceIndex in selectedPages {
                 do {
+                    try checkCancelled()
                     try autoreleasepool {
                         guard let page = document.page(at: sourceIndex) else {
                             throw PDFCompositeExportFailure.invalidDocument
@@ -325,11 +377,13 @@ final class PDFLibraryStore {
                         let media = page.bounds(for: .mediaBox)
                         guard media.width.isFinite, media.height.isFinite,
                               media.width > 0, media.height > 0 else {
-                            throw PDFCompositeExportFailure.rendering
+                            throw PDFCompositeExportFailure.sourceGeometry
                         }
-                        let scale = min(2.0, 1800.0 / max(media.width, media.height))
-                        let thumbnailSize = CGSize(width: max(1, media.width * scale),
-                                                   height: max(1, media.height * scale))
+                        let displayedSize = quality.displayedSize(
+                            mediaBox: media.size, rotation: page.rotation)
+                        let thumbnailSize = try quality.pixelSize(
+                            width: Double(displayedSize.width),
+                            height: Double(displayedSize.height))
                         guard let image = page.thumbnail(of: thumbnailSize, for: .mediaBox).cgImage else {
                             throw PDFCompositeExportFailure.rendering
                         }
@@ -347,16 +401,13 @@ final class PDFLibraryStore {
                             uiImage.draw(in: imageBounds)
                             drawExportStrokes(pages[sourceIndex], in: imageBounds)
                         }
-                        // Preserve the rendered image's aspect ratio, which is also the
-                        // coordinate space used by the reader's normalized ink overlay.
-                        let factor = max(media.width, media.height) /
-                            max(uiImage.size.width, uiImage.size.height)
-                        let outputSize = CGSize(width: uiImage.size.width * factor,
-                                                 height: uiImage.size.height * factor)
-                        let bounds = CGRect(origin: .zero, size: outputSize)
+                        // Output page points stay independent of the selected raster
+                        // scale; normalized ink remains bound to the displayed page.
+                        let bounds = CGRect(origin: .zero, size: displayedSize)
                         context.beginPage(withBounds: bounds, pageInfo: [:])
                         flattened.draw(in: bounds)
                     }
+                    try checkCancelled()
                 } catch {
                     renderingFailure = error
                     return
@@ -364,6 +415,7 @@ final class PDFLibraryStore {
             }
         }
         if let renderingFailure { throw renderingFailure }
+        try checkCancelled()
         guard let exported = PDFDocument(data: data), !exported.isEncrypted,
               exported.pageCount == selectedPages.count else {
             throw PDFCompositeExportFailure.rendering
@@ -371,6 +423,7 @@ final class PDFLibraryStore {
         guard try sha256(source, expectedSize: record.byteCount) == record.sha256 else {
             throw PDFCompositeExportFailure.sourceChanged
         }
+        try checkCancelled()
         return data
     }
 
@@ -604,6 +657,23 @@ struct PDFLibraryView: View {
     }
 }
 
+private final class PDFExportCancellation {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+}
+
 final class PDFReaderModel: ObservableObject {
     @Published private(set) var pageIndex = 0
     @Published private(set) var image: UIImage?
@@ -631,6 +701,8 @@ final class PDFReaderModel: ObservableObject {
     }()
     private var generation = 0
     private var exportSession = 0
+    private var exportQuality = PDFExportQuality.standard
+    private var exportCancellation: PDFExportCancellation?
     private var started = false
     private var closed = false
 
@@ -825,29 +897,54 @@ final class PDFReaderModel: ObservableObject {
         }
     }
 
-    func exportPages(_ selection: [Int]) {
+    func exportPages(_ selection: [Int], quality: PDFExportQuality = .standard) {
         guard beginExport(), !selection.isEmpty else { return }
         exportSession += 1
+        let session = exportSession
+        let cancellation = PDFExportCancellation()
+        exportCancellation = cancellation
+        exportQuality = quality
         exporting = true
         exportDocument = nil
-        annotationStatus = "正在生成 \(selection.count) 页合成 PDF…"
+        annotationStatus = "正在生成 \(selection.count) 页\(quality.label)合成 PDF…"
         let snapshot = strokesByPage
         let record = record
         let store = store
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { try store.exportComposite(
-                for: record, selectedPages: selection, pages: snapshot) }
-            DispatchQueue.main.async {
-                guard !self.closed else { return }
+                for: record, selectedPages: selection, pages: snapshot,
+                quality: quality, isCancelled: { cancellation.isCancelled }) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.closed, session == self.exportSession else { return }
                 self.exporting = false
                 switch result {
                 case .success(let data):
                     self.exportDocument = PDFExportDocument(data: data)
-                    self.annotationStatus = "已生成 \(selection.count) 页，请选择保存位置"
-                case .failure:
-                    self.annotationStatus = "导出失败，原 PDF 和批注未更改；请重试"
+                    self.annotationStatus = "已生成 \(selection.count) 页\(quality.label)合成 PDF，请选择保存位置"
+                case .failure(let error):
+                    self.annotationStatus = Self.exportFailureStatus(error)
                 }
             }
+        }
+    }
+
+    private static func exportFailureStatus(_ error: Error) -> String {
+        guard let failure = error as? PDFCompositeExportFailure else {
+            return "导出失败，原 PDF 和批注未更改；请重试"
+        }
+        switch failure {
+        case .pixelCapacity:
+            return "页面尺寸超过 \(PDFExportQuality.maxPagePixels / 10_000) 万像素上限，当前清晰度无法导出；尚未写出文件"
+        case .sourceGeometry:
+            return "源 PDF 页面尺寸无效，未生成导出文件"
+        case .cancelled:
+            return "导出已取消，原 PDF 和批注未更改，可重新导出"
+        case .sourceChanged:
+            return "源 PDF 已变化，已停止导出；原批注未更改，请重新导入并核对"
+        case .invalidDocument:
+            return "PDF 页数或内容已变化，已停止导出；原 PDF 和批注未更改"
+        case .rendering:
+            return "导出渲染失败，原 PDF 和批注未更改；请重试"
         }
     }
 
@@ -855,7 +952,7 @@ final class PDFReaderModel: ObservableObject {
         exportSession += 1
         exportDocument = nil
         annotationStatus = saved
-            ? "合成 PDF 已导出，原 PDF 未更改"
+            ? "合成 PDF 已导出（\(exportQuality.label)），原 PDF 未更改"
             : "已取消或导出未完成，原 PDF 和批注未更改"
     }
 
@@ -876,6 +973,8 @@ final class PDFReaderModel: ObservableObject {
         activeStrokeIndex = nil
         closed = true
         generation += 1
+        exportSession += 1
+        exportCancellation?.cancel()
         queue.cancelAllOperations()
     }
 }
@@ -1010,17 +1109,22 @@ struct PDFReaderView: View {
         } message: {
             Text("保存后返回，或放弃本次未保存的修改。")
         }
-        .alert("导出页范围", isPresented: $showExportRange) {
+        .alert("导出页范围与清晰度", isPresented: $showExportRange) {
             TextField("例如 1-3,5", text: $rangeText)
                 .accessibilityIdentifier("pdf-export-range")
             Button("取消", role: .cancel) {}
-            Button("选择保存位置") {
+            Button("标准导出（1.5×）") {
                 if let selection = model.validateExportRange(rangeText) {
-                    model.exportPages(selection)
+                    model.exportPages(selection, quality: .standard)
+                }
+            }
+            Button("高清导出（2.0×）") {
+                if let selection = model.validateExportRange(rangeText) {
+                    model.exportPages(selection, quality: .high)
                 }
             }
         } message: {
-            Text("按 PDF 原页序合并重复页；导出为逐页合成的不可搜索 PDF。")
+            Text("按 PDF 原页序合并重复页；导出为逐页合成的不可搜索 PDF。单页最多 1200 万像素。")
         }
         .fileExporter(isPresented: $showExporter, document: model.exportDocument,
                       contentType: .pdf, defaultFilename: exportFilename) { result in

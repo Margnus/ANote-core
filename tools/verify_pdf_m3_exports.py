@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import platform as host_platform
 import shutil
 from datetime import datetime, timezone
@@ -153,7 +154,9 @@ def inspect_pixels(image, points: list[list[float]], stroke_width: float,
     return result
 
 
-def verify_pdf(path: Path, annotation: dict, recipe: dict) -> dict:
+def verify_pdf(path: Path, annotation: dict, recipe: dict, quality: str | None = None) -> dict:
+    quality_scales = {"standard": 1.5, "high": 2.0}
+    expected_scale = quality_scales.get(quality) if quality else None
     reader = PdfReader(path, strict=True)
     assert not reader.is_encrypted, "export must not be encrypted"
     assert len(reader.pages) == len(EXPECTED_SELECTION) == 3
@@ -168,6 +171,16 @@ def verify_pdf(path: Path, annotation: dict, recipe: dict) -> dict:
         assert not text, f"exported page contains searchable/extractable text: {text!r}"
         images = page.images
         assert len(images) == 1, f"expected one flattened page image, got {len(images)}"
+        raster_size = list(images[0].image.size)
+        expected_raster_size = None
+        if expected_scale is not None:
+            expected_raster_size = [
+                math.ceil(float(page.mediabox.width) * expected_scale),
+                math.ceil(float(page.mediabox.height) * expected_scale),
+            ]
+            assert raster_size == expected_raster_size, (
+                f"{quality} raster size mismatch on output page {output_index + 1}: "
+                f"{raster_size} != {expected_raster_size}")
         contents = ContentStream(page.get_contents(), page.pdf)
         operators = [operation for _, operation in contents.operations]
         painted = sorted({operation.decode("latin1") for operation in operators
@@ -187,6 +200,7 @@ def verify_pdf(path: Path, annotation: dict, recipe: dict) -> dict:
             "text_characters": len(text),
             "formal_annotation_count": len(page.get("/Annots") or []),
             "embedded_image_count": len(images),
+            "expected_raster_pixels_for_quality": expected_raster_size,
             "vector_paint_operators": painted,
             "text_operators": text_ops,
             **pixel_result,
@@ -199,6 +213,9 @@ def verify_pdf(path: Path, annotation: dict, recipe: dict) -> dict:
         "encrypted": False,
         "page_count": len(reader.pages),
         "source_pages_in_output_order": [index + 1 for index in EXPECTED_SELECTION],
+        "requested_quality": quality,
+        "requested_raster_scale": expected_scale,
+        "raster_dimensions_match_quality": None if expected_scale is None else True,
         "pages": pages,
     }
 
@@ -223,6 +240,12 @@ def main() -> int:
     parser.add_argument("--ios-annotations", type=Path, required=True)
     parser.add_argument("--ios-cancelled", type=Path,
                         help="cancelled iOS save path; no file with this name prefix may exist")
+    parser.add_argument("--ios-source", type=Path,
+                        help="iOS private PDF copy; verify its SHA-256 still matches the fixture")
+    parser.add_argument("--android-quality", choices=("standard", "high"),
+                        help="assert each embedded image is 1.5x/2.0x its output page points")
+    parser.add_argument("--ios-quality", choices=("standard", "high"),
+                        help="assert each embedded image is 1.5x/2.0x its output page points")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -234,9 +257,20 @@ def main() -> int:
         "ios": load_annotation(args.ios_annotations, source_sha256),
     }
     artifacts = {
-        "android": verify_pdf(args.android_pdf, annotations["android"], recipe),
-        "ios": verify_pdf(args.ios_pdf, annotations["ios"], recipe),
+        "android": verify_pdf(args.android_pdf, annotations["android"], recipe,
+                              args.android_quality),
+        "ios": verify_pdf(args.ios_pdf, annotations["ios"], recipe, args.ios_quality),
     }
+
+    ios_source = None
+    if args.ios_source:
+        ios_source_sha256 = sha256(args.ios_source)
+        assert ios_source_sha256 == source_sha256, "iOS private PDF copy changed during export"
+        ios_source = {
+            "path": args.ios_source.name,
+            "sha256": ios_source_sha256,
+            "unchanged": True,
+        }
 
     cancelled = None
     if args.ios_cancelled:
@@ -280,6 +314,7 @@ def main() -> int:
         },
         "artifacts": artifacts,
         "evidence_files": copied,
+        "ios_private_source": ios_source,
         "ios_cancelled_export": cancelled,
         "scope": ("Independent pypdf/Pillow checks of real Android SAF and iOS Files exports: "
                   "strict opening, three-page source order, no text or formal annotations, one "
