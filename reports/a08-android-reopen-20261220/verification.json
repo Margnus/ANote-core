@@ -1,0 +1,43 @@
+{
+  "candidate": "7298542842433b9fa28983c448eac1c59ba9af34",
+  "tool_sha256": "46752ee8d3beee889966a509964035de9cb8c55a3446b3d934846c6af61549be",
+  "apk_and_installed_base_sha256": "9a86cc5ce2d42cda7da6b74b31de896b2edb35ce2306cf7ac5266c53f4bdaded",
+  "platform": "NoteCorePreview emulator API 36",
+  "commands": [
+    "./gradlew --offline -PenableAndroidTargets=true :android-app:assembleDebug :android-app:testDebugUnitTest :shared-core:jvmTest :canvas-core:jvmTest",
+    "adb -s emulator-5554 install -r android-app/build/outputs/apk/debug/android-app-debug.apk",
+    "python3 tools/android_paged_smoke.py --serial emulator-5554 --adb \"$ADB\" --reopen-only"
+  ],
+  "app_unit": 50,
+  "gradle_up_to_date": {
+    "shared": 562,
+    "canvas": 292
+  },
+  "checks": [
+    "create",
+    "two pages",
+    "one stroke per page",
+    "undo and redo on second page",
+    "rename",
+    "save ACK",
+    "HOME",
+    "force stop",
+    "new PID",
+    "reopen both pages",
+    "unchanged NCP"
+  ],
+  "result": {
+    "status": "passed",
+    "pages": 2,
+    "strokes": 2,
+    "process_changed": true,
+    "sha256": "c7e3f1fc55c2cfaab2787905b70cf8f9e06c890306d16abec0686bb1bc442ad1"
+  },
+  "excluded": [
+    "physical device",
+    "SQLite",
+    "Apple",
+    "S2",
+    "power loss"
+  ]
+}
