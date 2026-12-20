@@ -1,0 +1,97 @@
+{
+  "source_commit": "d3b597ac9f3ad3887e0d53b534b5bca17edb8fa7",
+  "run": 50585548665,
+  "job": 156087884073,
+  "artifact_id": 17349793356,
+  "artifact_sha256": "2f6ff109df1c90136f00a4c4ec8a71761b375f543b3042f3c29b3efd9fa60084",
+  "scope": "Rechecked archived simulated storage only. Ordinary App job failed. No physical durability or production acceptance.",
+  "sqlite": {
+    "environment": {
+      "runtime": "17.0",
+      "runtime_identifier": "com.apple.CoreSimulator.SimRuntime.iOS-17-0",
+      "build": "21A328",
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+      "binary_target": "arm64 iOS 17 simulator",
+      "binary_sha256": "16e78956c1292203a3d9ac5c31c992ae586f0287a0ebc129085e7bae38872df0"
+    },
+    "source_sha256": {
+      "tools/verify_apple_sqlite_s2.py": "06df2df9653f10e28632ccc2ca6c2e40a53765970463e89598d08531b6dcac1c",
+      "tools/mobile_sqlite_s2_fixture.py": "d71833d8e3f9554e45caf980287508791dfc7c71dbe06084e99e6d9cdda80d5a",
+      "tools/probes/SqliteS2Apple.swift": "4cdca1d97bd81f0a30a29d4394d45fd71d8e1a26f53de2c3a6c294ebc2214374",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+      "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4"
+    },
+    "staged_read": {
+      "corrupt_stage_reclaimed": true,
+      "directory_mode": "0700",
+      "failed_stages_remaining": 0,
+      "file_mode": "0600",
+      "intercepted_write_reclaimed": true,
+      "new_bytes": 29086022,
+      "new_sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+      "old_bytes": 29086022,
+      "old_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+      "operation_resource_rows": 32,
+      "wal_truncated_before_consume": true
+    },
+    "staging_recovery": {
+      "signal": "SIGKILL",
+      "first_segment_orphan_bytes": 262144,
+      "delivered_orphan_bytes": 29086022,
+      "reclaimed_each": 1,
+      "live_owner_refused_sweep": true,
+      "repeat_sweep_reclaimed": 0,
+      "unrelated_entries_preserved": true,
+      "reopened_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524"
+    },
+    "historical_replay_changed_resources": {
+      "healthy": "REPLAYED",
+      "different_manifest": "OPERATION_CONFLICT",
+      "damaged_current_resource": "REPAIR_REQUIRED",
+      "missing_current_reference": "REPAIR_REQUIRED",
+      "substituted_current_reference": "REPAIR_REQUIRED",
+      "restored_current_resource": "REPLAYED",
+      "head_revision": 2,
+      "operation_rows": 2,
+      "resource_reference_rows": 2,
+      "head_sha256": "a97398ba60366f0f341b872d75e4633d15a8c951d96566a6ad18bef8f7d9fb0c",
+      "head_manifest_sha256": "a72a41e19aebe480a08bbf042ca4b5df477e7c1e4d1fcd750af1be3b2673c7d4"
+    },
+    "bodies": {
+      "before": {
+        "bytes": 29086022,
+        "sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+        "segments": 111
+      },
+      "after": {
+        "bytes": 29086022,
+        "sha256": "189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7",
+        "segments": 111
+      }
+    }
+  },
+  "handoff": {
+    "status": "passed",
+    "runtime": "17.0",
+    "originals": 16,
+    "sqlite_handoff": {
+      "bytes": 29086022,
+      "segments": 111,
+      "walBeforeOpen": 0,
+      "pinnedWhileProviderHeld": 16,
+      "eligibleAfterRelease": 16,
+      "substitutedResourceRefused": 1,
+      "damagedOriginalRefused": 1,
+      "damagedStageRefused": 1
+    },
+    "source_sha256": {
+      "tools/verify_apple_s2_window.py": "c6303c39969fcbfa221cabb616ac3093030e2749714192caf7d274963f34784f",
+      "ios-app/NoteCorePreviewTests/MixedS2SnapshotHandoff.swift": "824b897833f2fd1bb47bee50d968b5a2f0a25f8f273442ebcf53e1cd4efb78b4",
+      "ios-app/NoteCorePreviewTests/BrushRenderHostTests.swift": "a772ca44f2b1b1229ec81369d6d73e62ae6420bf6219e0233bf4517db37521d5",
+      "tools/probes/SqliteProbeSupport.swift": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1",
+      "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "9de9ae7a5c5f661e7de9a0cefd21c36fe0b859b2cd67af38b2ca817db3ceca67",
+      "tools/sqlite_checkpoint_fixture.py": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4",
+      "tools/sqlite_s2_segments.py": "b7d1196b2e6b01f74a911af8b239dfb7555aa685b6b017b34018e18edc0c4138"
+    }
+  }
+}

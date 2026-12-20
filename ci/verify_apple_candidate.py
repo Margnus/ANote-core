@@ -5,12 +5,9 @@ import json
 import os
 from pathlib import Path
 import platform
-import plistlib
 import re
-import shutil
 import subprocess
 import sys
-import time
 import uuid
 from gradle_download_retry import run_gradle
 from apple_runtime import select_runtime, verify_test_runtime
@@ -19,58 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/apple-candidate'
 JOURNEY_TEST = 'testTwoPageInkHistoryBackgroundSaveAndProcessReopen()'
 PDF_JOURNEY_TEST = 'testPDFSystemPickerImportAndReopen()'
-PDF_PICKER_FIXTURE = ROOT / 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
-PDF_PICKER_SHA256 = '8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee'
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def file_provider_stores(device_root):
-    group_root = device_root / 'data/Containers/Shared/AppGroup'
-    stores = []
-    for metadata in group_root.glob('*/.com.apple.mobile_container_manager.metadata.plist'):
-        with metadata.open('rb') as stream:
-            identifier = plistlib.load(stream).get('MCMMetadataIdentifier')
-        if identifier == 'group.com.apple.FileProvider.LocalStorage':
-            store = metadata.parent / 'File Provider Storage'
-            if store.is_dir():
-                stores.append(store)
-    return stores
-
-
-def publish_pdf_picker_fixture(stores):
-    if len(stores) != 1 or not stores[0].is_dir():
-        raise RuntimeError(f'Expected one local Files provider store, found {stores}')
-    if sha(PDF_PICKER_FIXTURE) != PDF_PICKER_SHA256:
-        raise RuntimeError('PDF picker fixture does not match the four-page acceptance digest')
-    target_directory = stores[0] / 'NoteCore-UI-Backup'
-    target_directory.mkdir(parents=True, exist_ok=True)
-    target = target_directory / 'notecore-pdf-picker.pdf'
-    if target.exists():
-        if not target.is_file() or sha(target) != PDF_PICKER_SHA256:
-            raise RuntimeError(f'Refusing to replace unrelated existing picker fixture: {target}')
-    else:
-        shutil.copy2(PDF_PICKER_FIXTURE, target)
-    if sha(target) != PDF_PICKER_SHA256:
-        raise RuntimeError('Failed to publish the PDF picker fixture')
-    return target
-
-
-def prepare_pdf_picker_fixture(device):
-    device_root = (Path.home() / 'Library/Developer/CoreSimulator/Devices' / device)
-    stores = file_provider_stores(device_root)
-    if not stores:
-        # A fresh simulator normally has the local provider already; initialize
-        # Files as a bounded fallback before requiring its group container.
-        subprocess.run(['xcrun', 'simctl', 'launch', device, 'com.apple.DocumentsApp'],
-                       cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
-        deadline = time.monotonic() + 20
-        while not stores and time.monotonic() < deadline:
-            time.sleep(0.5)
-            stores = file_provider_stores(device_root)
-    return publish_pdf_picker_fixture(stores)
 
 
 def inputs():
@@ -81,8 +30,8 @@ def inputs():
     paths.update((ROOT / 'ios-app').rglob('*.swift'))
     paths.update((ROOT / 'fixtures').rglob('*.json'))
     paths.update((ROOT / 'fixtures/transfer').glob('*.ncp'))
-    paths.add(PDF_PICKER_FIXTURE)
     paths.update(ROOT / p for p in ('build.gradle.kts', 'settings.gradle.kts', 'gradle.properties',
+        'tools/ios_pdf_picker_fixture.py', 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf',
         'canvas-core/build.gradle.kts', 'shared-core/build.gradle.kts',
         'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
         'ios-app/NoteCorePreview.xcodeproj/xcshareddata/xcschemes/NoteCorePreview.xcscheme',
@@ -211,6 +160,7 @@ def main():
     before = inputs()
     try:
         sys.path.insert(0, str(ROOT / 'tools'))
+        from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
         from verify_ios_host import expected_host_tests, host_test_selection
         expected_host = expected_host_tests()
         expected_ui = expected_ordinary_ui_tests()
@@ -238,8 +188,6 @@ def main():
         report['device'] = {'udid': device, 'name': name, 'runtime': runtime, 'type': template['deviceTypeIdentifier']}
         capture('xcrun', 'simctl', 'boot', device)
         run('simulator-boot', ['xcrun', 'simctl', 'bootstatus', device, '-b'], 240)
-        prepare_pdf_picker_fixture(device)
-        report['pdf_picker_fixture_sha256'] = PDF_PICKER_SHA256
         for module in ('canvas-core', 'shared-core'):
             report['stage'] = module + '_native_tests'
             binary = ROOT / module / 'build/bin/iosSimulatorArm64/debugTest/test.kexe'
@@ -262,6 +210,8 @@ def main():
         assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
         verify_test_runtime(summary, device, runtime_info)
         report['app_host'] = {'tests': len(actual), 'checks': sorted(expected_host), 'summary': summary}
+        report['stage'] = 'pdf_picker_fixture'
+        report['pdf_picker_fixture_sha256'] = prepare_ios_pdf_picker_fixture(device)
         report['stage'] = 'ordinary_app_ui_tests'
         container = Path(capture('xcrun', 'simctl', 'get_app_container', device, 'dev.notecore.preview', 'data').strip())
         notes = container / 'Documents/PreviewNotes'

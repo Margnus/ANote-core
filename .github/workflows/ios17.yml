@@ -27,6 +27,8 @@ on:
       - 'tools/audit_sdk_api_register.py'
       - 'fixtures/sdk/c1-preview-api-register.json'
       - 'tools/verify_ios_host.py'
+      - 'tools/ios_pdf_picker_fixture.py'
+      - 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
       - 'tools/probes/C1AppleFailureConsumer.swift'
       - 'tools/probes/C1AndroidFailureConsumer.java'
       - 'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt'

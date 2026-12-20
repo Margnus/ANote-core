@@ -468,12 +468,14 @@ def main() -> int:
         observations['status'] = 'failed'
         observations['error'] = str(error)
         observations['finished_at'] = datetime.now(timezone.utc).isoformat()
-        (output / 'verification.json').write_text(json.dumps(observations, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        (output / 'verification.json').write_text(
+            json.dumps(observations, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         raise
     observations['started_at'] = started.isoformat()
     observations['finished_at'] = datetime.now(timezone.utc).isoformat()
     observations['duration_seconds'] = round((datetime.now(timezone.utc) - started).total_seconds(), 3)
-    (output / 'verification.json').write_text(json.dumps(observations, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (output / 'verification.json').write_text(
+        json.dumps(observations, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(observations, ensure_ascii=False, indent=2))
     print(f'[*] Evidence: {output}')
     return 0

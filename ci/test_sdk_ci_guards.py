@@ -125,6 +125,13 @@ class SdkInputClosureTest(unittest.TestCase):
         missing = [relative for relative in android_inputs() if not covered(relative, patterns)]
         self.assertEqual(missing, [])
 
+    def test_gradlew_batch_index_is_normalized_to_lf(self):
+        # eol=crlf applies on checkout; the indexed blob must use LF or Git
+        # reports the unchanged batch wrapper as modified after re-hashing it.
+        raw = subprocess.check_output(['git', 'show', ':gradlew.bat'], cwd=ROOT)
+        self.assertNotIn(b'\r\n', raw)
+        self.assertIn(b'\n', raw)
+
     def test_android_view_fixture_glob_matches_consumer_discovery(self):
         source_inputs = android_inputs()
         patterns = workflow_patterns('android-sdk.yml')

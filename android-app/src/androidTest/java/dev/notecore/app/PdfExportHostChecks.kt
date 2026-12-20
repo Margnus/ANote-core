@@ -239,7 +239,8 @@ internal object PdfExportHostChecks {
             put("pixel_capacity_full_export_destination_preflight", true)
             put("cancellation_before_first_page_and_between_pages", true)
             put("destroy_or_token_late_callback",
-                "implemented with volatile token/destroyed guard; not deterministically instrumented here")
+                "shared PdfExportOwnership has deterministic JVM state-machine coverage; " +
+                    "Android Handler/onDestroy timing is not injected by this host check")
         }
     }
 

@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "verified_at": "2026-12-20T06:51:17.428566+00:00",
+  "base_commit": "f15ecf7972c7f316a40450413f3612f3f07ae9a0",
+  "source_scope": "focused PDF ownership changes in a dirty working tree; not clean-release provenance",
+  "command": ":android-app:testDebugUnitTest --tests 'dev.notecore.app.PdfExportOwnershipTest'",
+  "gradle_result": "BUILD SUCCESSFUL",
+  "tests": {
+    "total": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "cases": [
+    "rejectsOverlappingExportsAndDuplicateCompletion",
+    "destroyInvalidatesWorkerAndLateMainCallback"
+  ],
+  "source_sha256": {
+    "android-app/src/main/java/dev/notecore/app/PdfExportOwnership.kt": "6d20a4e4d245d9c9d3476a03b0ef13c7c2106f83cd7e1c54fc7bc17432edfd33",
+    "android-app/src/main/java/dev/notecore/app/PdfReaderActivity.kt": "6d97cd39fbf954d1b8a07e6897089836d4644dacc0ee17b6bc5a64cbea78c933",
+    "android-app/src/test/java/dev/notecore/app/PdfExportOwnershipTest.kt": "a2df3d1724606e2762751586c7a0352e21b153bfc3f6744392ca1d1042a6c4fe"
+  },
+  "scope": "Deterministic JVM checks for overlapping export rejection, one-shot completion, stale-token rejection after a newer session, and destroy invalidation. Activity uses the same ownership object for worker cancellation and main-thread publication.",
+  "not_verified": [
+    "Android Handler message timing and onDestroy ordering",
+    "real SAF output and overwrite behavior",
+    "instrumented device/emulator execution",
+    "physical stylus, performance, memory, and full-app regression"
+  ],
+  "production_sdk_frozen": false,
+  "c1_gate_complete": false
+}

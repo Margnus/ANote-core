@@ -66,8 +66,7 @@ internal class PdfReaderActivity : Activity() {
     private var discardDialog: AlertDialog? = null
     private var rangeDialog: AlertDialog? = null
     private var pendingExport: PendingExport? = null
-    private var exportInProgress = false
-    @Volatile private var exportToken = 0L
+    private val exportOwnership = PdfExportOwnership()
     @Volatile private var generation = 0L
     @Volatile private var destroyed = false
 
@@ -286,7 +285,7 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun handleAnnotationTouch(event: MotionEvent): Boolean {
-        if (!annotationsLoaded || currentBitmap == null || destroyed || exportInProgress) return false
+        if (!annotationsLoaded || currentBitmap == null || destroyed || exportOwnership.inProgress) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (activePointerId != -1) return false
@@ -343,7 +342,7 @@ internal class PdfReaderActivity : Activity() {
             "第 ${currentIndex + 1} 页 $count 笔"
         }
         saveButton.isEnabled = dirty && activePointerId == -1
-        exportButton.isEnabled = !exportInProgress
+        exportButton.isEnabled = !exportOwnership.inProgress
     }
 
     internal fun saveAnnotations(): Boolean {
@@ -368,7 +367,7 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun requestExport() {
-        if (exportInProgress) return
+        if (exportOwnership.inProgress) return
         if (!annotationsLoaded) {
             annotationStatus.text = "批注数据不可用，为避免误导出，请先修复批注文件"
             return
@@ -475,18 +474,17 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun exportPages(pending: PendingExport, uri: android.net.Uri) {
-        if (exportInProgress || destroyed) return
+        val token = exportOwnership.begin() ?: return
         val selection = pending.selection
-        val token = ++exportToken
-        exportInProgress = true
         updateAnnotationPageStatus()
         annotationStatus.text = "正在生成 ${selection.size} 页${pending.quality.label}合成 PDF…"
         val source = try {
             store.file(intent.getStringExtra(EXTRA_ID).orEmpty())
         } catch (_: Exception) {
-            exportInProgress = false
-            updateAnnotationPageStatus()
-            annotationStatus.text = "无法读取私有 PDF，导出未开始"
+            if (exportOwnership.finish(token)) {
+                updateAnnotationPageStatus()
+                annotationStatus.text = "无法读取私有 PDF，导出未开始"
+            }
             return
         }
         val snapshot = strokesByPage.map { page ->
@@ -505,7 +503,7 @@ internal class PdfReaderActivity : Activity() {
                     strokesByPage = snapshot,
                     temporary = temporary,
                     quality = pending.quality,
-                    isCancelled = { destroyed || token != exportToken },
+                    isCancelled = { destroyed || !exportOwnership.isActive(token) },
                 ) {
                     contentResolver.openOutputStream(uri, "wt")
                         ?: throw java.io.IOException("Could not open export destination")
@@ -517,8 +515,7 @@ internal class PdfReaderActivity : Activity() {
                 failed = true
             }
             main.post {
-                if (destroyed || token != exportToken) return@post
-                exportInProgress = false
+                if (destroyed || !exportOwnership.finish(token)) return@post
                 updateAnnotationPageStatus()
                 annotationStatus.text = when (failure) {
                     PdfExportFailure.PIXEL_CAPACITY ->
@@ -587,7 +584,7 @@ internal class PdfReaderActivity : Activity() {
     override fun onDestroy() {
         destroyed = true
         generation++
-        exportToken++
+        exportOwnership.destroy()
         discardDialog?.dismiss()
         discardDialog = null
         rangeDialog?.dismiss()

@@ -91,6 +91,26 @@ jobs:
           test -x "$ANDROID_HOME/emulator/emulator"
       - name: Build candidate and execute original external consumers
         run: python3 ci/verify_android_sdk.py
+      - name: Expose failure cause in check annotation
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          output = Path('build/android-sdk-ci')
+          try:
+              report = json.loads((output / 'report.json').read_text(encoding='utf-8'))
+              message = f"stage={report.get('stage')} error={report.get('error')}"
+          except Exception as error:
+              message = f'report unavailable: {error!r}'
+          for name in ('build.log', 'verify.log'):
+              path = output / name
+              if path.is_file():
+                  lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+                  message += f'\n{name} tail:\n' + '\n'.join(lines[-60:])
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=Android SDK failure::{message[:60000]}')
+          PY
       - name: Retain evidence, including failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
