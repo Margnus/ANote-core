@@ -3023,6 +3023,50 @@ final class PagedHostTests: XCTestCase {
         expect(.capacity, "1-4097", pageCount: 5000)
     }
 
+    // PDFKit's extracted string is not a record of the operators embedded in the PDF.
+    // The composite renderer must paint an image, with no text or opaque nested form.
+    private struct PageContent {
+        var hasText = false
+        var hasImage = false
+        var hasUnknownObject = false
+    }
+
+    private func scanPageContent(_ page: PDFPage) throws -> PageContent {
+        let stream = try XCTUnwrap(CGPDFContentStreamCreateWithPage(try XCTUnwrap(page.pageRef)))
+        defer { CGPDFContentStreamRelease(stream) }
+        let table = try XCTUnwrap(CGPDFOperatorTableCreate())
+        defer { CGPDFOperatorTableRelease(table) }
+        for op in ["BT", "Tj", "TJ", "'", "\""] {
+            CGPDFOperatorTableSetCallback(table, op) { _, info in
+                info!.assumingMemoryBound(to: PageContent.self).pointee.hasText = true
+            }
+        }
+        CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in
+            let result = info!.assumingMemoryBound(to: PageContent.self)
+            var name: UnsafePointer<CChar>?
+            var object: CGPDFStreamRef?
+            var subtype: UnsafePointer<CChar>?
+            guard CGPDFScannerPopName(scanner, &name), let name,
+                  let resource = CGPDFContentStreamGetResource(CGPDFScannerGetContentStream(scanner), "XObject", name),
+                  CGPDFObjectGetValue(resource, .stream, &object), let object,
+                  let dictionary = CGPDFStreamGetDictionary(object),
+                  CGPDFDictionaryGetName(dictionary, "Subtype", &subtype), let subtype,
+                  String(cString: subtype) == "Image" else {
+                result.pointee.hasUnknownObject = true
+                return
+            }
+            result.pointee.hasImage = true
+        }
+        var result = PageContent()
+        let scanned = try withUnsafeMutablePointer(to: &result) { pointer in
+            let scanner = try XCTUnwrap(CGPDFScannerCreate(stream, table, pointer))
+            defer { CGPDFScannerRelease(scanner) }
+            return CGPDFScannerScan(scanner)
+        }
+        XCTAssertTrue(scanned, "Failed to scan the complete page stream")
+        return result
+    }
+
     private func verifyPDFCompositeExport(data: Data, source: URL) throws {
         let sourceDocument = try XCTUnwrap(PDFDocument(url: source))
         let exported = try XCTUnwrap(PDFDocument(data: data))
@@ -3047,7 +3091,12 @@ final class PagedHostTests: XCTestCase {
             XCTAssertEqual(outputBounds.height, expectedSize.height, accuracy: 0.02,
                            "Output page \(outputIndex + 1) height/order differs from displayed source page \(sourceIndex + 1)")
             XCTAssertTrue(outputPage.annotations.isEmpty, "Export must not write editable PDF ink annotations")
-            XCTAssertTrue(outputPage.string?.isEmpty ?? true, "Raster composite must not retain searchable text")
+            let sourceContent = try scanPageContent(sourcePage)
+            XCTAssertTrue(sourceContent.hasText, "Control page must contain text before export")
+            let content = try scanPageContent(outputPage)
+            XCTAssertTrue(content.hasImage, "Composite page must draw a raster image")
+            XCTAssertFalse(content.hasText, "Raster composite must not embed a text layer")
+            XCTAssertFalse(content.hasUnknownObject, "Unexpected or unresolved XObject in composite PDF")
         }
 
         let emptyPage = try exportPixels(try XCTUnwrap(exported.page(at: 0)))
