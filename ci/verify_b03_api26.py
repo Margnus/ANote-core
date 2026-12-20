@@ -1,0 +1,153 @@
+"""Run only on the clean, dedicated API 26 hosted emulator. Never archive raw UI or note data."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / 'build/b03-api26'
+PACKAGE = 'dev.notecore.preview'
+SERIAL = 'emulator-5554'
+FIXTURE = ROOT / 'fixtures/transfer/android-paged-v2.ncp'
+DIGEST = 'b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3'
+
+
+def check_retry(output):
+    lines = output.splitlines()
+    results = [line for line in lines if line.startswith('INSTRUMENTATION_RESULT: sqlite_full_retry_status=')]
+    codes = [line for line in lines if line.startswith('INSTRUMENTATION_CODE:')]
+    if results != ['INSTRUMENTATION_RESULT: sqlite_full_retry_status=passed'] or codes != ['INSTRUMENTATION_CODE: -1']:
+        raise ValueError('unexpected SQLite retry status or completion code')
+
+
+def legacy_path():
+    data = FIXTURE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != DIGEST:
+        raise ValueError('legacy input changed')
+    identifier = data.decode('utf-8').splitlines()[1].split('\t')[1]
+    if not re.fullmatch('[a-f0-9-]{36}', identifier):
+        raise ValueError('invalid fixture ID')
+    return 'files/preview-notes/' + identifier + '.ncp'
+
+
+def retry_summary(output):
+    prefix = 'INSTRUMENTATION_RESULT: sqlite_full_retry='
+    payload, = [line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)]
+    data = json.loads(payload)
+    if any(type(data.get(k)) is not int for k in ('api', 'maxPages', 'ackAfterFailure', 'retryAck')):
+        raise ValueError('invalid SQLite metrics')
+    if data['api'] != 26 or data['maxPages'] <= 0 or data['retryAck'] <= data['ackAfterFailure']:
+        raise ValueError('invalid SQLite runtime or ACK sequence')
+    flags = ('sqliteFullControl', 'retained', 'firstConnectionClosed', 'reopened')
+    if not all(data.get(k) is True for k in flags):
+        raise ValueError('incomplete SQLite checks')
+    return {k: data[k] for k in ('api', 'maxPages', 'ackAfterFailure', 'retryAck', *flags)}
+
+
+def verify(report):
+    adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
+
+    def device(*args, timeout=45, **kwargs):
+        return subprocess.run([adb, '-s', SERIAL, *args], check=True, timeout=timeout,
+                              stdout=subprocess.PIPE, **kwargs).stdout
+
+    def shell(*args):
+        return device('shell', *args).decode('utf-8').strip()
+
+    def stage(label):
+        report['stage'] = label
+        print(label, flush=True)
+        (OUTPUT / 'stage.txt').write_text(label + '\n', encoding='utf-8')
+
+    stage('boot')
+    device('wait-for-device', timeout=180)
+    for _ in range(120):
+        if shell('getprop', 'sys.boot_completed') == '1':
+            break
+        time.sleep(2)
+    else:
+        raise TimeoutError('boot')
+    if device('emu', 'avd', 'name').splitlines()[:1] != [b'B03']:
+        raise ValueError('unexpected AVD')
+    for key, expected in [('ro.build.version.sdk', '26'), ('ro.product.cpu.abi', 'x86_64')]:
+        if shell('getprop', key) != expected:
+            raise ValueError('unexpected runtime ' + key)
+        report[key] = expected
+    stage('unlock')
+    shell('input', 'keyevent', 'KEYCODE_WAKEUP')
+    shell('input', 'keyevent', 'KEYCODE_MENU')
+    shell('input', 'keyevent', 'HOME')
+    shell('svc', 'power', 'stayon', 'true')
+    shell('wm', 'size', '1080x1920')
+    shell('wm', 'density', '360')
+    shell('touch /sdcard/B03-write-probe && rm /sdcard/B03-write-probe')
+    for _ in range(6):
+        shell('input', 'keyevent', 'HOME')
+        shell('uiautomator', 'dump', '/sdcard/B03-home.xml')
+        if b'launcher' in device('exec-out', 'cat', '/sdcard/B03-home.xml').lower():
+            break
+        time.sleep(2)
+    else:
+        raise RuntimeError('launcher not visible after unlock')
+    stage('install')
+    for path in ['debug/android-app-debug.apk', 'androidTest/debug/android-app-debug-androidTest.apk']:
+        apk = ROOT / 'android-app/build/outputs/apk' / path
+        if b'Success' not in device('install', '-t', str(apk), timeout=120):
+            raise RuntimeError('install failed')
+        report[apk.name] = hashlib.sha256(apk.read_bytes()).hexdigest()
+    stage('legacy_seed')
+    target = legacy_path()
+    shell('run-as', PACKAGE, 'mkdir', '-p', 'files/preview-notes')
+    device('shell', '-T', f"run-as {PACKAGE} sh -c 'set -C; cat > {target}'", input=FIXTURE.read_bytes())
+
+    def verify_legacy():
+        if hashlib.sha256(device('exec-out', 'run-as', PACKAGE, 'cat', target)).hexdigest() != DIGEST:
+            raise ValueError('legacy bytes differ')
+
+    verify_legacy()
+    report['fixture_sha256'] = DIGEST
+    stage('alpha_library')
+    result = subprocess.run([sys.executable, 'tools/android_paged_smoke.py', '--adb', adb, '--serial',
+                             SERIAL, '--alpha-library'], cwd=ROOT, stdout=subprocess.PIPE, timeout=900, check=True)
+    expected = dict(status='passed', notes=2, strokes=[2, 1], restored=True, pdf_library=True,
+                    unchanged_legacy_files=1)
+    if json.loads(result.stdout) != expected:
+        raise ValueError('unexpected library result')
+    report['library'] = expected
+    stage('sqlite_full_retry')
+    output = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', 'sqlite_full_retry',
+                    PACKAGE + '.test/dev.notecore.app.ViewportInstrumentation', timeout=180).decode('utf-8')
+    report['diagnostics'] = re.findall(
+        r'INSTRUMENTATION_CODE: -?\d+|[a-zA-Z]+(?:Exception|Error)|[A-Za-z]+\.kt:\d+', output)[-10:]
+    check_retry(output)
+    report['sqlite_full_retry'] = retry_summary(output)
+    stage('legacy_recheck')
+    verify_legacy()
+    stage('passed')
+
+
+def main():
+    if os.environ.get('GITHUB_REF') != 'refs/heads/integration/b03-api26' or os.environ.get('GITHUB_ACTIONS') != 'true':
+        raise RuntimeError('B03 requires the isolated hosted workflow')
+    report = dict(commit=os.environ['GITHUB_SHA'], run_id=os.environ['GITHUB_RUN_ID'], status='failed')
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    try:
+        verify(report)
+        report['status'] = 'passed'
+    except Exception as error:
+        report['error_type'] = type(error).__name__
+        raise
+    finally:
+        summary = json.dumps(report, indent=2)
+        (OUTPUT / 'report.json').write_text(summary + '\n', encoding='utf-8')
+        print(summary)
+        with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as stream:
+            stream.write('### B03 API 26\n\n```json\n' + summary + '\n```\n')
+
+
+if __name__ == '__main__':
+    main()
