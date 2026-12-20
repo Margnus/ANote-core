@@ -1,0 +1,145 @@
+{
+  "schema": "c1-android-jvm-history-verification-1",
+  "status": "passed-local-candidate",
+  "verified_at": "2026-12-20T05:21:20Z",
+  "base_commit": "221953b6fd0c0ad0b3d62e4e291fdc7278d44e86",
+  "candidate_source_commit": "221953b6fd0c0ad0b3d62e4e291fdc7278d44e86",
+  "candidate_commit_note": "This is a local work-package receipt. The source commit is HEAD while the new comparator, tests, fixtures, documentation and selected reports are uncommitted; the AAR bytes and Android input manifest are recorded separately. It is not a clean-checkout, hosted Actions or API26 ART receipt.",
+  "scope": "Reproducible pinned historical public/protected JVM declaration-and-descriptor comparison for the two Android SDK candidate AARs, parser and hash negative tests, CI input/workflow closure, and the existing independent source/historical-binary recovery and external Maven consumer checks. No production API decision is made.",
+  "baseline": {
+    "descriptor": "fixtures/sdk/c1-f9706fde-android-jvm.json",
+    "source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+    "javap_version": "17.0.14",
+    "baseline_verification_report": "baseline-verification.json",
+    "aar_sha256": {
+      "canvas-core-android": "94ef855069d3f91f1e504fe8fdbc2561b99fc0b5d682bc03d7773f17a1203675",
+      "shared-core-android": "0468c36c50451bb53fb3a372242ea1d75bf64cd9ba25e642dd857af116c7d15d"
+    },
+    "surface_counts_reproduced": true
+  },
+  "comparison": {
+    "report": "jvm-comparison.json",
+    "command": "JAVA_HOME=<JDK17> python3 tools/audit_android_jvm_surface.py --current-repository build/sdk-candidate-repository/dev/notecore/probe --source-commit 221953b6fd0c0ad0b3d62e4e291fdc7278d44e86 --output reports/c1-android-jvm-history-20261220/jvm-comparison.json",
+    "totals": {
+      "removed_types": 0,
+      "added_types": 2,
+      "removed_classes": 0,
+      "added_classes": 2,
+      "visibility_changed_types": 0,
+      "changed_types": 5,
+      "removed_members": 0,
+      "added_members": 21,
+      "changed_members": 0,
+      "removed_members_in_existing_types": 0,
+      "added_members_in_existing_types": 10,
+      "removed_members_in_removed_observed_types": 0,
+      "added_members_in_added_observed_types": 11,
+      "net_observed_member_delta": 21
+    },
+    "current_aar_sha256": {
+      "canvas-core-android": "cf833877d05cacabf4247f225edddc7042c583bb64372c67aba465d1ff65b513",
+      "shared-core-android": "e61a0cf6dd243efa428bcdc94c53d6bd8a1946ef50ecdae84cd216cabb6ecb87"
+    },
+    "current_surface_matches_20261210_reviewed_candidate": {
+      "canvas-core-android": true,
+      "shared-core-android": true
+    },
+    "full_added_removed_type_details_are_in_report": true,
+    "same_jvm_key_declaration_changes_are_separated_from_member_add_remove": true,
+    "member_count_reconciles_with_observed_totals": true,
+    "candidate_embedded_comparison_matches_standalone_report": true,
+    "removals_are_observations_not_ci_rejection_rules": true
+  },
+  "android_candidate": {
+    "report": "candidate.json",
+    "log": "candidate-run.log",
+    "status": "passed",
+    "external_build_dependencies_online": true,
+    "aar_bytecode_and_sources_forbidden_port_audit": true,
+    "external_compilation_refusals_passed": true,
+    "source_compiled_current_aar_recovery_passed": true,
+    "historical_binary_consumer_current_aar_recovery_passed": true,
+    "java_failure_consumer_compiled_and_dexed": true,
+    "external_maven_apk_assembled": true,
+    "art_status": "not_run",
+    "minimum_api26_verified": false,
+    "ui_verified": false,
+    "local_only_raw_logs": ["candidate-commands.log", "gradle-publish.log"]
+  },
+  "tests": [
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_*.py' -v",
+      "log": "sdk-python-tests.log",
+      "result": "43 tests passed"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "log": "full-python-tests.log",
+      "result": "75 tests passed"
+    }
+  ],
+  "independent_review": {
+    "reviewer": "android-reviewer",
+    "blocking_findings": 0,
+    "accounting_and_reporting_findings_resolved": true,
+    "class_inventory_visibility_jdk_and_output_protection_findings_resolved": true,
+    "last_finding": "A missing current AAR during input discovery could leave an earlier passed receipt.",
+    "last_fix": "Output validation and stale-receipt removal now precede current-AAR discovery; a missing-repository regression test proves the old JSON is removed.",
+    "last_fix_independently_rereviewed": false
+  },
+  "structural_checks": {
+    "python_compile_passed": true,
+    "python_version": "3.9.6",
+    "optimized_python_test": {
+      "command": "python3 -O -m unittest ci.test_sdk_android_jvm_surface",
+      "log": "optimized-python-tests.log",
+      "result": "15 tests passed; explicit fail-closed raises remain active"
+    },
+    "architecture_report": "architecture.json",
+    "architecture_passed": true,
+    "architecture_common_source_files": 79,
+    "architecture_imports_checked": 94,
+    "workflow_yaml_log": "workflow-yaml.log",
+    "workflow_yaml_passed": [
+      ".github/workflows/android-sdk.yml",
+      ".github/workflows/ios17.yml"
+    ],
+    "android_input_manifest": "android-inputs.json",
+    "android_input_count": 122,
+    "android_input_manifest_sha256": "16a4eb71aed84c2e628dbedad78bf9bdc3d6718b3760181b69911bf9ab00f50c",
+    "targeted_whitespace_check_passed": true,
+    "local_link_report": "local-links.json"
+  },
+  "not_run": {
+    "android_api26_art": false,
+    "android_emulator_or_device": false,
+    "ios_or_xcode": false,
+    "physical_device_or_stylus": false,
+    "performance_memory_or_continuous_regression": false,
+    "full_common_jvm_test_suite": false,
+    "github_actions_for_this_change_set": false
+  },
+  "boundaries": {
+    "production_api_frozen": false,
+    "owner_approved_policy": false,
+    "c1_3_closed": false,
+    "c1_gate_complete": false,
+    "formal_android_member_source_or_binary_baseline_approved": false,
+    "complete_kotlin_metadata_generics_annotations_or_full_abi_covered": false,
+    "apple_cross_version_source_or_binary_compatibility_proven": false,
+    "owner_failure_contract_approved": false,
+    "unselected_exports_hidden": false
+  },
+  "remaining_gates": [
+    "Owner must choose the formal Android/Apple compatibility level, approved member list, versioning and deprecation policy.",
+    "Decide whether the observed Android declarations become a fail-closed source/binary baseline or whether only the current candidate is supported; add Kotlin metadata and any required full-ABI checks for the selected level.",
+    "Define and verify Apple cross-version source/binary boundaries and expand consumer coverage to the approved list.",
+    "Complete joint failure-channel, index, exception/NSError, owner-lifetime and recovery contract review.",
+    "Run clean hosted CI and the required API26 runtime for the pushed commit when available; retain signed physical-device, stylus, performance and memory gates separately."
+  ],
+  "preserved_unrelated_worktree_changes": [
+    "docs/开发执行计划.md",
+    "reports/simulator-feature-acceptance/20261219-073217-305847Z/android-emulator.log",
+    "pre-existing untracked historical reports"
+  ]
+}

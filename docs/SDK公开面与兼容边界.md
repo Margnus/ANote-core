@@ -2,7 +2,7 @@
 
 状态：**草案，尚未经过 owner/失败契约联合评审，不是生产 API 冻结，也不关闭 C1-3 或 C1。**
 
-本文件把已有独立消费者、Apple 签名 profile 和未承诺导出面放到同一登记中。机器登记位于 [`c1-preview-api-register.json`](../fixtures/sdk/c1-preview-api-register.json)，由 [`audit_sdk_api_register.py`](../tools/audit_sdk_api_register.py) 核验；Apple 成员和类型分类仍由 [`audit_sdk_type_closure.py`](../tools/audit_sdk_type_closure.py) 核验。
+本文件把已有独立消费者、Apple 签名 profile 和未承诺导出面放到同一登记中。机器登记位于 [`c1-preview-api-register.json`](../fixtures/sdk/c1-preview-api-register.json)，由 [`audit_sdk_api_register.py`](../tools/audit_sdk_api_register.py) 核验；Apple 成员和类型分类仍由 [`audit_sdk_type_closure.py`](../tools/audit_sdk_type_closure.py) 核验。Android 历史 JVM 表面由 [`audit_android_jvm_surface.py`](../tools/audit_android_jvm_surface.py) 按固定描述 [`c1-f9706fde-android-jvm.json`](../fixtures/sdk/c1-f9706fde-android-jvm.json) 复算和比较。
 
 ## 1. 候选边界
 
@@ -24,6 +24,8 @@ Apple 固定 profile 源于 `f9706fde3c7068f16e2a92822770b1c583dea879`，当前 
 | `reachable_only_via_other_members` | 27 个类型 | 可从完整头文件的其他成员到达，但不在选定路径内 | 无源码或二进制兼容承诺 |
 | `outside_candidate_signature_graph` | 83 个类型 | 在导出头文件中，但不属于上述签名图 | 无源码或二进制兼容承诺；当前仍可能实际导出，并非已隐藏或禁止访问 |
 
+Android 历史基线固定 `f9706fde3c7068f16e2a92822770b1c583dea879` 的两份 AAR：canvas 为 129 个 jar class、124 个观察类型、935 个成员，shared 为 234、227、2253。这里的“成员”是 `javap -protected -s -constants` 输出的 public/protected 声明及 JVM descriptor，包含 Kotlin 生成的实现符号；它不是上述 16 个消费者 import 类型的批准成员清单，也不与 Apple 的 58 个选定成员逐一对齐。使用 JDK 17 执行 `python3 tools/audit_android_jvm_surface.py --baseline-only` 可复算基线；对本地已发布候选改用 `--current-repository <module-repository> --source-commit <完整提交>`，需要留存 JSON 时追加 `--output <路径>`。
+
 “消费者 import”是跨平台对照标签，不是与后三项互斥的第四种 Apple 分类。登记器会拒绝新增、删除或通配 `dev.notecore` import，除非显式更新登记；新增 Android import 还必须进入 Apple 选定 profile。登记按规范化的完整 import 声明比较，Kotlin `as` 别名变化也需登记，`static` 导入则因不能直接按类型名映射而先拒绝并要求单独评审。扫描覆盖分号同行的 import，并忽略注释、普通字符串、字符和 Kotlin/Java 多行文本中的伪 import；`import` 与声明主体之间直接换行等未支持形式会显式失败，而不是静默忽略。它不是完整 Java/Kotlin 编译器或成员解析器。该限制是评审触发器，不是自动批准。
 
 ## 3. 双端兼容策略草案
@@ -32,7 +34,7 @@ Apple 固定 profile 源于 `f9706fde3c7068f16e2a92822770b1c583dea879`，当前 
 
 1. 只对**同一源码提交、同一候选产物和同一已验证消费者路径**声明可复现性。
 2. Apple 选定头文件的任何成员、继承、类型分类或头文件摘要变化都会使 CI 失败；更新固定 profile 必须同时说明原因并重新运行独立消费者。
-3. Android 当前只固定两个消费者的 import 集合及其编译、DEX/ART 或 JVM 恢复结果，**没有**完整 JVM 方法级签名、Kotlin metadata 或跨版本 ABI 基线。
+3. Android 已能复算 `f9706fde` AAR 的成员级历史表面并输出新增、删除和声明变化；相对 `221953b6` 的观察结果为 0 个删除类型、2 个新增类型、5 个类型有成员或声明变化、0 个删除成员、21 个新增观察成员（已有类型新增 10 个，新增类型携带 11 个），且当前表面与 2026-12-10 已审查候选一致。该比较只作历史评审证据，**不是**批准的支持清单或完整二进制 ABI 基线，也不覆盖 Kotlin metadata、泛型 Signature、注解、空值、语义及跨版本二进制替换。
 4. 历史 `recovery-consumer.jar` 在当前 AAR 上恢复成功，只是一个旧二进制消费者兼容点，不能推广为所有类、方法或 Kotlin 语言特性的二进制保证。
 5. Apple Swift 消费者通过生成的 Objective-C 声明使用框架。现有检查不是 Swift module resilience、完整 Objective-C ABI 或旧 Apple 二进制跨版本兼容证明。
 
@@ -64,7 +66,7 @@ Apple 固定 profile 源于 `f9706fde3c7068f16e2a92822770b1c583dea879`，当前 
 ## 5. C1-3 剩余出口
 
 1. owner 批准正式支持类型/成员清单、稳定级别、版本与弃用规则。
-2. 对 Android 选择并落实成员级源码或二进制基线；补齐历史版本比较或明确只承诺当前候选。
+2. Android 历史版本比较已完成，但仍需 owner 选择正式级别：把观察面中的哪部分提升为批准清单，是否将删除/改签名设为 CI 阻断，以及是否要求 Kotlin metadata 与完整 ABI 检查；或者明确只承诺当前候选、不提供跨版本保证。
 3. 对 Apple 明确源码与二进制边界，并将 Swift/ObjC 消费者覆盖扩大到批准清单，而非仅依赖结构 profile。
 4. 完成失败通道、索引、异常/NSError、owner 存活与恢复语义的联合评审。
 5. 保留签名真机、真实触笔及性能/内存等独立设备门禁，不用本登记或 CI 成功替代。
@@ -74,4 +76,6 @@ Apple 固定 profile 源于 `f9706fde3c7068f16e2a92822770b1c583dea879`，当前 
 - [源集隔离与候选产物回执](../reports/c1-sdk-source-set-boundary-20261219/verification.json)
 - [SDK CI 输入与 Git 溯源回执](../reports/c1-sdk-ci-provenance-20261219/verification.json)
 - [Android API 26、Apple 与精确 iOS 17.0 云端回执](../reports/c1-sdk-ci-cloud-20261219/verification.json)
+- [Android JVM 历史比较验证回执](../reports/c1-android-jvm-history-20261220/verification.json)
+- [Android JVM 完整差异](../reports/c1-android-jvm-history-20261220/jvm-comparison.json)
 - [Apple 固定签名 profile](../fixtures/sdk/c1-f9706fde-objc-support.json)

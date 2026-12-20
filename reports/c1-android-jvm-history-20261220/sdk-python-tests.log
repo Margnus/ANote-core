@@ -1,0 +1,48 @@
+test_changed_pinned_aar_is_rejected_before_surface_comparison (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_class_coverage_includes_nonpublic_types_and_rejects_missing_output (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_constant_field_value_change_keeps_same_member_key (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_diff_reconciles_members_in_existing_and_added_removed_types (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_jdk_version_is_pinned_to_17 (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_member_order_does_not_change_surface_semantics (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_missing_current_aar_removes_stale_passed_receipt_before_discovery (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_missing_descriptor_pair_fails_closed (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_output_cannot_overwrite_pinned_baseline_aar (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_parser_retains_declarations_and_descriptors (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_path_traversal_is_rejected (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_pinned_f9706fde_aars_match_recorded_hashes (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_repository_layout_requires_both_current_aars (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_same_member_key_declaration_edit_is_not_delete_and_add (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_visibility_removal_is_distinct_from_actual_class_removal (test_sdk_android_jvm_surface.AndroidJvmSurfaceTest) ... ok
+test_current_register_matches_consumers_and_profile (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_explicit_empty_register_is_not_replaced_by_fixture (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_import_scanner_handles_same_line_and_ignores_non_code_tokens (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_kotlin_alias_is_part_of_registered_import_declaration (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_new_android_import_requires_register_and_profile_adoption (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_register_cannot_silently_claim_production_freeze (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_removed_or_unreviewed_import_is_rejected (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_source_import_addition_without_register_change_is_rejected (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_support_and_type_classification_must_agree (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_wildcard_static_and_multiline_imports_are_rejected (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_wrapper_inputs_cover_every_audited_source (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_clean_tree_and_matching_commit (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_expected_commit_mismatch_is_recorded (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_tracked_modification_is_rejected (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_untracked_file_is_rejected (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_android_runtime_inputs_are_hashed_and_trigger_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_android_source_sets_match_workflow_triggers (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_android_view_fixture_glob_matches_consumer_discovery (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_apple_runtime_inputs_are_hashed_and_trigger_both_workflows (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_every_android_hashed_input_triggers_its_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_every_apple_hash_is_explained_by_a_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_ios17_discovers_every_ci_test_for_push_paths (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_workflow_glob_star_does_not_cross_path_segments (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_api_register_failure_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_commit_mismatch_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_dirty_tree_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_git_failure_preserves_original_error_and_writes_report (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_input_failure_still_writes_failed_report (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+
+----------------------------------------------------------------------
+Ran 43 tests in 0.646s
+
+OK

@@ -10,6 +10,24 @@
     "product_defect_found": false,
     "purpose": "Pin the existing rejection behavior and prevent old success/failure results from clearing a newer export's busy state, replacing its document or overwriting status."
   },
+  "integration": {
+    "local_card_commit": "90d6e40d",
+    "origin_main_merged": "d3b597ac9f3ad3887e0d53b534b5bca17edb8fa7",
+    "concurrent_change": "Android JVM historical public-surface comparison and its C1 documentation/report evidence.",
+    "conflict_resolution": "Only docs/当前开发状态.md conflicted. Both the PDF timing entry and the C1-3 history entry were retained, with one historical catalog paragraph. No concurrent C1 code or report was rewritten.",
+    "post_merge_full_ci": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "ran": 75,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "python-ci-post-merge.log"
+    },
+    "post_merge_compileall": "passed",
+    "post_merge_architecture": "passed",
+    "post_merge_diff_check": "passed",
+    "mobile_rerun_scope": "origin/main did not modify Android/iOS app sources or this card's iOS catalog during the merge; the already verified Android and iOS targeted results remain tied to unchanged source hashes. No full mobile suite was run."
+  },
   "cases": [
     "Wrong/old token success and failure are rejected before any state publication.",
     "A valid current-token cancellation failure clears busy state and publishes the cancelled status.",
@@ -105,12 +123,13 @@
     "ios-app/NoteCorePreview/PDFPreview.swift": "aab3d5c19d66ae3acb0b52b9b71933b6deb692942be98ac47209710512b93847",
     "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "ff7de619235a775ca22cf36e1ab7a164c015fa534a7039a8696f69764199eac4",
     "tools/verify_ios_host.py": "e83d83d4e88cf2daa0e76f038694aabb81a3ecfaaf0655bd6a041400a5e6f4c1",
-    "docs/当前开发状态.md": "6724ef01dad347ed132605ac43b18297cb492d63a3098bc6700727e242cf7c57"
+    "docs/当前开发状态.md": "e212fd7fde3a18a58f50288bc7161ebb22951caba09219ee2f40ef296b0d6f42"
   },
   "evidence_sha256": {
     "android-test-results.xml": "6ee84997200544483a0f9ff7fc01583320360c16625824b00b4c646eb153615b",
     "ios-xcresult-summary.json": "f96abca878b3f4a01b753efa088c64e5cf252fd80ff3a8e84feff9565ff0193d",
     "python-ci.log": "94dc16ba2be2ef42d5de0e728be9120f9f7fd4188b174d8b42b61c5271f7c41c",
+    "python-ci-post-merge.log": "af04f5983d136e23bd28a08f2fb9b54276f31e9122df4232871b23457efae446",
     "architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
   },
   "not_verified": [
