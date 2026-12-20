@@ -1,0 +1,28 @@
+CASE package-private-enclosing-owner: exit=1
+
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 627, in <module>
+    main()
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 612, in main
+    result = check_profile(
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 362, in check_profile
+    assert observed_enclosing_declarations[owner] == enclosing_declarations[owner], (
+AssertionError: ('Android JVM enclosing owner declaration drift', 'dev/notecore/document/PreviewEdit', 'public interface dev.notecore.document.PreviewEdit {', 'interface dev.notecore.document.PreviewEdit {')
+
+NEGATIVE CONTROL PASSED: package-private-enclosing-owner
+CASE missing-candidate-owner-with-extra-classpath-substitute: exit=1
+
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 627, in <module>
+    main()
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 609, in main
+    observed_refs, observed_decls, observed_owners, observed_enclosing = collect_observed(
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 570, in collect_observed
+    observed_enclosing_declarations = _collect_enclosing_declarations(
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 512, in _collect_enclosing_declarations
+    assert outer in sdk_classes, (
+AssertionError: ('Enclosing owner is missing from the candidate artifacts; refusing to resolve it from extra_classpath', 'dev/notecore/document/PreviewEdit$SelectPen', 'dev/notecore/document/PreviewEdit')
+
+NEGATIVE CONTROL PASSED: missing-candidate-owner-with-extra-classpath-substitute
+negative_workdir: build/enclosing-final-_kc8iy3k
+ALL FINAL NEGATIVE CONTROLS PASSED

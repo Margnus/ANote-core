@@ -7,16 +7,18 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from audit_android_jvm_profile import (  # noqa: E402
-    ANDROID_PROBE_CONTRACT, PROFILE, check_probe_class_digests, check_probe_class_set,
+    ANDROID_PROBE_CONTRACT, PROFILE, _collect_enclosing_declarations,
+    check_probe_class_digests, check_probe_class_set,
     check_probe_classpath_ids, check_probe_contract, check_profile, collect_observed,
-    parse_class_declaration,
-    parse_declarations, parse_disassembly, parse_superclass, read_probe_class_digests,
+    parse_class_declaration, parse_declarations, parse_disassembly, parse_enclosing_class,
+    parse_superclass, read_probe_class_digests,
 )
 
 OWNER = 'dev/notecore/document/DocumentBudget'
@@ -25,6 +27,8 @@ DECLARATION = 'public final dev.notecore.document.DocumentBudgetCreation validat
 FIELD = f'field {OWNER}.INSTANCE:Ldev/notecore/document/DocumentBudget;'
 FIELD_DECLARATION = 'public static final dev.notecore.document.DocumentBudget INSTANCE;'
 OWNER_DECLARATION = 'public final class dev.notecore.document.DocumentBudget {'
+ENCLOSING_OWNER = 'dev/notecore/document/PreviewEdit'
+ENCLOSING_DECLARATION = 'public interface dev.notecore.document.PreviewEdit {'
 CLASS_SHA256 = 'a' * 64
 
 
@@ -44,6 +48,7 @@ def profile():
         }],
         'declarations': {METHOD: DECLARATION},
         'owner_declarations': {OWNER: OWNER_DECLARATION},
+        'enclosing_owner_declarations': {},
     }
 
 
@@ -53,14 +58,16 @@ class AndroidJvmProfileTest(unittest.TestCase):
         self.references = {'test-java-current': [METHOD]}
         self.declarations = {METHOD: DECLARATION}
         self.owner_declarations = {OWNER: OWNER_DECLARATION}
+        self.enclosing_declarations = {}
 
     def check(self, profile_value=None, references=None, declarations=None, owners=None,
-              consumers=None):
+              enclosing=None, consumers=None):
         return check_profile(
             copy.deepcopy(self.profile) if profile_value is None else profile_value,
             copy.deepcopy(self.references) if references is None else references,
             copy.deepcopy(self.declarations) if declarations is None else declarations,
             copy.deepcopy(self.owner_declarations) if owners is None else owners,
+            copy.deepcopy(self.enclosing_declarations) if enclosing is None else enclosing,
             expected_consumer_ids={'test-consumer'} if consumers is None else consumers,
         )
 
@@ -77,12 +84,15 @@ class AndroidJvmProfileTest(unittest.TestCase):
         result = check_profile(current, {
             probe['id']: probe['references'] for probe in current['probes']
         }, current['declarations'], current['owner_declarations'],
+            current['enclosing_owner_declarations'],
             expected_consumer_ids=consumer_ids, probe_contract=ANDROID_PROBE_CONTRACT)
         self.assertEqual({probe['consumer_id'] for probe in current['probes']}, consumer_ids)
         self.assertEqual({probe['id'] for probe in current['probes']}, {
             'android-java-current', 'android-kotlin-current', 'android-kotlin-historical-binary',
         })
         self.assertGreaterEqual(result['reference_count'], 20)
+        self.assertEqual(result['additional_enclosing_owner_count'], 1)
+        self.assertEqual(set(current['enclosing_owner_declarations']), {ENCLOSING_OWNER})
         self.assertTrue(current['current_candidate_only'])
 
     def test_canonical_probe_contract_cannot_be_trimmed_or_misbound(self):
@@ -203,6 +213,64 @@ class AndroidJvmProfileTest(unittest.TestCase):
                 'public final class dev.notecore.document.StaleOwner {')
             self.check(profile_value=stale)
 
+    def test_enclosing_owner_visibility_and_coverage_are_enforced(self):
+        registered = copy.deepcopy(self.profile)
+        registered['enclosing_owner_declarations'] = {
+            ENCLOSING_OWNER: ENCLOSING_DECLARATION,
+        }
+        observed = {ENCLOSING_OWNER: ENCLOSING_DECLARATION}
+        result = self.check(profile_value=registered, enclosing=observed)
+        self.assertEqual(result['additional_enclosing_owner_count'], 1)
+
+        drifted = {ENCLOSING_OWNER: 'interface dev.notecore.document.PreviewEdit {'}
+        with self.assertRaisesRegex(AssertionError, 'enclosing owner declaration drift'):
+            self.check(profile_value=registered, enclosing=drifted)
+        with self.assertRaisesRegex(AssertionError, 'enclosing owner set differs'):
+            self.check(profile_value=registered, enclosing={})
+        with self.assertRaisesRegex(AssertionError, 'enclosing owner set differs'):
+            self.check(enclosing=observed)
+
+        overlap = copy.deepcopy(self.profile)
+        overlap['enclosing_owner_declarations'] = {OWNER: OWNER_DECLARATION}
+        with self.assertRaisesRegex(AssertionError, 'must contain only outer classes'):
+            self.check(profile_value=overlap, enclosing={})
+
+    @staticmethod
+    def _fake_enclosing_javap(relations):
+        def run(javap, args):
+            owner = args[-1].replace('.', '/')
+            if '-v' not in args:
+                return f'public class {owner.replace("/", ".")} {{\n'
+            outer = relations.get(owner)
+            if outer is None:
+                return f'public class {owner.replace("/", ".")} {{\n'
+            return (
+                f'public class {owner.replace("/", ".")} {{\n}}\n'
+                'InnerClasses:\n'
+                f'  public static final #1= #2 of #3; // Inner=class {owner} of class {outer}\n'
+            )
+        return run
+
+    def test_enclosing_chain_recurses_without_duplicating_direct_owner(self):
+        child = 'dev/notecore/document/Root$Child$Nested'
+        middle = 'dev/notecore/document/Root$Child'
+        root = 'dev/notecore/document/Root'
+        relations = {child: middle, middle: root}
+        runner = self._fake_enclosing_javap(relations)
+        with mock.patch('audit_android_jvm_profile._run_javap', side_effect=runner):
+            observed = _collect_enclosing_declarations(
+                {child, middle}, {}, {}, {}, {child, middle, root}, 'javap', 'candidate.jar')
+        self.assertEqual(set(observed), {root})
+
+    def test_enclosing_outer_must_exist_in_candidate_artifacts(self):
+        child = 'dev/notecore/document/Child$Nested'
+        outer = 'dev/notecore/document/Child'
+        runner = self._fake_enclosing_javap({child: outer})
+        with mock.patch('audit_android_jvm_profile._run_javap', side_effect=runner):
+            with self.assertRaisesRegex(AssertionError, 'missing from the candidate artifacts'):
+                _collect_enclosing_declarations(
+                    {child}, {}, {}, {}, {child}, 'javap', 'extra-classpath.jar')
+
     def test_stale_profile_declaration_is_rejected(self):
         stale = copy.deepcopy(self.profile)
         stale['declarations'][FIELD] = FIELD_DECLARATION
@@ -308,6 +376,29 @@ public final class {OWNER.replace("/", ".")} {{
         self.assertEqual(parse_superclass(
             'public final class java.lang.Enum<E extends java.lang.Enum<E>> '
             'extends java.lang.Object implements java.lang.Comparable<E> {'), 'java/lang/Object')
+
+    def test_enclosing_class_selector_ignores_other_inner_classes(self):
+        nested = 'dev/notecore/document/PreviewEdit$SelectPen'
+        text = f'''Compiled from "PreviewEdit.kt"
+public final class dev.notecore.document.PreviewEdit$SelectPen {{
+}}
+InnerClasses:
+  public static final #100= #2 of #24; // Other=class dev/notecore/document/Other$Nested of class dev/notecore/document/Other
+  public static final #108= #2 of #6; // SelectPen=class {nested} of class {ENCLOSING_OWNER}
+SourceFile: "PreviewEdit.kt"
+'''
+        self.assertEqual(parse_enclosing_class(text, nested), ENCLOSING_OWNER)
+        self.assertIsNone(parse_enclosing_class(
+            'public interface dev.notecore.document.PreviewEdit {', ENCLOSING_OWNER))
+        with self.assertRaisesRegex(AssertionError, 'Missing named enclosing class relation'):
+            parse_enclosing_class('InnerClasses:\n', nested)
+        no_dollar = 'dev/notecore/document/Local'
+        with self.assertRaisesRegex(AssertionError, 'EnclosingMethod requires explicit review'):
+            parse_enclosing_class('EnclosingMethod:\n  #1\n', no_dollar)
+        no_dollar_named = (
+            f'InnerClasses:\n  #1= #2 of #3; // Nested=class {no_dollar} '
+            f'of class {ENCLOSING_OWNER}\n')
+        self.assertEqual(parse_enclosing_class(no_dollar_named, no_dollar), ENCLOSING_OWNER)
 
 
 if __name__ == '__main__':

@@ -206,8 +206,9 @@
   "interpretation": {
     "references": "Unique direct dev.notecore field, method, interface-method and constructor references in each consumer class's javap -v code and constant-pool output, including method-handle references. Counts are per probe, not invocation frequencies. Every class in the dedicated probe directory or jar must be explicitly listed in class_names so new anonymous/lambda classes cannot be skipped silently.",
     "declarations": "Exact normalized javap -public -s member declaration lines plus the JVM field/method descriptor in the reference key. Visibility, static/final shape, name, parameters and return descriptors are checked for referenced members only. An inherited declaration is prefixed by its actual direct-superclass declaring owner, such as java/lang/Enum.",
-    "owner_declarations": "Exact normalized javap class header for each direct binary owner in the reference closure. This prevents a referenced public type from becoming package-private or otherwise changing its visible class shape while its member lines remain unchanged. External superclass headers and separately enclosing outer-class headers of nested owners are not included.",
-    "not_covered": "Kotlin metadata, nullability, generic Signature attributes, enum exhaustiveness, thrown exceptions, semantic failure/owner contracts, nested enclosing-class visibility chains, default-interface or indirect inheritance beyond the resolved superclass chain, unused exports, historical AAR replacement and cross-version binary compatibility."
+    "owner_declarations": "Exact normalized javap class header for each direct binary owner in the reference closure. This prevents a referenced public type from becoming package-private or otherwise changing its visible class shape while its member lines remain unchanged. External superclass headers are not included; named enclosing outer-class headers are recorded separately.",
+    "enclosing_owner_declarations": "Exact normalized javap class headers for recursively resolved named outer classes from every inspected owner's InnerClasses attributes, excluding outer classes already checked in the direct owner closure. Names containing '$' are not used as proof of nesting. Every outer must be present in the candidate artifact class set before javap can resolve it, so an extra-classpath same-name class cannot hide deletion. Classes with EnclosingMethod or a '$' name missing a named relation fail for explicit review; external superclass headers are not part of this chain.",
+    "not_covered": "Kotlin metadata, nullability, generic Signature attributes, enum exhaustiveness, semantic failure/owner contracts, local/anonymous enclosing-method visibility chains, external superclass visibility chains, default-interface or indirect inheritance beyond the resolved superclass chain, unused exports, historical AAR replacement and cross-version binary compatibility."
   },
   "owner_declarations": {
     "dev/notecore/canvas/prototype/BrushKind": "public final class dev.notecore.canvas.prototype.BrushKind extends java.lang.Enum<dev.notecore.canvas.prototype.BrushKind> {",
@@ -231,5 +232,8 @@
     "dev/notecore/document/PreviewRecoveryCodec": "public final class dev.notecore.document.PreviewRecoveryCodec {",
     "dev/notecore/document/PreviewRecoveryRead": "public final class dev.notecore.document.PreviewRecoveryRead {",
     "dev/notecore/document/PreviewSessionFailure": "public final class dev.notecore.document.PreviewSessionFailure {"
+  },
+  "enclosing_owner_declarations": {
+    "dev/notecore/document/PreviewEdit": "public interface dev.notecore.document.PreviewEdit {"
   }
 }

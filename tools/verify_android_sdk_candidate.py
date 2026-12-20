@@ -219,7 +219,8 @@ def main():
         assert actual_source == contract_probe['path'], (
             'Android JVM candidate source path differs from probe contract',
             contract_probe['id'], actual_source, contract_probe['path'])
-    observed_jvm_references, observed_jvm_declarations, observed_jvm_owners = collect_android_jvm_observed(
+    (observed_jvm_references, observed_jvm_declarations, observed_jvm_owners,
+     observed_jvm_enclosing) = collect_android_jvm_observed(
         jvm_profile, classes, {
             'android-java-current': [java_classes],
             'android-kotlin-current': [current_consumer],
@@ -228,6 +229,7 @@ def main():
     api_register = json.loads((ROOT / API_REGISTER).read_text(encoding='utf-8'))
     jvm_audit = check_android_jvm_profile(
         jvm_profile, observed_jvm_references, observed_jvm_declarations, observed_jvm_owners,
+        observed_jvm_enclosing,
         expected_consumer_ids={item['id'] for item in api_register['android_consumers']},
         probe_contract=ANDROID_PROBE_CONTRACT)
     jvm_audit['profile'] = ANDROID_JVM_PROFILE

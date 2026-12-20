@@ -1,0 +1,10 @@
+........................framework: explicit transient download failure; retrying identical command once
+..framework: explicit transient download failure; retrying identical command once
+...framework: explicit transient download failure; retrying identical command once
+........................................................
+----------------------------------------------------------------------
+Ran 85 tests in 0.519s
+
+OK
+EXCLUDED PDF CATALOG TESTS: ['test_apple_candidate_results.HostCatalogTest.test_current_source_matches_explicit_catalog', 'test_apple_candidate_results.OrdinaryUIEvidenceTest.test_both_source_cases_are_required_and_must_pass']
+RAN: 85 FAILURES: 0 ERRORS: 0

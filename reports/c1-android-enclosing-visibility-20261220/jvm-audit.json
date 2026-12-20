@@ -1,0 +1,34 @@
+{
+  "schema": "c1-android-jvm-profile-audit-1",
+  "status": "passed",
+  "policy_status": "draft-pending-owner-review",
+  "current_candidate_only": true,
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "consumer_count": 2,
+  "probe_count": 3,
+  "owner_count": 21,
+  "additional_enclosing_owner_count": 1,
+  "reference_count": 58,
+  "probe_reference_counts": {
+    "android-java-current": 55,
+    "android-kotlin-current": 20,
+    "android-kotlin-historical-binary": 20
+  },
+  "probe_class_sha256": {
+    "android-java-current": {
+      "dev.notecore.probes.C1AndroidFailureConsumer": "dccab5aea5f0cdd6a31333744c6e2f832854b5054dc465840c4d1655a7bbf32e"
+    },
+    "android-kotlin-current": {
+      "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+    },
+    "android-kotlin-historical-binary": {
+      "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+    }
+  },
+  "scope": "Exact consumer class-byte SHA-256 identity, referenced-owner javap class headers, recursively resolved named enclosing-class visibility headers and direct JVM field/method/constructor descriptors and public member declarations for the registered Java, current Kotlin and historical binary consumers. No unrelated export completeness, local/anonymous enclosing-method chains, Kotlin metadata, nullability, full generic signature, semantic owner/failure conformance or cross-version ABI compatibility is claimed.",
+  "artifact_sha256": {
+    "canvas-core-android.jar": "50473a740bfe185af90190c7390c9fd129aa4b6c2861a13c999d80708429d9bf",
+    "shared-core-android.jar": "fdca383a458cbe0c48f0dc1f6d218255799f1070bfc868737e19c6073306ebd1"
+  }
+}

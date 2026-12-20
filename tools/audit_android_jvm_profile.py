@@ -176,6 +176,36 @@ def parse_class_declaration(text):
     return header
 
 
+def parse_enclosing_class(text, owner):
+    """Return the named outer class, rejecting enclosing-method nesting."""
+    lines = text.splitlines()
+    assert not any(line.strip() == 'EnclosingMethod:' for line in lines), (
+        'Local/anonymous class with EnclosingMethod requires explicit review; '
+        'named enclosing-class chain is not supported', owner)
+    relations = set()
+    in_inner_classes = False
+    for raw_line in lines:
+        if raw_line.strip() == 'InnerClasses:':
+            in_inner_classes = True
+            continue
+        if in_inner_classes and raw_line and not raw_line.startswith(' '):
+            break
+        if not in_inner_classes:
+            continue
+        match = re.search(
+            r'//\s*[^=]*=class\s+(?P<inner>[A-Za-z0-9_$/]+)\s+of\s+'
+            r'(?:class|interface)\s+(?P<outer>[A-Za-z0-9_$/]+)\s*;?', raw_line)
+        if match and match.group('inner') == owner:
+            relations.add(match.group('outer'))
+    assert len(relations) <= 1, ('Conflicting enclosing class relations', owner, relations)
+    if not relations:
+        assert '$' not in owner, (
+            'Missing named enclosing class relation; local/anonymous or ambiguous nesting '
+            'requires explicit review', owner)
+        return None
+    return relations.pop()
+
+
 def parse_superclass(text):
     """Read the direct superclass without mistaking a generic bound for it."""
     compact = _find_class_header(text)
@@ -236,7 +266,8 @@ def check_probe_classpath_ids(profile, probe_classpaths):
 
 
 def check_profile(profile, observed_references, observed_declarations,
-                  observed_owner_declarations, expected_consumer_ids=None, probe_contract=None):
+                  observed_owner_declarations, observed_enclosing_declarations,
+                  expected_consumer_ids=None, probe_contract=None):
     assert profile['schema'] == SCHEMA, 'Unknown Android JVM profile schema'
     assert profile['status'] == 'draft-pending-owner-review', 'JVM profile requires review status'
     assert profile['current_candidate_only'] is True, (
@@ -313,6 +344,25 @@ def check_profile(profile, observed_references, observed_declarations,
             'Android JVM owner declaration drift', owner,
             owner_declarations[owner], observed_owner_declarations[owner])
 
+    enclosing_declarations = profile.get('enclosing_owner_declarations')
+    assert isinstance(enclosing_declarations, dict), (
+        'JVM enclosing owner declarations must be an object')
+    for owner, declaration in enclosing_declarations.items():
+        assert re.fullmatch(INTERNAL_NAME, owner), ('Invalid JVM enclosing owner name', owner)
+        assert isinstance(declaration, str) and declaration == ' '.join(declaration.split()), (
+            'Enclosing owner declaration must be one canonical line', owner)
+    expected_enclosing = set(enclosing_declarations)
+    assert expected_enclosing.isdisjoint(expected_owners), (
+        'Enclosing owner map must contain only outer classes not already in the direct closure',
+        sorted(expected_enclosing & expected_owners))
+    assert set(observed_enclosing_declarations) == expected_enclosing, (
+        'Observed JVM enclosing owner set differs from the registered outer chain',
+        sorted(expected_enclosing ^ set(observed_enclosing_declarations)))
+    for owner in sorted(expected_enclosing):
+        assert observed_enclosing_declarations[owner] == enclosing_declarations[owner], (
+            'Android JVM enclosing owner declaration drift', owner,
+            enclosing_declarations[owner], observed_enclosing_declarations[owner])
+
     missing_declarations = sorted(all_references - set(observed_declarations))
     assert not missing_declarations, ('Missing Android JVM declaration', missing_declarations)
     for key in sorted(all_references):
@@ -330,16 +380,18 @@ def check_profile(profile, observed_references, observed_declarations,
         'consumer_count': len(consumer_ids),
         'probe_count': len(probe_ids),
         'owner_count': len(expected_owners),
+        'additional_enclosing_owner_count': len(expected_enclosing),
         'reference_count': len(all_references),
         'probe_reference_counts': {probe_id: len(expected_by_probe[probe_id]) for probe_id in probe_ids},
         'probe_class_sha256': {
             probe['id']: probe['class_sha256'] for probe in probes
         },
         'scope': (
-            'Exact consumer class-byte SHA-256 identity, referenced-owner javap class headers and '
-            'direct JVM field/method/constructor descriptors and public member declarations for '
-            'the registered Java, current Kotlin and historical binary consumers. No unrelated '
-            'export completeness, Kotlin metadata, '
+            'Exact consumer class-byte SHA-256 identity, referenced-owner javap class headers, '
+            'recursively resolved named enclosing-class visibility headers and direct JVM '
+            'field/method/constructor descriptors and public member declarations for the '
+            'registered Java, current Kotlin and historical binary consumers. No unrelated '
+            'export completeness, local/anonymous enclosing-method chains, Kotlin metadata, '
             'nullability, full generic signature, semantic owner/failure conformance or '
             'cross-version ABI compatibility is claimed.'
         ),
@@ -439,6 +491,40 @@ def _resolve_inherited_declaration(owner, name, descriptor, class_texts, member_
     return None
 
 
+def _collect_enclosing_declarations(owners, class_texts, member_declarations,
+                                    observed_declarations, sdk_classes, javap, classpath):
+    """Resolve every named outer link without trusting an extra-classpath substitute."""
+    observed_enclosing_declarations = {}
+    pending_owners = list(owners)
+    visited_enclosing = set()
+    while pending_owners:
+        owner = pending_owners.pop()
+        if owner in visited_enclosing:
+            continue
+        visited_enclosing.add(owner)
+        verbose = _run_javap(javap, [
+            '-classpath', classpath, '-v', '-p', owner.replace('/', '.'),
+        ])
+        outer = parse_enclosing_class(verbose, owner)
+        if outer is None:
+            continue
+        assert re.fullmatch(INTERNAL_NAME, outer), ('Invalid enclosing owner', owner, outer)
+        assert outer in sdk_classes, (
+            'Enclosing owner is missing from the candidate artifacts; refusing to resolve it '
+            'from extra_classpath', owner, outer)
+        if outer not in class_texts:
+            outer_output = _run_javap(javap, [
+                '-classpath', classpath, '-public', '-s', outer.replace('/', '.'),
+            ])
+            class_texts[outer] = outer_output
+            member_declarations[outer] = parse_member_declarations(outer_output, outer)
+            observed_declarations.update(parse_declarations(outer_output, outer))
+        if outer not in owners:
+            observed_enclosing_declarations[outer] = parse_class_declaration(class_texts[outer])
+        pending_owners.append(outer)
+    return observed_enclosing_declarations
+
+
 def collect_observed(profile, artifact_jars, probe_classpaths, extra_classpath=(), javap=None):
     """Compile-independent collection; probe paths may be class directories or jars."""
     javap = javap or _executable('javap')
@@ -481,6 +567,10 @@ def collect_observed(profile, artifact_jars, probe_classpaths, extra_classpath=(
         member_declarations[owner] = parse_member_declarations(output, owner)
         observed_declarations.update(parse_declarations(output, owner))
 
+    observed_enclosing_declarations = _collect_enclosing_declarations(
+        owners, class_texts, member_declarations, observed_declarations,
+        sdk_classes, javap, classpath)
+
     all_references = set(profile['declarations'])
     for refs in observed_references.values():
         all_references.update(refs)
@@ -493,7 +583,8 @@ def collect_observed(profile, artifact_jars, probe_classpaths, extra_classpath=(
             member_declarations, javap, classpath)
         if inherited is not None:
             observed_declarations[value] = inherited
-    return observed_references, observed_declarations, observed_owner_declarations
+    return (observed_references, observed_declarations, observed_owner_declarations,
+            observed_enclosing_declarations)
 
 
 def artifact_digests(paths):
@@ -515,11 +606,11 @@ def main():
     for item in args.probe:
         probe_id, path = item.split('=', 1)
         probe_classpaths.setdefault(probe_id, []).append(path)
-    observed_refs, observed_decls, observed_owners = collect_observed(
+    observed_refs, observed_decls, observed_owners, observed_enclosing = collect_observed(
         profile, args.artifact_jar, probe_classpaths, args.extra_classpath, args.javap)
     register = json.loads((ROOT / API_REGISTER).read_text(encoding='utf-8'))
     result = check_profile(
-        profile, observed_refs, observed_decls, observed_owners,
+        profile, observed_refs, observed_decls, observed_owners, observed_enclosing,
         expected_consumer_ids={item['id'] for item in register['android_consumers']},
         probe_contract=ANDROID_PROBE_CONTRACT)
     result['artifact_sha256'] = artifact_digests(args.artifact_jar)
@@ -528,7 +619,8 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(encoded, encoding='utf-8')
     print(json.dumps({key: result[key] for key in (
-        'status', 'consumer_count', 'probe_count', 'owner_count', 'reference_count')}))
+        'status', 'consumer_count', 'probe_count', 'owner_count',
+        'additional_enclosing_owner_count', 'reference_count')}))
 
 
 if __name__ == '__main__':

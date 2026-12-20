@@ -1,0 +1,158 @@
+{
+  "schema": "c1-android-enclosing-visibility-verification-1",
+  "status": "passed-scoped-with-known-unrelated-full-suite-failures",
+  "verified_at": "2026-12-20T04:01:29Z",
+  "base_commit": "1e77d8b45ef066fc46391a98071272df2bf26da5",
+  "candidate_source_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+  "summary": "Extended the current Android consumer JVM baseline with recursively resolved named enclosing-class visibility. Every owner is inspected; InnerClasses relations select the exact outer rather than relying on dollar-name inference. Outer classes must exist in the candidate jars, and EnclosingMethod or missing named relations fail closed. Direct owner and reference counts remain unchanged; one additional outer interface, PreviewEdit, is pinned.",
+  "observed_counts": {
+    "consumers": 2,
+    "probes": 3,
+    "direct_owners": 21,
+    "additional_enclosing_owners": 1,
+    "unique_references": 58,
+    "probe_reference_counts": {
+      "android-java-current": 55,
+      "android-kotlin-current": 20,
+      "android-kotlin-historical-binary": 20
+    }
+  },
+  "enclosing_owner_declarations": {
+    "dev/notecore/document/PreviewEdit": "public interface dev.notecore.document.PreviewEdit {"
+  },
+  "semantics": {
+    "relation_source": "javap -v -p InnerClasses attribute, filtered by the exact nested owner internal name, for every owner",
+    "recursive": true,
+    "additional_only": "Outer classes already present in the 21 direct owners are checked there and are not duplicated in enclosing_owner_declarations.",
+    "local_or_anonymous_enclosing_method": "Rejected for explicit review when EnclosingMethod is present, even without a dollar in the class name; a dollar-named class missing its named outer relation is also rejected.",
+    "external_superclass_chain_covered": false,
+    "external_enclosing_class_supported": false,
+    "dollar_name_used_as_nesting_proof": false,
+    "candidate_artifact_membership_required_for_every_outer": true,
+    "extra_classpath_can_substitute_missing_outer": false
+  },
+  "candidate_artifact_identity": {
+    "canvas-core-android.jar": "50473a740bfe185af90190c7390c9fd129aa4b6c2861a13c999d80708429d9bf",
+    "shared-core-android.jar": "fdca383a458cbe0c48f0dc1f6d218255799f1070bfc868737e19c6073306ebd1",
+    "matches_20261219_candidate": true,
+    "consumer_class_bytes_changed_by_this_card": false
+  },
+  "execution_environment": {
+    "os": "macOS 27.3, arm64",
+    "java": "OpenJDK 17.0.14 (JBR)",
+    "python": "system python3, non-optimized"
+  },
+  "commands": [
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_android_jvm_profile.py' -v",
+      "result": "27 tests passed",
+      "log": "targeted-python.log",
+      "log_sha256": "ed8909d0925087e23a8909e0d1907e30a8dd53f8e5225542d9590485e767fdc0"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_*.py' -v",
+      "result": "55 tests passed",
+      "log": "sdk-python.log",
+      "log_sha256": "3bb59b59796c122ad1982b8304fd9104698b43c824776b8ebbae148abccb92a2"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "result": "87 tests ran; 85 passed, 1 failure, 1 error",
+      "log": "full-python.log",
+      "log_sha256": "ee40e2bcc1715b6be9773a6ff33f3790051224964d9b86b34da389fb50b3b5c7",
+      "failure_and_error": [
+        "test_apple_candidate_results.HostCatalogTest.test_current_source_matches_explicit_catalog: missing testPDFPreviewImportValidationAndReaderPaging()",
+        "test_apple_candidate_results.OrdinaryUIEvidenceTest.test_both_source_cases_are_required_and_must_pass: pre-M3 ordinary UI count assertion"
+      ],
+      "unrelated_to_this_card": true,
+      "known_at_base_commit": true,
+      "separate_integrated_fix_branch_commit": "5744cc0af4d4c3ce9eac1d97b1de5f36e14f9acb",
+      "separate_integration_result": "60/60 Python tests passed after merging c8963fd9 with origin/main 85ab04ef; not merged into this Android branch"
+    },
+    {
+      "command": "python3 <unittest suite filter excluding only the two named pre-existing PDF catalog tests>",
+      "result": "85 tests passed, 0 failures, 0 errors",
+      "log": "remaining-python.log",
+      "log_sha256": "2dfd67b491db62b3e101633507783701663b469ec14af2ac9bdc88462fbdc298"
+    },
+    {
+      "command": "JAVA_HOME=<JDK 17> python3 tools/audit_android_jvm_profile.py --artifact-jar <two original candidate jars> --probe <three registered compiled outputs> --extra-classpath <kotlin-stdlib and android.jar> --output jvm-audit.json",
+      "result": "passed: 2 consumers, 3 probes, 21 direct owners, 1 additional enclosing owner, 58 references",
+      "report": "jvm-audit.json",
+      "report_sha256": "327d260cf59f5371471dc77d1cb516a3d262984c4f4d4f6dbea242becc03f41b"
+    },
+    {
+      "command": "python3 <run two real bytecode mutations with unchanged consumer class bytes: (1) recompile PreviewEdit as package-private; (2) remove PreviewEdit from the candidate shared jar and supply a public same-FQN class through extra_classpath>",
+      "result": "both rejected: package-private outer by declaration drift; missing candidate outer by the candidate-artifact membership assertion before javap resolution",
+      "log": "negative-tests.log",
+      "log_sha256": "21fd3613e7c2ed1154147b65a547f23c35679669bb6d4330bae143b9910f95ba"
+    },
+    {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "report": "architecture.json",
+      "report_sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+    },
+    {
+      "command": "python3 -m compileall -q tools ci",
+      "result": "exit 0"
+    },
+    {
+      "command": "python3 -m json.tool fixtures/sdk/c1-android-jvm-member-profile.json",
+      "result": "exit 0"
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0"
+    }
+  ],
+  "negative_controls": [
+    "Missing observed enclosing owner is rejected.",
+    "Stale profile enclosing owner is rejected by exact set coverage.",
+    "Enclosing owner duplicated from the direct owner closure is rejected.",
+    "Enclosing class visibility/shape drift is rejected.",
+    "A nested name without its own InnerClasses relation is rejected.",
+    "EnclosingMethod is rejected even when the class name has no dollar sign.",
+    "Recursive outer chains are visited; a direct outer is checked once and not duplicated in the additional-outer map.",
+    "An outer absent from the candidate artifact class set is rejected even when extra_classpath contains the same FQN.",
+    "A real package-private PreviewEdit class in an otherwise unchanged shared jar is rejected by the actual collector and profile check.",
+    "A real shared jar with PreviewEdit removed and a public same-FQN substitute on extra_classpath is rejected before outer javap resolution."
+  ],
+  "source_sha256": {
+    "tools/audit_android_jvm_profile.py": "f955c5193f3f5df0123e437ce49d9e9a2334429c7cd8cb97cafaeec0e206eb1d",
+    "tools/verify_android_sdk_candidate.py": "6b5225889b1a4a6b1193d09d7adcbdddc66bc61c2294cedd4b311df3699fce80",
+    "ci/test_sdk_android_jvm_profile.py": "83fe0e7ba7ba655f2397fdb0db0ec169aa66d5a0e0fa46f5573f2e08dcabf160",
+    "fixtures/sdk/c1-android-jvm-member-profile.json": "4b3cdcd93c931d1f4778a655f41e30796e5d4e9516a36f20d8ba508beb76134b"
+  },
+  "not_run": [
+    "Gradle clean build, candidate republication or DEX/Maven consumer rebuild for this tooling-only change",
+    "Android API 26 ART, emulator or physical-device execution",
+    "Apple/iOS build, simulator or XCTest execution",
+    "hosted Actions or Ubuntu JDK 17 reproduction",
+    "historical AAR/JAR binary comparison or cross-version replacement validation",
+    "Kotlin metadata, nullability, full generic Signature, enum exhaustiveness or semantic failure/owner audit",
+    "local/anonymous enclosing-method and external superclass visibility-chain coverage",
+    "owner approval of compatibility level and production/device performance validation"
+  ],
+  "boundaries": {
+    "production_api_frozen": false,
+    "c1_3_closed": false,
+    "c1_gate_complete": false,
+    "current_named_enclosing_class_chain_covered_for_registered_owners": true,
+    "all_nesting_and_inheritance_chains_covered": false,
+    "cross_version_abi_compatibility_claimed": false,
+    "new_unreferenced_exports_added_to_supported_surface": false,
+    "candidate_artifacts_only_for_enclosing_owners": true
+  },
+  "follow_up": [
+    "Owner still must approve the formal source/binary compatibility level, versioning and deprecation rules.",
+    "If broader binary compatibility is promised, add historical AAR/JAR comparison plus the remaining metadata, nullability, generic, exception and inheritance evidence.",
+    "The two unrelated PDF catalog failures remain red on this Android branch until the independently verified integration commit is merged."
+  ],
+  "independent_review": {
+    "initial_result": "No blockers; suggested explicit dollar-name/EnclosingMethod handling, candidate-artifact ownership and recursion tests.",
+    "final_result": "Approved for commit; all three suggestions closed and no new blocker.",
+    "scope": "Read-only static review of the complete initial patch and final incremental diff; reviewer did not rerun Gradle, devices or tests.",
+    "residual_boundary": "Duplicate FQNs across the two candidate jars themselves remain governed by candidate classpath order. This is separate from extra_classpath substitution and existing SDK duplicate-class identity is outside this card."
+  }
+}
