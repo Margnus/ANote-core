@@ -1,0 +1,30 @@
+Writing result bundle at path:
+	/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/build/host-tests/pdf-late-main-revalidation.xcresult
+
+xcodebuild: error: Unable to find a device matching the provided destination specifier:
+		{ platform:iOS }
+
+	The requested device could not be found because no available devices matched the request.
+
+	Destinations compatible with the "NoteCorePreview" scheme:
+		{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00008132-001829123699801C, name:My Mac }
+		{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+		{ platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+		{ platform:iOS Simulator, arch:arm64, id:D0BB81BB-FA30-4C30-A607-F1B8131C0FCE, OS:27.0, name:NoteCore-MixedS2-8d441afb48a94ed0a2e26e907b79f928 }
+		{ platform:iOS Simulator, arch:arm64, id:D28EE829-C91A-4D17-9A76-E9D7779F73D7, OS:27.0, name:NoteCore-MixedS2-b6824fc4b024406b89d183e5dbe8408a }
+		{ platform:iOS Simulator, arch:arm64, id:AF9258EF-BF2E-43C0-AF5B-29391669FE9B, OS:27.0, name:NoteCoreMergeNov14 }
+		{ platform:iOS Simulator, arch:arm64, id:7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0, OS:27.0, name:NoteCorePreview }
+		{ platform:iOS Simulator, arch:arm64, id:B0A8ABCA-EE80-4465-8F23-E18B79D0B8E6, OS:27.0, name:iPad (A16) }
+		{ platform:iOS Simulator, arch:arm64, id:44008DB8-928C-439F-993B-4338B1438996, OS:27.0, name:iPad Air 11-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:FCFFCF67-79CC-47A9-B055-8546EE9E2554, OS:27.0, name:iPad Air 13-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:637B93E2-5401-4C92-8C0A-AA3FA637C6A4, OS:27.0, name:iPad Pro 11-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:E5A1AA81-35C8-45B7-AA17-96CAA80DD21E, OS:27.0, name:iPad Pro 13-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:3A16F48D-B194-44ED-BA4E-A78A7D3218E9, OS:27.0, name:iPad mini (A17 Pro) }
+		{ platform:iOS Simulator, arch:arm64, id:F6D88C5D-5975-4115-B4CA-BB5FEC1F44C3, OS:27.0, name:iPhone 17 }
+		{ platform:iOS Simulator, arch:arm64, id:9AD90E87-91BF-4D04-AF30-3B2150E74E3A, OS:27.0, name:iPhone 17e }
+		{ platform:iOS Simulator, arch:arm64, id:156F172C-9DEC-4097-AD92-0E4281A6A184, OS:27.0, name:iPhone 18 Pro }
+		{ platform:iOS Simulator, arch:arm64, id:318ACCBC-C347-458A-B434-6C0ADFC0DDBE, OS:27.0, name:iPhone 18 Pro Max }
+		{ platform:iOS Simulator, arch:arm64, id:D1C296AE-137C-4997-BB22-30C96C6C0557, OS:27.0, name:iPhone Air }
+
+	Destinations incompatible with the "NoteCorePreview" scheme:
+		{ platform:macOS, arch:arm64e, id:00008132-001829123699801C, name:My Mac, error:My Mac’s macOS platform doesn’t match NoteCorePreview.app’s supported platforms. You can change NoteCorePreview.app’s Base SDK or Supported Platforms to support My Mac. }

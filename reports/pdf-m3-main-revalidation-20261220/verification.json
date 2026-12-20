@@ -1,0 +1,112 @@
+{
+  "schema": "pdf-m3-main-revalidation-1",
+  "status": "passed",
+  "verified_at": "2026-12-20T05:59:42Z",
+  "branch": "fix/pdf-m3-late-results",
+  "integration_commit": "bc4ff7fc2bf71d3dd979db51e04ba9d06773a6a2",
+  "local_card_commit": "90d6e40d5ea94257ec4084ba2b78643f6cbe7f0b",
+  "origin_main_second_parent": "d3b597ac9f3ad3887e0d53b534b5bca17edb8fa7",
+  "merge_already_present": true,
+  "new_merge_created": false,
+  "scope": "Revalidate the already integrated PDF M3 late-result branch against current origin/main, including Python, Apple catalog checks and the two affected iOS host methods. No product source was changed in this revalidation package.",
+  "source_identity_before_revalidation": {
+    "android-app/src/main/java/dev/notecore/app/PdfReaderActivity.kt": "d8944f4e9cf6ead00e0c3023f234924ca5fa77ba97fc58832ff6bf04f07abdd4",
+    "android-app/src/test/java/dev/notecore/app/PdfExportResultTimingTest.kt": "1ad7a1d939e49812c40bd330a62352f610da9c4a36e07fdd3dc13edae6458787",
+    "ios-app/NoteCorePreview/PDFPreview.swift": "aab3d5c19d66ae3acb0b52b9b71933b6deb692942be98ac47209710512b93847",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "ff7de619235a775ca22cf36e1ab7a164c015fa534a7039a8696f69764199eac4",
+    "tools/verify_ios_host.py": "e83d83d4e88cf2daa0e76f038694aabb81a3ecfaaf0655bd6a041400a5e6f4c1",
+    "docs/当前开发状态.md": "e212fd7fde3a18a58f50288bc7161ebb22951caba09219ee2f40ef296b0d6f42",
+    "result": "all six match the original card receipt before this status/receipt update"
+  },
+  "verification": {
+    "python_ci": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "ran": 75,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "python-ci.log"
+    },
+    "apple_catalog": {
+      "command": "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py'",
+      "ran": 9,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "apple-catalog.log"
+    },
+    "catalog_counts": {
+      "source_host_methods": 105,
+      "ordinary_host_selection": 94,
+      "s2_window_cases_excluded": 11,
+      "check": "PYTHONPATH=tools python3 -c 'from verify_ios_host import EXPECTED, S2_WINDOW_CASES, expected_host_tests; expected_host_tests()'"
+    },
+    "compileall": {
+      "command": "python3 -m compileall -q ci tools",
+      "result": "passed"
+    },
+    "architecture": {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "common_source_files": 79,
+      "imports_checked": 94,
+      "errors": 0,
+      "evidence": "architecture.json"
+    },
+    "ios_host": {
+      "command": "xcodebuild -quiet -project ios-app/NoteCorePreview.xcodeproj -scheme NoteCorePreview -sdk iphonesimulator -destination 'platform=iOS Simulator,id=7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0' -only-testing:NoteCorePreviewTests/PagedHostTests/testPDFExportLateResultsCannotPublishAfterInvalidationOrClose -only-testing:NoteCorePreviewTests/PagedHostTests/testPDFPreviewImportValidationAndReaderPaging -parallel-testing-enabled NO -derivedDataPath ios-app/build/host-tests CODE_SIGNING_ALLOWED=NO -resultBundlePath ios-app/build/host-tests/pdf-late-main-revalidation-quoted.xcresult -collect-test-diagnostics never test",
+      "result": "Passed",
+      "test_cases": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "testPDFExportLateResultsCannotPublishAfterInvalidationOrClose()",
+          "result": "Passed",
+          "duration_seconds": 0.03724193572998047
+        },
+        {
+          "name": "testPDFPreviewImportValidationAndReaderPaging()",
+          "result": "Passed",
+          "duration_seconds": 0.4745290279388428
+        }
+      ],
+      "device": "iPhone 17 simulator",
+      "device_name": "NoteCorePreview",
+      "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+      "os_version": "27.0",
+      "os_build": "24A434",
+      "xcode": "27.3 (27C47)",
+      "evidence": "ios-xcresult-summary.json"
+    },
+    "diff_check": "passed for origin/main..HEAD before adding this receipt",
+    "diff_review": {
+      "command": "git diff --name-status origin/main..HEAD and full source/test/documentation diff review",
+      "result": "Only the two PDF app source files, Android timing test, iOS host test, one catalog line, current-state documentation and the original card report are present. The C1-3 paragraph from origin/main remains intact; no concurrent C1 code or report was overwritten."
+    }
+  },
+  "invocation_note": "The first xcodebuild attempt left the destination unquoted. zsh split platform=iOS Simulator, so xcodebuild exited 70 before testing with Unable to find a device matching { platform:iOS }. The failed invocation log is retained as xcodebuild-destination-argument-error.log. Quoting the full destination fixed the invocation; this was not a product or simulator test failure.",
+  "android": {
+    "rerun_in_this_package": false,
+    "reason": "Both Android source/test hashes match the original passing card and origin/main did not modify them during integration. The prior Robolectric SDK 35 result remains 1/1 passed; no new Android ART or instrumented evidence is claimed.",
+    "original_evidence": "../pdf-export-late-results-20261220/android-test-results.xml"
+  },
+  "evidence_sha256": {
+    "apple-catalog.log": "eab4281419f49474c6773f172eab4705e82da9e9196e5418e92a366609bcb99e",
+    "architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab",
+    "ios-xcresult-summary.json": "b4773c31580da4bda8710274fa20c990b00201b790c881de72d692fcd8150984",
+    "python-ci.log": "e65993734bc82e85263809bebff5ab39eb3df60615d970f2ad82b8023a6b453e",
+    "xcodebuild-destination-argument-error.log": "1913b201bd6626f9932bc90242b13a865cd179ef4cc71aecfe7652f3d68ea25f",
+    "xcodebuild-host.log": "b32d0eb3c54e9b8c33a885fe1fd75d82a9a12ddfc41c13bd6ea79bbe739facd7"
+  },
+  "evidence_normalization": "Trailing spaces/tabs were stripped from xcodebuild-host.log only to satisfy the repository whitespace gate; no other log text was changed.",
+  "not_verified": [
+    "Full 94-test ordinary iOS host suite and 11 S2 window cases were not run.",
+    "No Android ART, instrumented UI, real SAF or physical-device test was run in this revalidation.",
+    "No stylus, performance, continuous memory, endurance, signing or physical 4 GB device gate was closed.",
+    "No common-core source changed, so common JVM tests were not rerun.",
+    "C1 remains unfrozen; production SQLite, formal PDF annotation write-back and overall product acceptance remain incomplete."
+  ],
+  "c1_or_product_acceptance_changed": false
+}

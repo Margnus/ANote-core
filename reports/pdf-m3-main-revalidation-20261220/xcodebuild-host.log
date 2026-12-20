@@ -1,0 +1,110 @@
+Writing result bundle at path:
+	/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/build/host-tests/pdf-late-main-revalidation-quoted.xcresult
+
+error: the following command failed with exit code 0 but produced no further output
+SwiftCompile normal arm64 /Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreview/PDFPreview.swift (in target 'NoteCorePreview' from project 'NoteCorePreview')
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreview/PDFPreview.swift:912:46: warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]
+ 906 |         let record = record
+ 907 |         let store = store
+ 908 |         DispatchQueue.global(qos: .userInitiated).async {
+     |                                                         |- note: 'self' implicitly strongly captured here
+     |                                                         `- note: add 'self' as a capture list item to silence
+ 909 |             let result = Result { try store.exportComposite(
+ 910 |                 for: record, selectedPages: selection, pages: snapshot,
+ 911 |                 quality: quality, isCancelled: { cancellation.isCancelled }) }
+ 912 |             DispatchQueue.main.async { [weak self] in
+     |                                              |- warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]
+     |                                              `- note: explicitly assign the capture list item to silence
+ 913 |                 self?.finishExport(result, session: session,
+ 914 |                                   selectionCount: selection.count, quality: quality)
+
+[#ImplicitStrongCapture]: <https://docs.swift.org/compiler/documentation/diagnostics/implicit-strong-capture>
+error: the following command failed with exit code 0 but produced no further output
+SwiftCompile normal arm64 /Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift (in target 'NoteCorePreviewTests' from project 'NoteCorePreview')
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:404:18: warning: weak variable 'goneInput' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 402 |         inputView?.touchesBegan([SyntheticInkTouch(80, 3)], with: nil)
+ 403 |         XCTAssertTrue(reopened.hasActiveStroke)
+ 404 |         weak var goneInput = inputView
+     |                  `- warning: weak variable 'goneInput' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 405 |         inputView = nil; XCTAssertNil(goneInput)
+ 406 |         a.cancelInput() // Explicit cancellation uses its original operation, never ARC as a receipt.
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:1389:18: warning: weak variable 'observer' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+1387 |         let note = try XCTUnwrap(model?.current); draw(note); model?.changed()
+1388 |         let expected = try note.capture().encode(), file = dir.appendingPathComponent(note.documentId + ".ncp")
+1389 |         weak var observer = model
+     |                  `- warning: weak variable 'observer' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+1390 |         var finished = false
+1391 |         XCTAssertEqual(model?.beginOwnerRetirement { status in
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:1411:18: warning: weak variable 'observer' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+1409 |         let identity = ObjectIdentifier(try XCTUnwrap(model))
+1410 |         let expected = try note.capture().encode(), file = dir.appendingPathComponent(note.documentId + ".ncp")
+1411 |         weak var observer = model
+     |                  `- warning: weak variable 'observer' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+1412 |         model = nil
+1413 |         try await eventually("original owner retains failed accepted write before retirement") {
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:1437:18: warning: weak variable 'observer' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+1435 |         let note = try XCTUnwrap(model?.current); draw(note); model?.changed()
+1436 |         let expected = try note.capture().encode(), file = dir.appendingPathComponent(note.documentId + ".ncp")
+1437 |         weak var observer = model
+     |                  `- warning: weak variable 'observer' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+1438 |         var finished = false
+1439 |         XCTAssertEqual(model?.beginOwnerRetirement { status in
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:2673:54: warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2671 |         let damaged = directory.appendingPathComponent("damaged-source.pdf")
+2672 |         try Data("%PDF-1.7 not a page tree".utf8).write(to: damaged)
+2673 |         assertPDFImportFailure(.invalid) { try store.importPDF(from: damaged) }
+     |                                                      `- warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2674 |         let encrypted = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "password-aes256", withExtension: "pdf"))
+2675 |         assertPDFImportFailure(.encrypted) { try store.importPDF(from: encrypted) }
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:2675:56: warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2673 |         assertPDFImportFailure(.invalid) { try store.importPDF(from: damaged) }
+2674 |         let encrypted = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "password-aes256", withExtension: "pdf"))
+2675 |         assertPDFImportFailure(.encrypted) { try store.importPDF(from: encrypted) }
+     |                                                        `- warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2676 |         assertPDFImportFailure(.sourceUnavailable) {
+2677 |             try store.importPDF(from: directory.appendingPathComponent("missing.pdf"))
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:2677:23: warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2675 |         assertPDFImportFailure(.encrypted) { try store.importPDF(from: encrypted) }
+2676 |         assertPDFImportFailure(.sourceUnavailable) {
+2677 |             try store.importPDF(from: directory.appendingPathComponent("missing.pdf"))
+     |                       `- warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2678 |         }
+2679 |         XCTAssertEqual(try store.list().count, 1)
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:2687:60: warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2685 |             throw CocoaError(.fileWriteOutOfSpace)
+2686 |         })
+2687 |         assertPDFImportFailure(.io) { try partialCopyStore.importPDF(from: source) }
+     |                                                            `- warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2688 |         XCTAssertEqual(try store.list(), [record])
+2689 |         let afterPartialCopy = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:2696:56: warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2694 |         try Data("not a directory".utf8).write(to: blockedDirectory)
+2695 |         let blockedStore = PDFLibraryStore(directory: blockedDirectory)
+2696 |         assertPDFImportFailure(.io) { try blockedStore.importPDF(from: source) }
+     |                                                        `- warning: result of call to 'importPDF(from:displayName:)' is unused [#NoUsage]
+2697 |
+2698 |         for (sourceURL, failure) in [
+
+/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/ios-app/NoteCorePreviewTests/PagedHostTests.swift:2811:58: warning: conditional cast from '[Any]' to '[Any]' always succeeds
+2809 |                             x: Double, y: Double) throws {
+2810 |             let points = try XCTUnwrap(stroke["points"] as? [[Any]])
+2811 |             let point = try XCTUnwrap(points[pointIndex] as? [Any])
+     |                                                          `- warning: conditional cast from '[Any]' to '[Any]' always succeeds
+2812 |             XCTAssertEqual(try XCTUnwrap(point[0] as? Double), x, accuracy: 0.002)
+2813 |             XCTAssertEqual(try XCTUnwrap(point[1] as? Double), y, accuracy: 0.002)
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+[#WeakMutability]: <https://docs.swift.org/compiler/documentation/diagnostics/weak-mutability>
+2026-12-20 13:58:10.719 xcodebuild[31761:389262] [MT] IDETestOperationsObserverDebug: 5.000 elapsed -- Testing started completed.
+2026-12-20 13:58:10.719 xcodebuild[31761:389262] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-20 13:58:10.719 xcodebuild[31761:389262] [MT] IDETestOperationsObserverDebug: 5.000 sec, +5.000 sec -- end
+Testing started
