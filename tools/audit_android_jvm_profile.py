@@ -32,6 +32,10 @@ ANDROID_PROBE_CONTRACT = (
         'origin': 'compiled-current-source',
         'path': 'tools/probes/C1AndroidFailureConsumer.java',
         'class_names': ['dev.notecore.probes.C1AndroidFailureConsumer'],
+        'class_sha256': {
+            'dev.notecore.probes.C1AndroidFailureConsumer':
+                'dccab5aea5f0cdd6a31333744c6e2f832854b5054dc465840c4d1655a7bbf32e',
+        },
     },
     {
         'id': 'android-kotlin-current',
@@ -39,6 +43,10 @@ ANDROID_PROBE_CONTRACT = (
         'origin': 'compiled-current-source',
         'path': 'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt',
         'class_names': ['dev.notecore.probe.RecoveryConsumerKt'],
+        'class_sha256': {
+            'dev.notecore.probe.RecoveryConsumerKt':
+                '90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d',
+        },
     },
     {
         'id': 'android-kotlin-historical-binary',
@@ -46,6 +54,10 @@ ANDROID_PROBE_CONTRACT = (
         'origin': 'historical-binary-consumer',
         'path': 'reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar',
         'class_names': ['dev.notecore.probe.RecoveryConsumerKt'],
+        'class_sha256': {
+            'dev.notecore.probe.RecoveryConsumerKt':
+                '90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d',
+        },
     },
 )
 INTERNAL_NAME = r'dev/notecore(?:/[A-Za-z0-9_$]+)+'
@@ -184,8 +196,22 @@ def _sorted_unique(values, label):
     return values
 
 
+def validate_probe_class_digests(probe):
+    expected = probe.get('class_sha256')
+    class_names = probe.get('class_names')
+    assert isinstance(expected, dict), ('Missing probe class_sha256', probe.get('id'))
+    assert isinstance(class_names, list) and set(expected) == set(class_names), (
+        'Probe class SHA-256 entries must exactly cover class_names', probe.get('id'))
+    assert list(expected) == sorted(expected), (
+        'Probe class SHA-256 entries must be sorted by class name', probe.get('id'))
+    for class_name, digest in expected.items():
+        assert isinstance(digest, str) and re.fullmatch(r'[0-9a-f]{64}', digest), (
+            'Invalid probe class SHA-256', probe.get('id'), class_name, digest)
+    return expected
+
+
 def check_probe_contract(profile, contract):
-    """Bind probe identity, origin, source path and complete consumer class set."""
+    """Bind probe identity, origin, source path, class set and exact class bytes."""
     expected = {item['id']: item for item in contract}
     actual = {probe['id']: probe for probe in profile['probes']}
     assert len(actual) == len(profile['probes']), 'Duplicate Android JVM probe id'
@@ -193,7 +219,7 @@ def check_probe_contract(profile, contract):
         'Android JVM probe contract ids differ', sorted(set(actual) ^ set(expected)))
     for probe_id, expected_probe in expected.items():
         probe = actual[probe_id]
-        for key in ('consumer_id', 'origin', 'path'):
+        for key in ('consumer_id', 'origin', 'path', 'class_sha256'):
             assert probe.get(key) == expected_probe[key], (
                 'Android JVM probe contract mismatch', probe_id, key,
                 expected_probe[key], probe.get(key))
@@ -237,6 +263,7 @@ def check_profile(profile, observed_references, observed_declarations,
         class_names = _sorted_unique(probe['class_names'], f"{probe['id']} class_names")
         assert class_names and all(re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$.]*', name)
                                    for name in class_names), ('Invalid probe class names', probe['id'])
+        validate_probe_class_digests(probe)
         refs = _sorted_unique(probe['references'], f"{probe['id']} references")
         for value in refs:
             parse_reference(value)
@@ -305,10 +332,14 @@ def check_profile(profile, observed_references, observed_declarations,
         'owner_count': len(expected_owners),
         'reference_count': len(all_references),
         'probe_reference_counts': {probe_id: len(expected_by_probe[probe_id]) for probe_id in probe_ids},
+        'probe_class_sha256': {
+            probe['id']: probe['class_sha256'] for probe in probes
+        },
         'scope': (
-            'Exact referenced-owner javap class headers and direct JVM field/method/constructor '
-            'descriptors and public member declarations for the registered Java, current Kotlin '
-            'and historical binary consumers. No unrelated export completeness, Kotlin metadata, '
+            'Exact consumer class-byte SHA-256 identity, referenced-owner javap class headers and '
+            'direct JVM field/method/constructor descriptors and public member declarations for '
+            'the registered Java, current Kotlin and historical binary consumers. No unrelated '
+            'export completeness, Kotlin metadata, '
             'nullability, full generic signature, semantic owner/failure conformance or '
             'cross-version ABI compatibility is claimed.'
         ),
@@ -339,30 +370,37 @@ def _run_javap(javap, arguments):
     return result.stdout
 
 
-def discover_probe_classes(paths):
-    """List every consumer class in the dedicated probe directory or jar."""
-    class_names = set()
+def read_probe_class_digests(paths):
+    """Read each consumer class exactly once and bind its bytes by qualified name."""
+    digests = {}
 
-    def add(entry):
+    def add(entry, class_bytes):
         assert not entry.startswith('META-INF/'), (
             'Multi-release or metadata consumer classes require explicit review', entry)
         assert entry.endswith('.class'), entry
         name = entry[:-6].replace('/', '.')
         assert name != 'module-info', 'module-info is not a consumer probe class'
-        class_names.add(name)
+        assert name not in digests, (
+            'Duplicate consumer class on probe classpath; classpath order is not an identity',
+            name, entry)
+        digests[name] = hashlib.sha256(class_bytes).hexdigest()
 
     for path in paths:
         if path.is_dir():
-            for class_file in path.rglob('*.class'):
-                add(class_file.relative_to(path).as_posix())
+            for class_file in sorted(path.rglob('*.class')):
+                add(class_file.relative_to(path).as_posix(), class_file.read_bytes())
         elif path.is_file():
             with zipfile.ZipFile(path) as archive:
-                for entry in archive.namelist():
-                    if entry.endswith('.class'):
-                        add(entry)
+                for entry in archive.infolist():
+                    if entry.filename.endswith('.class'):
+                        add(entry.filename, archive.read(entry))
         else:
             raise AssertionError(('Missing probe classpath', path))
-    return sorted(class_names)
+    return digests
+
+
+def discover_probe_classes(paths):
+    return sorted(read_probe_class_digests(paths))
 
 
 def check_probe_class_set(probe, observed_class_names):
@@ -371,6 +409,14 @@ def check_probe_class_set(probe, observed_class_names):
     assert actual == expected, (
         'Android consumer class set changed; review anonymous/lambda classes in JVM profile',
         probe['id'], sorted(expected ^ actual))
+
+
+def check_probe_class_digests(probe, observed_digests):
+    expected = validate_probe_class_digests(probe)
+    assert isinstance(observed_digests, dict), ('Observed class digests must be a mapping', probe['id'])
+    assert observed_digests == expected, (
+        'Android consumer class bytes changed; review and explicitly update class_sha256',
+        probe['id'], expected, observed_digests)
 
 
 def _resolve_inherited_declaration(owner, name, descriptor, class_texts, member_declarations,
@@ -411,7 +457,9 @@ def collect_observed(profile, artifact_jars, probe_classpaths, extra_classpath=(
         probe_id = probe['id']
         paths = [Path(path) for path in probe_classpaths[probe_id]]
         assert all(path.exists() for path in paths), (probe_id, paths)
-        check_probe_class_set(probe, discover_probe_classes(paths))
+        class_digests = read_probe_class_digests(paths)
+        check_probe_class_set(probe, class_digests)
+        check_probe_class_digests(probe, class_digests)
         output = _run_javap(javap, [
             '-classpath', _classpath([*paths, *artifact_cp]), '-v', '-p', *probe['class_names'],
         ])

@@ -5,15 +5,18 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from audit_android_jvm_profile import (  # noqa: E402
-    ANDROID_PROBE_CONTRACT, PROFILE, check_probe_class_set, check_probe_classpath_ids,
-    check_probe_contract, check_profile, parse_class_declaration, parse_declarations,
-    parse_disassembly, parse_superclass,
+    ANDROID_PROBE_CONTRACT, PROFILE, check_probe_class_digests, check_probe_class_set,
+    check_probe_classpath_ids, check_probe_contract, check_profile, collect_observed,
+    parse_class_declaration,
+    parse_declarations, parse_disassembly, parse_superclass, read_probe_class_digests,
 )
 
 OWNER = 'dev/notecore/document/DocumentBudget'
@@ -22,6 +25,7 @@ DECLARATION = 'public final dev.notecore.document.DocumentBudgetCreation validat
 FIELD = f'field {OWNER}.INSTANCE:Ldev/notecore/document/DocumentBudget;'
 FIELD_DECLARATION = 'public static final dev.notecore.document.DocumentBudget INSTANCE;'
 OWNER_DECLARATION = 'public final class dev.notecore.document.DocumentBudget {'
+CLASS_SHA256 = 'a' * 64
 
 
 def profile():
@@ -35,6 +39,7 @@ def profile():
             'id': 'test-java-current',
             'consumer_id': 'test-consumer',
             'class_names': ['example.Consumer'],
+            'class_sha256': {'example.Consumer': CLASS_SHA256},
             'references': [METHOD],
         }],
         'declarations': {METHOD: DECLARATION},
@@ -93,6 +98,57 @@ class AndroidJvmProfileTest(unittest.TestCase):
         changed['probes'][0]['path'] = 'tools/probes/OtherConsumer.java'
         with self.assertRaisesRegex(AssertionError, 'probe contract mismatch'):
             check_probe_contract(changed, ANDROID_PROBE_CONTRACT)
+        changed = copy.deepcopy(current)
+        class_name = changed['probes'][0]['class_names'][0]
+        changed['probes'][0]['class_sha256'][class_name] = '0' * 64
+        with self.assertRaisesRegex(AssertionError, 'probe contract mismatch'):
+            check_probe_contract(changed, ANDROID_PROBE_CONTRACT)
+
+    def test_probe_class_digests_must_exactly_cover_class_names(self):
+        for mutation in ('missing', 'extra', 'malformed'):
+            changed = copy.deepcopy(self.profile)
+            probe = changed['probes'][0]
+            if mutation == 'missing':
+                del probe['class_sha256']
+            elif mutation == 'extra':
+                probe['class_sha256']['example.Extra'] = 'b' * 64
+            else:
+                probe['class_sha256']['example.Consumer'] = 'not-a-sha256'
+            with self.subTest(mutation=mutation):
+                with self.assertRaises(AssertionError):
+                    self.check(profile_value=changed)
+
+    def test_changed_consumer_class_bytes_are_rejected(self):
+        probe = self.profile['probes'][0]
+        check_probe_class_digests(probe, {'example.Consumer': CLASS_SHA256})
+        with self.assertRaisesRegex(AssertionError, 'consumer class bytes changed'):
+            check_probe_class_digests(probe, {'example.Consumer': 'b' * 64})
+
+    def test_collector_rejects_changed_bytes_before_running_javap(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package = root / 'classes/example'
+            package.mkdir(parents=True)
+            (package / 'Consumer.class').write_bytes(b'not-a-real-class')
+            artifact = root / 'empty-sdk.jar'
+            with zipfile.ZipFile(artifact, 'w'):
+                pass
+            with self.assertRaisesRegex(AssertionError, 'consumer class bytes changed'):
+                collect_observed(
+                    self.profile, [artifact], {'test-java-current': [root / 'classes']},
+                    javap=str(root / 'javap-must-not-run'))
+
+    def test_duplicate_consumer_class_across_classpath_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            first = root / 'first'
+            second = root / 'second'
+            for output in (first, second):
+                package = output / 'example'
+                package.mkdir(parents=True)
+                (package / 'Consumer.class').write_bytes(b'probe identity')
+            with self.assertRaisesRegex(AssertionError, 'Duplicate consumer class'):
+                read_probe_class_digests([first, second])
 
     def test_collector_requires_exact_probe_classpath_id_set(self):
         current = json.loads((ROOT / PROFILE).read_text(encoding='utf-8'))

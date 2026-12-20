@@ -13,6 +13,9 @@
       "class_names": [
         "dev.notecore.probes.C1AndroidFailureConsumer"
       ],
+      "class_sha256": {
+        "dev.notecore.probes.C1AndroidFailureConsumer": "dccab5aea5f0cdd6a31333744c6e2f832854b5054dc465840c4d1655a7bbf32e"
+      },
       "references": [
         "field dev/notecore/canvas/prototype/BrushKind.MONOLINE:Ldev/notecore/canvas/prototype/BrushKind;",
         "field dev/notecore/document/DocumentBudget.Companion:Ldev/notecore/document/DocumentBudget$Companion;",
@@ -79,6 +82,9 @@
       "class_names": [
         "dev.notecore.probe.RecoveryConsumerKt"
       ],
+      "class_sha256": {
+        "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+      },
       "references": [
         "field dev/notecore/document/PagedPreviewNotebook.Companion:Ldev/notecore/document/PagedPreviewNotebook$Companion;",
         "field dev/notecore/document/PreviewOpenFailure.INPUT_CAPACITY:Ldev/notecore/document/PreviewOpenFailure;",
@@ -110,6 +116,9 @@
       "class_names": [
         "dev.notecore.probe.RecoveryConsumerKt"
       ],
+      "class_sha256": {
+        "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+      },
       "references": [
         "field dev/notecore/document/PagedPreviewNotebook.Companion:Ldev/notecore/document/PagedPreviewNotebook$Companion;",
         "field dev/notecore/document/PreviewOpenFailure.INPUT_CAPACITY:Ldev/notecore/document/PreviewOpenFailure;",

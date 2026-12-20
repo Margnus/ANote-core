@@ -1,0 +1,4 @@
+VARIANT unchanged_sdk_references=55 class_sha256=36932cf744460568f590fe054c0173508b9475f804eaa955376561b8506b762c
+REJECTED same-reference recompiled Java class: ('Android consumer class bytes changed; review and explicitly update class_sha256', 'android-java-current', {'dev.notecore.probes.C1AndroidFailureConsumer': 'dccab5aea5f0cdd6a31333744c6e2f832854b5054dc465840c4d1655a7bbf32e'}, {'dev.notecore.probes.C1AndroidFailureConsumer': '36932cf744460568f590fe054c0173508b9475f804eaa955376561b8506b762c'})
+REJECTED Java/Kotlin probe classpath swap: ('Android consumer class set changed; review anonymous/lambda classes in JVM profile', 'android-java-current', ['dev.notecore.probe.RecoveryConsumerKt', 'dev.notecore.probes.C1AndroidFailureConsumer'])
+REJECTED duplicate Java classpath entry: ('Duplicate consumer class on probe classpath; classpath order is not an identity', 'dev.notecore.probes.C1AndroidFailureConsumer', 'dev/notecore/probes/C1AndroidFailureConsumer.class')

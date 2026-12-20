@@ -1,0 +1,161 @@
+{
+  "schema": "c1-android-probe-identity-verification-1",
+  "status": "passed-scoped-with-known-unrelated-full-suite-failures",
+  "verified_at": "2026-12-20T03:31:23Z",
+  "base_commit": "4197ad1a5efcc8abca3e374de7503c8cc4b5ede3",
+  "candidate_source_commit": "005defd64c77ffbbe5a7e2065e18dedbb97d8024",
+  "summary": "Pinned every consumer class for all three Android JVM probes by SHA-256 in both the profile and canonical contract. The collector reads actual class bytes before javap, rejects missing/extra/malformed digests and duplicate class names, and preserves the existing 2 consumers, 3 probes, 21 direct owners and 58 direct references.",
+  "probe_class_sha256": {
+    "android-java-current": {
+      "dev.notecore.probes.C1AndroidFailureConsumer": "dccab5aea5f0cdd6a31333744c6e2f832854b5054dc465840c4d1655a7bbf32e"
+    },
+    "android-kotlin-current": {
+      "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+    },
+    "android-kotlin-historical-binary": {
+      "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+    }
+  },
+  "observed_counts": {
+    "consumers": 2,
+    "probes": 3,
+    "owners": 21,
+    "unique_references": 58,
+    "probe_reference_counts": {
+      "android-java-current": 55,
+      "android-kotlin-current": 20,
+      "android-kotlin-historical-binary": 20
+    }
+  },
+  "candidate_artifact_identity": {
+    "canvas-core-android.jar": "50473a740bfe185af90190c7390c9fd129aa4b6c2861a13c999d80708429d9bf",
+    "shared-core-android.jar": "fdca383a458cbe0c48f0dc1f6d218255799f1070bfc868737e19c6073306ebd1",
+    "matches_20261219_jvm_audit": true,
+    "artifact_allowlist_added": false
+  },
+  "execution_environment": {
+    "os": "macOS 27.3, arm64",
+    "java": "OpenJDK 17.0.14 (JBR)",
+    "python": "system python3, non-optimized; PYTHONOPTIMIZE not set",
+    "probe_path_mapping": {
+      "android-java-current": "build/android-jvm-profile-final3/java-classes",
+      "android-kotlin-current": "build/android-jvm-profile-final3/recovery-current.jar",
+      "android-kotlin-historical-binary": "reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar"
+    },
+    "note": "The canonical contract path for current Java/Kotlin probes identifies source provenance; the CLI accepts compiled class directories or jars listed here, not those source paths."
+  },
+  "commands": [
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_android_jvm_profile.py' -v",
+      "result": "23 tests passed",
+      "log": "targeted-python.log",
+      "log_sha256": "0e99c0fbce63d78295f8c97b56c8d6f942c20f7e3b2b2034187266bf9d61da55"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_*.py' -v",
+      "result": "51 tests passed",
+      "log": "sdk-python.log",
+      "log_sha256": "4ae37d4c6b73e41f29ae14144c72722d31aa4b72794aa8f7c8dbb253a07052ad"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "result": "83 tests ran; 81 passed, 1 failure, 1 error",
+      "log": "full-python.log",
+      "log_sha256": "e3d27374ddb16f24ace298336c3d40eaae6f57bb63cbe7668eb1889f0e7a7289",
+      "failure_and_error": [
+        "test_apple_candidate_results.HostCatalogTest.test_current_source_matches_explicit_catalog: missing testPDFPreviewImportValidationAndReaderPaging()",
+        "test_apple_candidate_results.OrdinaryUIEvidenceTest.test_both_source_cases_are_required_and_must_pass: ordinary UI catalog still has the pre-fix count assertion"
+      ],
+      "unrelated_to_this_card": true,
+      "known_at_base_commit": true,
+      "separate_fix_commit": "c8963fd914168fea36801c6a3e31a40dd6358ead",
+      "separate_fix_contained_in_origin_main_at_fetch": false
+    },
+    {
+      "command": "python3 <unittest suite filter excluding only the two named pre-existing PDF catalog tests>",
+      "result": "81 tests passed, 0 failures, 0 errors",
+      "log": "remaining-python.log",
+      "log_sha256": "9b05913ae465a4951eb68530be5adf479db01f84445d8eee06623b7c95249218"
+    },
+    {
+      "command": "JAVA_HOME=<JDK 17> python3 tools/audit_android_jvm_profile.py --artifact-jar build/android-jvm-profile-final3/canvas-core-android.jar --artifact-jar build/android-jvm-profile-final3/shared-core-android.jar --probe android-java-current=build/android-jvm-profile-final3/java-classes --probe android-kotlin-current=build/android-jvm-profile-final3/recovery-current.jar --probe android-kotlin-historical-binary=reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar --extra-classpath <kotlin-stdlib-2.2.21.jar> --extra-classpath <android-36/android.jar> --output jvm-audit.json",
+      "result": "passed: 2 consumers, 3 probes, 21 owners, 58 references; exact class digests recorded",
+      "report": "jvm-audit.json",
+      "report_sha256": "c55fde7c48b719847e5283e2990867c58c701cd84257c2ad6fc2f282ab065389"
+    },
+    {
+      "command": "JAVA_HOME=<JDK 17> python3 <real Java/Kotlin classpath negative-control script>",
+      "result": "all three negative controls rejected as intended",
+      "log": "negative-tests.log",
+      "log_sha256": "43d084f3c3a23b8335c6f1e625c952144c25735da64c203e42e76edf9b64029d"
+    },
+    {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed: 79 commonMain source files, 94 imports, no errors",
+      "report": "architecture.json",
+      "report_sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+    },
+    {
+      "command": "python3 -m compileall -q tools ci",
+      "result": "exit 0"
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0 after code, fixture, documentation and report edits"
+    }
+  ],
+  "negative_controls": {
+    "same_reference_recompiled_java": {
+      "mutation": "Added static int probeIdentityVariant() { return 731; } without adding an SDK reference",
+      "unchanged_java_sdk_references": 55,
+      "variant_class_sha256": "36932cf744460568f590fe054c0173508b9475f804eaa955376561b8506b762c",
+      "expected_result": "rejected before javap analysis by consumer class bytes changed",
+      "observed_result": "rejected"
+    },
+    "java_kotlin_classpath_swap": "rejected by consumer class set changed",
+    "duplicate_java_classpath_entry": "rejected by duplicate consumer class check"
+  },
+  "source_sha256": {
+    "tools/audit_android_jvm_profile.py": "ec657d14ad266ee83f130970e94b2e7efa611a0a541cd3fefb6544f77bd969e9",
+    "ci/test_sdk_android_jvm_profile.py": "25bba5e77b7daf9c651866a01442a9df8993103c899249050e1db8d320f30d87",
+    "fixtures/sdk/c1-android-jvm-member-profile.json": "2087890cfbf8dce0ec6a68b9362bed6fc7d595a9cdabfed3cb210a608be18197"
+  },
+  "not_run": [
+    "Gradle clean build or candidate republication",
+    "Android API 26 ART, emulator or physical-device execution for this change set",
+    "Apple/iOS build or simulator validation",
+    "source-to-class reproducible-build attestation",
+    "hosted Actions or Ubuntu JDK 17 reproduction of the pinned class bytes",
+    "historical AAR/JAR binary compatibility comparison",
+    "Kotlin metadata, nullability, full generic signature, exception or nested enclosing-class visibility audit",
+    "owner/failure-contract approval and production/device performance validation"
+  ],
+  "boundaries": {
+    "production_api_frozen": false,
+    "c1_3_closed": false,
+    "c1_gate_complete": false,
+    "per_probe_compiled_output_identity_pinned": true,
+    "artifact_identity_recorded_and_matches_previous_candidate": true,
+    "artifact_allowlist_enforced": false,
+    "duplicate_class_scan_scope": "each probe's own classpath paths only; SDK jars and other extra_classpath entries are not scanned for duplicate consumer classes",
+    "atomic_probe_snapshot_claimed": false,
+    "concurrent_probe_output_writers_supported": false,
+    "source_to_byte_reproducibility_claimed": false,
+    "cross_version_abi_compatibility_claimed": false
+  },
+  "independent_review": {
+    "initial_result": "No blocking code finding; suggested an end-to-end collector test, exact probe path/environment details and narrower duplicate-class wording.",
+    "adopted_suggestions": [
+      "Added collect_observed regression proving changed class bytes fail before javap.",
+      "Recorded actual compiled-output mappings, macOS/JDK 17.0.14 environment and source-path versus output-path distinction.",
+      "Scoped duplicate-class rejection to each probe's own classpath and recorded the non-atomic snapshot boundary."
+    ],
+    "final_result": "approved-can-commit",
+    "final_scope": "Reviewer read the complete 829-line staged patch and confirmed all 14 paths belonged to this card, with no red-line or build-version changes. Reviewer did not independently rerun tests."
+  },
+  "follow_up": [
+    "Owner still must choose formal source/binary compatibility, versioning and deprecation rules.",
+    "If cross-version replacement is promised, add historical AAR/JAR comparison and the previously listed metadata, nullability, generic, exception and visibility-chain coverage.",
+    "The unrelated PDF catalog integration failures remain fixed only on c8963fd9 and require normal integration before this branch can claim a fully green Python suite."
+  ]
+}
