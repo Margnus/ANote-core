@@ -1,0 +1,208 @@
+{
+  "schema": "c1-android-jvm-history-1",
+  "status": "passed",
+  "mode": "historical-comparison",
+  "baseline_descriptor": "fixtures/sdk/c1-f9706fde-android-jvm.json",
+  "baseline_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+  "current_source_commit": "221953b6fd0c0ad0b3d62e4e291fdc7278d44e86",
+  "javap": {
+    "major": 17,
+    "version": "17.0.14"
+  },
+  "historical_evidence": {
+    "source_evidence": {
+      "path": "reports/c1-sdk-current-20261205/android.json",
+      "sha256": "4f8d0ad57a6bb5493661c94aa196e8bd6ae341476fcd9e5848b50044d1a1ae80"
+    },
+    "comparison_evidence": {
+      "path": "reports/c1-sdk-pressure-boundary-20261210/verification.json",
+      "sha256": "8afadaef48c5ff70d1a40626609abdbbccd5c14013930fdd71adbf94f4aea0cf"
+    }
+  },
+  "baseline_artifacts": {
+    "canvas-core-android": {
+      "path": "fixtures/sdk/c1-f9706fde-canvas-core-android.aar",
+      "sha256": "94ef855069d3f91f1e504fe8fdbc2561b99fc0b5d682bc03d7773f17a1203675",
+      "jar_classes": 129,
+      "observed_types": 124,
+      "observed_members": 935,
+      "surface_sha256": "d419e83c7bb7442909ca8cb5ae9fa772d5cb9463d002fa64ecf14dcf4bfaa10f"
+    },
+    "shared-core-android": {
+      "path": "fixtures/sdk/c1-f9706fde-shared-core-android.aar",
+      "sha256": "0468c36c50451bb53fb3a372242ea1d75bf64cd9ba25e642dd857af116c7d15d",
+      "jar_classes": 234,
+      "observed_types": 227,
+      "observed_members": 2253,
+      "surface_sha256": "ea03938829bf6cef5c53d85078b63f6ef54c1acc7edbca981a76e4b2acfeea90"
+    }
+  },
+  "current_artifacts": {
+    "canvas-core-android": {
+      "path": "build/sdk-candidate-repository/dev/notecore/probe/canvas-core-android/0.0.0-c1/canvas-core-android-0.0.0-c1.aar",
+      "sha256": "cf833877d05cacabf4247f225edddc7042c583bb64372c67aba465d1ff65b513",
+      "jar_classes": 129,
+      "observed_types": 124,
+      "observed_members": 941,
+      "surface_sha256": "8dd8a9b745b527d00f71623581c0cb338e2e87b8e8d7060b6324781eec5c5fa3"
+    },
+    "shared-core-android": {
+      "path": "build/sdk-candidate-repository/dev/notecore/probe/shared-core-android/0.0.0-c1/shared-core-android-0.0.0-c1.aar",
+      "sha256": "e61a0cf6dd243efa428bcdc94c53d6bd8a1946ef50ecdae84cd216cabb6ecb87",
+      "jar_classes": 236,
+      "observed_types": 229,
+      "observed_members": 2268,
+      "surface_sha256": "4aabed91ee482bf428073e3213a597b6f03af171dc3e752fe80f88d52c6ef52c"
+    }
+  },
+  "modules": {
+    "canvas-core-android": {
+      "jar_classes": 129,
+      "observed_types": 124,
+      "observed_members": 935,
+      "surface_sha256": "d419e83c7bb7442909ca8cb5ae9fa772d5cb9463d002fa64ecf14dcf4bfaa10f",
+      "current_jar_classes": 129,
+      "current_observed_types": 124,
+      "current_observed_members": 941,
+      "current_surface_sha256": "8dd8a9b745b527d00f71623581c0cb338e2e87b8e8d7060b6324781eec5c5fa3",
+      "removed_types": [],
+      "added_types": [],
+      "removed_classes": [],
+      "added_classes": [],
+      "visibility_changed_types": {},
+      "changed_types": {
+        "dev.notecore.canvas.prototype.InputReplaySession": {
+          "removed": [],
+          "added": [
+            "public final dev.notecore.canvas.prototype.CompletedInput pressurePresentation$canvas_core_release(int, int); descriptor: (II)Ldev/notecore/canvas/prototype/CompletedInput;"
+          ],
+          "changed": []
+        },
+        "dev.notecore.canvas.prototype.SceneSnapshot": {
+          "removed": [],
+          "added": [
+            "public final boolean requiresStagedPressure$canvas_core_release(dev.notecore.canvas.prototype.LayerId); descriptor: (Ldev/notecore/canvas/prototype/LayerId;)Z",
+            "public final java.lang.Object getCacheIdentity$canvas_core_release(); descriptor: ()Ljava/lang/Object;"
+          ],
+          "changed": []
+        },
+        "dev.notecore.canvas.prototype.StrokeSamples$Builder": {
+          "removed": [],
+          "added": [
+            "public final dev.notecore.canvas.prototype.StrokeSamples snapshot(int, int); descriptor: (II)Ldev/notecore/canvas/prototype/StrokeSamples;",
+            "public static dev.notecore.canvas.prototype.StrokeSamples snapshot$default(dev.notecore.canvas.prototype.StrokeSamples$Builder, int, int, int, java.lang.Object); descriptor: (Ldev/notecore/canvas/prototype/StrokeSamples$Builder;IIILjava/lang/Object;)Ldev/notecore/canvas/prototype/StrokeSamples;"
+          ],
+          "changed": []
+        },
+        "dev.notecore.canvas.prototype.SweptDiscGeometryPoc": {
+          "removed": [],
+          "added": [
+            "public final int segmentCount(int); descriptor: (I)I"
+          ],
+          "changed": []
+        }
+      },
+      "removed_type_details": {},
+      "added_type_details": {},
+      "removed_members_in_existing_types": 0,
+      "added_members_in_existing_types": 6,
+      "changed_member_declarations_in_existing_types": 0,
+      "removed_members_in_removed_observed_types": 0,
+      "added_members_in_added_observed_types": 0,
+      "removed_members": 0,
+      "added_members": 6,
+      "changed_members": 0,
+      "net_observed_member_delta": 6,
+      "member_count_reconciled": true
+    },
+    "shared-core-android": {
+      "jar_classes": 234,
+      "observed_types": 227,
+      "observed_members": 2253,
+      "surface_sha256": "ea03938829bf6cef5c53d85078b63f6ef54c1acc7edbca981a76e4b2acfeea90",
+      "current_jar_classes": 236,
+      "current_observed_types": 229,
+      "current_observed_members": 2268,
+      "current_surface_sha256": "4aabed91ee482bf428073e3213a597b6f03af171dc3e752fe80f88d52c6ef52c",
+      "removed_types": [],
+      "added_types": [
+        "dev.notecore.document.MixedStrokeHitResult",
+        "dev.notecore.document.PagedPreviewNotebookKt"
+      ],
+      "removed_classes": [],
+      "added_classes": [
+        "dev.notecore.document.MixedStrokeHitResult",
+        "dev.notecore.document.PagedPreviewNotebookKt"
+      ],
+      "visibility_changed_types": {},
+      "changed_types": {
+        "dev.notecore.document.PagedPreviewNotebook": {
+          "removed": [],
+          "added": [
+            "public final boolean requiresStagedPressure$shared_core_release(kotlin.jvm.functions.Function2); descriptor: (Lkotlin/jvm/functions/Function2;)Z",
+            "public final dev.notecore.canvas.prototype.InputReplaySession activePressureInput$shared_core_release(); descriptor: ()Ldev/notecore/canvas/prototype/InputReplaySession;",
+            "public final void installMixedStrokeHitQuery$shared_core_release(boolean, kotlin.jvm.functions.Function4<? super dev.notecore.canvas.prototype.SceneSnapshot, ? super dev.notecore.canvas.prototype.LayerId, ? super java.util.List<dev.notecore.canvas.prototype.PointD>, ? super java.lang.Double, dev.notecore.document.MixedStrokeHitResult>); descriptor: (ZLkotlin/jvm/functions/Function4;)V",
+            "public static void installMixedStrokeHitQuery$shared_core_release$default(dev.notecore.document.PagedPreviewNotebook, boolean, kotlin.jvm.functions.Function4, int, java.lang.Object); descriptor: (Ldev/notecore/document/PagedPreviewNotebook;ZLkotlin/jvm/functions/Function4;ILjava/lang/Object;)V"
+          ],
+          "changed": []
+        }
+      },
+      "removed_type_details": {},
+      "added_type_details": {
+        "dev.notecore.document.MixedStrokeHitResult": {
+          "declaration": "public final class dev.notecore.document.MixedStrokeHitResult",
+          "members": [
+            "public boolean equals(java.lang.Object); descriptor: (Ljava/lang/Object;)Z",
+            "public dev.notecore.document.MixedStrokeHitResult(java.util.List<dev.notecore.canvas.prototype.ObjectId>, dev.notecore.document.PreviewFailureKind); descriptor: (Ljava/util/List;Ldev/notecore/document/PreviewFailureKind;)V",
+            "public final dev.notecore.document.MixedStrokeHitResult copy(java.util.List<dev.notecore.canvas.prototype.ObjectId>, dev.notecore.document.PreviewFailureKind); descriptor: (Ljava/util/List;Ldev/notecore/document/PreviewFailureKind;)Ldev/notecore/document/MixedStrokeHitResult;",
+            "public final dev.notecore.document.PreviewFailureKind component2(); descriptor: ()Ldev/notecore/document/PreviewFailureKind;",
+            "public final dev.notecore.document.PreviewFailureKind getFailure(); descriptor: ()Ldev/notecore/document/PreviewFailureKind;",
+            "public final java.util.List<dev.notecore.canvas.prototype.ObjectId> component1(); descriptor: ()Ljava/util/List;",
+            "public final java.util.List<dev.notecore.canvas.prototype.ObjectId> getIds(); descriptor: ()Ljava/util/List;",
+            "public int hashCode(); descriptor: ()I",
+            "public java.lang.String toString(); descriptor: ()Ljava/lang/String;",
+            "public static dev.notecore.document.MixedStrokeHitResult copy$default(dev.notecore.document.MixedStrokeHitResult, java.util.List, dev.notecore.document.PreviewFailureKind, int, java.lang.Object); descriptor: (Ldev/notecore/document/MixedStrokeHitResult;Ljava/util/List;Ldev/notecore/document/PreviewFailureKind;ILjava/lang/Object;)Ldev/notecore/document/MixedStrokeHitResult;"
+          ]
+        },
+        "dev.notecore.document.PagedPreviewNotebookKt": {
+          "declaration": "public final class dev.notecore.document.PagedPreviewNotebookKt",
+          "members": [
+            "public static final int CONTROLLED_PRESSURE_POINT_LIMIT = 1024; descriptor: I"
+          ]
+        }
+      },
+      "removed_members_in_existing_types": 0,
+      "added_members_in_existing_types": 4,
+      "changed_member_declarations_in_existing_types": 0,
+      "removed_members_in_removed_observed_types": 0,
+      "added_members_in_added_observed_types": 11,
+      "removed_members": 0,
+      "added_members": 15,
+      "changed_members": 0,
+      "net_observed_member_delta": 15,
+      "member_count_reconciled": true
+    }
+  },
+  "totals": {
+    "removed_types": 0,
+    "added_types": 2,
+    "removed_classes": 0,
+    "added_classes": 2,
+    "visibility_changed_types": 0,
+    "changed_types": 5,
+    "removed_members": 0,
+    "added_members": 21,
+    "changed_members": 0,
+    "removed_members_in_existing_types": 0,
+    "added_members_in_existing_types": 10,
+    "removed_members_in_removed_observed_types": 0,
+    "added_members_in_added_observed_types": 11,
+    "net_observed_member_delta": 21
+  },
+  "compatibility_verdict": "not-assessed",
+  "owner_approved_policy": false,
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "provenance_scope": "AAR SHA-256 values bind the observed artifacts. current_source_commit is a supplied source label (HEAD in the candidate wrapper), not proof that an uncommitted/dirty build produced those AARs; use the candidate Android input manifest and clean CI provenance for that chain.",
+  "scope": "Pinned-AAR hash, JDK 17 and javap extraction checks passed; deltas are observations for review. Added/removed observed types include their full member records, and same-JVM-key declaration edits are separated from member add/remove. This tool does not declare source/binary compatibility, reject removals, cover Kotlin metadata/generics/annotations/full ABI, or close C1-3."
+}

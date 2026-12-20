@@ -1,0 +1,28 @@
+{
+  "schema": "c1-android-jvm-history-1",
+  "status": "historical-review-only",
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "candidate_source_commit": "f9706fde3c7068f16e2a92822770b1c583dea879",
+  "source_evidence": "reports/c1-sdk-current-20261205/android.json",
+  "comparison_evidence": "reports/c1-sdk-pressure-boundary-20261210/verification.json",
+  "modules": {
+    "canvas-core-android": {
+      "path": "fixtures/sdk/c1-f9706fde-canvas-core-android.aar",
+      "sha256": "94ef855069d3f91f1e504fe8fdbc2561b99fc0b5d682bc03d7773f17a1203675",
+      "jar_classes": 129,
+      "observed_types": 124,
+      "observed_members": 935,
+      "surface_sha256": "d419e83c7bb7442909ca8cb5ae9fa772d5cb9463d002fa64ecf14dcf4bfaa10f"
+    },
+    "shared-core-android": {
+      "path": "fixtures/sdk/c1-f9706fde-shared-core-android.aar",
+      "sha256": "0468c36c50451bb53fb3a372242ea1d75bf64cd9ba25e642dd857af116c7d15d",
+      "jar_classes": 234,
+      "observed_types": 227,
+      "observed_members": 2253,
+      "surface_sha256": "ea03938829bf6cef5c53d85078b63f6ef54c1acc7edbca981a76e4b2acfeea90"
+    }
+  },
+  "scope": "Pinned December 5 candidate AARs and their public/protected JVM class declarations, fields and methods with descriptors. Kotlin-generated implementation symbols are included rather than filtered into an approved consumer allowlist. Surface hashes reproduce the December 10 javap observation. This is historical review data, not a production API freeze or a complete source/binary ABI baseline."
+}

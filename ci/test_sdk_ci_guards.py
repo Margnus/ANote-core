@@ -29,14 +29,21 @@ from verify_apple_sdk import (
 # wrapper's own constants would not detect that those constants were incomplete.
 CRITICAL_ANDROID_INPUTS = (
     'ci/test_sdk_api_register.py',
+    'ci/test_sdk_android_jvm_surface.py',
     'tools/audit_sdk_api_register.py',
+    'tools/audit_android_jvm_surface.py',
     'fixtures/sdk/c1-preview-api-register.json',
+    'fixtures/sdk/c1-f9706fde-android-jvm.json',
+    'fixtures/sdk/c1-f9706fde-canvas-core-android.aar',
+    'fixtures/sdk/c1-f9706fde-shared-core-android.aar',
     'tools/verify_android_sdk_candidate.py',
     'tools/verification_hash.py',
     'tools/probes/C1AndroidFailureConsumer.java',
     'reports/sdk-artifact-boundary-20261107/android/RecoveryConsumer.kt',
     'reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar',
     'reports/c1-android-failure-channels-20261118.json',
+    'reports/c1-sdk-current-20261205/android.json',
+    'reports/c1-sdk-pressure-boundary-20261210/verification.json',
     'reports/sdk-maven-metadata-20261110/AppPorts.kt.txt',
     'reports/sdk-maven-metadata-20261110/RenderPort.kt.txt',
 )

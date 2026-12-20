@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "documents": [
+    "docs/当前开发状态.md",
+    "docs/C1未决事项.md",
+    "docs/SDK公开面与兼容边界.md"
+  ],
+  "local_links_checked": 362,
+  "missing": [],
+  "scope": "relative Markdown link targets in the three modified documents; external URLs not fetched"
+}

@@ -11,6 +11,10 @@ import time
 import uuid
 import zipfile
 
+from audit_android_jvm_surface import (
+    DEFAULT_BASELINE, compare_with_baseline, load_baseline, require, safe_input,
+    write_json_atomic,
+)
 from verification_hash import verification_digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,8 +70,19 @@ def main():
     jdk = Path(os.environ['JAVA_HOME'])
     gradle_home = Path(os.environ['GRADLE_USER_HOME'])
     output = args.output.resolve()
+    report_path = args.report.resolve()
+    require(report_path.suffix == '.json', 'The candidate report must be a .json path')
+    baseline_descriptor_path, baseline_descriptor = load_baseline(ROOT, DEFAULT_BASELINE)
+    protected_reports = {baseline_descriptor_path.resolve(), ORACLE.resolve()}
+    protected_reports.update(
+        safe_input(ROOT, baseline_descriptor[key]).resolve()
+        for key in ('source_evidence', 'comparison_evidence') if key in baseline_descriptor)
+    require(report_path not in protected_reports,
+            '--report must not overwrite fixed oracle or baseline evidence')
     output.mkdir(parents=True, exist_ok=True)
-    args.report.parent.mkdir(parents=True, exist_ok=True)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    if report_path.exists():
+        report_path.unlink()  # A failed rerun must not retain an earlier passed receipt.
     log = output / 'commands.log'
     log.write_text('', encoding='utf-8')
 
@@ -328,20 +343,31 @@ def main():
                'compatibility_exceptions': exceptions, 'typed_observations_match_oracle': True,
                'minimum_api26_verified': runtime['api'] == '26'}
 
+    source_commit = subprocess.check_output(
+        ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     inputs = [Path(__file__).resolve(), RECOVERY_SOURCE, HISTORICAL_CONSUMER, JAVA_CONSUMER, ORACLE,
               pending, confirmed, ROOT / 'settings.gradle.kts', ROOT / 'build.gradle.kts',
-              ROOT / 'canvas-core/build.gradle.kts', ROOT / 'shared-core/build.gradle.kts']
+              ROOT / 'canvas-core/build.gradle.kts', ROOT / 'shared-core/build.gradle.kts',
+              ROOT / 'tools/audit_android_jvm_surface.py', baseline_descriptor_path]
+    inputs += [safe_input(ROOT, entry['path']) for entry in baseline_descriptor['modules'].values()]
+    inputs += [safe_input(ROOT, baseline_descriptor[key])
+               for key in ('source_evidence', 'comparison_evidence') if key in baseline_descriptor]
     source_hashes = {path.relative_to(ROOT).as_posix(): verification_digest(path) for path in inputs}
+    jvm_surface = compare_with_baseline(
+        {f'{module}-android': aars[f'{module}-android-{version}.aar']
+         for module in ('canvas-core', 'shared-core')},
+        root=ROOT, javap=executable(jdk, 'javap'), current_source_commit=source_commit)
     artifact_hashes = {path.relative_to(ROOT).as_posix(): sha(path) for path in sorted(repository.rglob('*')) if path.is_file()}
     artifact_hashes.update({path.relative_to(ROOT).as_posix(): sha(path)
                             for path in (current_consumer, dex, output / 'canvas-core-android.jar',
                                          output / 'shared-core-android.jar', retained_apk)})
     report = {
         'status': 'passed',
-        'candidate_source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+        'candidate_source_commit': source_commit,
+        'android_jvm_surface': jvm_surface,
         'candidate_version': version,
         'external_build_dependencies_online': args.resolve_build_dependencies,
-        'scope': 'Current-source JVM/Android candidate artifacts, forbidden-port audit, independent source and historical-binary recovery consumers, Java failure-channel DEX; optional isolated ART execution',
+        'scope': 'Current-source JVM/Android candidate artifacts, forbidden-port audit, independent source and historical-binary recovery consumers, Java failure-channel DEX, pinned historical public/protected JVM-surface comparison; optional isolated ART execution',
         'forbidden_port_audits': {'aar_bytecode': True, 'maven_source_archives': True,
                                   'external_compilation_refused': refusal_results},
         'recovery': {'source_compiled_current_aar': True, 'historical_binary_current_aar': True,
@@ -363,9 +389,7 @@ def main():
         'physical_device_verified': False,
         'production_sqlite_authorized': False,
     }
-    with args.report.open('w', encoding='utf-8', newline='\n') as stream:
-        json.dump(report, stream, ensure_ascii=False, indent=2)
-        stream.write('\n')
+    write_json_atomic(report_path, report)
     print(json.dumps({key: value for key, value in report.items()
                       if key not in ('source_sha256', 'artifact_sha256', 'raw_sha256')}, ensure_ascii=False))
 
