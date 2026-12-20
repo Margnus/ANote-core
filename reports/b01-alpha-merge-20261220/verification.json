@@ -1,0 +1,91 @@
+{
+  "card": "B01",
+  "scope": "isolated merge rehearsal of feat/internal-alpha-storage ceb44389 with main; no direct main integration",
+  "owner": "opencode",
+  "status": "verified_pending_independent_review",
+  "recorded_at": "2026-12-20T07:29:40Z",
+  "branch": "fix/b01-alpha-merge",
+  "first_parent_start": "76f4bdf0",
+  "feature_commit": "ceb4438978c8d8443d6e04b539c0806ba4d705dc",
+  "code_merge_commit": "4600f09a",
+  "integrated_main": "5f429b8aa03e78be237a366310e664e8fa02cd23",
+  "candidate_head_at_verification": "de55c653d51b4c9bc62fccd6e335eabc4dba2458",
+  "android_app_tree": "9c63d99ccc1e5278483b5efea1b47dbb738de116",
+  "reference_merge": "bf68add19ab73989bbc813527cc46d60c79e0908",
+  "reference_comparison": "All android-app/shared-core/canvas-core source and tool files matched bf68add1 before the latest main merge; the final android-app tree is identical to both merge candidates.",
+  "environment": {
+    "jdk": "17.0.14 JetBrains JBR",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "android_home": "/Users/lixiaofan/Library/Android/sdk",
+    "device_tests_run_by_b01": false
+  },
+  "commands": [
+    "./gradlew -PenableAndroidTargets=true :android-app:testDebugUnitTest :android-app:compileDebugAndroidTestKotlin :shared-core:jvmTest :canvas-core:jvmTest",
+    "./gradlew -PenableAndroidTargets=true :android-app:assembleDebug :android-app:assembleDebugAndroidTest",
+    "python3 tools/check_architecture.py",
+    "git diff --check origin/main..HEAD"
+  ],
+  "results": {
+    "android-app:testDebugUnitTest": {
+      "suites": 14,
+      "tests": 62,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared-core:jvmTest": {
+      "suites": 74,
+      "tests": 562,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "canvas-core:jvmTest": {
+      "suites": 43,
+      "tests": 292,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "compileDebugAndroidTestKotlin": "passed",
+    "assembleDebug": "passed",
+    "assembleDebugAndroidTest": "passed",
+    "architecture_check": "passed: 79 commonMain files, 94 imports, expected dependency direction",
+    "diff_check": "passed"
+  },
+  "artifacts": {
+    "app_apk": {
+      "path": "android-app/build/outputs/apk/debug/android-app-debug.apk",
+      "bytes": 1623261,
+      "sha256": "3a1a3927bee571ff15f3a1f8b6cb8d7b8a843085c94472b49ec4922e29908cd6"
+    },
+    "test_apk": {
+      "path": "android-app/build/outputs/apk/androidTest/debug/android-app-debug-androidTest.apk",
+      "bytes": 525100,
+      "sha256": "dca5c2fad426631391e4e1391959020b400cabd6bedef9797aa9492b4935f5f9"
+    }
+  },
+  "b02_evidence_reused": {
+    "report": "reports/b02-android-alpha-20261220/verification.json",
+    "result": "API36 passed: two notes, save ACK, process restart, switching, trash/restore, PDF library entry, second restart and unchanged legacy digests",
+    "app_tree_matches": true,
+    "apk_sha256_matches": true,
+    "tool_sha256_matches": true,
+    "tool_sha256": "1eed07df3e644d8b30ecbef32a228d53864cb5e7703f384cfc428745685f15b5",
+    "note": "B02 executed the same android-app tree and byte-identical app APK from bf68add1; this does not turn B01's JVM run into a device run."
+  },
+  "preserved_contracts_to_review": [
+    "MainActivity retains ordinary note editing and the independent PDF library entry.",
+    "NoteStore remains the single editor/storage owner; SQLite ACK and retained-write behavior are exercised by SqliteNoteStoreTest.",
+    "PreviewFileIO migrates legacy NCP bytes without modifying them; database rows take precedence for the same ID.",
+    "No commonMain source or dependency versions were changed by the merge."
+  ],
+  "excluded": [
+    "B03 API26 and low-space/retry device validation",
+    "fresh-install and row-level SQLite comparison beyond the cited B02 conditions",
+    "physical Android/OEM hardware, stylus, performance, memory and power-loss durability",
+    "multi-process concurrency, database corruption recovery and production DEV-041 resource transactions",
+    "iOS alignment, requirements.csv status changes and production API freeze",
+    "main integration before B03 and the authorized alpha release gate"
+  ]
+}
