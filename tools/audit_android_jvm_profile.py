@@ -3,7 +3,9 @@
 
 This deliberately records only direct dev.notecore references found in the
 independent consumers' bytecode. It is not a full API dump, Kotlin metadata
-check, nullability check or cross-version binary compatibility baseline.
+check or nullability check. Optional historical mode compares this same narrow
+registered closure against the 2026-11-07 artifacts; it is still not a full
+cross-version binary compatibility baseline or an approval of a support level.
 """
 
 import argparse
@@ -15,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 
 from audit_sdk_api_register import REGISTER as API_REGISTER
@@ -25,6 +28,13 @@ if sys.flags.optimize:
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = 'fixtures/sdk/c1-android-jvm-member-profile.json'
 SCHEMA = 'c1-android-jvm-consumer-profile-1'
+HISTORICAL_MANIFEST = 'reports/sdk-artifact-boundary-20261107/android/artifacts.json'
+HISTORICAL_DIFFERENCE_STATUSES = (
+    'absent_from_historical_public_closure',
+    'throws_presence_only',
+    'throws_exception_list_changed',
+    'other_declaration_changed',
+)
 ANDROID_PROBE_CONTRACT = (
     {
         'id': 'android-java-current',
@@ -591,12 +601,264 @@ def artifact_digests(paths):
     return {Path(path).name: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in paths}
 
 
+def _sha256_bytes(payload):
+    return hashlib.sha256(payload).hexdigest()
+
+
+def extract_verified_historical_aars(aar_paths, manifest_path, destination):
+    """Verify both pinned 2026-11-07 AARs and extract their exact classes.jar bytes."""
+    manifest_path = Path(manifest_path)
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = json.loads(manifest_bytes.decode('utf-8'))
+    records = manifest.get('aar')
+    assert isinstance(records, dict) and records, 'Historical manifest has no AAR records'
+    assert all(re.fullmatch(r'[a-z0-9-]+', name) for name in records), (
+        'Invalid historical AAR artifact key', sorted(records))
+
+    aar_paths = [Path(path) for path in aar_paths]
+    by_name = {path.name: path for path in aar_paths}
+    assert len(by_name) == len(aar_paths), 'Duplicate historical AAR file name'
+    expected_names = {f'{name}-release.aar' for name in records}
+    assert set(by_name) == expected_names, (
+        'Historical AAR set differs from the pinned manifest',
+        sorted(expected_names ^ set(by_name)))
+
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    jars = []
+    artifacts = {}
+    for name in sorted(records):
+        record = records[name]
+        path = by_name[f'{name}-release.aar']
+        aar_bytes = path.read_bytes()
+        actual_aar_digest = _sha256_bytes(aar_bytes)
+        assert actual_aar_digest == record['aar_sha256'], (
+            'Historical AAR SHA-256 mismatch', name,
+            record['aar_sha256'], actual_aar_digest)
+        with zipfile.ZipFile(path) as archive:
+            classes_bytes = archive.read('classes.jar')
+        actual_classes_digest = _sha256_bytes(classes_bytes)
+        assert actual_classes_digest == record['classes_sha256'], (
+            'Historical classes.jar SHA-256 mismatch', name,
+            record['classes_sha256'], actual_classes_digest)
+        jar = destination / f'{name}-classes.jar'
+        jar.write_bytes(classes_bytes)
+        jars.append(jar)
+        artifacts[name] = {
+            'aar': path.name,
+            'aar_sha256': actual_aar_digest,
+            'classes_sha256': actual_classes_digest,
+        }
+
+    source_commit = manifest.get('core_commit', manifest.get('source_commit'))
+    is_repository_manifest = manifest_path.resolve() == (ROOT / HISTORICAL_MANIFEST).resolve()
+    provenance = {
+        'manifest': manifest_path.name,
+        'manifest_sha256': _sha256_bytes(manifest_bytes),
+        'manifest_origin': 'default-repository-manifest' if is_repository_manifest else 'caller-supplied-manifest',
+        'manifest_trust_root': (
+            'Default repository mode: Git-reviewed manifest and its pinned SHA-256 values; '
+            'no detached signature or external trust anchor is used'
+            if is_repository_manifest else
+            'Caller-supplied manifest; Git review and any external trust anchor are not verified. '
+            'The SHA-256 values bind the supplied artifacts only to this manifest bytes.'),
+        'aars': artifacts,
+        'source_commit': source_commit,
+        'source_level_attribution_available': source_commit is not None,
+    }
+    return jars, provenance
+
+
+def _throws_signature(declaration):
+    match = re.search(r'\s+throws\s+([^;]+);$', declaration)
+    return None if match is None else ' '.join(match.group(1).split())
+
+
+def _declaration_without_throws(declaration):
+    match = re.search(r'\s+throws\s+[^;]+;$', declaration)
+    return declaration if match is None else declaration[:match.start()] + ';'
+
+
+def classify_historical_declaration(current, historical):
+    """Classify an exact JVM descriptor's declaration without calling it compatible."""
+    if historical is None:
+        return 'absent_from_historical_public_closure'
+    if historical == current:
+        return 'unchanged'
+    historical_core = _declaration_without_throws(historical)
+    current_core = _declaration_without_throws(current)
+    if historical_core == current_core:
+        historical_throws = _throws_signature(historical)
+        current_throws = _throws_signature(current)
+        if (historical_throws is None) != (current_throws is None):
+            return 'throws_presence_only'
+        if historical_throws != current_throws:
+            return 'throws_exception_list_changed'
+    return 'other_declaration_changed'
+
+
+def _compare_owner_headers(expected, observed, label):
+    assert set(observed) == set(expected), (
+        f'Historical {label} owner set differs from registered closure',
+        sorted(set(expected) ^ set(observed)))
+    differences = []
+    for owner in sorted(expected):
+        if observed[owner] != expected[owner]:
+            differences.append({
+                'owner': owner,
+                'current': expected[owner],
+                'historical': observed[owner],
+            })
+    return differences
+
+
+def compare_historical_profile(profile, historical_references, historical_declarations,
+                               historical_owners, historical_enclosing):
+    """Describe the same registered closure in the pinned old AARs.
+
+    Missing means absent from javap's public closure after superclass lookup; it
+    does not prove that no private/package-private member ever existed. Current
+    source probes and the one historical binary consumer are reported separately.
+    """
+    expected_by_probe = {
+        probe['id']: set(probe['references']) for probe in profile['probes']
+    }
+    assert set(historical_references) == set(expected_by_probe), (
+        'Historical probe id set differs from profile')
+    usage = {}
+    for probe in profile['probes']:
+        expected = expected_by_probe[probe['id']]
+        observed = set(historical_references[probe['id']])
+        assert observed == expected, (
+            'Historical consumer reference extraction changed; refusing to omit an owner '
+            'whose class may be absent from the old artifacts',
+            probe['id'], sorted(expected ^ observed))
+        for value in expected:
+            usage.setdefault(value, []).append(probe['id'])
+
+    current_declarations = profile['declarations']
+    same_name = {}
+    for value in historical_declarations:
+        target = parse_reference(value)
+        identity = (target['owner'], target['member'], target['kind'])
+        same_name.setdefault(identity, []).append(value)
+
+    statuses = {}
+    differences = []
+    for value in sorted(current_declarations):
+        current = current_declarations[value]
+        historical = historical_declarations.get(value)
+        status = classify_historical_declaration(current, historical)
+        statuses[value] = status
+        if status == 'unchanged':
+            continue
+        target = parse_reference(value)
+        identity = (target['owner'], target['member'], target['kind'])
+        record = {
+            'reference': value,
+            'status': status,
+            'used_by_probes': usage.get(value, []),
+            'current': current,
+            'historical': historical,
+        }
+        if status == 'absent_from_historical_public_closure':
+            record['same_name_other_collected_public_descriptors'] = sorted(
+                candidate for candidate in same_name.get(identity, []) if candidate != value)
+            record['same_name_diagnostic_scope'] = (
+                'Only public declarations collected for registered direct/enclosing owners '
+                'and already-resolved inherited references are listed; this is not an '
+                'exhaustive hierarchy-wide overload search.')
+        differences.append(record)
+
+    owner_differences = _compare_owner_headers(
+        profile['owner_declarations'], historical_owners, 'direct')
+    enclosing_differences = _compare_owner_headers(
+        profile['enclosing_owner_declarations'], historical_enclosing, 'enclosing')
+
+    categories = ('unchanged', *HISTORICAL_DIFFERENCE_STATUSES)
+    probe_results = {}
+    for probe in profile['probes']:
+        references = expected_by_probe[probe['id']]
+        counts = {
+            status: sum(statuses[value] == status for value in references)
+            for status in categories
+        }
+        probe_results[probe['id']] = {
+            'origin': probe['origin'],
+            'reference_count': len(references),
+            'declaration_status_counts': counts,
+        }
+
+    binary_probes = [probe for probe in profile['probes']
+                     if probe['origin'] == 'historical-binary-consumer']
+    assert binary_probes, 'Historical comparison requires the historical binary probe'
+    binary_references = {
+        value for probe in binary_probes for value in expected_by_probe[probe['id']]
+    }
+    assert not (binary_references - set(current_declarations)), (
+        'Current profile does not cover a historical binary consumer reference')
+    binary_differences = [record for record in differences
+                          if record['reference'] in binary_references]
+    binary_counts = {
+        status: sum(statuses[value] == status for value in binary_references)
+        for status in categories
+    }
+
+    overall_counts = {
+        status: sum(value == status for value in statuses.values()) for status in categories
+    }
+    return {
+        'schema': 'c1-android-historical-jvm-diff-1',
+        'status': 'observed-not-a-compatibility-verdict',
+        'comparison_direction': (
+            'Current registered declarations and class headers versus the pinned '
+            '2026-11-07 historical AARs; probe usage identifies the old binary consumer '
+            'separately from probes compiled from current source.'),
+        'registered_reference_count': len(current_declarations),
+        'declaration_status_counts': overall_counts,
+        'differences': differences,
+        'direct_owner_count': len(profile['owner_declarations']),
+        'direct_owner_header_differences': owner_differences,
+        'additional_enclosing_owner_count': len(profile['enclosing_owner_declarations']),
+        'enclosing_owner_header_differences': enclosing_differences,
+        'probe_results': probe_results,
+        'historical_binary_direction': {
+            'probe_ids': [probe['id'] for probe in binary_probes],
+            'reference_count': len(binary_references),
+            'current_profile_covers_every_historical_binary_reference': True,
+            'declaration_status_counts': binary_counts,
+            'differences': binary_differences,
+            'note': (
+                'This is the only old-binary-to-current registered consumer direction. '
+                'Current-source probes absent from the old public closure are not evidence '
+                'that an old consumer lost a member.'),
+        },
+        'production_api_frozen': False,
+        'c1_gate_complete': False,
+        'compatibility_verdict': 'not-assessed',
+        'limitations': [
+            'Only the registered direct references and named owner headers are compared; '
+            'unreferenced exports and full API removal are not audited.',
+            'Public javap descriptor presence is not an ART linker, runtime or replacement test.',
+            'No Kotlin metadata, nullability, generic Signature, semantic failure/owner or '
+            'source-compatibility conclusion is made.',
+            'The historical manifest pins AAR and classes.jar bytes but records no Core '
+            'source commit; source-level attribution remains unavailable.',
+            'No owner-approved compatibility level, versioning or deprecation policy is implied.',
+        ],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profile', type=Path, default=ROOT / PROFILE)
     parser.add_argument('--artifact-jar', type=Path, action='append', required=True)
     parser.add_argument('--probe', action='append', default=[], metavar='ID=PATH')
     parser.add_argument('--extra-classpath', type=Path, action='append', default=[])
+    parser.add_argument('--historical-aar', type=Path, action='append', default=[],
+                        help='Pinned 2026-11-07 AAR; repeat for canvas-core and shared-core')
+    parser.add_argument('--historical-manifest', type=Path,
+                        default=ROOT / HISTORICAL_MANIFEST)
     parser.add_argument('--javap')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
@@ -614,6 +876,17 @@ def main():
         expected_consumer_ids={item['id'] for item in register['android_consumers']},
         probe_contract=ANDROID_PROBE_CONTRACT)
     result['artifact_sha256'] = artifact_digests(args.artifact_jar)
+    if args.historical_aar:
+        build_directory = ROOT / 'build'
+        build_directory.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='historical-jvm-', dir=build_directory) as temporary:
+            historical_jars, historical_identity = extract_verified_historical_aars(
+                args.historical_aar, args.historical_manifest, Path(temporary))
+            old_refs, old_decls, old_owners, old_enclosing = collect_observed(
+                profile, historical_jars, probe_classpaths, args.extra_classpath, args.javap)
+        result['historical_artifact_identity'] = historical_identity
+        result['historical_observation'] = compare_historical_profile(
+            profile, old_refs, old_decls, old_owners, old_enclosing)
     encoded = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

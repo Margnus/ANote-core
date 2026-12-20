@@ -1,0 +1,208 @@
+{
+  "schema": "c1-android-historical-jvm-diff-verification-1",
+  "date": "2026-12-20",
+  "verified_at": "2026-12-20T04:48:44Z",
+  "status": "passed-scoped-observation",
+  "compatibility_verdict": "not-assessed",
+  "base_commit": "42ee96983f786d48abb968ee6598c70e160d5503",
+  "integrated_main_commit": "221953b6fd0c0ad0b3d62e4e291fdc7278d44e86",
+  "merge_commit": "3427100111b00d215a77f2dc402a95cd460f25ad",
+  "summary": "Added an optional fail-closed historical mode to the existing Android JVM consumer audit. The pinned 2026-11-07 AAR and classes.jar bytes are verified before javap collection. The same 58 registered references and 22 named owner headers are compared, with probe usage kept separate for current-source probes and the sole historical binary consumer. Differences are observations, not a compatibility pass/fail verdict. Latest origin/main was merged cleanly, bringing the independently verified PDF catalog fix and making the complete Python suite green on this branch.",
+  "observed_counts": {
+    "consumers": 2,
+    "probes": 3,
+    "unique_references": 58,
+    "direct_owners": 21,
+    "additional_enclosing_owners": 1,
+    "declaration_status_counts": {
+      "unchanged": 52,
+      "absent_from_historical_public_closure": 3,
+      "throws_presence_only": 3,
+      "throws_exception_list_changed": 0,
+      "other_declaration_changed": 0
+    },
+    "direct_owner_header_differences": 0,
+    "enclosing_owner_header_differences": 0,
+    "probe_declaration_status_counts": {
+      "android-java-current": {
+        "reference_count": 55,
+        "unchanged": 50,
+        "absent_from_historical_public_closure": 3,
+        "throws_presence_only": 2
+      },
+      "android-kotlin-current": {
+        "reference_count": 20,
+        "unchanged": 19,
+        "absent_from_historical_public_closure": 0,
+        "throws_presence_only": 1
+      },
+      "android-kotlin-historical-binary": {
+        "reference_count": 20,
+        "unchanged": 19,
+        "absent_from_historical_public_closure": 0,
+        "throws_presence_only": 1
+      }
+    },
+    "historical_binary_direction": {
+      "probe_id": "android-kotlin-historical-binary",
+      "reference_count": 20,
+      "current_profile_covers_every_reference": true,
+      "absent_from_historical_public_closure": 0,
+      "throws_presence_only": 1,
+      "throws_exception_list_changed": 0,
+      "other_declaration_changed": 0,
+      "throws_only_reference": "method dev/notecore/document/DocumentBudget.<init>:(IIJIJJIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V"
+    },
+    "same_name_diagnostic_scope": "Only public declarations collected for registered direct/enclosing owners and already-resolved inherited references are listed; this is not an exhaustive hierarchy-wide overload search.",
+    "absent_current_registered_descriptors": [
+      {
+        "reference": "method dev/notecore/document/PagedPreviewNotebook.pageAt:(I)Ldev/notecore/document/PageDescriptor;",
+        "used_by_probes": ["android-java-current"],
+        "same_name_other_collected_public_descriptors": []
+      },
+      {
+        "reference": "method dev/notecore/document/PagedPreviewNotebook.strokeAt:(I)Ldev/notecore/canvas/prototype/StrokeObject;",
+        "used_by_probes": ["android-java-current"],
+        "same_name_other_collected_public_descriptors": []
+      },
+      {
+        "reference": "method dev/notecore/document/PreviewEdit$SelectPen.<init>:(IDLdev/notecore/canvas/prototype/BrushKind;)V",
+        "used_by_probes": ["android-java-current"],
+        "same_name_other_collected_public_descriptors": [
+          "method dev/notecore/document/PreviewEdit$SelectPen.<init>:(ID)V"
+        ]
+      }
+    ]
+  },
+  "artifact_identity": {
+    "current_candidate_jars_reused_without_rebuild": {
+      "canvas-core-android.jar": "50473a740bfe185af90190c7390c9fd129aa4b6c2861a13c999d80708429d9bf",
+      "shared-core-android.jar": "fdca383a458cbe0c48f0dc1f6d218255799f1070bfc868737e19c6073306ebd1",
+      "matches_20261220_enclosing_visibility_candidate": true
+    },
+    "historical_manifest": {
+      "path": "reports/sdk-artifact-boundary-20261107/android/artifacts.json",
+      "sha256": "daa25ea16578aa859a1bc53f192f443c9c5b772da772a17769836d06473640d5",
+      "read_bytes_used_for_parse_and_hash": true,
+      "manifest_origin": "default-repository-manifest",
+      "trust_root": "Default repository mode uses the Git-reviewed manifest and pinned SHA-256 values; no detached signature or external trust anchor. Caller-supplied manifests are explicitly labeled as unverified by Git review.",
+      "simultaneous_aar_and_manifest_replacement_would_not_be_detected_without_another_trust_anchor": true,
+      "core_source_commit_recorded": false,
+      "source_level_attribution_available": false
+    },
+    "historical_aars": {
+      "canvas-core": {
+        "aar_sha256": "5926fe32897a6fe6efb72b81c8160904d42b86a77148732298d441b15da7d37b",
+        "classes_sha256": "f4b3c5e95612301caef52133efbdc8d601457ed5426f12c6f1e6299f96e62761"
+      },
+      "shared-core": {
+        "aar_sha256": "6921d63fd3e5d3b99707c47a959530696995e0501aaf0357518466f77d81e495",
+        "classes_sha256": "030fc58e895cb20ed39ac89133d32c9e73ad74ff7310b9326e7e25e3fc8a16a8"
+      }
+    }
+  },
+  "commands": [
+    {
+      "command": "git merge --no-edit origin/main",
+      "result": "clean merge at 34271001; no conflict-resolution edits"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_sdk_android_jvm_profile.py' -v",
+      "result": "38 tests passed (27 pre-existing plus 11 new historical-diff and collector negative tests)",
+      "log": "targeted-python.log",
+      "log_sha256": "0a9d2e36a5fc0c99b509d03e1fc1248253d53cf71d45804128c44acaf796de51"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py' -v",
+      "result": "98 tests passed, 0 failures, 0 errors",
+      "log": "full-python.log",
+      "log_sha256": "1c53c9ca3d3da5e05f80962afd296eaeb543d47dfca690781f24555d0bc67329"
+    },
+    {
+      "command": "JAVA_HOME=<JBR 17> python3 tools/audit_android_jvm_profile.py --artifact-jar build/android-jvm-profile-final3/canvas-core-android.jar --artifact-jar build/android-jvm-profile-final3/shared-core-android.jar --probe android-java-current=build/android-jvm-profile-final3/java-classes --probe android-kotlin-current=build/android-jvm-profile-final3/recovery-current.jar --probe android-kotlin-historical-binary=reports/sdk-artifact-boundary-20261107/android/recovery-consumer.jar --extra-classpath <kotlin-stdlib-2.2.21.jar> --extra-classpath <android-36/android.jar> --historical-aar reports/sdk-artifact-boundary-20261107/android/canvas-core-release.aar --historical-aar reports/sdk-artifact-boundary-20261107/android/shared-core-release.aar --output reports/c1-android-historical-jvm-diff-20261220/jvm-historical-audit.json",
+      "result": "current profile passed; historical observation emitted with the counts above",
+      "log": "audit-command.log",
+      "log_sha256": "372c368a083215f71abc92f1c613dfd011e88e80df0461f380e29515cdb598e5",
+      "report": "jvm-historical-audit.json",
+      "report_sha256": "9a51f29597fea2f46fb93353de1413f495bcf1412d97fbaad68c2f55b4e8e25e"
+    },
+    {
+      "command": "Temporary copied manifest with only a zeroed shared-core classes_sha256; real historical AARs unchanged; run the same historical audit arguments",
+      "result": "exit 1 with 'Historical classes.jar SHA-256 mismatch' at shared-core; rerun against the final script",
+      "log": "negative-control.log",
+      "log_sha256": "045bfa0ab7f747634fa22b88f434a3c14821521995467a01212f1f890601aa19",
+      "audit_script_sha256": "9d28e666b654f433202e2ba0f053cc1b091fe29204cd6dc11c615b0a0a87d760"
+    },
+    {
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "report": "architecture.json",
+      "report_sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+    },
+    {
+      "command": "python3 -m compileall -q tools ci",
+      "result": "exit 0"
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0 for tracked modifications before staging"
+    },
+    {
+      "command": "git diff --cached --check",
+      "result": "exit 0 for the staged card files",
+      "log": "staged-diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "negative_controls": [
+    "Unit tests reject AAR SHA-256 mismatch and historical classes.jar SHA-256 mismatch; a temporary caller-supplied manifest is labeled as such rather than claimed to be Git-reviewed.",
+    "A real control kept both pinned AARs unchanged but changed only the manifest's expected shared-core classes_sha256 to zeroes; collection exited 1 with 'Historical classes.jar SHA-256 mismatch'.",
+    "Synthetic declaration controls distinguish unchanged, throws presence only, changed throws exception list and other declaration drift.",
+    "A missing exact descriptor records same-name alternatives without asserting that an overload is a renamed replacement.",
+    "Historical reference extraction must equal every registered probe reference set, preventing an absent old owner from silently removing refs from the comparison.",
+    "Historical direct and enclosing owner maps must exactly cover the registered owner sets; header drift is reported and missing/unexpected owner sets fail closed.",
+    "Two collector-level tests drive collect_observed with fake javap output: a missing direct owner fails during javap collection, and a missing named outer is rejected because it is absent from candidate artifact classes before extra_classpath resolution.",
+    "A two-probe test proves a missing member used only by a current-source probe is not counted as a loss for the historical binary consumer."
+  ],
+  "profile_input": {
+    "path": "fixtures/sdk/c1-android-jvm-member-profile.json",
+    "sha256": "4b3cdcd93c931d1f4778a655f41e30796e5d4e9516a36f20d8ba508beb76134b"
+  },
+  "source_sha256": {
+    "tools/audit_android_jvm_profile.py": "9d28e666b654f433202e2ba0f053cc1b091fe29204cd6dc11c615b0a0a87d760",
+    "ci/test_sdk_android_jvm_profile.py": "0a5465676181672662b4086746ac56dca1f7f3e0da10cb3486086d1a8c013fc5",
+    "docs/C1未决事项.md": "c056c10603d1ae3da868ab779c085a2ea5bc1111cca8dba85951a6754c61a21d",
+    "docs/SDK公开面与兼容边界.md": "32cca1e05ea60e26c839e00b9178a3957abb43d0d157816767e22561f4a6b32a",
+    "docs/当前开发状态.md": "5bb49717ae9e04e71daba2199a4d1b2b0f4ec12bb48fcc5642ddba56a0ca32b6"
+  },
+  "not_verified": [
+    "No candidate AAR was rebuilt or republished; existing jars from the 2026-12-20 enclosing-visibility verification were reused and hashed.",
+    "No Gradle build, dependency resolution, DEX, Android API 26 ART, emulator or physical-device test was run for this tooling-only change.",
+    "No Xcode, iOS simulator, XCTest, signing or Apple runtime verification was run.",
+    "No real old-binary-on-new-AAR linker, ART replacement or runtime compatibility test was added by this comparison.",
+    "No full API removal audit, unreferenced export comparison, Kotlin metadata, nullability, generic Signature, enum exhaustiveness, semantic failure/owner or source-level attribution was performed.",
+    "The historical artifacts manifest contains no Core source commit, so differences cannot be assigned to a source revision or individual commit.",
+    "No owner-approved compatibility level, versioning, deprecation policy, C1-3 closure or C1 gate completion follows from this evidence."
+  ],
+  "boundaries": {
+    "production_api_frozen": false,
+    "c1_3_closed": false,
+    "c1_gate_complete": false,
+    "cross_version_abi_compatibility_claimed": false,
+    "full_historical_api_comparison_claimed": false,
+    "historical_binary_probe_count": 1,
+    "historical_binary_reference_count": 20,
+    "current_source_probes_treated_as_old_binaries": false,
+    "missing_descriptor_means_member_was_deleted": false,
+    "throws_difference_means_linkage_or_runtime_break": false
+  },
+  "independent_review": {
+    "status": "passed-no-blocker-or-major; minor follow-ups addressed in final patch",
+    "session_id": "ses_d6e4c5404ffeNDjbM5xmv4JPYy",
+    "rounds": 2,
+    "findings": "Both rounds found no blocker or major. The review confirmed fail-closed reference/owner coverage and the historical-binary direction. Minor follow-ups limited same-name diagnostics, added collector-level missing owner/outer tests, bound the real negative-control script hash, read and hashed one manifest byte string, and required the profile hash in this receipt.",
+    "final_followups": "After round two, the main session made manifest trust wording conditional on the default repository path, renamed the outer test to say before outer resolution rather than claiming an extra-classpath fixture, reran all checks and regenerated the real audit/negative-control evidence.",
+    "scope_confirmation": "Reviewer shell access was denied, so it could not independently enumerate Git scope. The main session enumerated 13 changed file paths as the union of paths in git diff HEAD and untracked files, and found only the two code/test files, three card documents and eight files in this report directory; the fixture is an unchanged bound input, not a modified file.",
+    "verification_limit": "The reviewer did not execute tests, javap, Gradle or devices. Test counts and hashes are from main-session commands recorded above."
+  }
+}

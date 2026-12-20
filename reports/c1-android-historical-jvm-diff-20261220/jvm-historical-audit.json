@@ -1,0 +1,208 @@
+{
+  "schema": "c1-android-jvm-profile-audit-1",
+  "status": "passed",
+  "policy_status": "draft-pending-owner-review",
+  "current_candidate_only": true,
+  "production_api_frozen": false,
+  "c1_gate_complete": false,
+  "consumer_count": 2,
+  "probe_count": 3,
+  "owner_count": 21,
+  "additional_enclosing_owner_count": 1,
+  "reference_count": 58,
+  "probe_reference_counts": {
+    "android-java-current": 55,
+    "android-kotlin-current": 20,
+    "android-kotlin-historical-binary": 20
+  },
+  "probe_class_sha256": {
+    "android-java-current": {
+      "dev.notecore.probes.C1AndroidFailureConsumer": "dccab5aea5f0cdd6a31333744c6e2f832854b5054dc465840c4d1655a7bbf32e"
+    },
+    "android-kotlin-current": {
+      "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+    },
+    "android-kotlin-historical-binary": {
+      "dev.notecore.probe.RecoveryConsumerKt": "90b57ffd8288871832819897fa1a6dc6727ef80669bcb2149b3909ae5f31236d"
+    }
+  },
+  "scope": "Exact consumer class-byte SHA-256 identity, referenced-owner javap class headers, recursively resolved named enclosing-class visibility headers and direct JVM field/method/constructor descriptors and public member declarations for the registered Java, current Kotlin and historical binary consumers. No unrelated export completeness, local/anonymous enclosing-method chains, Kotlin metadata, nullability, full generic signature, semantic owner/failure conformance or cross-version ABI compatibility is claimed.",
+  "artifact_sha256": {
+    "canvas-core-android.jar": "50473a740bfe185af90190c7390c9fd129aa4b6c2861a13c999d80708429d9bf",
+    "shared-core-android.jar": "fdca383a458cbe0c48f0dc1f6d218255799f1070bfc868737e19c6073306ebd1"
+  },
+  "historical_artifact_identity": {
+    "manifest": "artifacts.json",
+    "manifest_sha256": "daa25ea16578aa859a1bc53f192f443c9c5b772da772a17769836d06473640d5",
+    "manifest_origin": "default-repository-manifest",
+    "manifest_trust_root": "Default repository mode: Git-reviewed manifest and its pinned SHA-256 values; no detached signature or external trust anchor is used",
+    "aars": {
+      "canvas-core": {
+        "aar": "canvas-core-release.aar",
+        "aar_sha256": "5926fe32897a6fe6efb72b81c8160904d42b86a77148732298d441b15da7d37b",
+        "classes_sha256": "f4b3c5e95612301caef52133efbdc8d601457ed5426f12c6f1e6299f96e62761"
+      },
+      "shared-core": {
+        "aar": "shared-core-release.aar",
+        "aar_sha256": "6921d63fd3e5d3b99707c47a959530696995e0501aaf0357518466f77d81e495",
+        "classes_sha256": "030fc58e895cb20ed39ac89133d32c9e73ad74ff7310b9326e7e25e3fc8a16a8"
+      }
+    },
+    "source_commit": null,
+    "source_level_attribution_available": false
+  },
+  "historical_observation": {
+    "schema": "c1-android-historical-jvm-diff-1",
+    "status": "observed-not-a-compatibility-verdict",
+    "comparison_direction": "Current registered declarations and class headers versus the pinned 2026-11-07 historical AARs; probe usage identifies the old binary consumer separately from probes compiled from current source.",
+    "registered_reference_count": 58,
+    "declaration_status_counts": {
+      "unchanged": 52,
+      "absent_from_historical_public_closure": 3,
+      "throws_presence_only": 3,
+      "throws_exception_list_changed": 0,
+      "other_declaration_changed": 0
+    },
+    "differences": [
+      {
+        "reference": "method dev/notecore/document/DocumentBudget.<init>:(IIJIJJIJJ)V",
+        "status": "throws_presence_only",
+        "used_by_probes": [
+          "android-java-current"
+        ],
+        "current": "public dev.notecore.document.DocumentBudget(int, int, long, int, long, long, int, long, long) throws java.lang.IllegalArgumentException;",
+        "historical": "public dev.notecore.document.DocumentBudget(int, int, long, int, long, long, int, long, long);"
+      },
+      {
+        "reference": "method dev/notecore/document/DocumentBudget.<init>:(IIJIJJIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V",
+        "status": "throws_presence_only",
+        "used_by_probes": [
+          "android-kotlin-current",
+          "android-kotlin-historical-binary"
+        ],
+        "current": "public dev.notecore.document.DocumentBudget(int, int, long, int, long, long, int, long, long, int, kotlin.jvm.internal.DefaultConstructorMarker) throws java.lang.IllegalArgumentException;",
+        "historical": "public dev.notecore.document.DocumentBudget(int, int, long, int, long, long, int, long, long, int, kotlin.jvm.internal.DefaultConstructorMarker);"
+      },
+      {
+        "reference": "method dev/notecore/document/DocumentBudget.copy:(IIJIJJIJJ)Ldev/notecore/document/DocumentBudget;",
+        "status": "throws_presence_only",
+        "used_by_probes": [
+          "android-java-current"
+        ],
+        "current": "public final dev.notecore.document.DocumentBudget copy(int, int, long, int, long, long, int, long, long) throws java.lang.IllegalArgumentException;",
+        "historical": "public final dev.notecore.document.DocumentBudget copy(int, int, long, int, long, long, int, long, long);"
+      },
+      {
+        "reference": "method dev/notecore/document/PagedPreviewNotebook.pageAt:(I)Ldev/notecore/document/PageDescriptor;",
+        "status": "absent_from_historical_public_closure",
+        "used_by_probes": [
+          "android-java-current"
+        ],
+        "current": "public final dev.notecore.document.PageDescriptor pageAt(int);",
+        "historical": null,
+        "same_name_other_collected_public_descriptors": [],
+        "same_name_diagnostic_scope": "Only public declarations collected for registered direct/enclosing owners and already-resolved inherited references are listed; this is not an exhaustive hierarchy-wide overload search."
+      },
+      {
+        "reference": "method dev/notecore/document/PagedPreviewNotebook.strokeAt:(I)Ldev/notecore/canvas/prototype/StrokeObject;",
+        "status": "absent_from_historical_public_closure",
+        "used_by_probes": [
+          "android-java-current"
+        ],
+        "current": "public final dev.notecore.canvas.prototype.StrokeObject strokeAt(int);",
+        "historical": null,
+        "same_name_other_collected_public_descriptors": [],
+        "same_name_diagnostic_scope": "Only public declarations collected for registered direct/enclosing owners and already-resolved inherited references are listed; this is not an exhaustive hierarchy-wide overload search."
+      },
+      {
+        "reference": "method dev/notecore/document/PreviewEdit$SelectPen.<init>:(IDLdev/notecore/canvas/prototype/BrushKind;)V",
+        "status": "absent_from_historical_public_closure",
+        "used_by_probes": [
+          "android-java-current"
+        ],
+        "current": "public dev.notecore.document.PreviewEdit$SelectPen(int, double, dev.notecore.canvas.prototype.BrushKind);",
+        "historical": null,
+        "same_name_other_collected_public_descriptors": [
+          "method dev/notecore/document/PreviewEdit$SelectPen.<init>:(ID)V"
+        ],
+        "same_name_diagnostic_scope": "Only public declarations collected for registered direct/enclosing owners and already-resolved inherited references are listed; this is not an exhaustive hierarchy-wide overload search."
+      }
+    ],
+    "direct_owner_count": 21,
+    "direct_owner_header_differences": [],
+    "additional_enclosing_owner_count": 1,
+    "enclosing_owner_header_differences": [],
+    "probe_results": {
+      "android-java-current": {
+        "origin": "compiled-current-source",
+        "reference_count": 55,
+        "declaration_status_counts": {
+          "unchanged": 50,
+          "absent_from_historical_public_closure": 3,
+          "throws_presence_only": 2,
+          "throws_exception_list_changed": 0,
+          "other_declaration_changed": 0
+        }
+      },
+      "android-kotlin-current": {
+        "origin": "compiled-current-source",
+        "reference_count": 20,
+        "declaration_status_counts": {
+          "unchanged": 19,
+          "absent_from_historical_public_closure": 0,
+          "throws_presence_only": 1,
+          "throws_exception_list_changed": 0,
+          "other_declaration_changed": 0
+        }
+      },
+      "android-kotlin-historical-binary": {
+        "origin": "historical-binary-consumer",
+        "reference_count": 20,
+        "declaration_status_counts": {
+          "unchanged": 19,
+          "absent_from_historical_public_closure": 0,
+          "throws_presence_only": 1,
+          "throws_exception_list_changed": 0,
+          "other_declaration_changed": 0
+        }
+      }
+    },
+    "historical_binary_direction": {
+      "probe_ids": [
+        "android-kotlin-historical-binary"
+      ],
+      "reference_count": 20,
+      "current_profile_covers_every_historical_binary_reference": true,
+      "declaration_status_counts": {
+        "unchanged": 19,
+        "absent_from_historical_public_closure": 0,
+        "throws_presence_only": 1,
+        "throws_exception_list_changed": 0,
+        "other_declaration_changed": 0
+      },
+      "differences": [
+        {
+          "reference": "method dev/notecore/document/DocumentBudget.<init>:(IIJIJJIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V",
+          "status": "throws_presence_only",
+          "used_by_probes": [
+            "android-kotlin-current",
+            "android-kotlin-historical-binary"
+          ],
+          "current": "public dev.notecore.document.DocumentBudget(int, int, long, int, long, long, int, long, long, int, kotlin.jvm.internal.DefaultConstructorMarker) throws java.lang.IllegalArgumentException;",
+          "historical": "public dev.notecore.document.DocumentBudget(int, int, long, int, long, long, int, long, long, int, kotlin.jvm.internal.DefaultConstructorMarker);"
+        }
+      ],
+      "note": "This is the only old-binary-to-current registered consumer direction. Current-source probes absent from the old public closure are not evidence that an old consumer lost a member."
+    },
+    "production_api_frozen": false,
+    "c1_gate_complete": false,
+    "compatibility_verdict": "not-assessed",
+    "limitations": [
+      "Only the registered direct references and named owner headers are compared; unreferenced exports and full API removal are not audited.",
+      "Public javap descriptor presence is not an ART linker, runtime or replacement test.",
+      "No Kotlin metadata, nullability, generic Signature, semantic failure/owner or source-compatibility conclusion is made.",
+      "The historical manifest pins AAR and classes.jar bytes but records no Core source commit; source-level attribution remains unavailable.",
+      "No owner-approved compatibility level, versioning or deprecation policy is implied."
+    ]
+  }
+}

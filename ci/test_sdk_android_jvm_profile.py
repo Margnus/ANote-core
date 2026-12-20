@@ -1,6 +1,7 @@
 """Fail-closed tests for the current-candidate Android consumer JVM profile."""
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -17,6 +18,7 @@ from audit_android_jvm_profile import (  # noqa: E402
     ANDROID_PROBE_CONTRACT, PROFILE, _collect_enclosing_declarations,
     check_probe_class_digests, check_probe_class_set,
     check_probe_classpath_ids, check_probe_contract, check_profile, collect_observed,
+    compare_historical_profile, extract_verified_historical_aars,
     parse_class_declaration, parse_declarations, parse_disassembly, parse_enclosing_class,
     parse_superclass, read_probe_class_digests,
 )
@@ -42,6 +44,7 @@ def profile():
         'probes': [{
             'id': 'test-java-current',
             'consumer_id': 'test-consumer',
+            'origin': 'compiled-current-source',
             'class_names': ['example.Consumer'],
             'class_sha256': {'example.Consumer': CLASS_SHA256},
             'references': [METHOD],
@@ -399,6 +402,193 @@ SourceFile: "PreviewEdit.kt"
             f'InnerClasses:\n  #1= #2 of #3; // Nested=class {no_dollar} '
             f'of class {ENCLOSING_OWNER}\n')
         self.assertEqual(parse_enclosing_class(no_dollar_named, no_dollar), ENCLOSING_OWNER)
+
+
+class AndroidHistoricalJvmDiffTest(unittest.TestCase):
+    def setUp(self):
+        self.profile = profile()
+        self.profile['probes'][0]['origin'] = 'historical-binary-consumer'
+        self.references = {'test-java-current': [METHOD]}
+        self.declarations = {METHOD: DECLARATION}
+        self.owners = {OWNER: OWNER_DECLARATION}
+        self.enclosing = {}
+
+    def compare(self, historical_declarations=None, owners=None, enclosing=None,
+                references=None, profile_value=None):
+        return compare_historical_profile(
+            copy.deepcopy(self.profile) if profile_value is None else profile_value,
+            copy.deepcopy(self.references) if references is None else references,
+            copy.deepcopy(self.declarations) if historical_declarations is None
+            else historical_declarations,
+            copy.deepcopy(self.owners) if owners is None else owners,
+            copy.deepcopy(self.enclosing) if enclosing is None else enclosing,
+        )
+
+    def test_identical_declaration_is_observed_but_not_called_compatible(self):
+        result = self.compare()
+        self.assertEqual(result['declaration_status_counts']['unchanged'], 1)
+        self.assertEqual(result['differences'], [])
+        self.assertEqual(result['compatibility_verdict'], 'not-assessed')
+        self.assertFalse(result['production_api_frozen'])
+        self.assertFalse(result['c1_gate_complete'])
+
+    def test_throws_presence_and_exception_list_are_distinct(self):
+        illegal_argument = DECLARATION[:-1] + ' throws java.lang.IllegalArgumentException;'
+        changed = copy.deepcopy(self.profile)
+        changed['declarations'][METHOD] = illegal_argument
+        result = self.compare(profile_value=changed)
+        self.assertEqual(
+            result['declaration_status_counts']['throws_presence_only'], 1)
+        self.assertEqual(result['differences'][0]['historical'], DECLARATION)
+
+        illegal_state = DECLARATION[:-1] + ' throws java.lang.IllegalStateException;'
+        result = self.compare(
+            historical_declarations={METHOD: illegal_state}, profile_value=changed)
+        self.assertEqual(
+            result['declaration_status_counts']['throws_exception_list_changed'], 1)
+
+    def test_visibility_or_shape_change_is_not_normalized_away(self):
+        historical = {
+            METHOD: 'public dev.notecore.document.DocumentBudgetCreation validated();'
+        }
+        result = self.compare(historical_declarations=historical)
+        self.assertEqual(
+            result['declaration_status_counts']['other_declaration_changed'], 1)
+        self.assertEqual(result['differences'][0]['status'], 'other_declaration_changed')
+
+    def test_missing_descriptor_records_same_name_alternatives_without_guessing_identity(self):
+        alternative = f'method {OWNER}.validated:()V'
+        historical = {alternative: 'public final void validated();'}
+        result = self.compare(historical_declarations=historical)
+        difference = result['differences'][0]
+        self.assertEqual(difference['status'], 'absent_from_historical_public_closure')
+        self.assertEqual(difference['same_name_other_collected_public_descriptors'], [alternative])
+        self.assertIn('not an exhaustive hierarchy-wide overload search',
+                      difference['same_name_diagnostic_scope'])
+        self.assertIsNone(difference['historical'])
+
+    def test_owner_header_drift_is_recorded_and_owner_set_is_closed(self):
+        historical_owners = {OWNER: 'public class dev.notecore.document.DocumentBudget {'}
+        result = self.compare(owners=historical_owners)
+        self.assertEqual(len(result['direct_owner_header_differences']), 1)
+        with self.assertRaisesRegex(AssertionError, 'owner set differs'):
+            self.compare(owners={})
+
+    def test_historical_binary_and_current_source_usage_are_not_conflated(self):
+        old_probe = copy.deepcopy(self.profile['probes'][0])
+        old_probe.update(id='old-binary', origin='historical-binary-consumer', references=[METHOD])
+        current_probe = copy.deepcopy(self.profile['probes'][0])
+        current_probe.update(id='current-source', origin='compiled-current-source', references=[FIELD])
+        changed = copy.deepcopy(self.profile)
+        changed['probes'] = [old_probe, current_probe]
+        changed['declarations'] = {METHOD: DECLARATION, FIELD: FIELD_DECLARATION}
+        result = self.compare(
+            profile_value=changed,
+            references={'old-binary': [METHOD], 'current-source': [FIELD]},
+            historical_declarations={METHOD: DECLARATION})
+        missing = [item for item in result['differences']
+                   if item['status'] == 'absent_from_historical_public_closure']
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]['reference'], FIELD)
+        self.assertEqual(missing[0]['used_by_probes'], ['current-source'])
+        binary = result['historical_binary_direction']
+        self.assertEqual(binary['probe_ids'], ['old-binary'])
+        self.assertEqual(binary['reference_count'], 1)
+        self.assertEqual(binary['declaration_status_counts']['unchanged'], 1)
+        self.assertEqual(binary['differences'], [])
+
+    def test_historical_reference_extraction_cannot_silently_drop_an_owner(self):
+        with self.assertRaisesRegex(AssertionError, 'reference extraction changed'):
+            self.compare(references={'test-java-current': []})
+
+    def run_collector_with_fake_javap(self, runner, artifact_classes=()):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            artifact = root / 'historical-sdk.jar'
+            with zipfile.ZipFile(artifact, 'w') as archive:
+                for owner in artifact_classes:
+                    archive.writestr(f'{owner}.class', b'')
+            probe = root / 'consumer.jar'
+            probe.write_bytes(b'')
+            with mock.patch(
+                    'audit_android_jvm_profile.read_probe_class_digests',
+                    return_value={'example.Consumer': CLASS_SHA256}), \
+                 mock.patch('audit_android_jvm_profile._run_javap', side_effect=runner):
+                return collect_observed(
+                    self.profile, [artifact], {'test-java-current': [probe]}, javap='javap')
+
+    def test_collector_rejects_a_missing_historical_direct_owner(self):
+        def runner(javap, arguments):
+            if arguments[-1] == 'example.Consumer':
+                return ''
+            raise AssertionError(('javap failed; historical owner is absent', arguments[-1]))
+
+        with self.assertRaisesRegex(AssertionError, 'historical owner is absent'):
+            self.run_collector_with_fake_javap(runner)
+
+    def test_collector_rejects_a_missing_historical_outer_before_outer_resolution(self):
+        def runner(javap, arguments):
+            if arguments[-1] == 'example.Consumer':
+                return ''
+            if '-v' in arguments:
+                return (
+                    f'public final class {OWNER.replace("/", ".")} {{\n}}\n'
+                    'InnerClasses:\n'
+                    f'  #1= #2 of #3; // Budget=class {OWNER} of class {ENCLOSING_OWNER}\n'
+                )
+            return f'public final class {OWNER.replace("/", ".")} {{\n'
+
+        with self.assertRaisesRegex(AssertionError, 'missing from the candidate artifacts'):
+            self.run_collector_with_fake_javap(runner, artifact_classes=[OWNER])
+
+    @staticmethod
+    def _write_historical_fixture(root):
+        records = {}
+        for name in ('canvas-core', 'shared-core'):
+            payload = f'{name}-classes'.encode()
+            aar = root / f'{name}-release.aar'
+            with zipfile.ZipFile(aar, 'w') as archive:
+                archive.writestr('classes.jar', payload)
+            records[name] = {
+                'aar_sha256': hashlib.sha256(aar.read_bytes()).hexdigest(),
+                'classes_sha256': hashlib.sha256(payload).hexdigest(),
+            }
+        manifest = root / 'artifacts.json'
+        manifest.write_text(json.dumps({'aar': records}), encoding='utf-8')
+        return manifest
+
+    def test_historical_aar_and_classes_hashes_are_verified(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = self._write_historical_fixture(root)
+            destination = root / 'extracted'
+            jars, provenance = extract_verified_historical_aars(
+                [root / 'canvas-core-release.aar', root / 'shared-core-release.aar'],
+                manifest, destination)
+            self.assertEqual({path.name for path in jars}, {
+                'canvas-core-classes.jar', 'shared-core-classes.jar'})
+            self.assertFalse(provenance['source_level_attribution_available'])
+            self.assertEqual(provenance['manifest_origin'], 'caller-supplied-manifest')
+            self.assertIn('Git review and any external trust anchor are not verified',
+                          provenance['manifest_trust_root'])
+
+            (root / 'canvas-core-release.aar').write_bytes(b'tampered')
+            with self.assertRaisesRegex(AssertionError, 'AAR SHA-256 mismatch'):
+                extract_verified_historical_aars(
+                    [root / 'canvas-core-release.aar', root / 'shared-core-release.aar'],
+                    manifest, destination)
+
+    def test_historical_classes_jar_hash_cannot_be_substituted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = self._write_historical_fixture(root)
+            data = json.loads(manifest.read_text(encoding='utf-8'))
+            data['aar']['shared-core']['classes_sha256'] = '0' * 64
+            manifest.write_text(json.dumps(data), encoding='utf-8')
+            with self.assertRaisesRegex(AssertionError, 'classes.jar SHA-256 mismatch'):
+                extract_verified_historical_aars(
+                    [root / 'canvas-core-release.aar', root / 'shared-core-release.aar'],
+                    manifest, root / 'extracted')
 
 
 if __name__ == '__main__':

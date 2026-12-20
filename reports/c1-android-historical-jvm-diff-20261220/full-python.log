@@ -1,0 +1,106 @@
+test_current_source_matches_explicit_catalog (test_apple_candidate_results.HostCatalogTest) ... ok
+test_missing_obsolete_and_duplicate_tests_are_refused (test_apple_candidate_results.HostCatalogTest) ... ok
+test_failed_xctest_keeps_assertions_and_original_error (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_missing_bundle_does_not_invent_results (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_result_extraction_failure_preserves_execution_error (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_success_returns_both_authoritative_payloads (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_timeout_keeps_available_results (test_apple_candidate_results.HostResultRetentionTest) ... ok
+test_all_source_cases_are_required_and_must_pass (test_apple_candidate_results.OrdinaryUIEvidenceTest) ... ok
+test_saved_notes_are_matched_by_title_and_originals_preserved (test_apple_candidate_results.OrdinaryUIEvidenceTest) ... ok
+test_actual_xctest_device_version_and_build_are_required (test_apple_runtime.RuntimeSelectionTest) ... ok
+test_default_prefers_available_ipad (test_apple_runtime.RuntimeSelectionTest) ... ok
+test_downloaded_runtime_without_template_is_selected_exactly (test_apple_runtime.RuntimeSelectionTest) ... ok
+test_exact_preflight_rejects_wrong_metadata_and_duplicate_inventory (test_apple_runtime.RuntimeSelectionTest) ... ok
+test_missing_unavailable_and_empty_request_never_fall_back (test_apple_runtime.RuntimeSelectionTest) ... ok
+test_preflight_requests_exact_download_only_if_missing (test_apple_runtime.RuntimeSelectionTest) ... ok
+test_missing_readiness_never_opens_the_fixtures (test_apple_sdk_startup.AppleSdkStartupTest) ... ok
+test_readiness_precedes_one_recovery_run_on_the_same_binary (test_apple_sdk_startup.AppleSdkStartupTest) ... ok
+test_timeout_keeps_both_partial_streams_and_is_raised (test_apple_sdk_startup.AppleSdkStartupTest) ... ok
+test_exact_profile_matches (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_header_identity_drift_is_rejected (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_profile_and_support_tests_are_wired_into_ci (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_selected_member_drift_is_rejected (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_type_classification_drift_is_rejected (test_apple_sdk_support_profile.AppleSdkSupportProfileTest) ... ok
+test_expected_process_kill_retains_the_probe_receipt (test_apple_sqlite_s2.AppleSqliteCommandTest) ... ok
+test_timeout_retains_partial_streams_without_retry (test_apple_sqlite_s2.AppleSqliteCommandTest) ... ok
+test_compile_or_test_failure_does_not_retry_even_with_http_text (test_gradle_download_retry.GradleDownloadRetryTest) ... ok
+test_configured_delay_is_applied_before_retry (test_gradle_download_retry.GradleDownloadRetryTest) ... framework: explicit transient download failure; retrying identical command once
+ok
+test_nontransient_http_and_plain_failure_are_not_retried (test_gradle_download_retry.GradleDownloadRetryTest) ... ok
+test_persistent_download_stops_after_two_attempts (test_gradle_download_retry.GradleDownloadRetryTest) ... framework: explicit transient download failure; retrying identical command once
+ok
+test_retry_delay_cannot_exceed_total_timeout (test_gradle_download_retry.GradleDownloadRetryTest) ... ok
+test_timeout_keeps_partial_log_and_does_not_retry (test_gradle_download_retry.GradleDownloadRetryTest) ... ok
+test_transient_download_retries_same_command_and_keeps_both_logs (test_gradle_download_retry.GradleDownloadRetryTest) ... framework: explicit transient download failure; retrying identical command once
+ok
+test_collector_rejects_a_missing_historical_direct_owner (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_collector_rejects_a_missing_historical_outer_before_outer_resolution (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_aar_and_classes_hashes_are_verified (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_binary_and_current_source_usage_are_not_conflated (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_classes_jar_hash_cannot_be_substituted (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_reference_extraction_cannot_silently_drop_an_owner (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_identical_declaration_is_observed_but_not_called_compatible (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_missing_descriptor_records_same_name_alternatives_without_guessing_identity (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_owner_header_drift_is_recorded_and_owner_set_is_closed (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_throws_presence_and_exception_list_are_distinct (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_visibility_or_shape_change_is_not_normalized_away (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_canonical_probe_contract_cannot_be_trimmed_or_misbound (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_changed_consumer_class_bytes_are_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_changed_member_visibility_or_shape_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_collector_rejects_changed_bytes_before_running_javap (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_collector_requires_exact_probe_classpath_id_set (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_constant_pool_references_keep_jvm_member_kind (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_current_register_profile_is_bound_to_both_consumers (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_declaration_parser_uses_descriptor_and_constructor_name (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_disassembly_parser_keeps_only_sdk_owner_references (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_duplicate_consumer_class_across_classpath_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_chain_recurses_without_duplicating_direct_owner (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_class_selector_ignores_other_inner_classes (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_outer_must_exist_in_candidate_artifacts (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_owner_visibility_and_coverage_are_enforced (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_missing_artifact_member_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_nested_constructor_and_generic_superclass_parsing (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_new_consumer_reference_requires_explicit_profile_update (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_new_or_removed_consumer_class_fails_closed (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_optimized_python_cannot_strip_fail_closed_assertions (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_owner_class_visibility_or_shape_drift_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_probe_and_consumer_cannot_disappear (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_probe_class_digests_must_exactly_cover_class_names (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_profile_cannot_claim_cross_version_abi_or_freeze (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_removed_consumer_reference_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_stale_profile_declaration_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_unsafe_or_noncanonical_reference_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_valid_profile_passes (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_current_register_matches_consumers_and_profile (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_explicit_empty_register_is_not_replaced_by_fixture (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_import_scanner_handles_same_line_and_ignores_non_code_tokens (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_kotlin_alias_is_part_of_registered_import_declaration (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_new_android_import_requires_register_and_profile_adoption (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_register_cannot_silently_claim_production_freeze (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_removed_or_unreviewed_import_is_rejected (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_source_import_addition_without_register_change_is_rejected (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_support_and_type_classification_must_agree (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_wildcard_static_and_multiline_imports_are_rejected (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_wrapper_inputs_cover_every_audited_source (test_sdk_api_register.SdkApiRegisterTest) ... ok
+test_clean_tree_and_matching_commit (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_expected_commit_mismatch_is_recorded (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_tracked_modification_is_rejected (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_untracked_file_is_rejected (test_sdk_ci_guards.GitProvenanceTest) ... ok
+test_android_runtime_inputs_are_hashed_and_trigger_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_android_source_sets_match_workflow_triggers (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_android_view_fixture_glob_matches_consumer_discovery (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_apple_runtime_inputs_are_hashed_and_trigger_both_workflows (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_every_android_hashed_input_triggers_its_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_every_apple_hash_is_explained_by_a_workflow (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_ios17_discovers_every_ci_test_for_push_paths (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_workflow_glob_star_does_not_cross_path_segments (test_sdk_ci_guards.SdkInputClosureTest) ... ok
+test_api_register_failure_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_commit_mismatch_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_dirty_tree_blocks_before_gradle (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_git_failure_preserves_original_error_and_writes_report (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+test_input_failure_still_writes_failed_report (test_sdk_ci_guards.WrapperProvenanceTest) ... ok
+
+----------------------------------------------------------------------
+Ran 98 tests in 0.531s
+
+OK

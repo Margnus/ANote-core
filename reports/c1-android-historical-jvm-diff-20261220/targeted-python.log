@@ -1,0 +1,43 @@
+test_collector_rejects_a_missing_historical_direct_owner (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_collector_rejects_a_missing_historical_outer_before_outer_resolution (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_aar_and_classes_hashes_are_verified (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_binary_and_current_source_usage_are_not_conflated (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_classes_jar_hash_cannot_be_substituted (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_historical_reference_extraction_cannot_silently_drop_an_owner (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_identical_declaration_is_observed_but_not_called_compatible (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_missing_descriptor_records_same_name_alternatives_without_guessing_identity (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_owner_header_drift_is_recorded_and_owner_set_is_closed (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_throws_presence_and_exception_list_are_distinct (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_visibility_or_shape_change_is_not_normalized_away (test_sdk_android_jvm_profile.AndroidHistoricalJvmDiffTest) ... ok
+test_canonical_probe_contract_cannot_be_trimmed_or_misbound (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_changed_consumer_class_bytes_are_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_changed_member_visibility_or_shape_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_collector_rejects_changed_bytes_before_running_javap (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_collector_requires_exact_probe_classpath_id_set (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_constant_pool_references_keep_jvm_member_kind (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_current_register_profile_is_bound_to_both_consumers (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_declaration_parser_uses_descriptor_and_constructor_name (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_disassembly_parser_keeps_only_sdk_owner_references (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_duplicate_consumer_class_across_classpath_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_chain_recurses_without_duplicating_direct_owner (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_class_selector_ignores_other_inner_classes (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_outer_must_exist_in_candidate_artifacts (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_enclosing_owner_visibility_and_coverage_are_enforced (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_missing_artifact_member_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_nested_constructor_and_generic_superclass_parsing (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_new_consumer_reference_requires_explicit_profile_update (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_new_or_removed_consumer_class_fails_closed (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_optimized_python_cannot_strip_fail_closed_assertions (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_owner_class_visibility_or_shape_drift_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_probe_and_consumer_cannot_disappear (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_probe_class_digests_must_exactly_cover_class_names (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_profile_cannot_claim_cross_version_abi_or_freeze (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_removed_consumer_reference_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_stale_profile_declaration_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_unsafe_or_noncanonical_reference_is_rejected (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+test_valid_profile_passes (test_sdk_android_jvm_profile.AndroidJvmProfileTest) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 0.041s
+
+OK

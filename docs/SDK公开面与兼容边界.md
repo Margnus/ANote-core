@@ -29,6 +29,8 @@ Apple 固定 profile 源于 `f9706fde3c7068f16e2a92822770b1c583dea879`，当前 
 
 Android 另有独立的[消费者 JVM 成员 profile](../fixtures/sdk/c1-android-jvm-member-profile.json)。显式探针契约固定 3 个 ID、2 个消费者、来源路径、类集合及逐类 class 字节 SHA-256，候选入口和独立 CLI 均要求完整 classpath key 集，不能通过删除当前或历史 Kotlin 探针缩小范围；审计器核对每个探针目录或 jar 的全部消费者类必须与 `class_names` 完全一致，拒绝同一探针的多个 classpath 条目出现重复同名消费者类，并在调用 `javap` 前核对真实 class 字节摘要；SDK 与其他 `extra_classpath` 的重复类扫描不在这一范围内。随后读取当前 Java 类、Kotlin 当前 consumer jar 和历史 `recovery-consumer.jar` 的 `javap -v -p` 代码及常量池输出，只保留 owner 属于当前候选 AAR 的直接字段、方法、接口方法和构造器引用（含方法句柄）。采集器还检查每个 owner 的类属性，根据 `InnerClasses` 中精确匹配的内部类关系递归解析命名外部类，不用类名中的 `$` 猜测是否存在关系，并单独固定不在直接 owner 集合中的外部类头。每个外部类必须先存在于本次候选 jar 的类集合中，不能由 `extra_classpath` 的同名类代替；带 `EnclosingMethod` 的本地/匿名类，以及含 `$` 但缺少命名外部类关系的类，均显式失败并要求评审。引用集合变化、消费者新增匿名/lambda 等未登记类、class 字节变化、直接 owner 或外部类头、成员缺失、描述符或可见声明变化、profile 残留均失败；入口拒绝 `python -O`，避免优化模式移除断言。Kotlin 默认参数产生的 synthetic 构造器/`openRecovery$default` 以及枚举继承自 `java.lang.Enum` 的 `name()` 也按实际字节码记录。未被这些消费者引用的新增或未承诺导出不会因此进入支持清单；外部父类可见性链、直接父类链之外的接口默认方法、Kotlin metadata、空值、完整泛型 Signature、异常和 owner 语义仍不在该结构基线内。
 
+2026-12-20 增加可选的历史观测模式：两份 2026-11-07 AAR 及其 `classes.jar` 必须与固定清单的 SHA-256 完全一致，才对同一 58 个引用和 22 个 owner 类头做差分。结果为 52 项声明一致、3 项仅新增 `throws` 子句、3 项当前登记描述符不在历史 `javap -public` 闭包中，其他声明变化为 0；21 个直接 owner 和 1 个额外 outer 的类头均无变化。3 个缺失项只被当前 Java 源码探针使用，其中 `SelectPen.<init>(IDLBrushKind;)V` 在历史中有同名 `(ID)V` 构造器，另外两个是 `pageAt`/`strokeAt` 当前描述符；同名替代列表只覆盖已采集的 owner/已解析继承引用，不是全继承层次重载搜索，也不能据此推断旧消费者删成员。唯一旧二进制探针的 20 个引用中，19 项一致、默认参数 `DocumentBudget` 构造器仅多 `throws` 子句。该模式只输出 `observed-not-a-compatibility-verdict`，不把 `throws` 差异、描述符缺失或类头一致解释为链接、ART 运行时、源码或跨版本替换通过；历史清单也没有 Core 源码提交，不能做源码级归因。见[历史窄差分回执](../reports/c1-android-historical-jvm-diff-20261220/verification.json)。
+
 ## 3. 双端兼容策略草案
 
 ### 3.1 当前候选
@@ -36,7 +38,7 @@ Android 另有独立的[消费者 JVM 成员 profile](../fixtures/sdk/c1-android
 1. 只对**同一源码提交、同一候选产物和同一已验证消费者路径**声明可复现性。
 2. Apple 选定头文件的任何成员、继承、类型分类或头文件摘要变化都会使 CI 失败；更新固定 profile 必须同时说明原因并重新运行独立消费者。
 3. Android 当前固定两个消费者的 import 集合、三个探针的 class 字节摘要、直接 JVM 成员引用及可见声明、21 个直接 owner 与递归命名外部类头，并验证其编译、DEX 或 JVM 恢复结果；API 26 ART 由对应云端/设备证据另行证明。class 摘要固定的是本轮观察到的编译产物，不单独证明源码到字节的可复现构建。仍**没有**全量 JVM 方法清单、Kotlin metadata 或跨版本 ABI 基线。
-4. 历史 `recovery-consumer.jar` 的全部直接候选成员引用均纳入当前描述符检查，并在当前 AAR 上恢复成功；这仍只是一个旧二进制消费者兼容点，不能推广为所有类、方法或 Kotlin 语言特性的二进制保证，也没有做历史 AAR 与后续版本的差分比较。
+4. 历史 `recovery-consumer.jar` 的全部直接候选成员引用均纳入当前描述符检查，并在当前 AAR 上恢复成功；现已对该探针及整个登记闭包完成 2026-11-07 历史 AAR 的窄差分，但这仍只是一个旧二进制消费者、20 个直接引用和已登记 owner 的结构证据，不能推广为所有类、方法、未引用导出或 Kotlin 语言特性的二进制保证，也没有替代 ART 替换运行或 owner 对兼容级别的批准。
 5. Apple Swift 消费者通过生成的 Objective-C 声明使用框架。现有检查不是 Swift module resilience、完整 Objective-C ABI 或旧 Apple 二进制跨版本兼容证明。
 
 ### 3.2 待 owner 选择的正式级别
@@ -67,7 +69,7 @@ Android 另有独立的[消费者 JVM 成员 profile](../fixtures/sdk/c1-android
 ## 5. C1-3 剩余出口
 
 1. owner 批准正式支持类型/成员清单、稳定级别、版本与弃用规则。
-2. 已落实当前候选的消费者成员 JVM 签名、直接 owner 和递归命名外部类可见性基线，并在 profile 中明确 `current_candidate_only=true`、不提供跨版本保证。owner 仍需批准这一“仅当前候选”范围，或另选源码/二进制兼容级别；若承诺跨版本替换，还必须补历史 AAR/JAR 差分、弃用窗口和 Kotlin metadata/空值等规则。
+2. 已落实当前候选的消费者成员 JVM 签名、直接 owner 和递归命名外部类可见性基线，并在 profile 中明确 `current_candidate_only=true`、不提供跨版本保证。2026-11-07 固定 AAR 的同闭包历史差分已完成，但只覆盖上述登记范围。owner 仍需批准这一“仅当前候选”范围，或另选源码/二进制兼容级别；若承诺跨版本替换，还需扩大历史版本与 API 覆盖、增加真实替换/链接验证，并确定弃用窗口及 Kotlin metadata/空值等规则。
 3. 对 Apple 明确源码与二进制边界，并将 Swift/ObjC 消费者覆盖扩大到批准清单，而非仅依赖结构 profile。
 4. 完成失败通道、索引、异常/NSError、owner 存活与恢复语义的联合评审。
 5. 保留签名真机、真实触笔及性能/内存等独立设备门禁，不用本登记或 CI 成功替代。
@@ -82,3 +84,4 @@ Android 另有独立的[消费者 JVM 成员 profile](../fixtures/sdk/c1-android
 - [Android 当前候选成员基线回执](../reports/c1-android-jvm-profile-20261219/verification.json)
 - [Android 探针 class 字节身份回执](../reports/c1-android-probe-identity-20261220/verification.json)
 - [Android 外部类可见性链回执](../reports/c1-android-enclosing-visibility-20261220/verification.json)
+- [Android 2026-11-07 历史同闭包 JVM 差分回执](../reports/c1-android-historical-jvm-diff-20261220/verification.json)

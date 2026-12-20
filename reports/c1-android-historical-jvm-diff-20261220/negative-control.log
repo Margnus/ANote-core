@@ -1,0 +1,11 @@
+audit_script_sha256=9d28e666b654f433202e2ba0f053cc1b091fe29204cd6dc11c615b0a0a87d760
+Control: caller-supplied temporary manifest with only expected shared-core classes_sha256 zeroed; real pinned AARs unchanged.
+exit=1
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 900, in <module>
+    main()
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 883, in main
+    historical_jars, historical_identity = extract_verified_historical_aars(
+  File "/Users/lixiaofan/StudioProjects/notecore-alpha-storage/tools/audit_android_jvm_profile.py", line 641, in extract_verified_historical_aars
+    assert actual_classes_digest == record['classes_sha256'], (
+AssertionError: ('Historical classes.jar SHA-256 mismatch', 'shared-core', '0000000000000000000000000000000000000000000000000000000000000000', '030fc58e895cb20ed39ac89133d32c9e73ad74ff7310b9326e7e25e3fc8a16a8')
