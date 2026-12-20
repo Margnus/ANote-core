@@ -1,0 +1,54 @@
+{
+  "status": "passed",
+  "jvm_contract_tests": {
+    "tests": 854,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "module_jvm_tests": {
+    "canvas-core": 292,
+    "shared-core": 562
+  },
+  "suite_count": 117,
+  "jvm_document_owner_thread_verified": true,
+  "jvm_owner_worker_threads_verified": true,
+  "architecture": {
+    "status": "passed",
+    "common_source_files": 79,
+    "imports_checked": 94,
+    "errors": [],
+    "modules": [
+      "canvas-core",
+      "shared-core"
+    ],
+    "project_dependency_direction": "shared-core -> canvas-core only",
+    "independent_sketch_host_project_dependencies": [
+      ":shared-core"
+    ],
+    "independent_apple_sketch_imports": [
+      "NoteCanvasPrototype",
+      "NoteCoreSketch",
+      "UIKit",
+      "XCTest"
+    ],
+    "retired_single_page_stack_absent": true,
+    "scope": "commonMain imports and direct project dependencies; not a transitive bytecode audit"
+  },
+  "fixture_catalog_status": "passed",
+  "portable_inputs": {
+    "status": "passed",
+    "checks": [
+      "utf8_text_lf_crlf_same_verification_hash",
+      "binary_and_interchange_artifacts_remain_byte_exact",
+      "standalone_cr_is_not_silently_changed",
+      "tool_text_io_explicit_utf8",
+      "stamp_keys_use_platform_independent_forward_slashes"
+    ],
+    "text_reads": 297,
+    "text_writes": 246,
+    "windows_execution_verified": false,
+    "scope": "synthetic LF/CRLF and explicit UTF-8 code checks on current host; no native cross-OS build claim"
+  },
+  "scope": "Collected by tools/collect_verification.py from the local JVM XML produced by ci/verify.sh; no Android ART, Apple, physical-device or C1 acceptance claim."
+}

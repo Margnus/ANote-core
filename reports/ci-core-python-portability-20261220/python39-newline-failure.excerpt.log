@@ -1,0 +1,11 @@
+# Excerpt of the ci/verify.sh run after only the UTF-8 fix.
+# Omitted: earlier successful verifier output and Gradle task detail.
+# The invoking shell observed exit code 1 from the final Python traceback.
+BUILD SUCCESSFUL in 5m 1s
+15 actionable tasks: 15 executed
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/tools/collect_verification.py", line 66, in <module>
+    if __name__ == '__main__': main()
+  File "/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/tools/collect_verification.py", line 62, in main
+    (ROOT/'reports/verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2)+'\n', encoding='utf-8', newline='\n')
+TypeError: write_text() got an unexpected keyword argument 'newline'

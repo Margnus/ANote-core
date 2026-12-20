@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/tools/verify_portable_inputs.py", line 54, in <module>
+    main()
+  File "/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/tools/verify_portable_inputs.py", line 40, in main
+    assert any(k.arg == 'encoding' and isinstance(k.value, ast.Constant) and k.value.value.lower().replace('-', '') == 'utf8' for k in node.keywords), (path, node.lineno)
+AssertionError: (PosixPath('/Users/lixiaofan/StudioProjects/notecore-pdf-late-results/tools/verify_pdf_system_picker_android.py'), 476)

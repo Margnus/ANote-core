@@ -1,0 +1,57 @@
+# Excerpt of the final ci/verify.sh console output.
+# Omitted: intermediate Python verifier output, Gradle configuration details and the full collected JSON report.
+# The invoking shell observed exit code 0 after collect_verification.py completed.
+{"status": "passed", "checks": ["utf8_text_lf_crlf_same_verification_hash", "binary_and_interchange_artifacts_remain_byte_exact", "standalone_cr_is_not_silently_changed", "tool_text_io_explicit_utf8", "stamp_keys_use_platform_independent_forward_slashes"], "text_reads": 297, "text_writes": 246, "windows_execution_verified": false, "scope": "synthetic LF/CRLF and explicit UTF-8 code checks on current host; no native cross-OS build claim"}
+{"status": "passed", "scale_profiles": 3, "synthetic_scale_points": 1200000, "resource_commit_abrupt_cases": 5, "resource_commit_integrity_cases": 4, "resource_commit_cancellation_cases": 5, "legacy_framing_refusals": 8, "resource_gc_rule_cases": 18, "resource_gc_reservation_cases": 6, "resource_gc_query_mutations_rejected": 6, "capture_contract_checks": 43, "capture_origin": "synthetic", "legacy_source_files": 15, "legacy_anchors": 12, "scope": "catalog hashes and selected cross-schema facts; no migration/legacy runtime/device validation"}
+
+> Task :canvas-core:kmpPartiallyResolvedDependenciesChecker
+> Task :canvas-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :canvas-core:compileKotlinJvm UP-TO-DATE
+> Task :canvas-core:compileJvmMainJava NO-SOURCE
+> Task :canvas-core:jvmProcessResources NO-SOURCE
+> Task :canvas-core:processJvmMainResources SKIPPED
+> Task :canvas-core:jvmMainClasses UP-TO-DATE
+> Task :canvas-core:jvmJar UP-TO-DATE
+> Task :canvas-core:compileTestKotlinJvm UP-TO-DATE
+> Task :canvas-core:compileJvmTestJava NO-SOURCE
+> Task :canvas-core:generateScaleFixtures UP-TO-DATE
+> Task :canvas-core:jvmTestProcessResources UP-TO-DATE
+> Task :canvas-core:processJvmTestResources SKIPPED
+> Task :canvas-core:jvmTestClasses UP-TO-DATE
+> Task :canvas-core:jvmTest UP-TO-DATE
+> Task :shared-core:kmpPartiallyResolvedDependenciesChecker
+> Task :shared-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared-core:compileKotlinJvm UP-TO-DATE
+> Task :shared-core:compileJvmMainJava NO-SOURCE
+> Task :shared-core:jvmProcessResources NO-SOURCE
+> Task :shared-core:processJvmMainResources SKIPPED
+> Task :shared-core:jvmMainClasses UP-TO-DATE
+> Task :shared-core:jvmJar UP-TO-DATE
+> Task :shared-core:compileTestKotlinJvm UP-TO-DATE
+> Task :shared-core:compileJvmTestJava NO-SOURCE
+> Task :shared-core:jvmTestProcessResources NO-SOURCE
+> Task :shared-core:processJvmTestResources SKIPPED
+> Task :shared-core:jvmTestClasses UP-TO-DATE
+> Task :shared-core:jvmTest UP-TO-DATE
+> Task :verifyPrototype
+
+> Task :canvas-core:runPrototype
+scene=demo-page revision=1 layer=captured-layer
+durability=MEMORY_ONLY; disk persistence and native rendering are not implemented
+submission_retry_objects=1 queue_charged_bytes=0
+old_frame_publish=false
+cache_entries=2 resident_bytes=8 budget=8
+resource_model_closed_charged=4 borrowed=4
+resource_model_drained=true charged=0; native_gpu_verified=false
+document_close_before_ack=CLOSING late_frame_publish=false
+document_close_before_handoff=CLOSING receipt=MEMORY_ONLY
+document_close_after_handoff=CLOSED retained_submissions=0; durable_recovery_verified=false
+real_worker_stopped=true before_ack_charged=8 drained=false
+real_owner_received=2 after_ack_charged=0 drained=true; apple_executor_verified=false
+
+[Incubating] Problems report is available at: file:///Users/lixiaofan/StudioProjects/notecore-pdf-late-results/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 5s
+15 actionable tasks: 5 executed, 10 up-to-date
+{
+  "phase": "C0/C1 reference prototype",
