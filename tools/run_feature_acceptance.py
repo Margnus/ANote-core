@@ -7,16 +7,15 @@ import base64
 import hashlib
 import json
 import os
-import plistlib
 import re
 import shlex
-import shutil
 import subprocess
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
 from mobile_sqlite_s2_fixture import pinned_bodies
 from verify_sqlite_s2_checkpoint import assets
 
@@ -216,36 +215,6 @@ def ensure_ios(output_dir):
     return {'udid': IOS_UDID}
 
 
-def prepare_ios_pdf_picker_fixture():
-    """Place the fixed PDF in the simulator's local Files provider, without touching unrelated files."""
-    expected = '8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee'
-    source = ROOT / 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
-    if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
-        raise RuntimeError('PDF picker fixture does not match the four-page acceptance digest')
-    group_root = (Path.home() / 'Library/Developer/CoreSimulator/Devices' / IOS_UDID /
-                  'data/Containers/Shared/AppGroup')
-    stores = []
-    for metadata in group_root.glob('*/.com.apple.mobile_container_manager.metadata.plist'):
-        with metadata.open('rb') as stream:
-            identifier = plistlib.load(stream).get('MCMMetadataIdentifier')
-        if identifier == 'group.com.apple.FileProvider.LocalStorage':
-            stores.append(metadata.parent / 'File Provider Storage')
-    if len(stores) != 1 or not stores[0].is_dir():
-        raise RuntimeError(f'Expected one local Files provider store, found {stores}')
-    target_directory = stores[0] / 'NoteCore-UI-Backup'
-    target_directory.mkdir(parents=True, exist_ok=True)
-    target = target_directory / 'notecore-pdf-picker.pdf'
-    if target.exists():
-        digest = hashlib.sha256(target.read_bytes()).hexdigest()
-        if digest != expected:
-            raise RuntimeError(f'Refusing to replace unrelated existing picker fixture: {target} ({digest})')
-    else:
-        shutil.copy2(source, target)
-    if hashlib.sha256(target.read_bytes()).hexdigest() != expected:
-        raise RuntimeError('Failed to publish the PDF picker fixture')
-    print(f'[*] iOS Files fixture ready: {target}', flush=True)
-
-
 def stage_s2(serial):
     body_hash = pinned_bodies(S2_INPUT)['before']['sha256']
     files = {'body': (S2_INPUT / 's2-before.bin', body_hash)}
@@ -317,7 +286,7 @@ def execute_feature(feature, output_dir, target, blocked_reason):
             command = android_command(feature, target['serial'])
         else:
             if feature.get('requires_pdf_picker_fixture'):
-                prepare_ios_pdf_picker_fixture()
+                prepare_ios_pdf_picker_fixture(IOS_UDID)
             command = ios_command(feature)
         with log_path.open('wb') as stream:
             result = subprocess.run(command, cwd=ROOT, timeout=1800,

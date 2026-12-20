@@ -1,5 +1,6 @@
 """Host-result retention and ordinary UI evidence checks."""
 import json
+import plistlib
 from pathlib import Path
 import subprocess
 import sys
@@ -12,8 +13,29 @@ from verify_apple_candidate import (
     verify_ordinary_ui_tests,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
 from verify_ios_host import expected_host_tests
 from unittest.mock import patch
+
+
+class PickerFixtureTest(unittest.TestCase):
+    def test_isolated_device_publication_and_conflicts(self):
+        with tempfile.TemporaryDirectory() as temporary, patch.object(Path, 'home', return_value=Path(temporary)):
+            root = Path(temporary) / 'Library/Developer/CoreSimulator/Devices'
+            group = root / 'ci-device/data/Containers/Shared/AppGroup/group'
+            group.mkdir(parents=True)
+            metadata = group / '.com.apple.mobile_container_manager.metadata.plist'
+            metadata.write_bytes(plistlib.dumps({'MCMMetadataIdentifier': 'group.com.apple.FileProvider.LocalStorage'}))
+            with self.assertRaisesRegex(RuntimeError, 'Expected one'):
+                prepare_ios_pdf_picker_fixture('other-device')
+            target = group / 'File Provider Storage/NoteCore-UI-Backup/notecore-pdf-picker.pdf'
+            digest = prepare_ios_pdf_picker_fixture('ci-device')
+            self.assertEqual(sha(target), digest)
+            self.assertEqual(prepare_ios_pdf_picker_fixture('ci-device'), digest)
+            target.write_bytes(b'unrelated')
+            with self.assertRaisesRegex(RuntimeError, 'Refusing'):
+                prepare_ios_pdf_picker_fixture('ci-device')
+            self.assertEqual(target.read_bytes(), b'unrelated')
 
 
 class HostCatalogTest(unittest.TestCase):

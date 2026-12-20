@@ -31,6 +31,7 @@ def inputs():
     paths.update((ROOT / 'fixtures').rglob('*.json'))
     paths.update((ROOT / 'fixtures/transfer').glob('*.ncp'))
     paths.update(ROOT / p for p in ('build.gradle.kts', 'settings.gradle.kts', 'gradle.properties',
+        'tools/ios_pdf_picker_fixture.py', 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf',
         'canvas-core/build.gradle.kts', 'shared-core/build.gradle.kts',
         'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
         'ios-app/NoteCorePreview.xcodeproj/xcshareddata/xcschemes/NoteCorePreview.xcscheme',
@@ -159,6 +160,7 @@ def main():
     before = inputs()
     try:
         sys.path.insert(0, str(ROOT / 'tools'))
+        from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
         from verify_ios_host import expected_host_tests, host_test_selection
         expected_host = expected_host_tests()
         expected_ui = expected_ordinary_ui_tests()
@@ -208,6 +210,8 @@ def main():
         assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
         verify_test_runtime(summary, device, runtime_info)
         report['app_host'] = {'tests': len(actual), 'checks': sorted(expected_host), 'summary': summary}
+        report['stage'] = 'pdf_picker_fixture'
+        report['pdf_picker_fixture_sha256'] = prepare_ios_pdf_picker_fixture(device)
         report['stage'] = 'ordinary_app_ui_tests'
         container = Path(capture('xcrun', 'simctl', 'get_app_container', device, 'dev.notecore.preview', 'data').strip())
         notes = container / 'Documents/PreviewNotes'

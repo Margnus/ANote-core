@@ -21,6 +21,8 @@ on:
       - 'gradle.properties'
       - 'gradle/wrapper/**'
       - 'tools/verify_ios_host.py'
+      - 'tools/ios_pdf_picker_fixture.py'
+      - 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
 
 permissions:
   contents: read
