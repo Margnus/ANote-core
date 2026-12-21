@@ -36,13 +36,16 @@ final class PreviewJourneyUITests: XCTestCase {
             XCUIApplication(bundleIdentifier: "com.apple.DocumentManager.Service"),
             XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp"),
         ]
-        let saveLabels = ["Save", "存储", "保存"]
+        // iOS 17's destination picker confirms export with Move and can omit
+        // both Save and Cancel, so also recognize its stable action identifier.
+        let saveLabels = ["Save", "存储", "保存", "Move", "移动"]
         let cancelLabels = ["Cancel", "取消"]
         let deadline = Date().addingTimeInterval(timeout)
         Thread.sleep(forTimeInterval: 1.0)
         while Date() < deadline {
             for candidate in candidates {
-                let hasSave = saveLabels.contains { candidate.buttons[$0].exists }
+                let hasSave = candidate.buttons["DOCPicker.actionButton"].exists
+                    || saveLabels.contains { candidate.buttons[$0].exists }
                 let hasCancel = cancelLabels.contains { candidate.buttons[$0].exists }
                 if hasSave || hasCancel { return candidate }
             }
