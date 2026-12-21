@@ -1,16 +1,66 @@
 #!/usr/bin/env python3
-"""Dedicated emulator UI paging checks; preserve all existing documents."""
+"""Dedicated emulator UI paging checks against the current SQLite library."""
 import argparse
 import hashlib
 import json
 import re
+import sqlite3
 import subprocess
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'dev.notecore.preview'
+DATABASE = 'files/preview-notes/alpha-library.sqlite'
+DOCUMENT_ID = re.compile(r'[A-Za-z0-9-]{1,128}')
+
+
+class SqliteLibrary:
+    """Read committed checkpoints from a private temporary copy, never raw UI output."""
+
+    def __init__(self, fetch):
+        self.fetch = fetch
+
+    def query(self, sql, parameters=()):
+        with tempfile.TemporaryDirectory(prefix='notecore-paged-sqlite-') as directory:
+            base = Path(directory) / 'alpha-library.sqlite'
+            # shm can be rebuilt from WAL. Copy a rollback journal when present so SQLite
+            # can recover a consistent copy; reads normally happen after a save ACK.
+            for suffix in ('', '-wal', '-journal'):
+                payload = self.fetch(suffix)
+                if payload:
+                    base.with_name(base.name + suffix).write_bytes(payload)
+            if not base.is_file():
+                raise FileNotFoundError('alpha-library.sqlite is not available')
+            database = sqlite3.connect(base)
+            try:
+                database.execute('PRAGMA query_only=ON')
+                return database.execute(sql, parameters).fetchall()
+            finally:
+                database.close()
+
+    def ids(self):
+        rows = self.query('SELECT id FROM note_document')
+        ids = {row[0] for row in rows}
+        if any(not isinstance(value, str) or not DOCUMENT_ID.fullmatch(value) for value in ids):
+            raise AssertionError('invalid document ID in SQLite library')
+        return ids
+
+    def checkpoint(self, document_id):
+        rows = self.query('SELECT checkpoint FROM note_document WHERE id = ?', (document_id,))
+        if len(rows) != 1 or not isinstance(rows[0][0], bytes):
+            raise AssertionError('expected one SQLite checkpoint')
+        return rows[0][0].decode('utf-8')
+
+
+def one_new_id(before, after):
+    added = after - before
+    removed = before - after
+    if removed or len(added) != 1:
+        raise AssertionError(f'expected one new note and no removals; added={len(added)}, removed={len(removed)}')
+    return next(iter(added))
 
 
 def main():
@@ -101,8 +151,16 @@ def main():
         adb('shell', 'am', 'force-stop', PACKAGE)
         assert 'Status: ok' in adb('shell', 'am', 'start', '-W', '-n', f'{PACKAGE}/dev.notecore.app.MainActivity')
 
-    def read(filename):
-        return adb('exec-out', 'run-as', PACKAGE, 'cat', f'files/preview-notes/{filename}')
+    def fetch_database(suffix):
+        result = subprocess.run(
+            [args.adb, '-s', args.serial, 'exec-out', 'run-as', PACKAGE, 'cat', DATABASE + suffix],
+            capture_output=True, timeout=45)
+        return result.stdout if result.returncode == 0 else None
+
+    library = SqliteLibrary(fetch_database)
+
+    def read(document_id):
+        return library.checkpoint(document_id)
 
     def files():
         return set(adb('shell', 'run-as', PACKAGE, 'ls', 'files/preview-notes').splitlines())
@@ -193,46 +251,53 @@ def main():
     if args.alpha_library:
         alpha_library()
         return
-    launch(); existing = files()
+    launch(); text('新建笔记')
+    deadline = time.monotonic() + 40
+    while True:
+        try:
+            existing = library.ids()
+            break
+        except (FileNotFoundError, sqlite3.DatabaseError):
+            if time.monotonic() >= deadline:
+                raise AssertionError('SQLite library did not become readable after launch')
+            time.sleep(0.25)
     click(text('新建笔记')); saved(0); page('1/1')
-    created = [name for name in files()-existing if name.endswith('.ncp')]
-    assert len(created) == 1
-    filename = created[0]
+    note_id = one_new_id(existing, library.ids())
     draw(0); count(1); saved(1)
-    first = read(filename)
+    first = read(note_id)
     click(text('加页')); page('2/2'); count(0); saved(1)
     if not args.reopen_only:
         click(text('深蓝'))
     draw(0); count(1); saved(2)
-    two = read(filename)
+    two = read(note_id)
     pages = [row.split('\t') for row in two.splitlines() if row.startswith('G\t')]
     assert len(pages) == 2 and pages[0][1] != pages[1][1]
     click(text('上一页')); page('1/2'); count(1)
-    assert read(filename) == two  # Selection is presentation state, not a save/edit.
+    assert read(note_id) == two  # Selection is presentation state, not a save/edit.
     click(text('下一页')); page('2/2'); count(1)
     if args.reopen_only:
         click(text('撤销')); count(0); saved(1)
         click(text('重做')); count(1); saved(2)
         title = rename(2)
-        final = read(filename)
+        final = read(note_id)
         assert title in final and len([row for row in final.splitlines() if row.startswith('S\t')]) == 2
         pid = adb('shell', 'pidof', PACKAGE).strip()
         assert pid
         adb('shell', 'input', 'keyevent', 'HOME')
         wait(lambda tree: not any(n.get('package') == PACKAGE for n in tree.iter('node')), 'background')
-        assert read(filename) == final
+        assert read(note_id) == final
         launch()
         assert adb('shell', 'pidof', PACKAGE).strip() not in ('', pid)
         entry = wait(lambda tree: next((n for n in tree.iter('node')
                      if n.get('text', '').startswith(title+'\n')), None), 'synthetic entry')
         click(entry); page('1/2'); count(1)
         click(text('下一页')); page('2/2'); count(1)
-        assert read(filename) == final
+        assert read(note_id) == final
         print(json.dumps(dict(status='passed', pages=2, strokes=2, process_changed=True,
                               sha256=hashlib.sha256(final.encode()).hexdigest())))
         return
     click(text('复制页')); page('3/3'); count(1); saved(3)
-    copied = read(filename)
+    copied = read(note_id)
     objects = [row.split('\t') for row in copied.splitlines() if row.startswith('S\t')]
     assert len({row[1] for row in objects}) == 3
     assert objects[1][6:] == objects[2][6:]
@@ -245,22 +310,22 @@ def main():
     label = page('2/3'); _, y1, _, y2 = bounds(label)
     adb('shell', 'input', 'swipe', '900', str((y1+y2)//2), '150', str((y1+y2)//2), '350')
     click(text('前移')); saved(3)
-    moved = read(filename)
+    moved = read(note_id)
     moved_pages = [row.split('\t')[1] for row in moved.splitlines() if row.startswith('G\t')]
     assert moved_pages[:2] == [pages[1][1], pages[0][1]]
     click(text('后移')); saved(3)
     adb('shell', 'input', 'swipe', '150', str((y1+y2)//2), '1000', str((y1+y2)//2), '350')
     page('2/3')
-    final = read(filename)
+    final = read(note_id)
     assert [row.split('\t')[1] for row in final.splitlines() if row.startswith('G\t')][:2] == [pages[0][1], pages[1][1]]
     title = rename(3)
-    final = read(filename)
+    final = read(note_id)
     launch()
     entry = wait(lambda tree: next((n for n in tree.iter('node') if n.attrib.get('text', '').startswith(title+'\n')), None), title)
     click(entry); page('1/3'); count(1)
     click(text('下一页')); page('2/3'); count(1)
     click(text('下一页')); page('3/3'); count(1)
-    assert read(filename) == final
+    assert read(note_id) == final
     screenshot = ROOT/'reports/android-paged-preview.png'
     image = subprocess.run([args.adb, '-s', args.serial, 'exec-out', 'screencap', '-p'], capture_output=True, check=True).stdout
     screenshot.write_bytes(image)
@@ -271,12 +336,11 @@ def main():
     text('导出')
     assert adb('exec-out', 'cat', '/sdcard/Download/'+export_name) == final
     click(text('返回'))
-    before_import = files()
+    before_import = library.ids()
     click(text('导入备份')); click(text(export_name)); text('已导入为新笔记 · 3 笔')
     page('1/3'); count(1)
-    added = [name for name in files()-before_import if name.endswith('.ncp')]
-    assert len(added) == 1
-    imported = read(added[0])
+    imported_id = one_new_id(before_import, library.ids())
+    imported = read(imported_id)
 
     def content(value):
         rows = [line.split('\t') for line in value.splitlines()]
@@ -290,7 +354,7 @@ def main():
         source_ids = {row.split('\t')[index] for row in final.splitlines() if row.startswith(kind+'\t')}
         copied_ids = {row.split('\t')[index] for row in imported.splitlines() if row.startswith(kind+'\t')}
         assert source_ids.isdisjoint(copied_ids)
-    assert read(filename) == final
+    assert read(note_id) == final
     click(text('下一页')); page('2/3'); count(1)
     click(text('下一页')); page('3/3'); count(1)
     click(text('返回'))
