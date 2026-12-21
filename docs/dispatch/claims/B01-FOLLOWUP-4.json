@@ -3,7 +3,7 @@
   "id": "B01-FOLLOWUP-4",
   "parent": "B01",
   "title": "rename 异常路径的确定性资源收尾与隐私安全诊断",
-  "status": "running",
+  "status": "review",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "fix/rename-resource-diagnostics",
   "worktree": "/private/tmp/notecore-b03-resume",
@@ -19,10 +19,16 @@
     "B01-FOLLOWUP-3"
   ],
   "created_at": "2026-12-21T14:04:03Z",
-  "updated_at": "2026-12-21T14:32:21Z",
-  "revision": 3,
-  "evidence": [],
-  "last_note": "审计结论为无需产品资源/日志改造；实际仅修 SqliteNoteStoreTest 的 owner retirement 清理，并新增本回执。因项目要求每卡更新当前开发状态，申请把 docs/当前开发状态.md 加入 scope；不扩大产品代码、trash/restore、executor 或 schema。",
+  "updated_at": "2026-12-21T14:35:13Z",
+  "revision": 4,
+  "evidence": [
+    {
+      "at": "2026-12-21T14:35:13Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/b01-rename-exception-followup-20261221/verification.json"
+    }
+  ],
+  "last_note": "候选 76c8adbb 已推送。产品源码零改动；修正 SqliteNoteStoreTest 的 owner 退休清理，两个 rename 用例确定性断言 RETIRED。31/31、androidTest 编译、CI Python 93/93、dispatch 7/7、架构/diff 通过，CloseGuard 警告消失；等待独立只读审查结论。",
   "history": [
     {
       "at": "2026-12-21T14:04:03Z",
@@ -55,6 +61,27 @@
         "reports/b01-rename-exception-followup-*/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-21T14:35:13Z",
+      "from": "running",
+      "status": "review",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "76c8adbb3d02e9b47dd07ca2b05ffe08939263f7",
+      "note": "候选 76c8adbb 已推送。产品源码零改动；修正 SqliteNoteStoreTest 的 owner 退休清理，两个 rename 用例确定性断言 RETIRED。31/31、androidTest 编译、CI Python 93/93、dispatch 7/7、架构/diff 通过，CloseGuard 警告消失；等待独立只读审查结论。",
+      "evidence": [
+        "reports/b01-rename-exception-followup-20261221/verification.json"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
+        "reports/b01-rename-exception-followup-*/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "76c8adbb3d02e9b47dd07ca2b05ffe08939263f7"
 }
