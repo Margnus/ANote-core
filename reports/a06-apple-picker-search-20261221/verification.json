@@ -1,8 +1,8 @@
 {
   "card": "A06 Apple PDF import-picker search entry",
-  "status": "third_directory_navigation_candidate_ready_hosted_pending",
+  "status": "third_hosted_run_queued",
   "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
-  "candidate": "e9970db56576883aeacb27e2db22a2cc79afec73",
+  "candidate": "35f8bdf2be34a8af03d18c786744857e5a630b30",
   "branch": "fix/a06-apple-picker-search",
   "original_local_commit_preserved": "4dc554b5f7768ce49f150bdff60dd65553840dab",
   "scope": [
@@ -104,6 +104,14 @@
     ]
   },
   "hosted_runs": [
+    {
+      "workflow": "Apple candidate",
+      "run_id": 50819701942,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50819701942",
+      "head_sha": "35f8bdf2be34a8af03d18c786744857e5a630b30",
+      "status_at_record": "queued",
+      "dispatched_at": "2026-12-21T14:14:38Z"
+    },
     {
       "workflow": "Apple candidate",
       "run_id": 50808615980,
