@@ -38,8 +38,19 @@ class SqliteNoteStoreTest {
     }
 
     private fun stop(store: NoteStore) {
+        // Worker stopping alone leaves the long-lived SQLite connection open. Request normal owner
+        // retirement when possible so every clean test also exercises PreviewFileIO.close(); failed
+        // assertions that still retain work fall back to the previous worker-only cleanup.
+        if (store.ownerRetirementStatus().phase == StoreOwnerPhase.ACTIVE) {
+            store.beginOwnerRetirement()
+        }
         store.stopTestBackend()
         until { store.ownerRetirementStatus().workerStopped }
+    }
+
+    private fun closeCleanly(store: NoteStore) {
+        assertEquals(StoreRetirementRequest.STARTED, store.beginOwnerRetirement())
+        until { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
     }
 
     private fun savedReleasedNote(store: NoteStore, title: String): PagedPreviewNotebook {
@@ -308,6 +319,7 @@ class SqliteNoteStoreTest {
             val after = assertNotNull(assertNotNull(listed).single())
             assertEquals(before.title, after.title)
             assertEquals(before.revision, after.revision)
+            closeCleanly(store)
         } finally {
             stop(store)
             directory.deleteRecursively()
@@ -339,6 +351,7 @@ class SqliteNoteStoreTest {
             assertTrue(renameError.orEmpty().contains("无法确认重命名是否已提交"))
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(1, callbacks)
+            closeCleanly(store)
         } finally {
             stop(store)
             directory.deleteRecursively()
