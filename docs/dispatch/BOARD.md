@@ -12,14 +12,13 @@
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:03:08Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:03:14Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | A06-PICKER-NAV | 执行中 | opencode | fix/a06-picker-navigation | 2026-12-21T14:03:19Z | iOS 从本地位置选择 PDF fixture 的导航修复 | — |
-| B01-FOLLOWUP-2 | 执行中 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:40Z | 旧 paged smoke 的新建笔记存储假设 | — |
 | DISPATCH-001 | 执行中 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:01:40Z | 多会话任务领取、心跳与核销防重机制 | — |
 
 ## 已完成或释放
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | 暂无记录 | — |
+| B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
 
 常用命令（在任意 NoteCore worktree 中执行）：
 
