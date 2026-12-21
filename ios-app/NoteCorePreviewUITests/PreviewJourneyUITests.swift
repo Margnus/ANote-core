@@ -48,8 +48,13 @@ final class PreviewJourneyUITests: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
+        screenshot("pdf-system-picker-missing-buttons")
         for (index, candidate) in candidates.enumerated() {
             print("PDF-SYSTEM-PICKER-\(index)\n\(candidate.debugDescription)")
+            let hierarchy = XCTAttachment(string: candidate.debugDescription)
+            hierarchy.name = "pdf-system-picker-timeout-\(index).txt"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
         }
         XCTFail("System save panel buttons are missing")
         return app
@@ -318,7 +323,14 @@ final class PreviewJourneyUITests: XCTestCase {
         let fixture = picker.cells.matching(NSPredicate(format: "label CONTAINS %@", "notecore-pdf-picker")).firstMatch
         if !fixture.waitForExistence(timeout: 8) {
             let search = picker.searchFields.firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 10), "PDF fixture and picker search are unavailable")
+            if !search.waitForExistence(timeout: 2) {
+                // iPadOS 18.5 starts in Recents with a Search button and no
+                // visible search field. Expand it before waiting for the field.
+                XCTAssertTrue(tapSystemButton(["Search", "搜索"], in: picker, timeout: 10),
+                              "PDF picker Search button is unavailable: \(picker.debugDescription)")
+            }
+            XCTAssertTrue(search.waitForExistence(timeout: 10),
+                          "PDF fixture and picker search are unavailable: \(picker.debugDescription)")
             search.tap()
             search.typeText("notecore-pdf-picker")
         }
