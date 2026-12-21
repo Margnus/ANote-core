@@ -1,0 +1,106 @@
+{
+  "card": "B01-FOLLOWUP-5",
+  "parent": "B01",
+  "scope": "classify Android alpha restore-previous failures before the generation swap without weakening post-swap OutcomeUnknown handling",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "status": "passed_and_code_integrated",
+  "recorded_at": "2026-12-21T14:18:02Z",
+  "branch": "fix/restore-previous-classification",
+  "initial_legacy_registration_commit": "59b07976a4bd0ce9f6b3ae15fd7a9e1c6d5bf0f3",
+  "dispatch_claim_commit": "6311c9c47782a04963692a88c8b4d4335ddfc457",
+  "base_main": "88a79533abee890535803430a8d76be54f9aa1f5",
+  "product_commit": "059653721f0d8e2e12946700027629112a7730b5",
+  "code_main_sha": "4db44ae30e801512c2181c301615f70fe5a6a75b",
+  "remote_verification": "git ls-remote confirmed refs/heads/main and refs/heads/fix/restore-previous-classification at 4db44ae30e801512c2181c301615f70fe5a6a75b after fast-forwarding main from the dispatch claim commit 6311c9c4",
+  "dispatch_numbering_note": "The work was initially appended to the legacy scheduling table as B01 follow-up 4 before the new dispatch protocol was fetched. The newly opened B01-FOLLOWUP-4 is a different rename resource/diagnostics card, so this card was renumbered B01-FOLLOWUP-5, claimed through docs/dispatch with --adopt-existing, and its legacy table row was removed during merge. New state changes belong to the dispatch JSON rather than the historical table.",
+  "root_cause": {
+    "code_evidence": "PreviewFileIO.restorePrevious performed readRecovery(id), database.loadPrevious(id), previous checkpoint decoding and the swap without a preflight result boundary. NoteStore.restorePrevious mapped every result except Succeeded to the same uncertain-commit message.",
+    "user_facing_failure": "A missing note_backup row threw NoSuchElementException, and an invalid previous/current checkpoint threw during decoding. Neither path invoked the generation swap, yet the UI said it could not confirm whether version restoration had committed and warned against repeating it.",
+    "pre_fix_reproduction": "Two new Robolectric/SQLite tests failed before the product edit: restoreWithoutPreviousGenerationIsKnownPreWriteRefusal and corruptPreviousGenerationIsKnownPreWriteRefusalAndCannotSwap. Their expected known-refusal substrings were absent. The failures were assertion failures, not test infrastructure errors.",
+    "decision": "Add a narrow preflight classification boundary. Do not alter AlphaNoteDatabase.restorePrevious, its transaction, CAS or schema, and do not classify exceptions from the actual swap call as known non-execution."
+  },
+  "implementation": {
+    "preflight": "readRecovery, the existing pending-recovery guard, database.loadPrevious and decodeStoredCheckpoint run inside the protected preflight section. A missing backup returns a specific no-previous refusal. ReadRefused, SQLiteException, IOException and generic Exception return sanitized current/previous-read failures without exception messages or note content.",
+    "wording": "Preflight refusals state that the current and previous generations were not swapped. This deliberately does not claim that the whole operation performed zero database writes: readRecovery may lazily insert a missing legacy row while migrating it.",
+    "post_swap_boundary": "database.restorePrevious(id, expectedRevision) remains outside the preflight catch. Exceptions from that entire call still propagate as OutcomeUnknown; NoteStore still requests list/reopen verification and does not automatically retry. The existing revision-CAS refusal and pending-recovery message are unchanged.",
+    "files": [
+      "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+      "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt"
+    ],
+    "preview_file_io_sha256": "e79fb98603569979dc0043a8d60d0179ce365358213c66a131b1c6154748cb12",
+    "sqlite_note_store_test_sha256": "fe9379e96a8c931869e58c6bc0fe29eb4790d75ac9db3aa46d278ea640aeae1a",
+    "public_api_changed": false,
+    "schema_or_save_format_changed": false,
+    "dependency_or_build_version_changed": false,
+    "common_main_changed": false
+  },
+  "environment": {
+    "host": "macOS arm64",
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_home": "/Users/lixiaofan/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "robolectric_sdk": 35,
+    "device_tests_run": false
+  },
+  "commands": [
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteNoteStoreTest.restoreWithoutPreviousGenerationIsKnownPreWriteRefusal' --tests 'dev.notecore.app.SqliteNoteStoreTest.corruptPreviousGenerationIsKnownPreWriteRefusalAndCannotSwap'",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteLibraryStorageTest' --tests 'dev.notecore.app.LibraryActionGenerationTest' --tests 'dev.notecore.app.ImportPickerOwnershipTest' --tests 'dev.notecore.app.SqliteNoteStoreTest' :android-app:compileDebugAndroidTestKotlin",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "python3 -m unittest discover -s docs/dispatch -p 'test_*.py'",
+    "python3 docs/dispatch/dispatch.py validate",
+    "python3 tools/check_architecture.py",
+    "git diff --check",
+    "git ls-remote origin refs/heads/main refs/heads/fix/restore-previous-classification"
+  ],
+  "results": {
+    "target_jvm_tests": {
+      "suites": 4,
+      "tests": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "by_suite": {
+        "SqliteLibraryStorageTest": 8,
+        "LibraryActionGenerationTest": 4,
+        "ImportPickerOwnershipTest": 7,
+        "SqliteNoteStoreTest": 12
+      }
+    },
+    "compileDebugAndroidTestKotlin": "passed",
+    "ci_python": "93 tests passed",
+    "dispatch_tests": "7 tests passed",
+    "dispatch_validate": "passed: 10 records validated at origin/main 6311c9c4 before this card's completion update",
+    "architecture_check": "passed: 79 common source files and 94 imports checked",
+    "diff_check": "passed",
+    "remote_sha_check": "passed"
+  },
+  "regression_cases": [
+    "No note_backup row: specific missing-previous refusal; current checkpoint bytes and revision unchanged.",
+    "Corrupt previous checkpoint: previous-read refusal with no generation swap; current and previous bytes and revision unchanged.",
+    "Corrupt current checkpoint: current-read refusal with no generation swap; current and previous bytes and revision unchanged.",
+    "A real SQLite BEFORE UPDATE trigger aborts the note_document UPDATE during restore: the callback still reports uncertain commit exactly once and no automatic retry is scheduled.",
+    "Existing pending-recovery and listed-revision CAS tests remain green."
+  ],
+  "independent_review": {
+    "reviewer": "android-reviewer subagent",
+    "first_pass": "no blocking findings; confirmed that the swap call was outside the preflight catch and the trigger exercised the swap-stage UPDATE",
+    "suggestions_closed": [
+      "Reworded 'not executed' to 'current and previous generations were not swapped' so lazy legacy insertion is not misdescribed as zero database writes.",
+      "Added a direct corrupt-current-checkpoint regression covering the readingPrevious=false branch."
+    ],
+    "followup_pass": "passed with no blockers or new required changes",
+    "remaining_nonblocking_boundary": "The whole AlphaNoteDatabase.restorePrevious call remains outside preflight, including database open, clock and temp-table setup. Those failures are conservatively reported as unknown; subdividing them would require a database-internal stage contract and was intentionally not expanded.",
+    "scope_note": "The reviewer did not rerun Gradle; the recorded test results were collected separately."
+  },
+  "integration": {
+    "concurrent_main_changes": "Fetched and merged main 382b1b19 and then dispatch claim 6311c9c4. Incoming changes were dispatch documentation/tooling and current-status text, with no Android product overlap.",
+    "final_diff_vs_main_before_push": "only PreviewFileIO.kt and SqliteNoteStoreTest.kt; the obsolete legacy-table registration row was removed in the merge resolution",
+    "gradle_rerun_after_merge": "not required because merge inputs did not change Android source or build files; final source/test SHA-256 values matched the tested versions"
+  },
+  "excluded": [
+    "trash/restore error classification and changes to NoteStore public callbacks",
+    "legacy first-time migration assertions: the new byte/revision invariants cover existing SQLite rows, not insertion of a previously absent legacy row",
+    "real-device storage failure, disk exhaustion, process death, power loss and multi-process validation",
+    "production DEV-041 transaction semantics, schema approval, Apple validation and physical-device acceptance"
+  ]
+}
