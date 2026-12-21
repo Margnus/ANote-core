@@ -1,7 +1,11 @@
+import hashlib
 import json
+import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
-from verify_b03_api26 import check_retry, crash_summary, legacy_path, retry_summary
+from verify_b03_api26 import check_retry, crash_summary, database_summary, legacy_path, retry_summary
 
 
 class B03Test(unittest.TestCase):
@@ -38,3 +42,29 @@ W/Other(123): java.lang.RuntimeException: unrelated'''
             exceptions=['java.lang.IllegalStateException'],
             appFrames=['dev.notecore.app.NoteStore.list(NoteStore.kt:782)'],
         )])
+
+    def test_database_summary_returns_only_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'alpha.sqlite'
+            db = sqlite3.connect(path)
+            db.executescript('''
+                CREATE TABLE note_document (
+                    id TEXT PRIMARY KEY, title TEXT, revision INTEGER, modified_at INTEGER,
+                    deleted_at INTEGER, origin TEXT, checkpoint BLOB
+                );
+                CREATE TABLE note_backup (id TEXT PRIMARY KEY);
+            ''')
+            db.execute('INSERT INTO note_document VALUES (?, ?, ?, ?, ?, ?, ?)',
+                       ('private-id', 'secret title', 3, 10, None, 'app', b'checkpoint'))
+            db.execute('INSERT INTO note_backup VALUES (?)', ('private-id',))
+            db.commit()
+            db.close()
+            summary = database_summary(str(path))
+        title_hash = hashlib.sha256(b'secret title').hexdigest()[:16]
+        self.assertEqual(summary, dict(integrity='ok', rows=[dict(
+            titleSha256=title_hash, revision=3, deleted=False, origin='app',
+            checkpointBytes=10, hasPrevious=True,
+        )]))
+        self.assertNotIn('secret title', json.dumps(summary))
+        self.assertNotIn('private-id', json.dumps(summary))
+        self.assertNotIn('"checkpoint"', json.dumps(summary['rows'][0]))

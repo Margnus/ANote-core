@@ -4,8 +4,10 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -68,7 +70,32 @@ def crash_summary(log):
     return crashes[-3:]
 
 
-def failure_diagnostics(adb):
+def database_summary(path):
+    """Query only metadata in a temporary private copy; never return IDs or checkpoints."""
+    db = sqlite3.connect(path, timeout=5)
+    try:
+        integrity = db.execute('PRAGMA integrity_check').fetchall()
+        rows = db.execute("""
+            SELECT d.title, d.revision, d.deleted_at, d.origin, length(d.checkpoint),
+                   EXISTS(SELECT 1 FROM note_backup b WHERE b.id = d.id)
+            FROM note_document d ORDER BY d.modified_at DESC
+        """).fetchall()
+        return {
+            'integrity': 'ok' if integrity == [('ok',)] else 'failed',
+            'rows': [{
+                'titleSha256': hashlib.sha256(title.encode('utf-8')).hexdigest()[:16],
+                'revision': revision,
+                'deleted': deleted_at is not None,
+                'origin': origin,
+                'checkpointBytes': checkpoint_bytes,
+                'hasPrevious': bool(has_previous),
+            } for title, revision, deleted_at, origin, checkpoint_bytes, has_previous in rows],
+        }
+    finally:
+        db.close()
+
+
+def failure_diagnostics(adb, expected_title_hash=None):
     serial = SERIAL
 
     def run(*args):
@@ -81,15 +108,26 @@ def failure_diagnostics(adb):
         dumped = run('exec-out', 'cat', '/sdcard/B03-failure.xml').stdout
         tree = ET.fromstring(dumped)
         texts = [node.get('text', '') for node in tree.iter('node')]
-        synthetic = [value.split('\n', 1)[0] for value in texts
-                     if value.startswith(('NoteCorePaged_', '回收站 · NoteCorePaged_'))]
+        synthetic = []
+        for node in tree.iter('node'):
+            value = node.get('text', '')
+            if not value.startswith(('NoteCorePaged_', '回收站 · NoteCorePaged_')):
+                continue
+            title = value.split('\n', 1)[0].removeprefix('回收站 · ').removesuffix('（未保存）')
+            synthetic.append({
+                'titleSha256': hashlib.sha256(title.encode('utf-8')).hexdigest()[:16],
+                'unsaved': '（未保存）' in value.split('\n', 1)[0],
+                'bounds': node.get('bounds'),
+            })
         result['ui'] = {
             'appVisible': any(node.get('package') == PACKAGE for node in tree.iter('node')),
             'libraryVisible': '新建笔记' in texts and 'PDF 笔记（internal）' in texts,
             'editorVisible': any(node.get('content-desc', '').startswith('手写画布，')
                                  for node in tree.iter('node')),
             'syntheticRows': len(synthetic),
-            'unsavedSyntheticRows': sum('（未保存）' in value for value in synthetic),
+            'unsavedSyntheticRows': sum(row['unsaved'] for row in synthetic),
+            'rows': synthetic,
+            'expectedTitleSha256': expected_title_hash,
             'catalogMessage': next((value for value in texts if value in {
                 '正在读取笔记…', '暂时无法读取笔记，请稍后重试。', '还没有笔记，写下第一个想法。',
                 '没有匹配标题的笔记。', '回收站是空的。',
@@ -104,6 +142,22 @@ def failure_diagnostics(adb):
         result['crashes'] = crash_summary(log)
     except (OSError, subprocess.SubprocessError) as error:
         result['logError'] = type(error).__name__
+    try:
+        # Stop the app before copying so WAL/journal files describe one recoverable state.
+        run('shell', 'am', 'force-stop', PACKAGE)
+        with tempfile.TemporaryDirectory(prefix='notecore-b03-db-') as directory:
+            base = Path(directory) / 'alpha-library.sqlite'
+            for suffix in ('', '-wal', '-shm', '-journal'):
+                copied = run('exec-out', 'run-as', PACKAGE, 'cat',
+                             'files/preview-notes/alpha-library.sqlite' + suffix)
+                if copied.returncode == 0 and copied.stdout:
+                    base.with_name(base.name + suffix).write_bytes(copied.stdout)
+            if base.is_file():
+                result['database'] = database_summary(str(base))
+            else:
+                result['databaseError'] = 'missing'
+    except (OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+        result['databaseError'] = type(error).__name__
     return result
 
 
@@ -173,10 +227,15 @@ def verify(report):
     try:
         result = subprocess.run([sys.executable, 'tools/android_paged_smoke.py', '--adb', adb, '--serial',
                                  SERIAL, '--alpha-library'], cwd=ROOT, stdout=subprocess.PIPE,
-                                timeout=900, check=True)
+                                stderr=subprocess.PIPE, timeout=900, check=True)
     except subprocess.CalledProcessError as error:
+        if error.stderr:
+            print(error.stderr.decode('utf-8', 'replace'), end='', file=sys.stderr)
+        match = re.search(r'"expectedTitleSha256": "([0-9a-f]{16})"',
+                          error.stderr.decode('utf-8', 'replace') if error.stderr else '')
+        expected_hash = match.group(1) if match else None
         report['libraryExitCode'] = error.returncode
-        report['failureDiagnostics'] = failure_diagnostics(adb)
+        report['failureDiagnostics'] = failure_diagnostics(adb, expected_hash)
         raise
     expected = dict(status='passed', notes=2, strokes=[2, 1], restored=True, pdf_library=True,
                     unchanged_legacy_files=1)

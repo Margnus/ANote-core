@@ -47,7 +47,7 @@ def main():
     def find(tree, **attrs):
         return next((n for n in tree.iter('node') if all(n.attrib.get(k) == v for k, v in attrs.items())), None)
 
-    def screen_diagnostics(tree):
+    def screen_diagnostics(tree, expected_title=None):
         texts = [n.get('text', '') for n in tree.iter('node')]
         synthetic = [value.split('\n', 1)[0] for value in texts
                      if value.startswith(('NoteCorePaged_', '回收站 · NoteCorePaged_'))]
@@ -57,7 +57,7 @@ def main():
             '列表超过预览元数据容量，原列表与文件仍保留',
             '列表读取失败，原列表与文件仍保留', '后台队列繁忙，请重新打开列表',
         }
-        return {
+        result = {
             'appVisible': any(n.get('package') == PACKAGE for n in tree.iter('node')),
             'libraryVisible': '新建笔记' in texts and 'PDF 笔记（internal）' in texts,
             'editorVisible': any(n.get('content-desc', '').startswith('手写画布，') for n in tree.iter('node')),
@@ -65,6 +65,9 @@ def main():
             'unsavedSyntheticRows': sum('（未保存）' in value for value in synthetic),
             'messages': sorted(messages.intersection(texts)),
         }
+        if expected_title is not None:
+            result['expectedTitleSha256'] = hashlib.sha256(expected_title.encode()).hexdigest()[:16]
+        return result
 
     def text(value):
         return wait(lambda tree: find(tree, text=value), value)
@@ -124,7 +127,7 @@ def main():
                 return wait(lambda tree: next((n for n in tree.iter('node')
                             if n.get('text', '').startswith(prefix)), None), 'synthetic library row')
             except AssertionError:
-                diagnostics = screen_diagnostics(dump())
+                diagnostics = screen_diagnostics(dump(), title)
                 diagnostics['trashExpected'] = trash
                 raise AssertionError('synthetic library row; ' + json.dumps(diagnostics)) from None
 
