@@ -1,0 +1,82 @@
+{
+  "card": "B03",
+  "scope": "API26 x86_64 hosted emulator, internal alpha SQLite library and isolated per-connection SQLITE_FULL retry",
+  "candidate_commit": "40c6d969900d61ee3d9597ce3d4c341337354050",
+  "run": {
+    "id": 50797653430,
+    "job_id": 156763484708,
+    "attempt": 1,
+    "status": "success",
+    "completed_at": "2026-12-21T12:18:04Z",
+    "url": "https://github.com/Margnus/ANote-core/actions/runs/50797653430"
+  },
+  "artifact": {
+    "id": 17436002785,
+    "name": "b03-api26-40c6d969900d61ee3d9597ce3d4c341337354050",
+    "size_in_bytes": 782,
+    "sha256": "0bca0422e11d6e95596a2045a1a1f1dc4e92bbfe084b4bc044d80bf4ba044df9"
+  },
+  "runtime": {
+    "api": 26,
+    "abi": "x86_64",
+    "avd": "B03",
+    "screen": "1080x1920",
+    "density": 360
+  },
+  "apk_sha256": {
+    "android-app-debug.apk": "aaec8cd306b0267df457459e1d03c0ef31ff6e4da2aff9b3cba71dcfad97f504",
+    "android-app-debug-androidTest.apk": "92ad8ea497982bab9e9cd16fb8cf228ea4a23869aababc9618dc9e11174d6995"
+  },
+  "legacy_fixture_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+  "library": {
+    "status": "passed",
+    "notes": 2,
+    "strokes": [2, 1],
+    "process_restart_and_switch": true,
+    "trash_and_restore": true,
+    "pdf_library_entry_and_return": true,
+    "final_process_restart": true,
+    "unchanged_legacy_files": 1
+  },
+  "sqlite_full_retry": {
+    "maxPages": 8,
+    "sqliteFullControl": true,
+    "ackAfterFailure": 1,
+    "retryAck": 162,
+    "ackDidNotAdvanceAfterFailure": true,
+    "retained": true,
+    "firstConnectionClosed": true,
+    "retrySucceeded": true,
+    "reopened": true,
+    "reopenedContentEqualsRetainedCheckpoint": true,
+    "exact_status_marker": "INSTRUMENTATION_RESULT: sqlite_full_retry_status=passed",
+    "exact_completion_code": "INSTRUMENTATION_CODE: -1"
+  },
+  "failure_triage": [
+    {
+      "run_id": 50596613757,
+      "conclusion": "build infrastructure",
+      "evidence": "Maven Central HTTP 429; unchanged rerun reached device verification"
+    },
+    {
+      "run_id": 50795433963,
+      "conclusion": "UI test row lookup did not scroll the ListView; database retained both active rows",
+      "evidence": "PRAGMA integrity_check=ok; expected and visible titles were distinct SHA-256 prefixes; expected revision=3 and both deleted_at=null; no crash or catalog error",
+      "product_code_changed_for_fix": false
+    }
+  ],
+  "post_merge_verification": {
+    "main_at_fetch": "c0b67785",
+    "merge_commit": "61af0884d3f119b78cba48779e0e62a52aaf499d",
+    "android_product_and_gradle_inputs_changed_after_candidate": false,
+    "ci_python_tests": "88/88 passed",
+    "architecture_check": "passed; 79 common source files and 94 imports checked",
+    "git_diff_check": "passed for merge first-parent diff"
+  },
+  "not_covered": [
+    "physical Android devices, ARM API26 images, OEM storage behavior and real disk-full conditions",
+    "new-install legacy migration or opening the seeded legacy note; this run proves its bytes remain unchanged",
+    "production DEV-041 resource/manifest transactions, garbage collection, multi-process ownership and C1 approval",
+    "Apple, stylus, performance, endurance, signature, public release and production backend approval"
+  ]
+}
