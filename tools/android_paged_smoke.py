@@ -47,6 +47,25 @@ def main():
     def find(tree, **attrs):
         return next((n for n in tree.iter('node') if all(n.attrib.get(k) == v for k, v in attrs.items())), None)
 
+    def screen_diagnostics(tree):
+        texts = [n.get('text', '') for n in tree.iter('node')]
+        synthetic = [value.split('\n', 1)[0] for value in texts
+                     if value.startswith(('NoteCorePaged_', '回收站 · NoteCorePaged_'))]
+        messages = {
+            '正在读取笔记…', '暂时无法读取笔记，请稍后重试。', '回收站是空的。',
+            '没有匹配标题的笔记。', '还没有笔记，写下第一个想法。', '重试',
+            '列表超过预览元数据容量，原列表与文件仍保留',
+            '列表读取失败，原列表与文件仍保留', '后台队列繁忙，请重新打开列表',
+        }
+        return {
+            'appVisible': any(n.get('package') == PACKAGE for n in tree.iter('node')),
+            'libraryVisible': '新建笔记' in texts and 'PDF 笔记（internal）' in texts,
+            'editorVisible': any(n.get('content-desc', '').startswith('手写画布，') for n in tree.iter('node')),
+            'syntheticRows': len(synthetic),
+            'unsavedSyntheticRows': sum('（未保存）' in value for value in synthetic),
+            'messages': sorted(messages.intersection(texts)),
+        }
+
     def text(value):
         return wait(lambda tree: find(tree, text=value), value)
 
@@ -101,8 +120,13 @@ def main():
 
         def entry(title, trash=False):
             prefix = ('回收站 · ' if trash else '') + title + '\n'
-            return wait(lambda tree: next((n for n in tree.iter('node')
-                        if n.get('text', '').startswith(prefix)), None), 'synthetic library row')
+            try:
+                return wait(lambda tree: next((n for n in tree.iter('node')
+                            if n.get('text', '').startswith(prefix)), None), 'synthetic library row')
+            except AssertionError:
+                diagnostics = screen_diagnostics(dump())
+                diagnostics['trashExpected'] = trash
+                raise AssertionError('synthetic library row; ' + json.dumps(diagnostics)) from None
 
         def verify_note(title, strokes):
             click(entry(title)); text(title); count(strokes)

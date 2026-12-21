@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/b03-api26'
@@ -46,6 +47,64 @@ def retry_summary(output):
     if not all(data.get(k) is True for k in flags):
         raise ValueError('incomplete SQLite checks')
     return {k: data[k] for k in ('api', 'maxPages', 'ackAfterFailure', 'retryAck', *flags)}
+
+
+def crash_summary(log):
+    """Keep exception types and app frames only; log messages may contain paths or document data."""
+    lines = log.splitlines()
+    crashes = []
+    for index, line in enumerate(lines):
+        if 'FATAL EXCEPTION' not in line:
+            continue
+        exceptions, frames = [], []
+        for entry in lines[index:index + 60]:
+            match = re.search(r'\b([A-Za-z_$][\w.$]*(?:Exception|Error))\b', entry)
+            if match and 'AndroidRuntime' in entry and match.group(1) not in exceptions:
+                exceptions.append(match.group(1))
+            frame = re.search(r'\bat (dev\.notecore\.[\w.$]+\([^)]*\))', entry)
+            if frame and frame.group(1) not in frames:
+                frames.append(frame.group(1))
+        crashes.append(dict(exceptions=exceptions[-4:], appFrames=frames[-12:]))
+    return crashes[-3:]
+
+
+def failure_diagnostics(adb):
+    serial = SERIAL
+
+    def run(*args):
+        return subprocess.run([adb, '-s', serial, *args], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=30, check=False)
+
+    result = {}
+    try:
+        run('shell', 'uiautomator', 'dump', '/sdcard/B03-failure.xml')
+        dumped = run('exec-out', 'cat', '/sdcard/B03-failure.xml').stdout
+        tree = ET.fromstring(dumped)
+        texts = [node.get('text', '') for node in tree.iter('node')]
+        synthetic = [value.split('\n', 1)[0] for value in texts
+                     if value.startswith(('NoteCorePaged_', '回收站 · NoteCorePaged_'))]
+        result['ui'] = {
+            'appVisible': any(node.get('package') == PACKAGE for node in tree.iter('node')),
+            'libraryVisible': '新建笔记' in texts and 'PDF 笔记（internal）' in texts,
+            'editorVisible': any(node.get('content-desc', '').startswith('手写画布，')
+                                 for node in tree.iter('node')),
+            'syntheticRows': len(synthetic),
+            'unsavedSyntheticRows': sum('（未保存）' in value for value in synthetic),
+            'catalogMessage': next((value for value in texts if value in {
+                '正在读取笔记…', '暂时无法读取笔记，请稍后重试。', '还没有笔记，写下第一个想法。',
+                '没有匹配标题的笔记。', '回收站是空的。',
+            }), None),
+        }
+    except (OSError, subprocess.SubprocessError, ET.ParseError) as error:
+        result['uiError'] = type(error).__name__
+    try:
+        process = run('shell', 'pidof', PACKAGE)
+        result['processAlive'] = bool(process.stdout.decode('utf-8', 'replace').strip())
+        log = run('logcat', '-d', '-v', 'brief').stdout.decode('utf-8', 'replace')
+        result['crashes'] = crash_summary(log)
+    except (OSError, subprocess.SubprocessError) as error:
+        result['logError'] = type(error).__name__
+    return result
 
 
 def verify(report):
@@ -111,8 +170,14 @@ def verify(report):
     verify_legacy()
     report['fixture_sha256'] = DIGEST
     stage('alpha_library')
-    result = subprocess.run([sys.executable, 'tools/android_paged_smoke.py', '--adb', adb, '--serial',
-                             SERIAL, '--alpha-library'], cwd=ROOT, stdout=subprocess.PIPE, timeout=900, check=True)
+    try:
+        result = subprocess.run([sys.executable, 'tools/android_paged_smoke.py', '--adb', adb, '--serial',
+                                 SERIAL, '--alpha-library'], cwd=ROOT, stdout=subprocess.PIPE,
+                                timeout=900, check=True)
+    except subprocess.CalledProcessError as error:
+        report['libraryExitCode'] = error.returncode
+        report['failureDiagnostics'] = failure_diagnostics(adb)
+        raise
     expected = dict(status='passed', notes=2, strokes=[2, 1], restored=True, pdf_library=True,
                     unchanged_legacy_files=1)
     if json.loads(result.stdout) != expected:

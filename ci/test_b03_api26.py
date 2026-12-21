@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from verify_b03_api26 import check_retry, legacy_path, retry_summary
+from verify_b03_api26 import check_retry, crash_summary, legacy_path, retry_summary
 
 
 class B03Test(unittest.TestCase):
@@ -26,3 +26,15 @@ class B03Test(unittest.TestCase):
         for update in [dict(api=27), dict(retryAck=1), dict(retained=False)]:
             with self.assertRaises(ValueError):
                 retry_summary(prefix + json.dumps({**data, **update}))
+
+    def test_crash_summary_excludes_exception_messages_and_foreign_frames(self):
+        log = '''E/AndroidRuntime(123): FATAL EXCEPTION: main
+E/AndroidRuntime(123): Process: dev.notecore.preview, PID: 123
+E/AndroidRuntime(123): java.lang.IllegalStateException: secret note title and /private/path
+E/AndroidRuntime(123): \tat dev.notecore.app.NoteStore.list(NoteStore.kt:782)
+E/AndroidRuntime(123): \tat android.os.Handler.handleCallback(Handler.java:751)
+W/Other(123): java.lang.RuntimeException: unrelated'''
+        self.assertEqual(crash_summary(log), [dict(
+            exceptions=['java.lang.IllegalStateException'],
+            appFrames=['dev.notecore.app.NoteStore.list(NoteStore.kt:782)'],
+        )])
