@@ -3,7 +3,7 @@
   "id": "B01-FOLLOWUP-4",
   "parent": "B01",
   "title": "rename 异常路径的确定性资源收尾与隐私安全诊断",
-  "status": "running",
+  "status": "review",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "fix/rename-resource-diagnostics",
   "worktree": "/private/tmp/notecore-b03-resume",
@@ -12,16 +12,23 @@
     "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
     "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
     "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
-    "reports/b01-rename-exception-followup-*/**"
+    "reports/b01-rename-exception-followup-*/**",
+    "docs/当前开发状态.md"
   ],
   "depends_on": [
     "B01-FOLLOWUP-3"
   ],
   "created_at": "2026-12-21T14:04:03Z",
-  "updated_at": "2026-12-21T14:22:08Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "承接 B01-FOLLOWUP-3 非阻断建议。先用代码所有权和故障注入判断 rename 是否存在未确定性释放的资源或缺失的脱敏异常类别；若现有 use/executor 已足够，则以可复核证据核销，不为形式新增全局注册或日志。保持写入后 OutcomeUnknown，不扩大到 trash/restore/schema/格式。",
+  "updated_at": "2026-12-21T14:35:13Z",
+  "revision": 4,
+  "evidence": [
+    {
+      "at": "2026-12-21T14:35:13Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/b01-rename-exception-followup-20261221/verification.json"
+    }
+  ],
+  "last_note": "候选 76c8adbb 已推送。产品源码零改动；修正 SqliteNoteStoreTest 的 owner 退休清理，两个 rename 用例确定性断言 RETIRED。31/31、androidTest 编译、CI Python 93/93、dispatch 7/7、架构/diff 通过，CloseGuard 警告消失；等待独立只读审查结论。",
   "history": [
     {
       "at": "2026-12-21T14:04:03Z",
@@ -36,6 +43,45 @@
       "branch": "fix/rename-resource-diagnostics",
       "base": "ac1775c7b11b00dd49bdf9b6c491c75c541cd17b",
       "note": "承接 B01-FOLLOWUP-3 非阻断建议。先用代码所有权和故障注入判断 rename 是否存在未确定性释放的资源或缺失的脱敏异常类别；若现有 use/executor 已足够，则以可复核证据核销，不为形式新增全局注册或日志。保持写入后 OutcomeUnknown，不扩大到 trash/restore/schema/格式。"
+    },
+    {
+      "at": "2026-12-21T14:32:21Z",
+      "from": "running",
+      "status": "running",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": null,
+      "note": "审计结论为无需产品资源/日志改造；实际仅修 SqliteNoteStoreTest 的 owner retirement 清理，并新增本回执。因项目要求每卡更新当前开发状态，申请把 docs/当前开发状态.md 加入 scope；不扩大产品代码、trash/restore、executor 或 schema。",
+      "evidence": [],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
+        "reports/b01-rename-exception-followup-*/**",
+        "docs/当前开发状态.md"
+      ]
+    },
+    {
+      "at": "2026-12-21T14:35:13Z",
+      "from": "running",
+      "status": "review",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "76c8adbb3d02e9b47dd07ca2b05ffe08939263f7",
+      "note": "候选 76c8adbb 已推送。产品源码零改动；修正 SqliteNoteStoreTest 的 owner 退休清理，两个 rename 用例确定性断言 RETIRED。31/31、androidTest 编译、CI Python 93/93、dispatch 7/7、架构/diff 通过，CloseGuard 警告消失；等待独立只读审查结论。",
+      "evidence": [
+        "reports/b01-rename-exception-followup-20261221/verification.json"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
+        "reports/b01-rename-exception-followup-*/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "76c8adbb3d02e9b47dd07ca2b05ffe08939263f7"
 }
