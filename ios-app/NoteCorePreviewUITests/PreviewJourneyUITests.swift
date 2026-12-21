@@ -3,6 +3,7 @@ import XCTest
 /// Separate automation process: no @testable import, model calls or launch fixtures.
 final class PreviewJourneyUITests: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "dev.notecore.preview")
+    private let exportActionLabels = ["Save", "存储", "保存", "Move", "移动"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -36,18 +37,17 @@ final class PreviewJourneyUITests: XCTestCase {
             XCUIApplication(bundleIdentifier: "com.apple.DocumentManager.Service"),
             XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp"),
         ]
-        // iOS 17's destination picker confirms export with Move and can omit
-        // both Save and Cancel, so also recognize its stable action identifier.
-        let saveLabels = ["Save", "存储", "保存", "Move", "移动"]
-        let cancelLabels = ["Cancel", "取消"]
+        // iOS 17/18's destination picker confirms export with Move. Its Move
+        // button and filename field can omit accessibility identifiers, so a
+        // Cancel-only Recents browser is not sufficient evidence of the export
+        // destination panel.
         let deadline = Date().addingTimeInterval(timeout)
         Thread.sleep(forTimeInterval: 1.0)
         while Date() < deadline {
             for candidate in candidates {
-                let hasSave = candidate.buttons["DOCPicker.actionButton"].exists
-                    || saveLabels.contains { candidate.buttons[$0].exists }
-                let hasCancel = cancelLabels.contains { candidate.buttons[$0].exists }
-                if hasSave || hasCancel { return candidate }
+                let hasExportAction = exportActionButton(in: candidate).exists
+                let hasFilename = candidate.textFields.firstMatch.exists
+                if hasExportAction || hasFilename { return candidate }
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -63,10 +63,24 @@ final class PreviewJourneyUITests: XCTestCase {
         return app
     }
 
+    private func systemButton(_ label: String, in picker: XCUIApplication) -> XCUIElement {
+        // Keyed subscripts match identifiers only. System buttons such as
+        // Cancel, Browse and Move often expose just their localized label.
+        picker.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", label, label)).firstMatch
+    }
+
+    private func exportActionButton(in picker: XCUIApplication) -> XCUIElement {
+        let identifiers = ["DOCPicker.actionButton"] + exportActionLabels
+        return picker.buttons.matching(NSPredicate(
+            format: "identifier IN %@ OR label IN %@",
+            identifiers, exportActionLabels)).firstMatch
+    }
+
     private func tapSystemButton(_ labels: [String], in picker: XCUIApplication,
                                  timeout: TimeInterval = 10) -> Bool {
         for label in labels {
-            let button = picker.buttons[label]
+            let button = systemButton(label, in: picker)
             if button.waitForExistence(timeout: timeout) {
                 button.tap()
                 return true
@@ -117,8 +131,16 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func setExportFilename(_ filename: String, in picker: XCUIApplication) {
-        let field = picker.textFields["DOCPicker.filenameTextField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        let identified = picker.textFields["DOCPicker.filenameTextField"]
+        let field: XCUIElement
+        if identified.waitForExistence(timeout: 2) {
+            field = identified
+        } else {
+            // iOS 17/18 expose one filename TextField without an identifier.
+            field = picker.textFields.firstMatch
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 13),
+                      "PDF export filename field is unavailable: \(picker.debugDescription)")
         let oldValue = field.value as? String ?? ""
         field.tap()
         let deleteCount = max(oldValue.count, 80) + 4
@@ -128,7 +150,7 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func savePanelIsPresent(_ picker: XCUIApplication) -> Bool {
-        picker.buttons["DOCPicker.actionButton"].exists
+        exportActionButton(in: picker).exists || picker.textFields.firstMatch.exists
     }
 
     private func waitForSavePanelToClose(_ picker: XCUIApplication, timeout: TimeInterval = 15) -> Bool {
@@ -448,9 +470,9 @@ final class PreviewJourneyUITests: XCTestCase {
         let savePicker = frontmostSystemPicker()
         setExportFilename(exportedFilename, in: savePicker)
         screenshot("pdf-export-save-picker-success")
-        let saveButton = savePicker.buttons["DOCPicker.actionButton"]
+        let saveButton = exportActionButton(in: savePicker)
         XCTAssertTrue(saveButton.waitForExistence(timeout: 15),
-                      "System Save action is missing: \(savePicker.debugDescription)")
+                      "System Save/Move action is missing: \(savePicker.debugDescription)")
         saveButton.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         label(exportStatus, "合成 PDF 已导出（高清），原 PDF 未更改")
