@@ -1,6 +1,6 @@
 {
   "card": "A06 iOS17 export-picker readiness",
-  "status": "hosted_verification_in_progress",
+  "status": "second_hosted_run_failed_same_readiness_wait_hierarchy_pending",
   "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
   "candidate": "5ae9a1907855aafce120daae064d57e244860575",
   "branch": "fix/a06-ios17-save-panel",
@@ -64,11 +64,19 @@
       "run_id": 50806725677,
       "url": "https://github.com/Margnus/ANote-core/actions/runs/50806725677",
       "requested_runtime": "17.0",
-      "status_at_record": "in_progress"
+      "status_at_record": "completed failure",
+      "jobs": {
+        "storage-sdk": "success",
+        "ordinary-app": "failure"
+      },
+      "ordinary_app_job_id": 156794285663,
+      "ordinary_app_artifact_id": 17440409352,
+      "failure": "PreviewJourneyUITests.swift:57: failed - System save panel buttons are missing",
+      "confirmed_scope": "The added DOCPicker.actionButton and Move/移动 button queries did not satisfy the readiness predicate in any of the four existing candidate applications within 30 seconds. This does not yet distinguish a label-versus-identifier query mismatch, another element type, another bundle, or a changed panel presentation; cancellation and final save were not reached."
     }
   ],
   "not_verified": [
-    "The new hosted run has not yet passed compile, host tests, ordinary UI journey or storage-sdk scope.",
+    "The new hosted run compiled and reached the ordinary UI journey; storage-sdk passed, but ordinary-app failed at the same export-panel readiness wait before cancellation.",
     "Cancellation, successful export and subsequent high-resolution export still require actual test results.",
     "Apple candidate import failure is tracked separately and is not fixed by this branch.",
     "This does not cover physical devices, Apple Pencil, performance, production persistence or public release acceptance."
