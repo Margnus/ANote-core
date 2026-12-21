@@ -6,12 +6,8 @@ import plistlib
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def prepare_ios_pdf_picker_fixture(device):
-    """Place the fixed PDF in the simulator's local Files provider, without touching unrelated files."""
-    expected = '8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee'
-    source = ROOT / 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
-    if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
-        raise RuntimeError('PDF picker fixture does not match the four-page acceptance digest')
+def ios_pdf_picker_backup_directory(device):
+    """Return the isolated local Files directory used by the PDF journey."""
     group_root = (Path.home() / 'Library/Developer/CoreSimulator/Devices' / device /
                   'data/Containers/Shared/AppGroup')
     stores = []
@@ -22,8 +18,17 @@ def prepare_ios_pdf_picker_fixture(device):
             stores.append(metadata.parent / 'File Provider Storage')
     if len(stores) != 1:
         raise RuntimeError(f'Expected one local Files provider store, found {stores}')
-    target_directory = stores[0] / 'NoteCore-UI-Backup'
-    if stores[0].is_symlink() or target_directory.is_symlink():
+    return stores[0] / 'NoteCore-UI-Backup'
+
+
+def prepare_ios_pdf_picker_fixture(device):
+    """Place the fixed PDF in the simulator's local Files provider, without touching unrelated files."""
+    expected = '8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee'
+    source = ROOT / 'android-app/src/androidTest/assets/pdf/crop-rotations.pdf'
+    if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
+        raise RuntimeError('PDF picker fixture does not match the four-page acceptance digest')
+    target_directory = ios_pdf_picker_backup_directory(device)
+    if target_directory.parent.is_symlink() or target_directory.is_symlink():
         raise RuntimeError('Refusing redirected picker fixture directory')
     target_directory.mkdir(parents=True, exist_ok=True)
     target = target_directory / 'notecore-pdf-picker.pdf'

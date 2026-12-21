@@ -9,8 +9,8 @@ import unittest
 from unittest.mock import Mock
 
 from verify_apple_candidate import (
-    JOURNEY_TEST, PDF_JOURNEY_TEST, expected_ordinary_ui_tests, ordinary_ui_notes, run_host_tests, sha,
-    ui_failure_details, verify_ordinary_ui_tests,
+    JOURNEY_TEST, PDF_JOURNEY_TEST, collect_pdf_m3_evidence, expected_ordinary_ui_tests,
+    ordinary_ui_notes, run_host_tests, sha, ui_failure_details, verify_ordinary_ui_tests,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
@@ -90,6 +90,56 @@ class OrdinaryUIEvidenceTest(unittest.TestCase):
             original.write_text('modified note', encoding='utf-8')
             with self.assertRaisesRegex(AssertionError, 'Original files changed'):
                 ordinary_ui_notes(notes, originals)
+
+
+class PDFM3EvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        root = Path(self.temporary.name)
+        self.output = root / 'output'
+        self.container = root / 'container'
+        self.backup = root / 'Files/NoteCore-UI-Backup'
+        self.library = self.container / 'Documents/PDFlibrary'
+        self.library.mkdir(parents=True)
+        self.backup.mkdir(parents=True)
+        self.record_id = 'PDF-test-record'
+        self.private_source = self.library / f'{self.record_id}.pdf'
+        self.private_source.write_bytes(b'%PDF-1.7 fixture')
+        self.source_sha = sha(self.private_source)
+        (self.library / f'{self.record_id}.annotations.json').write_text(
+            '{"schema":1,"pages":[]}', encoding='utf-8')
+        self.write_metadata()
+        (self.backup / 'notecore-pdf-picker.pdf').write_bytes(self.private_source.read_bytes())
+
+    def write_metadata(self):
+        (self.library / f'{self.record_id}.json').write_text(json.dumps({
+            'id': self.record_id, 'sha256': self.source_sha, 'pageCount': 4,
+        }), encoding='utf-8')
+
+    def test_success_retains_source_annotations_export_and_cancelled_absence(self):
+        exported = self.backup / 'notecore-pdf-m3-1700000000.pdf'
+        exported.write_bytes(b'%PDF-1.7 exported')
+        report = collect_pdf_m3_evidence(
+            self.container, self.backup, self.output, self.source_sha)
+        self.assertTrue(report['private_source']['unchanged'])
+        self.assertTrue(report['files_source']['unchanged'])
+        self.assertTrue(report['cancelled_export']['without_file'])
+        self.assertEqual(report['export']['sha256'], sha(exported))
+        for key in ('metadata', 'private_source', 'annotations', 'export'):
+            path = report[key]['path'] if isinstance(report[key], dict) else report[key]
+            self.assertTrue((self.output / path).is_file(), path)
+
+    def test_cancelled_file_and_changed_source_are_rejected(self):
+        cancelled = self.backup / 'notecore-pdf-m3-1700000000-cancelled.pdf'
+        cancelled.write_bytes(b'%PDF cancelled')
+        with self.assertRaisesRegex(AssertionError, 'Cancelled export left Files artifacts'):
+            collect_pdf_m3_evidence(self.container, self.backup, self.output, self.source_sha)
+        cancelled.unlink()
+        (self.backup / 'notecore-pdf-m3-1700000000.pdf').write_bytes(b'%PDF exported')
+        self.private_source.write_bytes(b'changed')
+        with self.assertRaisesRegex(AssertionError, 'Private PDF copy changed'):
+            collect_pdf_m3_evidence(self.container, self.backup, self.output, self.source_sha)
 
 
 class UIFailureDetailsTest(unittest.TestCase):
