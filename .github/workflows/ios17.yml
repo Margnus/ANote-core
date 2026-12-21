@@ -133,6 +133,36 @@ jobs:
       - name: Verify original App host and ordinary UI on requested iOS17
         if: matrix.scope == 'ordinary-app'
         run: python3 ci/verify_apple_candidate.py
+      - name: Expose ordinary UI failure in check annotation
+        if: failure() && matrix.scope == 'ordinary-app'
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          output = Path('build/apple-candidate')
+          message = 'iOS17 ordinary-app verification failed'
+          try:
+              report = json.loads((output / 'report.json').read_text(encoding='utf-8'))
+              message += f"\nstage={report.get('stage', '')} error={report.get('error')}"
+          except Exception as error:
+              message += f'\nreport unavailable: {error!r}'
+          try:
+              sys.path.insert(0, 'ci')
+              from verify_apple_candidate import ui_failure_details
+              failure_details = ui_failure_details(output)
+          except Exception as error:
+              failure_details = f'xcresult failure details unavailable: {error!r}'
+          if failure_details:
+              message += '\nxcresult failures:\n' + failure_details
+          log_path = output / 'ordinary-ui.log'
+          if log_path.is_file():
+              lines = log_path.read_text(encoding='utf-8', errors='replace').splitlines()
+              message += '\nordinary-ui.log tail:\n' + '\n'.join(lines[-60:])
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=iOS17 ordinary UI failure::{message[:60000]}')
+          PY
       - name: Retain actual runtime results, including failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

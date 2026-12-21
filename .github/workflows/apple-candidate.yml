@@ -69,6 +69,15 @@ jobs:
           except Exception as error:
               stage = ''
               message = f'report unavailable: {error!r}'
+          try:
+              import sys
+              sys.path.insert(0, 'ci')
+              from verify_apple_candidate import ui_failure_details
+              failure_details = ui_failure_details(output)
+          except Exception as error:
+              failure_details = f'xcresult failure details unavailable: {error!r}'
+          if failure_details:
+              message += '\nxcresult failures:\n' + failure_details
           log_name = {
               'kotlin_native_build': 'native-build.log',
               'isolated_simulator': 'simulator-boot.log',
