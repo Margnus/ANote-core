@@ -348,20 +348,39 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         database.setDeleted(id, trashed)
     }
 
-    fun renameStored(id: String, title: String, budget: DocumentBudget): PagedPreviewSnapshot {
+    internal data class RenameStoredResult(val refusal: String?)
+
+    fun renameStored(id: String, title: String, budget: DocumentBudget): RenameStoredResult {
         checkNotNull(sqlite) { "Library rename requires SQLite" }
-        val current = readRecovery(id)
-        if (current.pending != null) throw IllegalStateException("Pending recovery must be opened by its owner before rename")
-        val opened = PagedPreviewNotebook.openRecovery(current, UUID.randomUUID().toString(), budget)
-        val note = opened.notebook ?: throw IllegalArgumentException("Unsupported preview adoption: ${opened.failure}")
-        if (!note.rename(title)) {
-            note.retire()
-            throw IllegalArgumentException(note.lastFailure.previewMessage())
+        val renamed: PagedPreviewSnapshot
+        try {
+            val current = readRecovery(id)
+            if (current.pending != null) {
+                return RenameStoredResult("当前笔记含待恢复的未提交笔迹，请先打开笔记完成提交后再重命名")
+            }
+            val opened = PagedPreviewNotebook.openRecovery(current, UUID.randomUUID().toString(), budget)
+            val note = opened.notebook
+                ?: return RenameStoredResult(LocalReadFailure.UNSUPPORTED_CONTENT.message)
+            if (!note.rename(title)) {
+                val refusal = note.lastFailure.previewMessage()
+                note.retire()
+                return RenameStoredResult(refusal)
+            }
+            renamed = note.capture()
+            check(note.retire())
+        } catch (refusal: ReadRefused) {
+            return RenameStoredResult(refusal.reason.message)
+        } catch (_: SQLiteException) {
+            return RenameStoredResult(LocalReadFailure.DATABASE_FAILURE.message)
+        } catch (_: IOException) {
+            return RenameStoredResult(LocalReadFailure.IO_FAILURE.message)
+        } catch (_: Exception) {
+            // No rename write has been invoked in this section. Keep failures before write distinct
+            // from exceptions thrown by write itself, whose commit outcome may be unknown.
+            return RenameStoredResult("重命名未执行，请刷新列表确认后重试")
         }
-        val renamed = note.capture()
-        check(note.retire())
         write(renamed)
-        return renamed
+        return RenameStoredResult(null)
     }
 
     internal data class PreviousRestoreResult(val refusal: String?)

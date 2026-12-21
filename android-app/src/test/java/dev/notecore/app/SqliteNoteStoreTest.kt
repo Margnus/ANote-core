@@ -42,6 +42,18 @@ class SqliteNoteStoreTest {
         until { store.ownerRetirementStatus().workerStopped }
     }
 
+    private fun savedReleasedNote(store: NoteStore, title: String): PagedPreviewNotebook {
+        val note = store.create()
+        assertTrue(note.rename(title))
+        var saved = false
+        assertTrue(store.save(note.captureRecovery()) { _, failure ->
+            assertNull(failure); saved = true
+        })
+        until { saved && store.ownerRetirementStatus().pendingWrites == 0 }
+        assertTrue(store.releaseActive(note))
+        return note
+    }
+
     private fun checkpointBytes(databaseFile: File, table: String, id: String): ByteArray {
         SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
             database.rawQuery("SELECT checkpoint FROM $table WHERE id = ?", arrayOf(id)).use { cursor ->
@@ -256,6 +268,68 @@ class SqliteNoteStoreTest {
             }
             until { repeatedDone }
             assertTrue(repeatedError.orEmpty().contains("保存版本已变化"))
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun invalidRenameIsKnownPreWriteRefusalAndKeepsListedRevision() {
+        val directory = Files.createTempDirectory("sqlite-invalid-rename-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = savedReleasedNote(store, "Original title")
+
+            var listed: List<NoteSummary>? = null
+            store.list { rows, failure -> assertNull(failure); listed = rows }
+            until { listed != null }
+            val before = assertNotNull(assertNotNull(listed).single())
+
+            var renameDone = false
+            var renameError: String? = null
+            store.renameStored(note.documentId, "\uD800") { failure ->
+                renameDone = true; renameError = failure
+            }
+            until { renameDone }
+            assertEquals("操作参数无效，请检查后重试", renameError)
+
+            listed = null
+            store.list { rows, failure -> assertNull(failure); listed = rows }
+            until { listed != null }
+            val after = assertNotNull(assertNotNull(listed).single())
+            assertEquals(before.title, after.title)
+            assertEquals(before.revision, after.revision)
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun renameFailureDuringWriteRemainsOutcomeUnknownWithoutAutomaticRetry() {
+        val directory = Files.createTempDirectory("sqlite-rename-write-failure-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = savedReleasedNote(store, "Original title")
+            SQLiteDatabase.openDatabase(File(directory, "alpha-library.sqlite").path, null,
+                SQLiteDatabase.OPEN_READWRITE).use { database ->
+                database.execSQL("""
+                    CREATE TRIGGER synthetic_rename_write_failure
+                    BEFORE UPDATE ON note_document
+                    BEGIN
+                        SELECT RAISE(ABORT, 'synthetic rename write failure');
+                    END
+                """.trimIndent())
+            }
+
+            var callbacks = 0
+            var renameError: String? = null
+            store.renameStored(note.documentId, "Committed title") { failure ->
+                callbacks++; renameError = failure
+            }
+            until { callbacks == 1 }
+            assertTrue(renameError.orEmpty().contains("无法确认重命名是否已提交"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, callbacks)
         } finally {
             stop(store)
             directory.deleteRecursively()
