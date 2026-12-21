@@ -90,6 +90,16 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func openPDFPickerFixtureLocation(in picker: XCUIApplication) {
+        let folder = picker.cells.matching(
+            NSPredicate(format: "label CONTAINS %@", "NoteCore-UI-Backup")).firstMatch
+        // Some iOS17 iPhones open directly at On My iPhone rather than at the
+        // locations list. In that state there is no On My iPhone cell, but the
+        // fixture folder is already visible.
+        if folder.waitForExistence(timeout: 2) && folder.isHittable {
+            folder.tap()
+            return
+        }
+
         let locationPredicate = NSPredicate(
             format: "identifier IN %@ OR label IN %@",
             ["DOC.sidebar.item.On My iPhone", "DOC.sidebar.item.On My iPad"],
@@ -104,8 +114,6 @@ final class PreviewJourneyUITests: XCTestCase {
                       "PDF picker On My iPhone/iPad location is unavailable: \(picker.debugDescription)")
         location.tap()
 
-        let folder = picker.cells.matching(
-            NSPredicate(format: "label CONTAINS %@", "NoteCore-UI-Backup")).firstMatch
         XCTAssertTrue(folder.waitForExistence(timeout: 10) && folder.isHittable,
                       "PDF fixture folder is unavailable: \(picker.debugDescription)")
         folder.tap()
