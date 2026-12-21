@@ -1,8 +1,8 @@
 {
   "card": "A06 iOS17 export-picker readiness",
-  "status": "third_ui_automation_candidate_ready_hosted_pending",
+  "status": "third_hosted_run_queued",
   "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
-  "candidate": "5ae9a1907855aafce120daae064d57e244860575",
+  "candidate": "a8a547220651d428c9ce3a63021dcd9808491a86",
   "branch": "fix/a06-ios17-save-panel",
   "scope": [
     "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift"
@@ -116,6 +116,15 @@
     ]
   },
   "hosted_runs": [
+    {
+      "workflow": "Minimum iOS17 App and SDK verification",
+      "run_id": 50819701038,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50819701038",
+      "requested_runtime": "17.0",
+      "head_sha": "a8a547220651d428c9ce3a63021dcd9808491a86",
+      "status_at_record": "queued",
+      "dispatched_at": "2026-12-21T14:14:38Z"
+    },
     {
       "workflow": "Minimum iOS17 App and SDK verification",
       "run_id": 50806725677,
