@@ -63,6 +63,15 @@ class SqliteNoteStoreTest {
         }
     }
 
+    private fun revision(databaseFile: File, id: String): Long {
+        SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+            database.rawQuery("SELECT revision FROM note_document WHERE id = ?", arrayOf(id)).use { cursor ->
+                assertTrue(cursor.moveToFirst(), "Missing document row")
+                return cursor.getLong(0)
+            }
+        }
+    }
+
     @Test fun saveAckLibraryRenameSearchTrashAndNewOwnerReopenUseSqlite() {
         val directory = Files.createTempDirectory("sqlite-store-").toFile()
         val first = NoteStore.isolated(context, directory, useSqlite = true)
@@ -328,6 +337,148 @@ class SqliteNoteStoreTest {
             }
             until { callbacks == 1 }
             assertTrue(renameError.orEmpty().contains("无法确认重命名是否已提交"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, callbacks)
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun restoreWithoutPreviousGenerationIsKnownPreWriteRefusal() {
+        val directory = Files.createTempDirectory("sqlite-restore-missing-previous-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = savedReleasedNote(store, "Only generation")
+            val databaseFile = File(directory, "alpha-library.sqlite")
+            val currentBefore = checkpointBytes(databaseFile, "note_document", note.documentId)
+            val revisionBefore = revision(databaseFile, note.documentId)
+
+            var restoreDone = false
+            var restoreError: String? = null
+            store.restorePrevious(note.documentId) { failure ->
+                restoreDone = true; restoreError = failure
+            }
+            until { restoreDone }
+            assertTrue(restoreError.orEmpty().contains("没有可恢复的上一版本"), restoreError)
+            assertTrue(restoreError.orEmpty().contains("未交换"), restoreError)
+            assertContentEquals(currentBefore, checkpointBytes(databaseFile, "note_document", note.documentId))
+            assertEquals(revisionBefore, revision(databaseFile, note.documentId))
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun corruptPreviousGenerationIsKnownPreWriteRefusalAndCannotSwap() {
+        val directory = Files.createTempDirectory("sqlite-restore-corrupt-previous-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = savedReleasedNote(store, "First generation")
+            var renameDone = false
+            var renameError: String? = "pending"
+            store.renameStored(note.documentId, "Second generation") { failure ->
+                renameDone = true; renameError = failure
+            }
+            until { renameDone }
+            assertNull(renameError)
+
+            val databaseFile = File(directory, "alpha-library.sqlite")
+            SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+                database.execSQL("UPDATE note_backup SET checkpoint = X'00010203' WHERE id = ?",
+                    arrayOf(note.documentId))
+            }
+            val currentBefore = checkpointBytes(databaseFile, "note_document", note.documentId)
+            val previousBefore = checkpointBytes(databaseFile, "note_backup", note.documentId)
+            val revisionBefore = revision(databaseFile, note.documentId)
+
+            var restoreDone = false
+            var restoreError: String? = null
+            store.restorePrevious(note.documentId) { failure ->
+                restoreDone = true; restoreError = failure
+            }
+            until { restoreDone }
+            assertTrue(restoreError.orEmpty().contains("上一版本无法读取"), restoreError)
+            assertTrue(restoreError.orEmpty().contains("未交换"), restoreError)
+            assertContentEquals(currentBefore, checkpointBytes(databaseFile, "note_document", note.documentId))
+            assertContentEquals(previousBefore, checkpointBytes(databaseFile, "note_backup", note.documentId))
+            assertEquals(revisionBefore, revision(databaseFile, note.documentId))
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun corruptCurrentGenerationIsKnownPreWriteRefusalAndCannotSwap() {
+        val directory = Files.createTempDirectory("sqlite-restore-corrupt-current-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = savedReleasedNote(store, "First generation")
+            var renameDone = false
+            var renameError: String? = "pending"
+            store.renameStored(note.documentId, "Second generation") { failure ->
+                renameDone = true; renameError = failure
+            }
+            until { renameDone }
+            assertNull(renameError)
+
+            val databaseFile = File(directory, "alpha-library.sqlite")
+            SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+                database.execSQL("UPDATE note_document SET checkpoint = X'00010203' WHERE id = ?",
+                    arrayOf(note.documentId))
+            }
+            val currentBefore = checkpointBytes(databaseFile, "note_document", note.documentId)
+            val previousBefore = checkpointBytes(databaseFile, "note_backup", note.documentId)
+            val revisionBefore = revision(databaseFile, note.documentId)
+
+            var restoreDone = false
+            var restoreError: String? = null
+            store.restorePrevious(note.documentId) { failure ->
+                restoreDone = true; restoreError = failure
+            }
+            until { restoreDone }
+            assertTrue(restoreError.orEmpty().contains("当前笔记无法读取"), restoreError)
+            assertTrue(restoreError.orEmpty().contains("未交换"), restoreError)
+            assertContentEquals(currentBefore, checkpointBytes(databaseFile, "note_document", note.documentId))
+            assertContentEquals(previousBefore, checkpointBytes(databaseFile, "note_backup", note.documentId))
+            assertEquals(revisionBefore, revision(databaseFile, note.documentId))
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun restoreFailureDuringSwapRemainsOutcomeUnknownWithoutAutomaticRetry() {
+        val directory = Files.createTempDirectory("sqlite-restore-swap-failure-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = savedReleasedNote(store, "First generation")
+            var renameDone = false
+            var renameError: String? = "pending"
+            store.renameStored(note.documentId, "Second generation") { failure ->
+                renameDone = true; renameError = failure
+            }
+            until { renameDone }
+            assertNull(renameError)
+
+            val databaseFile = File(directory, "alpha-library.sqlite")
+            SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+                database.execSQL("""
+                    CREATE TRIGGER synthetic_restore_swap_failure
+                    BEFORE UPDATE ON note_document
+                    BEGIN
+                        SELECT RAISE(ABORT, 'synthetic restore swap failure');
+                    END
+                """.trimIndent())
+            }
+
+            var callbacks = 0
+            var restoreError: String? = null
+            store.restorePrevious(note.documentId) { failure ->
+                callbacks++; restoreError = failure
+            }
+            until { callbacks == 1 }
+            assertTrue(restoreError.orEmpty().contains("无法确认版本恢复是否已提交"))
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(1, callbacks)
         } finally {
