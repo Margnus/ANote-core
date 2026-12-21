@@ -75,6 +75,28 @@ final class PreviewJourneyUITests: XCTestCase {
         return false
     }
 
+    private func openPDFPickerFixtureLocation(in picker: XCUIApplication) {
+        let locationPredicate = NSPredicate(
+            format: "identifier IN %@ OR label IN %@",
+            ["DOC.sidebar.item.On My iPhone", "DOC.sidebar.item.On My iPad"],
+            ["On My iPhone", "On My iPad", "我的 iPhone", "我的 iPad"])
+        let location = picker.cells.matching(locationPredicate).firstMatch
+        if !location.waitForExistence(timeout: 2) || !location.isHittable {
+            // iPhone starts on Recents with a Browse tab; iPad exposes the
+            // On My device row directly in its sidebar.
+            _ = tapSystemButton(["Browse", "浏览"], in: picker, timeout: 2)
+        }
+        XCTAssertTrue(location.waitForExistence(timeout: 10) && location.isHittable,
+                      "PDF picker On My iPhone/iPad location is unavailable: \(picker.debugDescription)")
+        location.tap()
+
+        let folder = picker.cells.matching(
+            NSPredicate(format: "label CONTAINS %@", "NoteCore-UI-Backup")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 10) && folder.isHittable,
+                      "PDF fixture folder is unavailable: \(picker.debugDescription)")
+        folder.tap()
+    }
+
     private func replaceRangeText(_ value: String) {
         // SwiftUI alerts currently omit the TextField's accessibility identifier
         // from the exposed element; the alert has exactly one text field.
@@ -325,21 +347,13 @@ final class PreviewJourneyUITests: XCTestCase {
         XCTAssertTrue(picker.wait(for: .runningForeground, timeout: 20))
         let fixture = picker.cells.matching(NSPredicate(format: "label CONTAINS %@", "notecore-pdf-picker")).firstMatch
         if !fixture.waitForExistence(timeout: 8) {
-            let search = picker.searchFields.firstMatch
-            if !search.waitForExistence(timeout: 2) {
-                // iPadOS 18.5 starts in Recents with a Search button and no
-                // visible search field. Expand it before waiting for the field.
-                XCTAssertTrue(tapSystemButton(["Search", "搜索"], in: picker, timeout: 10),
-                              "PDF picker Search button is unavailable: \(picker.debugDescription)")
-            }
-            XCTAssertTrue(search.waitForExistence(timeout: 10),
-                          "PDF fixture and picker search are unavailable: \(picker.debugDescription)")
-            search.tap()
-            search.typeText("notecore-pdf-picker")
+            // A freshly published fixture need not appear in Recents, and
+            // Recents search does not reliably search the local location.
+            openPDFPickerFixtureLocation(in: picker)
         }
-        if !fixture.waitForExistence(timeout: 20) {
+        if !fixture.waitForExistence(timeout: 15) {
             print("PDF-PICKER-FIXTURE-MISSING\n\(picker.debugDescription)")
-            XCTFail("PDF fixture not visible in system document picker search")
+            XCTFail("PDF fixture is not visible in NoteCore-UI-Backup")
             return
         }
         fixture.tap()
