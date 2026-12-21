@@ -1,0 +1,63 @@
+{
+  "card": "A06 Apple PDF import-picker search entry",
+  "status": "hosted_verification_in_progress",
+  "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
+  "candidate": "e9970db56576883aeacb27e2db22a2cc79afec73",
+  "branch": "fix/a06-apple-picker-search",
+  "original_local_commit_preserved": "4dc554b5f7768ce49f150bdff60dd65553840dab",
+  "scope": [
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift"
+  ],
+  "root_cause_evidence": {
+    "source_run": 50795857301,
+    "artifact_id": 17436491469,
+    "runtime": "iPad Pro 11-inch (M4), iPadOS 18.5",
+    "failure": "PreviewJourneyUITests.swift:321: XCTAssertTrue failed - PDF fixture and picker search are unavailable",
+    "hierarchy_attachments": [
+      {
+        "file": "ui-attachments/F26DBF86-259C-4FD0-BD46-EC20C145FF6F.txt",
+        "sha256": "f47843590ea12a7e1b3b9104e7573a20c3db007b19f4fed415dabef93ea99c64",
+        "evidence": "Line 1 is Application label Files; line 136 is Button label Search. Manifest names the attachment for com.apple.DocumentManagerUICore_0_12BCDFA7-AF5B-49DA-BF9C-5F2BD1192642.Service."
+      },
+      {
+        "file": "ui-attachments/9BA6B148-3180-4806-B17D-879228D9EE82.txt",
+        "sha256": "37420ab4a3ce26388188745730af72fd88a972399e51809668726a478891c8b7",
+        "evidence": "A second hierarchy for com.apple.DocumentManagerUICore_0_8FC2CBBB-C0BE-4CB1-A2F3-B6FBB869D99C.Service contains the same Search button."
+      }
+    ],
+    "assessment": "The fixed import candidate bundle matches the process whose hierarchy contains Search. The patch addresses an absent visible search field behind a Search button; it does not prove what element appears after tapping Search."
+  },
+  "change": [
+    "When the PDF fixture is absent and no search field appears within two seconds, tap a Search/搜索 button in the existing DocumentManagerUICore candidate.",
+    "Continue waiting for the search field and filter by the fixed fixture name.",
+    "On save-panel readiness timeout, retain a screenshot and each candidate application hierarchy as explicit attachments.",
+    "No PDF product, export, storage, dependency or signing code changed. The separate iOS17 DOCPicker.actionButton/Move readiness change is not included in this branch."
+  ],
+  "independent_review": {
+    "result": "no confirmed blocking issue",
+    "checks": [
+      "Reviewed the single-file diff and existing tapSystemButton helper.",
+      "Ran xcrun swiftc -parse against the Git object successfully.",
+      "Ran git diff --check f97e7952 e9970db5 successfully."
+    ],
+    "remaining_unknowns": [
+      "Tapping Search must expose a searchFields.firstMatch accepted by the test.",
+      "The hosted run must pass compilation and the complete import/reopen/annotation journey.",
+      "Static review does not validate UI behavior or other Apple runtime versions."
+    ]
+  },
+  "hosted_runs": [
+    {
+      "workflow": "Apple candidate",
+      "run_id": 50808615980,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50808615980",
+      "status_at_record": "queued"
+    }
+  ],
+  "not_verified": [
+    "The new hosted run has not yet passed.",
+    "Search expansion, fixture selection, PDF import, annotation and reopen require actual UI results.",
+    "This branch does not fix or verify the separate iOS17 export-panel failure.",
+    "No physical device, Apple Pencil, performance, production persistence, compatibility policy or release acceptance is established."
+  ]
+}
