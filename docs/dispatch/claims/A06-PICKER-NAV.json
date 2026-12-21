@@ -9,15 +9,36 @@
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-navigation",
   "base": "9e51b67d39e6b27b507c8256b1be883b4e3b9db9",
   "scope": [
-    "ios-app/NoteCorePreviewTests/PreviewJourneyUITests.swift",
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+    "ci/verify_apple_candidate.py",
+    "ci/test_apple_candidate_results.py",
+    "tools/ios_pdf_picker_fixture.py",
+    ".github/workflows/apple-candidate.yml",
+    ".github/workflows/ios17.yml",
     "reports/a06-*/**"
   ],
   "depends_on": [],
   "created_at": "2026-12-21T14:03:19Z",
-  "updated_at": "2026-12-21T14:03:19Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "既有远端分支补登记，HEAD 69832e79；包含选择器与保存面板相关提交。不得与 A06-IOS17-SAVE 并行追加重叠改动，先核对差异再合并为单一 Apple 候选。",
+  "updated_at": "2026-12-21T14:23:39Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-21T14:23:39Z",
+      "owner": "opencode/ses_d72a37e45ffdE06Hbey5D1hM94",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/50816483285"
+    },
+    {
+      "at": "2026-12-21T14:23:39Z",
+      "owner": "opencode/ses_d72a37e45ffdE06Hbey5D1hM94",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/50821339589"
+    },
+    {
+      "at": "2026-12-21T14:23:39Z",
+      "owner": "opencode/ses_d72a37e45ffdE06Hbey5D1hM94",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/50821348117"
+    }
+  ],
+  "last_note": "扩大 scope：A06 验收必须留存并核验真实 PDF 私有原件、批注、取消/成功导出，故仅增加 CI 采集、守卫测试和 artifact 上传，不改 App 产品代码。6bfec5e6 的 iPadOS18.5 ordinary UI 已 3/3 通过；71399b1e 已推送，最终 18.5 与 17.0 运行已派发。",
   "history": [
     {
       "at": "2026-12-21T14:03:19Z",
@@ -32,6 +53,31 @@
       "branch": "fix/a06-picker-navigation",
       "base": "9e51b67d39e6b27b507c8256b1be883b4e3b9db9",
       "note": "既有远端分支补登记，HEAD 69832e79；包含选择器与保存面板相关提交。不得与 A06-IOS17-SAVE 并行追加重叠改动，先核对差异再合并为单一 Apple 候选。"
+    },
+    {
+      "at": "2026-12-21T14:23:39Z",
+      "from": "running",
+      "status": "running",
+      "owner": "opencode",
+      "updated_by": "opencode/ses_d72a37e45ffdE06Hbey5D1hM94",
+      "forced": true,
+      "commit": "71399b1e7dddbef258419e6ab80fb092f66c7e0e",
+      "note": "扩大 scope：A06 验收必须留存并核验真实 PDF 私有原件、批注、取消/成功导出，故仅增加 CI 采集、守卫测试和 artifact 上传，不改 App 产品代码。6bfec5e6 的 iPadOS18.5 ordinary UI 已 3/3 通过；71399b1e 已推送，最终 18.5 与 17.0 运行已派发。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/actions/runs/50816483285",
+        "https://github.com/Margnus/ANote-core/actions/runs/50821339589",
+        "https://github.com/Margnus/ANote-core/actions/runs/50821348117"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+        "ci/verify_apple_candidate.py",
+        "ci/test_apple_candidate_results.py",
+        "tools/ios_pdf_picker_fixture.py",
+        ".github/workflows/apple-candidate.yml",
+        ".github/workflows/ios17.yml",
+        "reports/a06-*/**"
+      ]
     }
-  ]
+  ],
+  "commit": "71399b1e7dddbef258419e6ab80fb092f66c7e0e"
 }
