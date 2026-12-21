@@ -5,6 +5,14 @@
   "base_commit": "4a3fb843b47a57250de306ef83c36592a1325b82",
   "origin_main_at_start": "4a3fb843b47a57250de306ef83c36592a1325b82",
   "branch": "docs/c05-storage-wiring-audit",
+  "main_integration": {
+    "origin_main_merged": "c0b67785a1814e4aaff8de5290c2cb10e0bbf59e",
+    "conflict_files": [
+      "docs/当前开发状态.md"
+    ],
+    "resolution": "Kept both the C05 and incoming A06 current-state entries; no product-code conflict.",
+    "post_merge_ci_python_tests": "82 passed"
+  },
   "audit_document": "docs/C05存储接线差异审计.md",
   "scope": "Read-only source and existing-report audit of directory durability, joint transactions, references/retirement and read-only migration; document the production wiring sequence and differences from the Android alpha. No storage implementation, schema, build configuration or device behavior was changed.",
   "change_boundary": {
@@ -120,7 +128,7 @@
   "checks": {
     "ci_python_tests": {
       "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
-      "result": "77 tests passed",
+      "result": "77 tests passed before integration; 82 tests passed after merging origin/main c0b67785",
       "failures": 0,
       "errors": 0
     },
@@ -142,7 +150,7 @@
         "docs/上线任务板.md",
         "docs/当前开发状态.md"
       ],
-      "count": 386,
+      "count": 388,
       "missing": [],
       "note": "The pre-existing B01 receipt link in the task board was branch-only on main and was pinned to ed1506de; no B01 conclusion changed."
     },
