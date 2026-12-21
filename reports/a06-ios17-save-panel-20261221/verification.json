@@ -1,0 +1,64 @@
+{
+  "card": "A06 iOS17 export-picker readiness",
+  "status": "hosted_verification_in_progress",
+  "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
+  "candidate": "5ae9a1907855aafce120daae064d57e244860575",
+  "branch": "fix/a06-ios17-save-panel",
+  "scope": [
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift"
+  ],
+  "root_cause_evidence": {
+    "source_run": 50795857408,
+    "artifact_id": 17436453232,
+    "artifact": "ios17-verification-a178e06a7819a98aebb4688acc8e68c709ec325f-17.0-ordinary-app",
+    "runtime": "iOS 17.0 (21A328), iPhone 15 simulator, UDID 61B77BB3-FF22-47C9-A166-9A447919C28F",
+    "failure": "PreviewJourneyUITests.swift:54: failed - System save panel buttons are missing",
+    "call_stage": "First export, immediately after openExportRange(\"4,2-3,2\") and before setExportFilename/cancelExportPicker; no pdf-export-save-picker-cancel attachment exists.",
+    "screen_recording": "ui-attachments/523160EE-0633-4257-B1F4-BBD5F2F03DD3.mp4",
+    "ocr_observations": [
+      "At 132.26s, 152.26s and 161.26s the export destination panel is visible.",
+      "Top bar text includes On My iPhone, Browse and Move; search and the NoteCore-UI-Backup folder are also visible.",
+      "The export filename is visible near the bottom of the screen.",
+      "No Save or Cancel text was recognized in those frames."
+    ],
+    "assessment": "The PDF had been generated far enough for the system destination UI to appear; the test's Save/Cancel-only readiness predicate did not recognize this iOS17 presentation. The exact hosting application and DOCPicker.actionButton existence remain to be confirmed by the new UI run. This is not evidence of an export-rendering or original-PDF mutation failure."
+  },
+  "change": [
+    "Recognize DOCPicker.actionButton while waiting for an export destination panel.",
+    "Recognize Move/移动 alongside existing Save/存储/保存 labels.",
+    "No product code, export format, storage, dependency or signing configuration changed."
+  ],
+  "local_verification": [
+    {
+      "command": "xcrun swiftc -parse ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": "88/88 passed"
+    },
+    {
+      "command": "python3 tools/verify_portable_inputs.py",
+      "result": "passed; synthetic text/encoding checks only"
+    }
+  ],
+  "hosted_runs": [
+    {
+      "workflow": "Minimum iOS17 App and SDK verification",
+      "run_id": 50806725677,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50806725677",
+      "requested_runtime": "17.0",
+      "status_at_record": "in_progress"
+    }
+  ],
+  "not_verified": [
+    "The new hosted run has not yet passed compile, host tests, ordinary UI journey or storage-sdk scope.",
+    "Cancellation, successful export and subsequent high-resolution export still require actual test results.",
+    "Apple candidate import failure is tracked separately and is not fixed by this branch.",
+    "This does not cover physical devices, Apple Pencil, performance, production persistence or public release acceptance."
+  ]
+}
