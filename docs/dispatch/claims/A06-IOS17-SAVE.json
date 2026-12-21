@@ -9,15 +9,17 @@
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-ios17-export",
   "base": "db6237088a991bfbb076f552d3bb1270b4d6a3b7",
   "scope": [
-    "ios-app/NoteCorePreviewTests/PreviewJourneyUITests.swift",
-    "reports/a06-*/**"
+    "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+    "docs/当前开发状态.md",
+    "docs/上线任务板.md",
+    "reports/a06-ios17-save-panel-20261221/**"
   ],
   "depends_on": [],
   "created_at": "2026-12-21T14:03:14Z",
-  "updated_at": "2026-12-21T14:03:14Z",
-  "revision": 1,
+  "updated_at": "2026-12-21T14:19:50Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "既有远端分支补登记，HEAD 3a47403c，代码 5ae9a190；第二次面板等待失败仍待处理。与 A06-PICKER-NAV 修改同一 UI 测试文件，由 Apple 线统一集成。",
+  "last_note": "实际会话 opencode/ses_d7334b35dffd3A09JyWhfkv2tE。第三代码候选 a8a54722，文档 HEAD 6f25a21c；run 50819701038 iOS17.0 已派发。修正 hittable 动作、真实 text field、Cancel 下滑和层级附件；等待 ordinary-app 与 storage-sdk 结果。范围由旧的过宽 reports/a06-* 收窄到本卡回执。",
   "history": [
     {
       "at": "2026-12-21T14:03:14Z",
@@ -32,6 +34,24 @@
       "branch": "fix/a06-ios17-save-panel",
       "base": "db6237088a991bfbb076f552d3bb1270b4d6a3b7",
       "note": "既有远端分支补登记，HEAD 3a47403c，代码 5ae9a190；第二次面板等待失败仍待处理。与 A06-PICKER-NAV 修改同一 UI 测试文件，由 Apple 线统一集成。"
+    },
+    {
+      "at": "2026-12-21T14:19:50Z",
+      "from": "running",
+      "status": "running",
+      "owner": "opencode",
+      "updated_by": "opencode",
+      "forced": false,
+      "commit": "6f25a21cb0ae9eb124070fa11acaf870152c394c",
+      "note": "实际会话 opencode/ses_d7334b35dffd3A09JyWhfkv2tE。第三代码候选 a8a54722，文档 HEAD 6f25a21c；run 50819701038 iOS17.0 已派发。修正 hittable 动作、真实 text field、Cancel 下滑和层级附件；等待 ordinary-app 与 storage-sdk 结果。范围由旧的过宽 reports/a06-* 收窄到本卡回执。",
+      "evidence": [],
+      "scope": [
+        "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+        "docs/当前开发状态.md",
+        "docs/上线任务板.md",
+        "reports/a06-ios17-save-panel-20261221/**"
+      ]
     }
-  ]
+  ],
+  "commit": "6f25a21cb0ae9eb124070fa11acaf870152c394c"
 }
