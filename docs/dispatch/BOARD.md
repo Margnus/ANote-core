@@ -14,7 +14,6 @@
 | A06-PICKER-NAV | 执行中 | opencode | fix/a06-picker-navigation | 2026-12-21T14:03:19Z | iOS 从本地位置选择 PDF fixture 的导航修复 | — |
 | B01-FOLLOWUP-4 | 可领取 | — | — | 2026-12-21T14:04:03Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | — |
 | C05-FOLLOWUP-1 | 可领取 | — | — | 2026-12-21T14:04:08Z | alpha SQLite v1 两代记录的合成迁移夹具与只读校验 | — |
-| DISPATCH-001 | 执行中 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:01:40Z | 多会话任务领取、心跳与核销防重机制 | — |
 
 ## 已完成或释放
 
@@ -22,6 +21,7 @@
 |---|---|---|---|---|---|---|
 | B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
 | B01-FOLLOWUP-3 | 已核销 | opencode | fix/rename-error-classification | 2026-12-21T14:03:56Z | rename 写入前异常分类 | reports/b01-rename-error-classification-20261221/verification.json |
+| DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 
 常用命令（在任意 NoteCore worktree 中执行）：
 
