@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "A06-PICKER-NAV",
+  "parent": "A06",
+  "title": "iOS 从本地位置选择 PDF fixture 的导航修复",
+  "status": "running",
+  "owner": "opencode",
+  "branch": "fix/a06-picker-navigation",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-navigation",
+  "base": "9e51b67d39e6b27b507c8256b1be883b4e3b9db9",
+  "scope": [
+    "ios-app/NoteCorePreviewTests/PreviewJourneyUITests.swift",
+    "reports/a06-*/**"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-21T14:03:19Z",
+  "updated_at": "2026-12-21T14:03:19Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "既有远端分支补登记，HEAD 69832e79；包含选择器与保存面板相关提交。不得与 A06-IOS17-SAVE 并行追加重叠改动，先核对差异再合并为单一 Apple 候选。",
+  "history": [
+    {
+      "at": "2026-12-21T14:03:19Z",
+      "status": "open",
+      "note": "既有远端分支补登记，HEAD 69832e79；包含选择器与保存面板相关提交。不得与 A06-IOS17-SAVE 并行追加重叠改动，先核对差异再合并为单一 Apple 候选。"
+    },
+    {
+      "at": "2026-12-21T14:03:19Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode",
+      "branch": "fix/a06-picker-navigation",
+      "base": "9e51b67d39e6b27b507c8256b1be883b4e3b9db9",
+      "note": "既有远端分支补登记，HEAD 69832e79；包含选择器与保存面板相关提交。不得与 A06-IOS17-SAVE 并行追加重叠改动，先核对差异再合并为单一 Apple 候选。"
+    }
+  ]
+}
