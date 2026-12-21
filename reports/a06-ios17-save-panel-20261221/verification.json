@@ -46,6 +46,18 @@
       "result": "passed; synthetic text/encoding checks only"
     }
   ],
+  "independent_review": {
+    "result": "no confirmed blocking issue before hosted run",
+    "checks": [
+      "Confirmed Bool types and XCUIApplication button queries; xcrun swiftc -parse and git diff --check passed.",
+      "Confirmed readiness only returns a candidate and does not tap Move or Save."
+    ],
+    "conditional_risks": [
+      "OCR does not prove that Move is a button, that DOCPicker.actionButton exists, or which candidate process owns the panel.",
+      "If iOS17 exposes Move text without DOCPicker.actionButton, filename entry, savePanelIsPresent, cancellation and final save remain inconsistent and must be corrected together from new hierarchy evidence.",
+      "Candidate selection is pre-existing and may match a non-frontmost background process in principle; no such mis-selection was observed."
+    ]
+  },
   "hosted_runs": [
     {
       "workflow": "Minimum iOS17 App and SDK verification",
