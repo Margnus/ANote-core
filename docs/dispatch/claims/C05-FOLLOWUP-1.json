@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "C05-FOLLOWUP-1",
+  "parent": "C05",
+  "title": "alpha SQLite v1 两代记录的合成迁移夹具与只读校验",
+  "status": "running",
+  "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+  "branch": "fix/c05-alpha-v1-fixture",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-c05-alpha-v1",
+  "base": "4db44ae30e801512c2181c301615f70fe5a6a75b",
+  "scope": [
+    "fixtures/storage/alpha-v1/**",
+    "docs/C05存储接线差异审计.md",
+    "reports/c05-alpha-v1-fixture-*/**"
+  ],
+  "depends_on": [
+    "C05"
+  ],
+  "created_at": "2026-12-21T14:04:08Z",
+  "updated_at": "2026-12-21T14:18:15Z",
+  "revision": 2,
+  "evidence": [],
+  "last_note": "领取合成迁移夹具；仅 fixtures/storage/alpha-v1、C05 审计和本卡报告，不改生产 schema、不执行破坏性迁移。",
+  "history": [
+    {
+      "at": "2026-12-21T14:04:08Z",
+      "status": "open",
+      "note": "用合成数据覆盖 note_document/note_backup、ID/title/revision/时间、软删除和同 ID 新旧关系；固定源字节并给只读映射/校验入口。禁止真实笔记、凭据或设备原始库。不改生产 schema、不实现破坏性迁移，也不把 W4/C1-5 标为完成。"
+    },
+    {
+      "at": "2026-12-21T14:18:15Z",
+      "from": "open",
+      "status": "running",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "branch": "fix/c05-alpha-v1-fixture",
+      "base": "4db44ae30e801512c2181c301615f70fe5a6a75b",
+      "note": "领取合成迁移夹具；仅 fixtures/storage/alpha-v1、C05 审计和本卡报告，不改生产 schema、不执行破坏性迁移。"
+    }
+  ]
+}

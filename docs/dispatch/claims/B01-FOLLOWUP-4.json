@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "B01-FOLLOWUP-4",
+  "parent": "B01",
+  "title": "rename 异常路径的确定性资源收尾与隐私安全诊断",
+  "status": "running",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "branch": "fix/rename-resource-diagnostics",
+  "worktree": "/private/tmp/notecore-b03-resume",
+  "base": "ac1775c7b11b00dd49bdf9b6c491c75c541cd17b",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+    "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
+    "reports/b01-rename-exception-followup-*/**"
+  ],
+  "depends_on": [
+    "B01-FOLLOWUP-3"
+  ],
+  "created_at": "2026-12-21T14:04:03Z",
+  "updated_at": "2026-12-21T14:22:08Z",
+  "revision": 2,
+  "evidence": [],
+  "last_note": "承接 B01-FOLLOWUP-3 非阻断建议。先用代码所有权和故障注入判断 rename 是否存在未确定性释放的资源或缺失的脱敏异常类别；若现有 use/executor 已足够，则以可复核证据核销，不为形式新增全局注册或日志。保持写入后 OutcomeUnknown，不扩大到 trash/restore/schema/格式。",
+  "history": [
+    {
+      "at": "2026-12-21T14:04:03Z",
+      "status": "open",
+      "note": "来源：B01-FOLLOWUP-3 审查非阻断建议。先用所有权/异常路径证据判断是否确需 retire；若无需改动，留下可复核依据，不得为形式添加全局注册。诊断只允许异常类别等脱敏元数据，不记录标题、路径、笔记内容或原始异常 message。保持写入后 OutcomeUnknown 语义，不扩大到 trash/restore。"
+    },
+    {
+      "at": "2026-12-21T14:22:08Z",
+      "from": "open",
+      "status": "running",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "branch": "fix/rename-resource-diagnostics",
+      "base": "ac1775c7b11b00dd49bdf9b6c491c75c541cd17b",
+      "note": "承接 B01-FOLLOWUP-3 非阻断建议。先用代码所有权和故障注入判断 rename 是否存在未确定性释放的资源或缺失的脱敏异常类别；若现有 use/executor 已足够，则以可复核证据核销，不为形式新增全局注册或日志。保持写入后 OutcomeUnknown，不扩大到 trash/restore/schema/格式。"
+    }
+  ]
+}

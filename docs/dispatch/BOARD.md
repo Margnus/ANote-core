@@ -1,0 +1,33 @@
+# 任务领取看板
+
+> 本文件由 `docs/dispatch/dispatch.py` 基于一卡一 JSON 自动生成，请勿手改。
+> 领取、进展、阻塞、释放和核销以 `docs/dispatch/claims/` 为准；只有已推送到远端 main 的记录生效。
+> 卡定义和验收边界仍见 `docs/上线任务板.md`。
+
+## 可领取与进行中
+
+| 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
+|---|---|---|---|---|---|---|
+| A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-21T14:03:03Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | — |
+| A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
+| A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
+| A06-PICKER-NAV | 执行中 | opencode | fix/a06-picker-navigation | 2026-12-21T14:23:39Z | iOS 从本地位置选择 PDF fixture 的导航修复 | https://github.com/Margnus/ANote-core/actions/runs/50816483285<br>https://github.com/Margnus/ANote-core/actions/runs/50821339589<br>https://github.com/Margnus/ANote-core/actions/runs/50821348117 |
+| B01-FOLLOWUP-4 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/rename-resource-diagnostics | 2026-12-21T14:22:08Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | — |
+| C05-FOLLOWUP-1 | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-alpha-v1-fixture | 2026-12-21T14:18:15Z | alpha SQLite v1 两代记录的合成迁移夹具与只读校验 | — |
+
+## 已完成或释放
+
+| 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
+|---|---|---|---|---|---|---|
+| B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
+| B01-FOLLOWUP-3 | 已核销 | opencode | fix/rename-error-classification | 2026-12-21T14:03:56Z | rename 写入前异常分类 | reports/b01-rename-error-classification-20261221/verification.json |
+| B01-FOLLOWUP-5 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/restore-previous-classification | 2026-12-21T14:21:17Z | restore-previous 交换前失败分类 | reports/b01-restore-previous-classification-20261221/verification.json |
+| DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
+
+常用命令（在任意 NoteCore worktree 中执行）：
+
+```bash
+python3 docs/dispatch/dispatch.py list
+python3 docs/dispatch/dispatch.py claim <卡号> --title <标题> --scope '<写入路径>'
+python3 docs/dispatch/dispatch.py update <卡号> --status done --evidence '<报告或运行链接>'
+```

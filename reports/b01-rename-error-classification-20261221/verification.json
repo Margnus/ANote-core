@@ -1,0 +1,83 @@
+{
+  "card": "B01-alpha-list-hardening-followup-3",
+  "scope": "classify Android alpha rename failures before the storage write without weakening post-write OutcomeUnknown handling",
+  "owner": "opencode",
+  "status": "passed_and_product_code_integrated",
+  "recorded_at": "2026-12-21T13:27:21Z",
+  "branch": "fix/rename-error-classification",
+  "registration_commit": "3559485488da7b9d057c2c75fa28c360d2f1b62e",
+  "base_main": "32d0f4c74ac6a5634dfc60c487f74c6a09a1db63",
+  "candidate_commit": "bde5b1518924453a36e87a2170b7f9c2b8a4a2f7",
+  "product_code_main_sha": "bde5b1518924453a36e87a2170b7f9c2b8a4a2f7",
+  "remote_verification": "git ls-remote confirmed refs/heads/main and refs/heads/fix/rename-error-classification at bde5b1518924453a36e87a2170b7f9c2b8a4a2f7 after fast-forwarding main from 32d0f4c7",
+  "root_cause": {
+    "evidence": "A new regression test used an unpaired-surrogate title. Before the fix it failed with expected <操作参数无效，请检查后重试> but was <无法确认重命名是否已提交，请刷新列表或重新打开核对>.",
+    "mechanism": "PagedPreviewNotebook.rename returned false and PreviewFileIO threw before write(renamed). BoundedOwnerExecutor maps every worker exception to WorkResult.OutcomeUnknown, and NoteStore used the generic uncertain-commit message for all such results.",
+    "boundary": "readRecovery and all notebook adoption/rename/capture/retire work are now inside the pre-write classification block. write(renamed) is outside that block. Legacy read migration can insert the original checkpoint, but does not persist the renamed checkpoint."
+  },
+  "implementation": {
+    "result": "PreviewFileIO.renameStored returns RenameStoredResult(refusal). ReadRefused, SQLiteException and IOException retain their specific user messages; pending recovery, unsupported adoption and rename rejection return explicit refusals; other pre-write exceptions return a generic not-executed message.",
+    "post_write": "Exceptions from write(renamed) still propagate to the executor and remain OutcomeUnknown. NoteStore does not automatically retry rename; NotExecuted and OutcomeUnknown messages are unchanged.",
+    "files": [
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+      "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+      "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt"
+    ],
+    "schema_or_save_format_change": false,
+    "dependency_or_build_version_change": false
+  },
+  "environment": {
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_home": "/Users/lixiaofan/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "robolectric_sdk": 35,
+    "device_tests_run": false
+  },
+  "commands": [
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteNoteStoreTest.invalidRenameIsKnownPreWriteRefusalAndKeepsListedRevision'",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteLibraryStorageTest' --tests 'dev.notecore.app.LibraryActionGenerationTest' --tests 'dev.notecore.app.ImportPickerOwnershipTest' --tests 'dev.notecore.app.SqliteNoteStoreTest' :android-app:compileDebugAndroidTestKotlin",
+    "python3 tools/check_architecture.py",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "git diff --check",
+    "git ls-remote origin refs/heads/main refs/heads/fix/rename-error-classification"
+  ],
+  "results": {
+    "pre_fix_reproduction": "failed as expected with the uncertain-commit message",
+    "target_jvm_tests": {
+      "suites": 4,
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "by_suite": {
+        "SqliteLibraryStorageTest": 8,
+        "LibraryActionGenerationTest": 4,
+        "ImportPickerOwnershipTest": 7,
+        "SqliteNoteStoreTest": 8
+      }
+    },
+    "compileDebugAndroidTestKotlin": "passed",
+    "architecture_check": "passed: 79 common source files and 94 imports checked",
+    "ci_python": "88 tests passed",
+    "diff_check": "passed",
+    "remote_sha_check": "passed"
+  },
+  "regression_cases": [
+    "Invalid Unicode title is a known parameter refusal; listed title and revision remain unchanged.",
+    "A SQLite BEFORE UPDATE trigger aborts the real note_document UPDATE after pre-write processing; rename remains OutcomeUnknown and its callback fires once without automatic retry."
+  ],
+  "independent_review": {
+    "reviewer": "android-reviewer subagent",
+    "result": "passed_no_blocking_findings",
+    "followups_not_changed": [
+      "If a future leak audit identifies this local notebook as ownership-sensitive, add deterministic best-effort retirement on exceptional pre-write paths; no global registration or native leak evidence was found here.",
+      "The generic pre-write Exception fallback intentionally uses a sanitized user message but currently drops exception type/cause; add privacy-safe diagnostic reporting if needed."
+    ],
+    "scope_note": "Reviewer did not rerun Gradle or device tests."
+  },
+  "excluded": [
+    "trash/restore error classification and the legacy android_paged_smoke.py .ncp assumption",
+    "real-device storage failure, disk exhaustion, process death, power loss and multi-process validation",
+    "production DEV-041 transaction semantics, Apple validation and production schema approval"
+  ]
+}

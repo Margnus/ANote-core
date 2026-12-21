@@ -348,20 +348,39 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         database.setDeleted(id, trashed)
     }
 
-    fun renameStored(id: String, title: String, budget: DocumentBudget): PagedPreviewSnapshot {
+    internal data class RenameStoredResult(val refusal: String?)
+
+    fun renameStored(id: String, title: String, budget: DocumentBudget): RenameStoredResult {
         checkNotNull(sqlite) { "Library rename requires SQLite" }
-        val current = readRecovery(id)
-        if (current.pending != null) throw IllegalStateException("Pending recovery must be opened by its owner before rename")
-        val opened = PagedPreviewNotebook.openRecovery(current, UUID.randomUUID().toString(), budget)
-        val note = opened.notebook ?: throw IllegalArgumentException("Unsupported preview adoption: ${opened.failure}")
-        if (!note.rename(title)) {
-            note.retire()
-            throw IllegalArgumentException(note.lastFailure.previewMessage())
+        val renamed: PagedPreviewSnapshot
+        try {
+            val current = readRecovery(id)
+            if (current.pending != null) {
+                return RenameStoredResult("当前笔记含待恢复的未提交笔迹，请先打开笔记完成提交后再重命名")
+            }
+            val opened = PagedPreviewNotebook.openRecovery(current, UUID.randomUUID().toString(), budget)
+            val note = opened.notebook
+                ?: return RenameStoredResult(LocalReadFailure.UNSUPPORTED_CONTENT.message)
+            if (!note.rename(title)) {
+                val refusal = note.lastFailure.previewMessage()
+                note.retire()
+                return RenameStoredResult(refusal)
+            }
+            renamed = note.capture()
+            check(note.retire())
+        } catch (refusal: ReadRefused) {
+            return RenameStoredResult(refusal.reason.message)
+        } catch (_: SQLiteException) {
+            return RenameStoredResult(LocalReadFailure.DATABASE_FAILURE.message)
+        } catch (_: IOException) {
+            return RenameStoredResult(LocalReadFailure.IO_FAILURE.message)
+        } catch (_: Exception) {
+            // No rename write has been invoked in this section. Keep failures before write distinct
+            // from exceptions thrown by write itself, whose commit outcome may be unknown.
+            return RenameStoredResult("重命名未执行，请刷新列表确认后重试")
         }
-        val renamed = note.capture()
-        check(note.retire())
         write(renamed)
-        return renamed
+        return RenameStoredResult(null)
     }
 
     internal data class PreviousRestoreResult(val refusal: String?)
@@ -369,14 +388,33 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
     /** A known safe refusal; a null refusal means the generation swap committed. */
     fun restorePrevious(id: String, expectedRevision: Long? = null): PreviousRestoreResult {
         val database = checkNotNull(sqlite) { "Previous-version restore requires SQLite" }
-        val current = readRecovery(id)
-        if (current.pending != null) {
-            return PreviousRestoreResult("当前笔记含已持久化但尚未提交的笔迹；恢复上一版本可能覆盖该恢复记录，请先打开当前笔记完成提交")
+        var readingPrevious = false
+        try {
+            val current = readRecovery(id)
+            if (current.pending != null) {
+                return PreviousRestoreResult("当前笔记含已持久化但尚未提交的笔迹；恢复上一版本可能覆盖该恢复记录，请先打开当前笔记完成提交")
+            }
+            readingPrevious = true
+            val previous = database.loadPrevious(id)
+                ?: return PreviousRestoreResult("没有可恢复的上一版本，当前版本与上一版本未交换")
+            // A pending previous generation is allowed to become current: opening it adopts the exact
+            // recovery command, and the same current-pending guard then prevents another swap.
+            decodeStoredCheckpoint(previous.checkpoint, id)
+        } catch (refusal: ReadRefused) {
+            val source = if (readingPrevious) "上一版本无法读取" else "当前笔记无法读取"
+            return PreviousRestoreResult("$source，当前版本与上一版本未交换：${refusal.reason.message}")
+        } catch (_: SQLiteException) {
+            val source = if (readingPrevious) "上一版本无法读取" else "当前笔记无法读取"
+            return PreviousRestoreResult("$source，当前版本与上一版本未交换：${LocalReadFailure.DATABASE_FAILURE.message}")
+        } catch (_: IOException) {
+            val source = if (readingPrevious) "上一版本无法读取" else "当前笔记无法读取"
+            return PreviousRestoreResult("$source，当前版本与上一版本未交换：${LocalReadFailure.IO_FAILURE.message}")
+        } catch (_: Exception) {
+            // No generation swap has been invoked in this section. Keep these preflight failures
+            // separate from exceptions thrown by restorePrevious itself, whose outcome is unknown.
+            val source = if (readingPrevious) "上一版本无法读取" else "当前笔记无法读取"
+            return PreviousRestoreResult("$source，当前版本与上一版本未交换，请刷新列表确认后重试")
         }
-        val previous = database.loadPrevious(id) ?: throw NoSuchElementException("No previous saved version")
-        // A pending previous generation is allowed to become current: opening it adopts the exact
-        // recovery command, and the same current-pending guard then prevents another swap.
-        decodeStoredCheckpoint(previous.checkpoint, id)
         if (!database.restorePrevious(id, expectedRevision)) {
             return PreviousRestoreResult("列表中的保存版本已变化，请刷新后再恢复；本次未再次交换版本")
         }

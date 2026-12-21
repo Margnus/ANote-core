@@ -1,0 +1,124 @@
+{
+  "card": "B01-alpha-list-hardening-followup-2",
+  "scope": "remove the legacy .ncp new-note assumption from the ordinary Android paged UI smoke and read current SQLite checkpoints",
+  "owner": "opencode",
+  "status": "passed_and_code_integrated",
+  "recorded_at": "2026-12-21T13:54:37Z",
+  "branch": "fix/paged-smoke-sqlite",
+  "registration_commit": "ddbb8f4ede26da6da930d51c1ebfde1701094b36",
+  "base_main": "12a787d01841e8c2be9043bb52aa2f3e249f3439",
+  "candidate_commit": "afd6891a402fe569986cffb8a6b8994264670168",
+  "code_main_sha": "afd6891a402fe569986cffb8a6b8994264670168",
+  "remote_verification": "git ls-remote confirmed refs/heads/main and refs/heads/fix/paged-smoke-sqlite at afd6891a402fe569986cffb8a6b8994264670168 after fast-forwarding main from 12a787d0",
+  "root_cause": {
+    "code_evidence": "MainActivity creates NoteStore.get(this), whose production constructor enables SQLite. PreviewFileIO.write therefore persists encoded checkpoints to alpha-library.sqlite and does not create a new .ncp for a newly created note.",
+    "stale_test_assumption": "The non-alpha branch captured directory entries before creation and required exactly one added .ncp, then read that path directly. The import branch repeated the same assumption.",
+    "runtime_reproduction": "No pre-fix device run was made for this stale branch. The backend mismatch was established from the production call chain and storage implementation; the migrated script was then exercised on an API36 emulator.",
+    "decision": "Migrate the existing paging flow to SQLite rather than retire it or switch the product back to files. The --alpha-library path used by B03 remains separate and unchanged."
+  },
+  "implementation": {
+    "reader": "SqliteLibrary fetches alpha-library.sqlite plus optional WAL and rollback-journal bytes through run-as cat into a temporary directory, then performs parameterized host SQLite queries. It does not copy shm; SQLite rebuilds WAL shared memory.",
+    "identity": "Document IDs are restricted to 1..128 ASCII letters, digits and hyphens. New-note and import assertions require exactly one added note and no removed database row.",
+    "ui_flow": "All original page, ink, undo/redo, process-restart, export and import interactions remain. read(document_id) compares the UTF-8 checkpoint stored in note_document.",
+    "alpha_path": "The --alpha-library branch returns before the new startup database wait or checkpoint reads; its legacy NCP hash comparisons and exact JSON result were not changed.",
+    "files": [
+      "tools/android_paged_smoke.py",
+      "ci/test_android_paged_smoke.py"
+    ],
+    "script_sha256": "6826170643cc93ba1f35f83712a4b115c1a24fff8bff90002671e872a58ed4a1",
+    "test_sha256": "cc4c2d4eaa9127179041b5f74c530352ab57d1ee1d70e49abbf0c1cd94511245",
+    "product_code_changed": false,
+    "schema_or_dependency_changed": false
+  },
+  "environment": {
+    "host": "macOS arm64",
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_home": "/Users/lixiaofan/Library/Android/sdk",
+    "device": "NoteCorePreview emulator-5554",
+    "android_api": 36,
+    "abi": "arm64-v8a",
+    "physical_device": false,
+    "api26_rerun": false
+  },
+  "apk": {
+    "path": "android-app/build/outputs/apk/debug/android-app-debug.apk",
+    "sha256": "bb3ab544afb22fa3963471da83473819d8bf9d9d6a5c2588e5f8208672096a63",
+    "assembleDebug": "passed",
+    "note": "The script's legacy report step expects dist/NoteCore-0.1.0-preview.apk. The debug APK was temporarily copied to that path only to complete report generation, then the copy and empty dist directory were removed. This was not a release-preview artifact."
+  },
+  "commands": [
+    "python3 -m unittest discover -s ci -p 'test_android_paged_smoke.py' -v",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "python3 tools/check_architecture.py",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:assembleDebug",
+    "python3 tools/android_paged_smoke.py --serial emulator-5554 --adb \"$ANDROID_HOME/platform-tools/adb\" --reopen-only",
+    "python3 tools/android_paged_smoke.py --serial emulator-5554 --adb \"$ANDROID_HOME/platform-tools/adb\"",
+    "git diff --check",
+    "git ls-remote origin refs/heads/main refs/heads/fix/paged-smoke-sqlite"
+  ],
+  "results": {
+    "host_tests": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "IDs and UTF-8 checkpoint round trip",
+        "WAL UPDATE is read over a stale main database without copying shm",
+        "unexpected document identity is rejected",
+        "missing database differs from an empty library",
+        "exactly-one-new-ID rejects zero, multiple and removal"
+      ]
+    },
+    "ci_python": "93 tests passed",
+    "architecture_check": "passed",
+    "assembleDebug": "passed",
+    "reopen_only_device": {
+      "status": "passed",
+      "pages": 2,
+      "strokes": 2,
+      "process_changed": true,
+      "document_sha256": "9a2ad5a43cd5e66b79de99d997582784e693f9a77952585eb8ce444df9db16e4"
+    },
+    "full_device": {
+      "status": "passed",
+      "pages": 3,
+      "strokes": 3,
+      "document_sha256": "c9cf9070ca44684531070c26d545bcbf8c3b867c460c02839bece9c58303a01c",
+      "screenshot_sha256_observed": "1d56b5d53a3e89e821fc03b25774513e7ecfccd90ae19de6e154d727a285fa3c",
+      "checks": [
+        "page_add",
+        "per_page_ink",
+        "selection_no_content_write",
+        "copy_fresh_ids",
+        "page_copy_undo_redo",
+        "page_delete_undo",
+        "move_forward_backward_stable_ids",
+        "all_pages_force_stop_reopen",
+        "whole_document_system_export_from_last_page",
+        "multi_page_import_fresh_ids_and_original_preserved"
+      ]
+    },
+    "diff_check": "passed",
+    "remote_sha_check": "passed"
+  },
+  "independent_review": {
+    "reviewer": "android-reviewer subagent",
+    "result": "passed_no_blocking_findings",
+    "closed_suggestions": [
+      "Strengthened the WAL test so the main database contains the old checkpoint and the updated value is present only in WAL."
+    ],
+    "remaining_nonblocking": [
+      "fetch_database currently maps every nonzero adb cat result to a missing optional file and ACK-era reads have no bounded retry. No failure occurred in either API36 run; add transport-specific classification or retry if device flakiness is observed."
+    ],
+    "scope_note": "The reviewer did not rerun tests, Gradle or the emulator. The API36 runtime evidence above was collected separately after the review."
+  },
+  "historical_artifacts": {
+    "reports/android-paged-smoke.json and reports/android-paged-preview.png": "restored to HEAD after this run because they are bound to the earlier fixture/APK provenance; this card's evidence is confined to this new report"
+  },
+  "excluded": [
+    "API26 rerun and B03 hosted alpha-library flow; that branch was not changed",
+    "physical Android device, stylus, performance, memory and power-loss validation",
+    "production DEV-041 schema, migration, transaction or GC approval",
+    "Apple validation and changes to android_preview_smoke.py"
+  ]
+}

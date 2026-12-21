@@ -872,10 +872,10 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
         val budget = previewBudget()
         request(Triple(id, title, io), STORAGE_WORK_BYTES, { input ->
-            input.third.renameStored(input.first, input.second, budget); Unit
+            input.third.renameStored(input.first, input.second, budget)
         }, { callback("后台队列繁忙，重命名未完成，请重试") }) { result ->
             callback(when (result) {
-                is WorkResult.Succeeded -> null
+                is WorkResult.Succeeded -> result.value.refusal
                 is WorkResult.NotExecuted -> "重命名未执行，原笔记未改动，请重试"
                 is WorkResult.OutcomeUnknown -> "无法确认重命名是否已提交，请刷新列表或重新打开核对"
             })
