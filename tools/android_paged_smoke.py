@@ -47,6 +47,32 @@ def main():
     def find(tree, **attrs):
         return next((n for n in tree.iter('node') if all(n.attrib.get(k) == v for k, v in attrs.items())), None)
 
+    def screen_diagnostics(tree, expected_title=None):
+        texts = [n.get('text', '') for n in tree.iter('node')]
+        synthetic = [value.split('\n', 1)[0] for value in texts
+                     if value.startswith(('NoteCorePaged_', '回收站 · NoteCorePaged_'))]
+        messages = {
+            '正在读取笔记…', '暂时无法读取笔记，请稍后重试。', '回收站是空的。',
+            '没有匹配标题的笔记。', '还没有笔记，写下第一个想法。', '重试',
+            '列表超过预览元数据容量，原列表与文件仍保留',
+            '列表读取失败，原列表与文件仍保留', '后台队列繁忙，请重新打开列表',
+        }
+        result = {
+            'appVisible': any(n.get('package') == PACKAGE for n in tree.iter('node')),
+            'libraryVisible': '新建笔记' in texts and 'PDF 笔记（internal）' in texts,
+            'editorVisible': any(n.get('content-desc', '').startswith('手写画布，') for n in tree.iter('node')),
+            'syntheticRows': len(synthetic),
+            'unsavedSyntheticRows': sum('（未保存）' in value for value in synthetic),
+            'listViewBounds': [n.get('bounds') for n in tree.iter('node')
+                               if n.get('class') == 'android.widget.ListView'][-2:],
+            'focusedEditTexts': sum(n.get('class') == 'android.widget.EditText' and
+                                    n.get('focused') == 'true' for n in tree.iter('node')),
+            'messages': sorted(messages.intersection(texts)),
+        }
+        if expected_title is not None:
+            result['expectedTitleSha256'] = hashlib.sha256(expected_title.encode()).hexdigest()[:16]
+        return result
+
     def text(value):
         return wait(lambda tree: find(tree, text=value), value)
 
@@ -101,8 +127,30 @@ def main():
 
         def entry(title, trash=False):
             prefix = ('回收站 · ' if trash else '') + title + '\n'
-            return wait(lambda tree: next((n for n in tree.iter('node')
-                        if n.get('text', '').startswith(prefix)), None), 'synthetic library row')
+            deadline = time.monotonic() + 40
+            scrolls = 0
+            last_tree = None
+            while time.monotonic() < deadline:
+                last_tree = dump()
+                node = next((n for n in last_tree.iter('node')
+                             if n.get('text', '').startswith(prefix)), None)
+                if node is not None:
+                    return node
+                list_view = find(last_tree, **{'class': 'android.widget.ListView'})
+                if list_view is not None and scrolls < 6:
+                    x1, y1, x2, y2 = bounds(list_view)
+                    if y2 - y1 >= 80:
+                        x = (x1 + x2) // 2
+                        adb('shell', 'input', 'swipe', str(x), str(y2 - 20),
+                            str(x), str(y1 + 20), '250')
+                        scrolls += 1
+                        time.sleep(0.4)
+                        continue
+                time.sleep(0.5)
+            diagnostics = screen_diagnostics(last_tree if last_tree is not None else dump(), title)
+            diagnostics['trashExpected'] = trash
+            diagnostics['scrollAttempts'] = scrolls
+            raise AssertionError('synthetic library row; ' + json.dumps(diagnostics))
 
         def verify_note(title, strokes):
             click(entry(title)); text(title); count(strokes)

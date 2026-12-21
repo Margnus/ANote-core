@@ -1,0 +1,56 @@
+name: B03 Android alpha API26
+
+on:
+  push:
+    branches: [integration/b03-api26]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-user-home
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare pinned API26 image and JDK 17
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/b03-avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p build/b03-api26 "$ANDROID_AVD_HOME"
+          echo setup > build/b03-api26/stage.txt
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          test -x "$JAVA_HOME/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          test -e /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          image='system-images;android-26;default;x86_64'
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" platform-tools emulator 'platforms;android-36' 'build-tools;36.0.0' "$image"
+          echo no | "$tools/avdmanager" create avd -n B03 -k "$image"
+      - name: Build debug App and instrumentation
+        run: |
+          echo build > build/b03-api26/stage.txt
+          ./gradlew --no-daemon --console=plain -PenableAndroidTargets=true :android-app:assembleDebug :android-app:assembleDebugAndroidTest
+      - name: Verify library journey and SQLite recovery
+        run: |
+          echo boot > build/b03-api26/stage.txt
+          "$ANDROID_HOME/emulator/emulator" -avd B03 -port 5554 -no-window -no-audio -no-snapshot \
+            -gpu swiftshader_indirect -skin 1080x1920 -memory 2048 -partition-size 3072 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          python3 ci/verify_b03_api26.py
+      - name: Retain sanitized verification summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: b03-api26-${{ github.sha }}
+          path: build/b03-api26/
+          retention-days: 14
+          if-no-files-found: error

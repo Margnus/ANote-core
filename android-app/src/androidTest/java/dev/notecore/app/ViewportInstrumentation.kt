@@ -30,6 +30,8 @@ class ViewportInstrumentation : Instrumentation() {
     private var storageRetentionOnly = false
     private var pendingWorkBudgetOnly = false
     private var sqliteSourceHandoffOnly = false
+    private var sqliteFullRetryOnly = false
+    private var sqliteLargeBlobOnly = false
     private var toolTerminalOnly = false
     private var recoveryOpenBudgetOnly = false
     private var recoveryOpenFixture: String? = null
@@ -113,6 +115,8 @@ class ViewportInstrumentation : Instrumentation() {
         storageRetentionOnly = arguments?.getString("notecore_case") == "storage_retention"
         pendingWorkBudgetOnly = arguments?.getString("notecore_case") == "pending_work_budget"
         sqliteSourceHandoffOnly = arguments?.getString("notecore_case") == "sqlite_source_handoff"
+        sqliteFullRetryOnly = arguments?.getString("notecore_case") == "sqlite_full_retry"
+        sqliteLargeBlobOnly = arguments?.getString("notecore_case") == "sqlite_large_blob"
         toolTerminalOnly = arguments?.getString("notecore_case") == "tool_terminal"
         recoveryOpenBudgetOnly = arguments?.getString("notecore_case") == "recovery_open_budget"
         recoveryOpenFixture = arguments?.getString("recovery_open_base64")
@@ -173,6 +177,16 @@ class ViewportInstrumentation : Instrumentation() {
             if (catalogRetryOnly) {
                 result.putString("catalog_retry_observations", CatalogRetryHostChecks.verify(this))
                 result.putString("catalog_retry_status", "passed")
+                finish(Activity.RESULT_OK, result); return
+            }
+            if (sqliteFullRetryOnly) {
+                result.putString("sqlite_full_retry", SqliteFullRetryHostChecks(this).verify())
+                result.putString("sqlite_full_retry_status", "passed")
+                finish(Activity.RESULT_OK, result); return
+            }
+            if (sqliteLargeBlobOnly) {
+                result.putString("sqlite_large_blob", SqliteLargeBlobHostChecks(targetContext).verify())
+                result.putString("sqlite_large_blob_status", "passed")
                 finish(Activity.RESULT_OK, result); return
             }
             host = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
