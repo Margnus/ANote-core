@@ -3,7 +3,7 @@
   "id": "B01-FOLLOWUP-5",
   "parent": "B01",
   "title": "restore-previous 交换前失败分类",
-  "status": "running",
+  "status": "done",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "fix/restore-previous-classification",
   "worktree": "/private/tmp/notecore-b03-resume",
@@ -18,10 +18,16 @@
     "B01-FOLLOWUP-3"
   ],
   "created_at": "2026-12-21T14:16:09Z",
-  "updated_at": "2026-12-21T14:16:09Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "原以旧长表登记为 B01 后续④；发现新看板 B01-FOLLOWUP-4 是另一项 rename 资源/诊断工作后改用⑤，并在合并时撤除旧长表新增行。只区分 current/previous 读取与 decode 等交换前失败；真正 database.restorePrevious 交换异常仍 OutcomeUnknown，不处理 trash/restore。",
+  "updated_at": "2026-12-21T14:21:17Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-21T14:21:17Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/b01-restore-previous-classification-20261221/verification.json"
+    }
+  ],
+  "last_note": "交换前缺代/坏 current/previous checkpoint 均明确未交换且既有行两代字节与 revision 不变；真实 database.restorePrevious 调用异常仍 OutcomeUnknown、一次回调、不自动重试。31/31、androidTest 编译、CI Python 93/93、dispatch 7/7、架构检查及两轮独立审查通过。代码 4db44ae3 已入 main；回执和当前状态随 133cc595 入 main。仅 JVM/Robolectric/SQLite，不覆盖真机/掉电/多进程/生产 DEV-041/Apple，未改 trash/restore、schema、格式或公共 API。",
   "history": [
     {
       "at": "2026-12-21T14:16:09Z",
@@ -36,6 +42,26 @@
       "branch": "fix/restore-previous-classification",
       "base": "382b1b19702a105b43e612dfa0b75ece233acd87",
       "note": "原以旧长表登记为 B01 后续④；发现新看板 B01-FOLLOWUP-4 是另一项 rename 资源/诊断工作后改用⑤，并在合并时撤除旧长表新增行。只区分 current/previous 读取与 decode 等交换前失败；真正 database.restorePrevious 交换异常仍 OutcomeUnknown，不处理 trash/restore。"
+    },
+    {
+      "at": "2026-12-21T14:21:17Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "4db44ae30e801512c2181c301615f70fe5a6a75b",
+      "note": "交换前缺代/坏 current/previous checkpoint 均明确未交换且既有行两代字节与 revision 不变；真实 database.restorePrevious 调用异常仍 OutcomeUnknown、一次回调、不自动重试。31/31、androidTest 编译、CI Python 93/93、dispatch 7/7、架构检查及两轮独立审查通过。代码 4db44ae3 已入 main；回执和当前状态随 133cc595 入 main。仅 JVM/Robolectric/SQLite，不覆盖真机/掉电/多进程/生产 DEV-041/Apple，未改 trash/restore、schema、格式或公共 API。",
+      "evidence": [
+        "reports/b01-restore-previous-classification-20261221/verification.json"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
+        "docs/当前开发状态.md",
+        "reports/b01-restore-previous-classification-20261221/**"
+      ]
     }
-  ]
+  ],
+  "commit": "4db44ae30e801512c2181c301615f70fe5a6a75b"
 }
