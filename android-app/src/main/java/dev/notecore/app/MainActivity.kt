@@ -175,22 +175,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isCurrentLibraryView(generation: Long): Boolean =
+        generation == viewGeneration && !isFinishing && !isDestroyed
+
+    internal fun receiveLibraryStorageResult(generation: Long, failure: String?, onSuccess: () -> Unit) {
+        if (!isCurrentLibraryView(generation)) return
+        if (failure != null) showError(failure) else onSuccess()
+    }
+
     private fun refreshLibraryAfterStorageAck(generation: Long) {
         // A full-size request retains its executor reservation until this result callback returns.
         // Post the follow-up query after ACK removal instead of rejecting it for transient byte capacity.
         root.post {
-            if (generation == viewGeneration && !isFinishing && !isDestroyed) library()
+            if (isCurrentLibraryView(generation)) library()
         }
     }
 
     private fun showNoteActions(note: NoteSummary) {
+        val generation = viewGeneration
         if (note.deletedAt != null) {
             AlertDialog.Builder(this).setTitle(note.title).setItems(arrayOf("恢复到笔记列表")) { _, _ ->
-                val generation = viewGeneration
+                if (!isCurrentLibraryView(generation)) return@setItems
                 store.setTrashed(note.id, false) { failure ->
-                    if (isFinishing || isDestroyed) return@setTrashed
-                    if (failure != null) showError(failure)
-                    else refreshLibraryAfterStorageAck(generation)
+                    receiveLibraryStorageResult(generation, failure) {
+                        refreshLibraryAfterStorageAck(generation)
+                    }
                 }
             }.show()
             return
@@ -198,28 +207,27 @@ class MainActivity : Activity() {
         val actions = mutableListOf("重命名", "移到回收站")
         if (note.hasPrevious) actions.add("恢复上一保存版本")
         AlertDialog.Builder(this).setTitle(note.title).setItems(actions.toTypedArray()) { _, index ->
+            if (!isCurrentLibraryView(generation)) return@setItems
             when (index) {
-                0 -> renameLibraryNote(note)
+                0 -> renameLibraryNote(note, generation)
                 1 -> AlertDialog.Builder(this).setTitle("移到回收站？")
                     .setMessage("检查点会保留并可从回收站恢复；已导出的备份不受影响。")
                     .setNegativeButton("取消", null)
                     .setPositiveButton("移到回收站") { _, _ ->
-                        val generation = viewGeneration
+                        if (!isCurrentLibraryView(generation)) return@setPositiveButton
                         store.setTrashed(note.id, true) { failure ->
-                            if (isFinishing || isDestroyed) return@setTrashed
-                            if (failure != null) showError(failure)
-                            else refreshLibraryAfterStorageAck(generation)
+                            receiveLibraryStorageResult(generation, failure) {
+                                refreshLibraryAfterStorageAck(generation)
+                            }
                         }
                     }.show()
                 2 -> AlertDialog.Builder(this).setTitle("恢复上一保存版本？")
                     .setMessage("将用更早的完整保存替换当前内容；当前内容会成为新的上一版本。请先关闭该笔记。")
                     .setNegativeButton("取消", null)
                     .setPositiveButton("确认恢复") { _, _ ->
-                        val generation = viewGeneration
-                        store.restorePrevious(note.id) { failure ->
-                            if (isFinishing || isDestroyed) return@restorePrevious
-                            if (failure != null) showError(failure)
-                            else {
+                        if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                        store.restorePrevious(note.id, note.revision) { failure ->
+                            receiveLibraryStorageResult(generation, failure) {
                                 Toast.makeText(this, "已恢复上一保存版本", Toast.LENGTH_LONG).show()
                                 refreshLibraryAfterStorageAck(generation)
                             }
@@ -229,15 +237,16 @@ class MainActivity : Activity() {
         }.show()
     }
 
-    private fun renameLibraryNote(note: NoteSummary) {
+    private fun renameLibraryNote(note: NoteSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
         val field = EditText(this).apply { setText(note.title); selectAll(); maxLines = 1 }
         AlertDialog.Builder(this).setTitle("笔记名称").setView(field).setNegativeButton("取消", null)
             .setPositiveButton("完成") { _, _ ->
-                val generation = viewGeneration
+                if (!isCurrentLibraryView(generation)) return@setPositiveButton
                 store.renameStored(note.id, field.text.toString()) { failure ->
-                    if (isFinishing || isDestroyed) return@renameStored
-                    if (failure != null) showError(failure)
-                    else refreshLibraryAfterStorageAck(generation)
+                    receiveLibraryStorageResult(generation, failure) {
+                        refreshLibraryAfterStorageAck(generation)
+                    }
                 }
             }.show()
     }
@@ -512,6 +521,8 @@ class MainActivity : Activity() {
             store.importCopy(uri) { note, failure ->
                 if (isFinishing || isDestroyed || generation != viewGeneration) return@importCopy
                 if (note != null) {
+                    libraryScope = NoteListScope.ACTIVE
+                    libraryQuery = ""
                     val adoption = store.adoptForEditor(note)
                     val session = adoption.notebook
                     if (session != null) { editor(session); status?.text = getString(R.string.imported, session.totalStrokeCount) }

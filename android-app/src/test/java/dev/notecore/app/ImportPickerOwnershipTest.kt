@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ListView
 import dev.notecore.document.PagedPreviewNotebook
 import java.io.File
 import java.nio.file.Files
@@ -45,6 +48,17 @@ class ImportPickerOwnershipTest {
     }
     private fun stop(store: NoteStore) {
         store.stopTestBackend(); await { store.ownerRetirementStatus().workerStopped }
+    }
+    private fun visibleList(activity: MainActivity): ListView {
+        val root = MainActivity::class.java.getDeclaredField("root").apply { isAccessible = true }.get(activity) as View
+        fun find(view: View): ListView? {
+            if (view is ListView) return view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) find(view.getChildAt(index))?.let { return it }
+            }
+            return null
+        }
+        return assertNotNull(find(root))
     }
     @Test fun originalStoreKeepsOneImportAndSharesNonreusingExportIdentity() {
         val directory = Files.createTempDirectory("import-picker-owner-").toFile()
@@ -147,6 +161,53 @@ class ImportPickerOwnershipTest {
             assertEquals(2, directory.listFiles()!!.count { it.extension == "ncp" })
             val next = assertNotNull(store.beginImportPicker().requestCode)
             assertTrue(store.takeImportPicker(next))
+        } finally {
+            controller.pause().stop().destroy(); singleton(null); stop(store); directory.deleteRecursively()
+        }
+    }
+
+    @Test fun successfulImportFromTrashClearsStaleScopeAndSearch() {
+        val directory = Files.createTempDirectory("import-from-trash-").toFile()
+        val seedDatabase = AlphaNoteDatabase(File(directory, "alpha-library.sqlite"))
+        try {
+            PreviewFileIO(directory, context.contentResolver, sqlite = seedDatabase).apply {
+                write(PagedPreviewNotebook.create("trashed-import-note", "stale search note", "trash-seed").capture())
+                setTrashed("trashed-import-note", true)
+            }
+        } finally {
+            seedDatabase.close()
+        }
+        val store = NoteStore.isolated(context, directory, useSqlite = true); singleton(store)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume()
+        try {
+            val activity = controller.get()
+            val scope = MainActivity::class.java.getDeclaredField("libraryScope").apply { isAccessible = true }
+            val query = MainActivity::class.java.getDeclaredField("libraryQuery").apply { isAccessible = true }
+            scope.set(activity, NoteListScope.TRASH); query.set(activity, "stale search")
+            MainActivity::class.java.getDeclaredMethod("library").apply { isAccessible = true }.invoke(activity)
+
+            val requests = NoteStore::class.java.getDeclaredField("requestsInFlight").apply { isAccessible = true }
+            await { requests.getInt(store) == 0 && visibleList(activity).adapter.count == 1 }
+            launch(activity)
+            val code = assertNotNull(shadowOf(activity).nextStartedActivityForResult).requestCode
+            val source = File(directory.parentFile, "${directory.name}-import.ncp")
+            val bytes = PagedPreviewNotebook.create("source", "imported title", "import-trash-session")
+                .capture().encode().toByteArray()
+            source.writeBytes(bytes)
+            try {
+                val uri = Uri.parse("content://picker-fixture/from-trash")
+                shadowOf(context.contentResolver).registerInputStreamSupplier(uri) { source.inputStream() }
+                result(activity, code, Activity.RESULT_OK, Intent().setData(uri))
+                val notebook = MainActivity::class.java.getDeclaredField("notebook").apply { isAccessible = true }
+                await {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    requests.getInt(store) == 0 && notebook.get(activity) != null
+                }
+                assertEquals(NoteListScope.ACTIVE, scope.get(activity))
+                assertEquals("", query.get(activity))
+            } finally {
+                source.delete()
+            }
         } finally {
             controller.pause().stop().destroy(); singleton(null); stop(store); directory.deleteRecursively()
         }

@@ -284,7 +284,8 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
         }
     }
 
-    fun restorePrevious(id: String) {
+    /** Returns false when [expectedRevision] no longer matches; the transaction is rolled back. */
+    fun restorePrevious(id: String, expectedRevision: Long? = null): Boolean {
         val db = open()
         val now = clock()
         db.execSQL("""
@@ -300,6 +301,7 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
         try {
             val current = query(db, id) ?: throw NoSuchElementException("Document not found: $id")
             if (current.deletedAt != null) throw IllegalStateException("Restore the note from trash before restoring content")
+            if (expectedRevision != null && current.revision != expectedRevision) return false
             db.execSQL("DELETE FROM temp.note_restore_swap")
             db.compileStatement("""
                 INSERT INTO temp.note_restore_swap(id, title, revision, modified_at, checkpoint)
@@ -330,6 +332,7 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
         } finally {
             db.endTransaction()
         }
+        return true
     }
 
     fun close() {

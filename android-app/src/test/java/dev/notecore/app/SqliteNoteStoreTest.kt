@@ -214,6 +214,54 @@ class SqliteNoteStoreTest {
         }
     }
 
+    @Test fun restorePreviousUsesListedRevisionForRepeatedOldRequest() {
+        val directory = Files.createTempDirectory("sqlite-restore-revision-store-").toFile()
+        val store = NoteStore.isolated(context, directory, useSqlite = true)
+        try {
+            val note = store.create()
+            assertTrue(note.rename("First"))
+            var saved = false
+            assertTrue(store.save(note.captureRecovery()) { _, failure ->
+                assertNull(failure); saved = true
+            })
+            until { saved && store.ownerRetirementStatus().pendingWrites == 0 }
+
+            assertTrue(note.rename("Second"))
+            saved = false
+            assertTrue(store.save(note.captureRecovery()) { _, failure ->
+                assertNull(failure); saved = true
+            })
+            until { saved && store.ownerRetirementStatus().pendingWrites == 0 }
+            assertTrue(store.releaseActive(note))
+
+            var listed: List<NoteSummary>? = null
+            store.list(NoteLibraryFilter()) { rows, failure ->
+                assertNull(failure); listed = rows
+            }
+            until { listed != null }
+            val revision = assertNotNull(assertNotNull(listed).single().revision)
+
+            var firstDone = false
+            var firstError: String? = "pending"
+            store.restorePrevious(note.documentId, revision) { failure ->
+                firstDone = true; firstError = failure
+            }
+            until { firstDone }
+            assertNull(firstError)
+
+            var repeatedDone = false
+            var repeatedError: String? = null
+            store.restorePrevious(note.documentId, revision) { failure ->
+                repeatedDone = true; repeatedError = failure
+            }
+            until { repeatedDone }
+            assertTrue(repeatedError.orEmpty().contains("保存版本已变化"))
+        } finally {
+            stop(store)
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun failedCatalogRefreshAfterAckKeepsRowButClearsStaleUnsavedMarker() {
         val directory = Files.createTempDirectory("sqlite-stale-catalog-").toFile()
         val databasePath = File(directory, "alpha-library.sqlite")

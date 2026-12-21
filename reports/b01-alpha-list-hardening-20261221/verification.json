@@ -1,0 +1,76 @@
+{
+  "card": "B01-alpha-list-hardening",
+  "scope": "Android internal alpha list callback ownership, restore-previous revision CAS, and import result scope reset",
+  "owner": "opencode",
+  "status": "passed_and_product_code_integrated",
+  "recorded_at": "2026-12-21T13:16:54Z",
+  "branch": "fix/alpha-list-hardening",
+  "registration_commit": "318e4cfa2f9d2a1f66f9f56ba0057ec3142eb833",
+  "base_main": "f97e79523f5fc703fbb78465e15f58e119866f3c",
+  "candidate_commit": "a698bb933d3bff381130f4d67f34ac119af8fe56",
+  "product_code_main_sha": "a698bb933d3bff381130f4d67f34ac119af8fe56",
+  "remote_verification": "git ls-remote confirmed refs/heads/main and refs/heads/fix/alpha-list-hardening at a698bb933d3bff381130f4d67f34ac119af8fe56 after fast-forwarding main from f97e7952",
+  "environment": {
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_home": "/Users/lixiaofan/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "robolectric_sdk": 35,
+    "device_tests_run": false
+  },
+  "commands": [
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteLibraryStorageTest' --tests 'dev.notecore.app.LibraryActionGenerationTest' --tests 'dev.notecore.app.ImportPickerOwnershipTest' --tests 'dev.notecore.app.SqliteNoteStoreTest'",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:compileDebugAndroidTestKotlin",
+    "python3 tools/check_architecture.py",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "git diff --check",
+    "git ls-remote origin refs/heads/main refs/heads/fix/alpha-list-hardening"
+  ],
+  "results": {
+    "target_jvm_tests": {
+      "suites": 4,
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "by_suite": {
+        "SqliteLibraryStorageTest": 8,
+        "LibraryActionGenerationTest": 4,
+        "ImportPickerOwnershipTest": 7,
+        "SqliteNoteStoreTest": 6
+      }
+    },
+    "compileDebugAndroidTestKotlin": "passed",
+    "architecture_check": "passed: 79 common source files and 94 imports checked; expected dependency direction",
+    "ci_python": "88 tests passed",
+    "diff_check": "passed",
+    "remote_sha_check": "passed"
+  },
+  "implementation": {
+    "view_ownership": "showNoteActions captures the list generation; stale action and confirmation dialogs cannot submit new writes, and storage failure/success/refresh callbacks are ignored after navigation or Activity destruction.",
+    "restore_cas": "NoteSummary.revision is projected from SQLite catalog metadata and passed through NoteStore and PreviewFileIO. AlphaNoteDatabase.restorePrevious compares the current row revision inside its transaction; a mismatch returns false without marking the transaction successful, so the temporary-table transaction rolls back before official rows are exchanged. expectedRevision=null and the legacy two-argument NoteStore overload retain the prior unrestricted calling behavior.",
+    "import_scope": "Successful import clears TRASH scope and search query before opening the imported note or returning to the active list. The regression test seeds a real trashed SQLite row matching the search and waits for its visible list row before importing.",
+    "files": [
+      "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+      "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+      "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+      "android-app/src/test/java/dev/notecore/app/ImportPickerOwnershipTest.kt",
+      "android-app/src/test/java/dev/notecore/app/LibraryActionGenerationTest.kt",
+      "android-app/src/test/java/dev/notecore/app/SqliteLibraryStorageTest.kt",
+      "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt"
+    ],
+    "schema_or_save_format_change": false,
+    "dependency_or_build_version_change": false
+  },
+  "independent_review": {
+    "reviewer": "android-reviewer subagent",
+    "first_pass": "passed with no blocking findings; suggested stale-dialog generation, real callback coverage, real TRASH fixture and old positional source compatibility improvements",
+    "followup_pass": "passed; all four suggestions closed and no new blocking or code-change findings. Reviewer did not rerun Gradle or device tests."
+  },
+  "excluded": [
+    "physical-device, stylus, OEM storage, process-death and UI acceptance; Robolectric/JVM results do not replace those gates",
+    "real disk exhaustion, power-loss durability, multi-process ownership, production DEV-041 resource transactions and GC",
+    "iOS validation and production schema/data-migration approval",
+    "the separately registered legacy tools/android_paged_smoke.py .ncp assumption and rename pre-write exception classification follow-ups"
+  ]
+}
