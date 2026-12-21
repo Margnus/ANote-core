@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "DISPATCH-001",
+  "parent": "A01",
+  "title": "多会话任务领取、心跳与核销防重机制",
+  "status": "running",
+  "owner": "ses_d672c81d3ffdNLA4CW42Tsz4ef",
+  "branch": "chore/task-claims-d672",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-task-claims-d672",
+  "base": "88a79533abee890535803430a8d76be54f9aa1f5",
+  "scope": [
+    "docs/dispatch/**",
+    "docs/Agent推进规则.md",
+    "docs/上线任务板.md",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-21T14:01:40Z",
+  "updated_at": "2026-12-21T14:01:40Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "验收：一卡一记录、远端发布成功才算领取、完成必须带证据、并发冲突不覆盖；不改产品代码或构建配置。",
+  "history": [
+    {
+      "at": "2026-12-21T14:01:40Z",
+      "status": "open",
+      "note": "验收：一卡一记录、远端发布成功才算领取、完成必须带证据、并发冲突不覆盖；不改产品代码或构建配置。"
+    },
+    {
+      "at": "2026-12-21T14:01:40Z",
+      "from": null,
+      "status": "running",
+      "owner": "ses_d672c81d3ffdNLA4CW42Tsz4ef",
+      "branch": "chore/task-claims-d672",
+      "base": "88a79533abee890535803430a8d76be54f9aa1f5",
+      "note": "验收：一卡一记录、远端发布成功才算领取、完成必须带证据、并发冲突不覆盖；不改产品代码或构建配置。"
+    }
+  ]
+}

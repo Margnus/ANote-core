@@ -1,0 +1,25 @@
+# 任务领取看板
+
+> 本文件由 `docs/dispatch/dispatch.py` 基于一卡一 JSON 自动生成，请勿手改。
+> 领取、进展、阻塞、释放和核销以 `docs/dispatch/claims/` 为准；只有已推送到远端 main 的记录生效。
+> 卡定义和验收边界仍见 `docs/上线任务板.md`。
+
+## 可领取与进行中
+
+| 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
+|---|---|---|---|---|---|---|
+| DISPATCH-001 | 执行中 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:01:40Z | 多会话任务领取、心跳与核销防重机制 | — |
+
+## 已完成或释放
+
+| 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
+|---|---|---|---|---|---|---|
+| — | — | — | — | — | 暂无记录 | — |
+
+常用命令（在任意 NoteCore worktree 中执行）：
+
+```bash
+python3 docs/dispatch/dispatch.py list
+python3 docs/dispatch/dispatch.py claim <卡号> --title <标题> --scope '<写入路径>'
+python3 docs/dispatch/dispatch.py update <卡号> --status done --evidence '<报告或运行链接>'
+```
