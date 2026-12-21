@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "B01-FOLLOWUP-2",
+  "parent": "B01",
+  "title": "旧 paged smoke 的新建笔记存储假设",
+  "status": "running",
+  "owner": "opencode",
+  "branch": "fix/paged-smoke-sqlite",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-task-claims-d672",
+  "base": "0314f52c5875d40aae273dc7c4c048ef3be5d49e",
+  "scope": [
+    "tools/android_paged_smoke.py",
+    "ci/test_android_paged_smoke.py",
+    "reports/b01-paged-smoke-sqlite-20261221/**"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-21T14:03:40Z",
+  "updated_at": "2026-12-21T14:03:40Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "既有工作补登记；代码 afd6891a 已入 main，核销提交 88a79533。",
+  "history": [
+    {
+      "at": "2026-12-21T14:03:40Z",
+      "status": "open",
+      "note": "既有工作补登记；代码 afd6891a 已入 main，核销提交 88a79533。"
+    },
+    {
+      "at": "2026-12-21T14:03:40Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode",
+      "branch": "fix/paged-smoke-sqlite",
+      "base": "0314f52c5875d40aae273dc7c4c048ef3be5d49e",
+      "note": "既有工作补登记；代码 afd6891a 已入 main，核销提交 88a79533。"
+    }
+  ]
+}
