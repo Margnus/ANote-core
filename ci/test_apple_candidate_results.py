@@ -149,7 +149,7 @@ class UIFailureDetailsTest(unittest.TestCase):
         self.assertIn('ui-summary.json', details)
 
         self.write_json('ui-summary.json', {'testFailures': [{
-            'testName': JOURNEY_TEST, 'failureText': 'still usable',
+            'testName': [JOURNEY_TEST], 'failureText': 'still usable',
         }]})
         details = ui_failure_details(self.output)
         self.assertIn('still usable', details)

@@ -127,7 +127,7 @@ def ui_failure_details(output):
             if not isinstance(text, str) or not text.strip():
                 continue
             test = failure.get('testIdentifierString') or failure.get('testName') or 'failed UI test'
-            test_name = failure.get('testName') or str(test).rsplit('/', 1)[-1]
+            test_name = str(failure.get('testName') or test).rsplit('/', 1)[-1]
             if any(text in raw for raw in raw_by_case.get(test_name, [])):
                 continue
             add(f'{test}: {text}')
