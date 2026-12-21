@@ -117,18 +117,32 @@ class PDFM3EvidenceTest(unittest.TestCase):
             'id': self.record_id, 'sha256': self.source_sha, 'pageCount': 4,
         }), encoding='utf-8')
 
-    def test_success_retains_source_annotations_export_and_cancelled_absence(self):
-        exported = self.backup / 'notecore-pdf-m3-1700000000.pdf'
+    def test_success_retains_nested_provider_export_and_cancelled_absence(self):
+        destination = self.backup.parent / 'Exports'
+        destination.mkdir()
+        exported = destination / 'notecore-pdf-m3-1700000000.pdf'
         exported.write_bytes(b'%PDF-1.7 exported')
         report = collect_pdf_m3_evidence(
             self.container, self.backup, self.output, self.source_sha)
         self.assertTrue(report['private_source']['unchanged'])
         self.assertTrue(report['files_source']['unchanged'])
         self.assertTrue(report['cancelled_export']['without_file'])
+        self.assertTrue(report['export']['actual_location'].startswith('file-provider:'))
         self.assertEqual(report['export']['sha256'], sha(exported))
         for key in ('metadata', 'private_source', 'annotations', 'export'):
             path = report[key]['path'] if isinstance(report[key], dict) else report[key]
             self.assertTrue((self.output / path).is_file(), path)
+
+    def test_success_retains_export_written_inside_app_container(self):
+        destination = self.container / 'Documents/Exports'
+        destination.mkdir(parents=True)
+        exported = destination / 'notecore-pdf-m3-1700000001.pdf'
+        exported.write_bytes(b'%PDF-1.7 app export')
+        report = collect_pdf_m3_evidence(
+            self.container, self.backup, self.output, self.source_sha)
+        self.assertTrue(report['export']['actual_location'].startswith('app-container:'))
+        self.assertEqual(report['export']['sha256'], sha(exported))
+        self.assertTrue((self.output / report['export']['path']).is_file())
 
     def test_cancelled_file_and_changed_source_are_rejected(self):
         cancelled = self.backup / 'notecore-pdf-m3-1700000000-cancelled.pdf'

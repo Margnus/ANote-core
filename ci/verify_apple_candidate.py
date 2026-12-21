@@ -192,16 +192,33 @@ def collect_pdf_m3_evidence(container, backup_directory, output, expected_source
         'Original Files PDF changed during import/export')
     shutil.copy2(files_source, evidence / 'files-source.pdf')
 
-    provider_files = sorted(path for path in backup_directory.iterdir() if path.is_file())
-    journey_files = [path for path in provider_files if path.name.startswith('notecore-pdf-m3-')]
-    for path in journey_files:
-        shutil.copy2(path, exports / path.name)
-    cancelled = [path.name for path in journey_files if '-cancelled' in path.name]
-    successful = [path for path in journey_files if '-cancelled' not in path.name]
-    assert not cancelled, f'Cancelled export left Files artifacts: {cancelled}'
-    assert len(successful) == 1, f'Expected one successful M3 export, found {[p.name for p in successful]}'
-    exported = successful[0]
+    provider_root = backup_directory.parent
+    search_roots = (('file-provider', provider_root), ('app-container', container))
+    journey_files = []
+    for location, root in search_roots:
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob('notecore-pdf-m3-*')):
+            if path.is_file():
+                relative = path.relative_to(root).as_posix()
+                journey_files.append((f'{location}:{relative}', location, relative, path))
 
+    for index, (_, location, relative, path) in enumerate(journey_files):
+        destination = exports / f'{index:02d}' / location / Path(relative).name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, destination)
+
+    cancelled = [description for description, _, _, path in journey_files
+                 if '-cancelled' in path.name]
+    successful = [entry for entry in journey_files if '-cancelled' not in entry[3].name]
+    assert not cancelled, f'Cancelled export left Files artifacts: {cancelled}'
+    assert len(successful) == 1, (
+        f'Expected one successful M3 export in {[root for _, root in search_roots]}, '
+        f'found {[description for description, _, _, _ in successful]}')
+    export_description, export_location, export_relative, exported = successful[0]
+    exported_copy = exports / f'{journey_files.index(successful[0]):02d}' / export_location / exported.name
+
+    provider_files = sorted(path.name for path in backup_directory.iterdir() if path.is_file())
     return {
         'record_id': record_id,
         'metadata': (retained_library / metadata_path.name).relative_to(output).as_posix(),
@@ -221,12 +238,14 @@ def collect_pdf_m3_evidence(container, backup_directory, output, expected_source
         },
         'export': {
             'original_name': exported.name,
-            'path': (exports / exported.name).relative_to(output).as_posix(),
+            'actual_location': export_description,
+            'path': exported_copy.relative_to(output).as_posix(),
             'sha256': sha(exported),
             'bytes': exported.stat().st_size,
         },
         'cancelled_export': {'matching_files': cancelled, 'without_file': True},
-        'provider_files': [path.name for path in provider_files],
+        'fixture_directory_files': provider_files,
+        'searched_roots': [location for location, _ in search_roots],
     }
 
 
