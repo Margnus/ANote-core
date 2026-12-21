@@ -29,6 +29,10 @@ final class PreviewJourneyUITests: XCTestCase {
         add(attachment)
     }
 
+    private func firstHittableElement(in query: XCUIElementQuery) -> XCUIElement? {
+        query.allElementsBoundByIndex.first(where: { $0.isHittable })
+    }
+
     private func frontmostSystemPicker(timeout: TimeInterval = 30) -> XCUIApplication {
         let candidates = [
             app,
@@ -321,22 +325,70 @@ final class PreviewJourneyUITests: XCTestCase {
         let picker = XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")
         XCTAssertTrue(picker.wait(for: .runningForeground, timeout: 20))
         let fixture = picker.cells.matching(NSPredicate(format: "label CONTAINS %@", "notecore-pdf-picker")).firstMatch
+        var attemptedBackupFolder = false
         if !fixture.waitForExistence(timeout: 8) {
-            let search = picker.searchFields.firstMatch
-            if !search.waitForExistence(timeout: 2) {
-                // iPadOS 18.5 starts in Recents with a Search button and no
-                // visible search field. Expand it before waiting for the field.
-                XCTAssertTrue(tapSystemButton(["Search", "搜索"], in: picker, timeout: 10),
-                              "PDF picker Search button is unavailable: \(picker.debugDescription)")
+            let devicePredicate = NSPredicate(
+                format: "identifier IN %@ OR label IN %@",
+                ["DOC.sidebar.item.On My iPad", "DOC.sidebar.item.On My iPhone"],
+                ["On My iPad", "On My iPhone"]
+            )
+            let deviceQuery = picker.cells.matching(devicePredicate)
+            if deviceQuery.firstMatch.waitForExistence(timeout: 5),
+               let onMyDevice = firstHittableElement(in: deviceQuery) {
+                onMyDevice.tap()
+                let folderName = "NoteCore-UI-Backup"
+                let folderPredicate = NSPredicate(
+                    format: "identifier CONTAINS %@ OR label CONTAINS %@",
+                    folderName, folderName
+                )
+                let folderCellQuery = picker.cells.matching(folderPredicate)
+                var tappedFolder = false
+                if folderCellQuery.firstMatch.waitForExistence(timeout: 10),
+                   let folderCell = firstHittableElement(in: folderCellQuery) {
+                    folderCell.tap()
+                    tappedFolder = true
+                }
+                if !tappedFolder {
+                    let folderTextQuery = picker.staticTexts.matching(folderPredicate)
+                    if folderTextQuery.firstMatch.waitForExistence(timeout: 5),
+                       let folderText = firstHittableElement(in: folderTextQuery) {
+                        folderText.tap()
+                        tappedFolder = true
+                    }
+                }
+                if tappedFolder {
+                    attemptedBackupFolder = true
+                    // A tap is not proof that navigation completed. Skip Search
+                    // only when the folder's expected content actually appears.
+                    _ = fixture.waitForExistence(timeout: 10)
+                }
             }
-            XCTAssertTrue(search.waitForExistence(timeout: 10),
-                          "PDF fixture and picker search are unavailable: \(picker.debugDescription)")
-            search.tap()
-            search.typeText("notecore-pdf-picker")
+
+            if !fixture.exists {
+                let search = picker.searchFields.firstMatch
+                if !search.waitForExistence(timeout: 2) {
+                    // iPadOS 18.5 can start with a Search button and no visible
+                    // search field. Expand it when direct navigation did not reveal
+                    // the fixture, including an ineffective folder tap.
+                    _ = tapSystemButton(["Search", "搜索"], in: picker, timeout: 10)
+                }
+                if search.waitForExistence(timeout: 10) {
+                    search.tap()
+                    search.typeText("notecore-pdf-picker")
+                }
+            }
         }
         if !fixture.waitForExistence(timeout: 20) {
             print("PDF-PICKER-FIXTURE-MISSING\n\(picker.debugDescription)")
-            XCTFail("PDF fixture not visible in system document picker search")
+            let hierarchy = XCTAttachment(string: picker.debugDescription)
+            hierarchy.name = "pdf-picker-fixture-directory-navigation-failure.txt"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            screenshot("pdf-picker-fixture-directory-navigation-failure")
+            let failureDetail = attemptedBackupFolder
+                ? "NoteCore-UI-Backup navigation was attempted; the fixture remained unavailable after the directory/search fallback"
+                : "On My iPad/iPhone directory navigation/search fallback exhausted"
+            XCTFail("PDF fixture not visible: \(failureDetail)")
             return
         }
         fixture.tap()

@@ -1,6 +1,6 @@
 {
   "card": "A06 Apple PDF import-picker search entry",
-  "status": "hosted_verification_in_progress",
+  "status": "third_directory_navigation_candidate_ready_hosted_pending",
   "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
   "candidate": "e9970db56576883aeacb27e2db22a2cc79afec73",
   "branch": "fix/a06-apple-picker-search",
@@ -27,6 +27,50 @@
     ],
     "assessment": "The fixed import candidate bundle matches the process whose hierarchy contains Search. The patch addresses an absent visible search field behind a Search button; it does not prove what element appears after tapping Search."
   },
+  "second_run_result": {
+    "run_id": 50808615980,
+    "job_id": 156800678506,
+    "artifact_id": 17441339612,
+    "status": "completed failure",
+    "failure": "PreviewJourneyUITests.swift:339: failed - PDF fixture not visible in system document picker search",
+    "artifact": "Complete artifact downloaded: 8,263,095 bytes, 64 ZIP entries, testzip returned None; SHA-256 2bc035f79202e9a53274c88ea06dc156ecfd7fa7c203b47bfccfe9445f579aeb.",
+    "hierarchy": "ui-attachments/09CBAC9C-61A6-4921-9132-7A59C347F58C.txt in the extracted ui-attachments directory",
+    "evidence": [
+      "The search field contains notecore-pdf-picker and Recents shows No Results for that query.",
+      "The same hierarchy contains Cell identifier DOC.sidebar.item.On My iPad, label On My iPad.",
+      "The fixture preparation script publishes under the local Files provider File Provider Storage/NoteCore-UI-Backup directory; host-side placement alone does not prove that the File Provider UI has refreshed or exposed it in Recents search."
+    ],
+    "assessment": "Search entry and text input now work, but Recents search does not find the locally placed fixture. The next candidate navigates directly through the confirmed On My iPad location and the fixed backup folder instead of strengthening the same search wait."
+  },
+  "third_change": [
+    "Retain the initial direct fixture fast path.",
+    "When absent, tap a hittable On My iPad/On My iPhone candidate by sidebar identifier or label, then a hittable NoteCore-UI-Backup cell or static-text candidate; non-hittable matches do not receive a blind tap.",
+    "After a folder tap, wait up to 10 seconds for the fixture. Use the previous Search-button expansion only if direct navigation has not made the fixture visible, including an ineffective folder tap; once the fixture appears, no search text is entered.",
+    "On final failure, attach the real picker hierarchy and a screenshot, and report that folder navigation was attempted rather than claiming it was proven to have opened.",
+    "No PDF product, fixture writer, export, storage, dependency or signing change."
+  ],
+  "third_local_verification": [
+    {
+      "command": "xcrun swiftc -parse ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+      "result": "passed"
+    },
+    {
+      "command": "xcrun swiftc -typecheck -target arm64-apple-ios18.5-simulator against the iphonesimulator SDK and XCTest, using temporary local stubs only for unavailable Objective-C assertion macros",
+      "result": "passed for the complete UI test source; not an iPadOS18.5 runtime test"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": "88/88 passed"
+    },
+    {
+      "command": "python3 tools/verify_portable_inputs.py",
+      "result": "passed; synthetic text/encoding checks only"
+    }
+  ],
   "change": [
     "When the PDF fixture is absent and no search field appears within two seconds, tap a Search/搜索 button in the existing DocumentManagerUICore candidate.",
     "Continue waiting for the search field and filter by the fixed fixture name.",
@@ -46,17 +90,35 @@
       "Static review does not validate UI behavior or other Apple runtime versions."
     ]
   },
+  "third_independent_review": {
+    "result": "no confirmed compile or logic blocker after follow-up; directory behavior remains runtime-only",
+    "findings_addressed": [
+      "Only hittable device and folder candidates are tapped; non-hittable matches can fall through to Search instead of causing an immediate tap failure.",
+      "A folder tap no longer sets a false opened-folder fact. The fixture is waited for, and Search remains available when navigation did not reveal it.",
+      "Failure wording now says folder navigation was attempted, not that the folder was proven open."
+    ],
+    "remaining_risks": [
+      "iPadOS18.5 must expose the expected On My iPad and NoteCore-UI-Backup elements as hittable and enumerate the provider fixture after navigation.",
+      "Search after switching locations is scoped to the current system location; iPadOS17 behavior is not proven by this run.",
+      "The fixture cell itself must be hittable when selected; host-side file placement and static visibility do not prove a successful import."
+    ]
+  },
   "hosted_runs": [
     {
       "workflow": "Apple candidate",
       "run_id": 50808615980,
       "url": "https://github.com/Margnus/ANote-core/actions/runs/50808615980",
-      "status_at_record": "queued"
+      "status_at_record": "completed failure at PDF fixture visibility after Recents search; see second_run_result"
     }
   ],
+  "coverage_boundary": {
+    "workflow": "apple-candidate.yml has one verify job covering native tests, the original App host and ordinary UI; it has no separate storage-sdk or independent-current-SDK job.",
+    "external_consumer": "Not established by this Apple candidate run; the separate iOS17 storage-sdk job success is recorded in the iOS17 report and must not be relabeled as iPadOS18.5 ordinary-app coverage.",
+    "ordinary_app": "Run 50808615980 compiled and reached the PDF UI journey, then failed before fixture selection; the other two UI tests passed. No full PDF import/export acceptance."
+  },
   "not_verified": [
-    "The new hosted run has not yet passed.",
-    "Search expansion, fixture selection, PDF import, annotation and reopen require actual UI results.",
+    "The third directory-navigation candidate has not yet run on hosted iPadOS18.5.",
+    "On My iPad/NoteCore-UI-Backup navigation, fixture selection, PDF import, annotation, reopen, cancellation and export require actual UI results.",
     "This branch does not fix or verify the separate iOS17 export-panel failure.",
     "No physical device, Apple Pencil, performance, production persistence, compatibility policy or release acceptance is established."
   ]
