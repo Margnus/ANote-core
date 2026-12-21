@@ -9,6 +9,7 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-21T14:03:03Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | — |
+| A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:03:08Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | DISPATCH-001 | 执行中 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:01:40Z | 多会话任务领取、心跳与核销防重机制 | — |
 
 ## 已完成或释放
