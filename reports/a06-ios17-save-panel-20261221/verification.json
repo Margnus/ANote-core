@@ -1,6 +1,6 @@
 {
   "card": "A06 iOS17 export-picker readiness",
-  "status": "second_hosted_run_failed_same_readiness_wait_hierarchy_pending",
+  "status": "third_ui_automation_candidate_ready_hosted_pending",
   "base": "f97e79523f5fc703fbb78465e15f58e119866f3c",
   "candidate": "5ae9a1907855aafce120daae064d57e244860575",
   "branch": "fix/a06-ios17-save-panel",
@@ -23,10 +23,54 @@
     ],
     "assessment": "The PDF had been generated far enough for the system destination UI to appear; the test's Save/Cancel-only readiness predicate did not recognize this iOS17 presentation. The exact hosting application and DOCPicker.actionButton existence remain to be confirmed by the new UI run. This is not evidence of an export-rendering or original-PDF mutation failure."
   },
+  "second_full_artifact_confirmation": {
+    "artifact_id": 17440409352,
+    "download_bytes": 32626967,
+    "sha256": "524ef9c87ed8683b17e745d8225ef50882247a8aaef4c738a061a807db384370",
+    "zip_entries": 74,
+    "zip_test": "passed (testzip returned None)",
+    "failure_test_attachments": 43,
+    "reversed_range_attachment_count": 1,
+    "cancel_picker_attachment_count": 0,
+    "conclusion": "The complete attachment order confirms failure during the first frontmostSystemPicker call at PreviewJourneyUITests.swift:413, before setExportFilename and the cancel screenshot. The earlier stage inference is no longer based only on the failed assertion and video."
+  },
   "change": [
     "Recognize DOCPicker.actionButton while waiting for an export destination panel.",
     "Recognize Move/移动 alongside existing Save/存储/保存 labels.",
     "No product code, export format, storage, dependency or signing configuration changed."
+  ],
+  "third_change": [
+    "Match Save/存储/保存/Move/移动 and Cancel/取消 by accessibility label, preferring buttons and hittable candidates before other element types; retain a first-element fallback for readiness diagnostics.",
+    "Keep DOCPicker.actionButton identifier matching independent of element type; restrict DOCPicker.filenameTextField matching to actual text fields and fall back to the first text field only when that identifier is absent.",
+    "Use the same export action for readiness, panel-close detection and final Save/Move tap; include Cancel in panel presence while cancelling. If Cancel is tapped but the panel remains, continue with the existing swipe-dismissal fallback instead of returning immediately.",
+    "On another readiness timeout, attach a screen screenshot and all four candidate application debug descriptions as named keepAlways text attachments.",
+    "No PDF generation, overwrite, persistence, SwiftUI product code, dependency or signing change."
+  ],
+  "third_local_verification": [
+    {
+      "command": "xcrun swiftc -parse ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+      "result": "passed"
+    },
+    {
+      "command": "xcrun swiftc -typecheck -target arm64-apple-ios17.0-simulator against the iphonesimulator SDK and XCTest, using temporary local stubs only for unavailable Objective-C assertion macros",
+      "result": "passed for the complete UI test source; this is not an iOS17 runtime test and no repository file or product source was replaced"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": "88/88 passed"
+    },
+    {
+      "command": "python3 tools/verify_portable_inputs.py",
+      "result": "passed; synthetic text/encoding checks only"
+    },
+    {
+      "command": "NSPredicate format smoke check for identifier == ... OR label IN ...",
+      "result": "parsed by Foundation on macOS host; does not validate XCTest element queries or iOS17 runtime behavior"
+    }
   ],
   "local_verification": [
     {
@@ -58,6 +102,19 @@
       "Candidate selection is pre-existing and may match a non-frontmost background process in principle; no such mis-selection was observed."
     ]
   },
+  "third_independent_review": {
+    "result": "no confirmed compile or state-logic blocker after the follow-up review; final hittable-action hardening subsequently passed parse and complete-source typecheck",
+    "findings_addressed": [
+      "Prefer buttons and hittable candidates before other element types when resolving repeated labels.",
+      "Restrict filename identifier matching to text fields and retain a text-field fallback.",
+      "Continue to swipe dismissal if Cancel was tapped but the panel did not close.",
+      "Wait for Cancel and final Save/Move to become hittable before tapping; an unhittable Cancel reaches swipe fallback, while an unhittable final action retains diagnostics and fails explicitly."
+    ],
+    "remaining_risks": [
+      "The real iOS17 process, element type, identifier and labels are still unknown until a successful run or the new failure attachments are retrieved.",
+      "Filename selection among multiple text fields, keyboard/dismissal timing, second export and final product-state assertions remain runtime-only risks."
+    ]
+  },
   "hosted_runs": [
     {
       "workflow": "Minimum iOS17 App and SDK verification",
@@ -75,8 +132,13 @@
       "confirmed_scope": "The added DOCPicker.actionButton and Move/移动 button queries did not satisfy the readiness predicate in any of the four existing candidate applications within 30 seconds. This does not yet distinguish a label-versus-identifier query mismatch, another element type, another bundle, or a changed panel presentation; cancellation and final save were not reached."
     }
   ],
+  "coverage_boundary": {
+    "storage_sdk_job_156794285271": "success: requested iOS17 runtime, complete S2, original App SQLite S2 handoff and independent current SDK; ordinary UI was skipped in this job.",
+    "ordinary_app_job_156794285663": "failure: 93 App unit tests passed and two other UI tests passed; only the PDF journey failed at the first export readiness wait.",
+    "apple_candidate": "Separate iPadOS18.5 workflow has one verify job and no independent storage-sdk/current-SDK job; its result is tracked in the Apple report."
+  },
   "not_verified": [
-    "The new hosted run compiled and reached the ordinary UI journey; storage-sdk passed, but ordinary-app failed at the same export-panel readiness wait before cancellation.",
+    "The second hosted run compiled and reached the ordinary UI journey; storage-sdk passed, but ordinary-app failed at the same export-panel readiness wait before cancellation.",
     "Cancellation, successful export and subsequent high-resolution export still require actual test results.",
     "Apple candidate import failure is tracked separately and is not fixed by this branch.",
     "This does not cover physical devices, Apple Pencil, performance, production persistence or public release acceptance."

@@ -29,6 +29,56 @@ final class PreviewJourneyUITests: XCTestCase {
         add(attachment)
     }
 
+    private func firstUsableElement(in query: XCUIElementQuery) -> XCUIElement? {
+        let elements = query.allElementsBoundByIndex
+        if let hittable = elements.first(where: { $0.isHittable }) { return hittable }
+        return elements.first
+    }
+
+    private func labeledSystemElement(_ labels: [String], in picker: XCUIApplication) -> XCUIElement {
+        let predicate = NSPredicate(format: "label IN %@", labels)
+        if let button = firstUsableElement(in: picker.buttons.matching(predicate)) {
+            return button
+        }
+        // iOS 17 can expose a destination action as static text or another
+        // element type. Prefer a hittable match, but retain the first element
+        // as a fallback for readiness diagnostics and synthesized taps.
+        let any = picker.descendants(matching: .any).matching(predicate)
+        return firstUsableElement(in: any) ?? any.firstMatch
+    }
+
+    private func exportAction(in picker: XCUIApplication) -> XCUIElement {
+        let identifierPredicate = NSPredicate(format: "identifier == %@", "DOCPicker.actionButton")
+        let labels = ["Save", "存储", "保存", "Move", "移动"]
+        let labelPredicate = NSPredicate(format: "label IN %@", labels)
+        if let button = firstUsableElement(in: picker.buttons.matching(identifierPredicate)) {
+            return button
+        }
+        if let button = firstUsableElement(in: picker.buttons.matching(labelPredicate)) {
+            return button
+        }
+        let identified = picker.descendants(matching: .any)
+            .matching(identifierPredicate)
+        if let element = firstUsableElement(in: identified) { return element }
+        let anyLabel = picker.descendants(matching: .any).matching(labelPredicate)
+        return firstUsableElement(in: anyLabel) ?? anyLabel.firstMatch
+    }
+
+    private func cancelAction(in picker: XCUIApplication) -> XCUIElement {
+        labeledSystemElement(["Cancel", "取消"], in: picker)
+    }
+
+    private func attachPickerDiagnostics(_ candidates: [XCUIApplication], prefix: String) {
+        screenshot(prefix)
+        for (index, candidate) in candidates.enumerated() {
+            print("PDF-SYSTEM-PICKER-\(index)\n\(candidate.debugDescription)")
+            let attachment = XCTAttachment(string: candidate.debugDescription)
+            attachment.name = "\(prefix)-\(index)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
     private func frontmostSystemPicker(timeout: TimeInterval = 30) -> XCUIApplication {
         let candidates = [
             app,
@@ -36,34 +86,39 @@ final class PreviewJourneyUITests: XCTestCase {
             XCUIApplication(bundleIdentifier: "com.apple.DocumentManager.Service"),
             XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp"),
         ]
-        // iOS 17's destination picker confirms export with Move and can omit
-        // both Save and Cancel, so also recognize its stable action identifier.
-        let saveLabels = ["Save", "存储", "保存", "Move", "移动"]
-        let cancelLabels = ["Cancel", "取消"]
         let deadline = Date().addingTimeInterval(timeout)
         Thread.sleep(forTimeInterval: 1.0)
         while Date() < deadline {
             for candidate in candidates {
-                let hasSave = candidate.buttons["DOCPicker.actionButton"].exists
-                    || saveLabels.contains { candidate.buttons[$0].exists }
-                let hasCancel = cancelLabels.contains { candidate.buttons[$0].exists }
-                if hasSave || hasCancel { return candidate }
+                if exportAction(in: candidate).exists || cancelAction(in: candidate).exists {
+                    return candidate
+                }
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
-        for (index, candidate) in candidates.enumerated() {
-            print("PDF-SYSTEM-PICKER-\(index)\n\(candidate.debugDescription)")
-        }
-        XCTFail("System save panel buttons are missing")
+        attachPickerDiagnostics(candidates, prefix: "pdf-system-picker-missing-actions")
+        XCTFail("System save panel actions are missing; see attached hierarchies")
         return app
+    }
+
+    private func waitForHittableElement(timeout: TimeInterval,
+                                        query: () -> XCUIElement) -> XCUIElement? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let element = query()
+            if element.exists && element.isHittable { return element }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return nil
     }
 
     private func tapSystemButton(_ labels: [String], in picker: XCUIApplication,
                                  timeout: TimeInterval = 10) -> Bool {
         for label in labels {
-            let button = picker.buttons[label]
-            if button.waitForExistence(timeout: timeout) {
-                button.tap()
+            if let element = waitForHittableElement(timeout: timeout, query: {
+                labeledSystemElement([label], in: picker)
+            }) {
+                element.tap()
                 return true
             }
         }
@@ -90,8 +145,12 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func setExportFilename(_ filename: String, in picker: XCUIApplication) {
-        let field = picker.textFields["DOCPicker.filenameTextField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        let identifierPredicate = NSPredicate(format: "identifier == %@", "DOCPicker.filenameTextField")
+        let identified = picker.textFields.matching(identifierPredicate).firstMatch
+        // Never type into a container that merely carries the filename identifier.
+        let field = identified.waitForExistence(timeout: 5) ? identified : picker.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15),
+                      "Export filename text field is missing: \(picker.debugDescription)")
         let oldValue = field.value as? String ?? ""
         field.tap()
         let deleteCount = max(oldValue.count, 80) + 4
@@ -101,7 +160,7 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func savePanelIsPresent(_ picker: XCUIApplication) -> Bool {
-        picker.buttons["DOCPicker.actionButton"].exists
+        exportAction(in: picker).exists || cancelAction(in: picker).exists
     }
 
     private func waitForSavePanelToClose(_ picker: XCUIApplication, timeout: TimeInterval = 15) -> Bool {
@@ -114,10 +173,12 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func cancelExportPicker(_ picker: XCUIApplication) {
-        if tapSystemButton(["Cancel", "取消"], in: picker, timeout: 2) {
-            XCTAssertTrue(waitForSavePanelToClose(picker), "Cancel did not close the save panel")
+        if tapSystemButton(["Cancel", "取消"], in: picker, timeout: 2),
+           waitForSavePanelToClose(picker) {
             return
         }
+        // If a same-named label was not the real action, or Cancel only
+        // dismissed the keyboard, continue with the swipe dismissal fallback.
         // iOS 27's exporter has no visible Cancel button at the initial
         // location. The first downward drag may only dismiss the filename
         // keyboard; repeat from the sheet's top edge to dismiss the sheet.
@@ -422,9 +483,13 @@ final class PreviewJourneyUITests: XCTestCase {
         let savePicker = frontmostSystemPicker()
         setExportFilename(exportedFilename, in: savePicker)
         screenshot("pdf-export-save-picker-success")
-        let saveButton = savePicker.buttons["DOCPicker.actionButton"]
-        XCTAssertTrue(saveButton.waitForExistence(timeout: 15),
-                      "System Save action is missing: \(savePicker.debugDescription)")
+        guard let saveButton = waitForHittableElement(timeout: 15, query: {
+            exportAction(in: savePicker)
+        }) else {
+            attachPickerDiagnostics([savePicker], prefix: "pdf-save-action-not-hittable")
+            XCTFail("System Save/Move action is missing or not hittable: \(savePicker.debugDescription)")
+            return
+        }
         saveButton.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         label(exportStatus, "合成 PDF 已导出（高清），原 PDF 未更改")
