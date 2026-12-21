@@ -74,6 +74,68 @@ def test_cases(nodes):
         yield from test_cases(node.get('children', []))
 
 
+def _failure_json(path, errors):
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        errors.append(f'{path.name}: {error}')
+        return None
+
+
+def ui_failure_details(output):
+    """Best-effort XCTest assertions from retained result JSON, never the test verdict."""
+    output = Path(output)
+    errors = []
+    summary = _failure_json(output / 'ui-summary.json', errors)
+    tree = _failure_json(output / 'ui-tests.json', errors)
+    lines = []
+    raw_by_case = {}
+    seen = set()
+
+    def add(line):
+        line = str(line).strip()
+        if not line or line in seen:
+            return
+        seen.add(line)
+        lines.append(line[:1500])
+
+    def walk(nodes, case=None):
+        if not isinstance(nodes, list):
+            return
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            name = node.get('name')
+            name = name if isinstance(name, str) else ''
+            current_case = case
+            if node.get('nodeType') == 'Test Case':
+                current_case = name
+            elif node.get('nodeType') == 'Failure Message' and name:
+                raw_by_case.setdefault(current_case, []).append(name)
+                add(f'{current_case}: {name}' if current_case and current_case not in name else name)
+            walk(node.get('children', []), current_case)
+
+    if isinstance(tree, dict):
+        walk(tree.get('testNodes', []))
+    if isinstance(summary, dict) and isinstance(summary.get('testFailures'), list):
+        for failure in summary['testFailures']:
+            if not isinstance(failure, dict):
+                continue
+            text = failure.get('failureText')
+            if not isinstance(text, str) or not text.strip():
+                continue
+            test = failure.get('testIdentifierString') or failure.get('testName') or 'failed UI test'
+            test_name = str(failure.get('testName') or test).rsplit('/', 1)[-1]
+            if any(text in raw for raw in raw_by_case.get(test_name, [])):
+                continue
+            add(f'{test}: {text}')
+    if errors and not lines:
+        add('xcresult failure detail extraction failed: ' + '; '.join(errors))
+    return '\n'.join(lines[:20])[:12000]
+
+
 def verify_ordinary_ui_tests(summary, tree, expected):
     cases = list(test_cases(tree['testNodes']))
     assert len(cases) == len(expected) and {case['name'] for case in cases} == expected, cases

@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 from verify_apple_candidate import (
     JOURNEY_TEST, PDF_JOURNEY_TEST, expected_ordinary_ui_tests, ordinary_ui_notes, run_host_tests, sha,
-    verify_ordinary_ui_tests,
+    ui_failure_details, verify_ordinary_ui_tests,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
@@ -90,6 +90,76 @@ class OrdinaryUIEvidenceTest(unittest.TestCase):
             original.write_text('modified note', encoding='utf-8')
             with self.assertRaisesRegex(AssertionError, 'Original files changed'):
                 ordinary_ui_notes(notes, originals)
+
+
+class UIFailureDetailsTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.output = Path(self.temporary.name)
+
+    def write_json(self, name, payload):
+        (self.output / name).write_text(json.dumps(payload), encoding='utf-8')
+
+    def test_summary_failure_is_used_without_test_tree(self):
+        self.write_json('ui-summary.json', {'testFailures': [{
+            'testIdentifierString': 'PreviewJourneyUITests/testPDFSystemPickerImportAndReopen()',
+            'failureText': 'Asynchronous wait failed: expected export status',
+        }]})
+        details = ui_failure_details(self.output)
+        self.assertIn('PreviewJourneyUITests/testPDFSystemPickerImportAndReopen()', details)
+        self.assertIn('expected export status', details)
+
+    def test_failure_message_retains_source_line_and_avoids_summary_duplicate(self):
+        message = 'PreviewJourneyUITests.swift:415: XCTAssertTrue failed - save button missing'
+        self.write_json('ui-tests.json', {'testNodes': [{
+            'nodeType': 'Test Case', 'name': PDF_JOURNEY_TEST,
+            'children': [{'nodeType': 'Failure Message', 'name': message}],
+        }]})
+        self.write_json('ui-summary.json', {'testFailures': [{
+            'testIdentifierString': 'PreviewJourneyUITests/testPDFSystemPickerImportAndReopen()',
+            'failureText': 'XCTAssertTrue failed - save button missing',
+        }]})
+        details = ui_failure_details(self.output)
+        self.assertIn(message, details)
+        self.assertIn(PDF_JOURNEY_TEST, details)
+        self.assertEqual(details.count('save button missing'), 1)
+
+    def test_common_failure_text_does_not_suppress_another_tests_summary(self):
+        message = 'PreviewJourneyUITests.swift:104: XCTAssertTrue failed'
+        self.write_json('ui-tests.json', {'testNodes': [{
+            'nodeType': 'Test Case', 'name': JOURNEY_TEST,
+            'children': [{'nodeType': 'Failure Message', 'name': message}],
+        }]})
+        pdf_identifier = 'PreviewJourneyUITests/testPDFSystemPickerImportAndReopen()'
+        self.write_json('ui-summary.json', {'testFailures': [
+            {'testName': JOURNEY_TEST, 'failureText': 'XCTAssertTrue failed'},
+            {'testName': PDF_JOURNEY_TEST, 'testIdentifierString': pdf_identifier,
+             'failureText': 'XCTAssertTrue failed'},
+        ]})
+        details = ui_failure_details(self.output)
+        self.assertIn(message, details)
+        self.assertIn(f'{pdf_identifier}: XCTAssertTrue failed', details)
+
+    def test_missing_and_corrupt_json_degrade_without_raising(self):
+        self.assertEqual(ui_failure_details(self.output), '')
+        (self.output / 'ui-summary.json').write_text('{', encoding='utf-8')
+        details = ui_failure_details(self.output)
+        self.assertIn('xcresult failure detail extraction failed', details)
+        self.assertIn('ui-summary.json', details)
+
+        self.write_json('ui-summary.json', {'testFailures': [{
+            'testName': [JOURNEY_TEST], 'failureText': 'still usable',
+        }]})
+        details = ui_failure_details(self.output)
+        self.assertIn('still usable', details)
+
+    def test_both_failure_annotations_use_the_retained_result_json(self):
+        root = Path(__file__).resolve().parents[1]
+        for workflow in ('apple-candidate.yml', 'ios17.yml'):
+            text = (root / '.github/workflows' / workflow).read_text(encoding='utf-8')
+            with self.subTest(workflow=workflow):
+                self.assertIn('ui_failure_details(output)', text)
 
 
 class HostResultRetentionTest(unittest.TestCase):

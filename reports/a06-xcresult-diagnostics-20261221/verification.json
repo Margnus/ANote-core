@@ -1,0 +1,71 @@
+{
+  "card": "A06 failure-assertion visibility",
+  "status": "local_verification_passed_hosted_verification_pending",
+  "base": "4a3fb843b47a57250de306ef83c36592a1325b82",
+  "candidate": "a178e06a7819a98aebb4688acc8e68c709ec325f",
+  "commits": [
+    "519f12ca16dc655d50c663c1616aa53728b91caf",
+    "c9424dfdc25c45e7c595d2cd3d33af5b3ba412b9",
+    "a178e06a7819a98aebb4688acc8e68c709ec325f"
+  ],
+  "scope": [
+    "ci/verify_apple_candidate.py",
+    "ci/test_apple_candidate_results.py",
+    ".github/workflows/apple-candidate.yml",
+    ".github/workflows/ios17.yml"
+  ],
+  "behavior": [
+    "Read retained ui-summary.json and ui-tests.json after ordinary UI test failure.",
+    "Recursively retain Failure Message nodes with XCTest source locations.",
+    "Supplement missing tree details with summary testFailures failureText.",
+    "Deduplicate only within the matching Test Case and cap annotation size.",
+    "Degrade safely on missing or malformed JSON without changing the original xcodebuild exception or verdict.",
+    "Expose details in Apple candidate and iOS17 ordinary-app failure annotations; always() artifact uploads are unchanged."
+  ],
+  "commands": [
+    "python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py'",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "python3 -m compileall -q ci tools",
+    "python3 tools/verify_portable_inputs.py",
+    "ruby -ryaml -e 'ARGV.each { |p| YAML.load_file(p) }' .github/workflows/apple-candidate.yml .github/workflows/ios17.yml",
+    "git diff --check"
+  ],
+  "results": {
+    "targeted_tests": 15,
+    "targeted_failures": 0,
+    "ci_python_tests": 82,
+    "ci_python_failures": 0,
+    "portable_inputs": "passed",
+    "workflow_yaml": "parsed",
+    "historical_json_probe": {
+      "source": "reports/apple-eraser-followup-20261125/default",
+      "output": "testTwoPageInkHistoryBackgroundSaveAndProcessReopen(): PreviewJourneyUITests.swift:104: XCTAssertTrue failed",
+      "note": "Parser probe only; not evidence for the A06 PDF journey."
+    }
+  },
+  "independent_review": {
+    "initial": "No blocking findings; global cross-test substring suppression and imprecise iOS17 title were non-blocking.",
+    "recheck": "No blocking findings after per-case dedupe and title correction.",
+    "final_hardening": "Malformed non-string testName was stringified and covered by the existing malformed-summary regression; targeted and full CI Python suites rerun."
+  },
+  "hosted_runs": [
+    {
+      "workflow": "Apple candidate",
+      "run_id": 50795857301,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50795857301",
+      "status_at_record": "in_progress"
+    },
+    {
+      "workflow": "Minimum iOS17 App and SDK verification",
+      "run_id": 50795857408,
+      "url": "https://github.com/Margnus/ANote-core/actions/runs/50795857408",
+      "status_at_record": "queued"
+    }
+  ],
+  "not_verified": [
+    "The current A06 PDF UI journey has not passed.",
+    "No specific assertion from runs 50795857301 or 50795857408 has been interpreted yet.",
+    "No PDF product root cause or fix is established by this diagnostics package.",
+    "JVM/Python checks do not validate Xcode, iOS Simulator, physical devices, Pencil, performance or production persistence."
+  ]
+}
