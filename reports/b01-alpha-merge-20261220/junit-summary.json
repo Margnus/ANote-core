@@ -1,0 +1,1083 @@
+{
+  "android-app": {
+    "task": "testDebugUnitTest",
+    "suite_count": 14,
+    "tests": 62,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 13.289,
+    "suites": [
+      {
+        "name": "dev.notecore.app.AndroidPreviewTextCodecTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.04
+      },
+      {
+        "name": "dev.notecore.app.BoundedPreviewReadTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.066
+      },
+      {
+        "name": "dev.notecore.app.ImageDecodeBudgetNativeTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 2.74
+      },
+      {
+        "name": "dev.notecore.app.ImageDecodeOwnershipNativeTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.024
+      },
+      {
+        "name": "dev.notecore.app.ImageOrientationNativeTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.048
+      },
+      {
+        "name": "dev.notecore.app.ImportPickerOwnershipTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 2.788
+      },
+      {
+        "name": "dev.notecore.app.InkToolPathLimitTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.202
+      },
+      {
+        "name": "dev.notecore.app.NativeBrushRendererTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.18
+      },
+      {
+        "name": "dev.notecore.app.PdfExportOwnershipTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.app.PenSlotPreferencesTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.02
+      },
+      {
+        "name": "dev.notecore.app.PreviewImportOutcomeTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.099
+      },
+      {
+        "name": "dev.notecore.app.SqliteLibraryStorageTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 6.599
+      },
+      {
+        "name": "dev.notecore.app.SqliteNoteStoreTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.411
+      },
+      {
+        "name": "dev.notecore.app.StoreOwnerAdmissionTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.071
+      }
+    ]
+  },
+  "shared-core": {
+    "task": "jvmTest",
+    "suite_count": 74,
+    "tests": 562,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 0.888,
+    "suites": [
+      {
+        "name": "dev.notecore.canvas.prototype.PreviewSaveLedgerTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.076
+      },
+      {
+        "name": "dev.notecore.document.CanonicalIdentityTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.007
+      },
+      {
+        "name": "dev.notecore.document.CanonicalTitleTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.004
+      },
+      {
+        "name": "dev.notecore.document.ControlledMixedToolSessionTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.068
+      },
+      {
+        "name": "dev.notecore.document.DocumentAuthorityTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.033
+      },
+      {
+        "name": "dev.notecore.document.DocumentBudgetCreationTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.DocumentHistoryPreflightTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.DocumentHistoryTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.document.DocumentOwnerThreadTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.046
+      },
+      {
+        "name": "dev.notecore.document.EraserNotebookTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.document.EraserRulesTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.ImageDecodeRulesTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.ImageInsertRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.ImageOrientationRulesTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.document.LassoNotebookTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.LassoPasteRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.022
+      },
+      {
+        "name": "dev.notecore.document.LassoRulesTest",
+        "tests": 18,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.LegacyPreviewReadTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      },
+      {
+        "name": "dev.notecore.document.LegacyPreviewReaderTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.03
+      },
+      {
+        "name": "dev.notecore.document.ObjectOrderAuthorityTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.005
+      },
+      {
+        "name": "dev.notecore.document.ObjectOrderRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.PageBookmarkRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      },
+      {
+        "name": "dev.notecore.document.PageProjectionBudgetTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.PageTemplateRulesTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      },
+      {
+        "name": "dev.notecore.document.PagedPreviewCodecTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.153
+      },
+      {
+        "name": "dev.notecore.document.PagedPreviewNotebookTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.033
+      },
+      {
+        "name": "dev.notecore.document.PagedSaveLedgerTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.014
+      },
+      {
+        "name": "dev.notecore.document.PdfAnnotationGeometryRulesTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.document.PdfCompositeExportRulesTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.document.PdfDocumentModelRulesTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.document.PdfOutlineRulesTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      },
+      {
+        "name": "dev.notecore.document.PdfPageCatalogRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.PdfPageGeometryRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.document.PdfRenderBudgetRulesTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.PdfRenderSelectionRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.document.PenSlotRulesTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.PreviewCatalogBudgetTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.document.PreviewCommitCapacityTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.PreviewDocumentReaderTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.009
+      },
+      {
+        "name": "dev.notecore.document.PreviewEditTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.PreviewInputBudgetTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.PreviewInputCapacityTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.PreviewInputTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.document.PreviewNotebookCreationTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.PreviewNotebookOpenTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      },
+      {
+        "name": "dev.notecore.document.PreviewPostAdmissionFaultTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.PreviewProjectionRetentionTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.031
+      },
+      {
+        "name": "dev.notecore.document.PreviewReadAllocationTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.133
+      },
+      {
+        "name": "dev.notecore.document.PreviewReadTraversalTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.PreviewRecoveryReaderTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.012
+      },
+      {
+        "name": "dev.notecore.document.PreviewRecoveryTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.065
+      },
+      {
+        "name": "dev.notecore.document.PreviewSaveDispatchExecutorTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.016
+      },
+      {
+        "name": "dev.notecore.document.PreviewSaveDispatchTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.ReadOnlyNotebookTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.document.ReadingPositionRulesTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.RetiredEditingStateTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.SceneObjectOrderTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.SelectPenKindTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.document.TextPayloadDraftTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.document.TextReplacementRulesTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.library.CoverCacheRulesTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.library.CoverLoadRulesTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.008
+      },
+      {
+        "name": "dev.notecore.library.LibraryBatchRulesTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.007
+      },
+      {
+        "name": "dev.notecore.library.LibraryFolderRulesTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.008
+      },
+      {
+        "name": "dev.notecore.library.LibraryFolderTrashRulesTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.library.LibraryNoteMoveRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.library.LibraryOperationRulesTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.library.LibraryPageRelocationTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.library.LibraryPageRulesTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.library.LibrarySearchDeliveryTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.library.LibrarySearchNavigationTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.library.LibrarySearchRulesTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      },
+      {
+        "name": "dev.notecore.library.LibraryTrashRulesTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.library.LibraryViewRulesTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.003
+      }
+    ]
+  },
+  "canvas-core": {
+    "task": "jvmTest",
+    "suite_count": 43,
+    "tests": 292,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.395,
+    "suites": [
+      {
+        "name": "dev.notecore.canvas.prototype.BoundedOwnerExecutorTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.107
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushCandidateSeparationTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.005
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushDisplayRulesTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.0
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushEnvelopePocTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.04
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushGeometryGoldenTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.059
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushGeometryTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.018
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushGoldenTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.004
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushPathPlanTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushPathPocTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.064
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushReductionPocTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.112
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushRenderExecutorPocTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.085
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushRenderOwnerPocTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.243
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushTileCachePocTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.009
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.BrushTilePixelsPocTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.026
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.ChunkedBrushPocTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.05
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.CompositionTileKeyPocTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.DocumentCloseContractTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.006
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.GeometryContractTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.005
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.IncrementalSpatialIndexPocTest",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.085
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.InputArenaContractTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.005
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.InputFixtureReplayTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.037
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.InputReplayContractTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.014
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.InputScalarReplayTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.PointCreationTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.PolylineGeometryTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.PresentationContractTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.PreviewViewportContractTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.ResourceLeaseContractTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.004
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.ResourceScheduleContractTest",
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.005
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.ScaleFixtureReplayTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 1.036
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SceneCompositionTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.001
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SceneContractTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.002
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SpatialIndexPocTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.041
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.StagedBrushExecutorTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.025
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.StagedBrushPagePocTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.184
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SubmissionQueueContractTest",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.01
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SweptDiscCacheIdentityTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.022
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SweptDiscExecutorTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.041
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SweptDiscGeometryPocTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.055
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SweptDiscHitPocTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.318
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SweptDiscRenderOwnerTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.012
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.SweptDiscTileUnionTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.647
+      },
+      {
+        "name": "dev.notecore.canvas.prototype.WeightedLruContractTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "time_seconds": 0.007
+      }
+    ]
+  }
+}
