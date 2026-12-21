@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "B01-FOLLOWUP-3",
+  "parent": "B01",
+  "title": "rename 写入前异常分类",
+  "status": "done",
+  "owner": "opencode",
+  "branch": "fix/rename-error-classification",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-task-claims-d672",
+  "base": "81a4020d3a949a4e9a163a5589135c0cdd5ecdb3",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+    "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt",
+    "reports/b01-rename-error-classification-20261221/**"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-21T14:03:52Z",
+  "updated_at": "2026-12-21T14:03:56Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-21T14:03:56Z",
+      "owner": "opencode",
+      "value": "reports/b01-rename-error-classification-20261221/verification.json"
+    }
+  ],
+  "last_note": "27 项目标测试、androidTest 编译、架构检查、CI Python 88/88 和审查通过；写入后异常仍为 OutcomeUnknown。",
+  "history": [
+    {
+      "at": "2026-12-21T14:03:52Z",
+      "status": "open",
+      "note": "既有已核销工作补登记；产品代码 bde5b151。"
+    },
+    {
+      "at": "2026-12-21T14:03:52Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode",
+      "branch": "fix/rename-error-classification",
+      "base": "81a4020d3a949a4e9a163a5589135c0cdd5ecdb3",
+      "note": "既有已核销工作补登记；产品代码 bde5b151。"
+    },
+    {
+      "at": "2026-12-21T14:03:56Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode",
+      "commit": "bde5b151",
+      "note": "27 项目标测试、androidTest 编译、架构检查、CI Python 88/88 和审查通过；写入后异常仍为 OutcomeUnknown。",
+      "evidence": [
+        "reports/b01-rename-error-classification-20261221/verification.json"
+      ]
+    }
+  ],
+  "commit": "bde5b151"
+}
