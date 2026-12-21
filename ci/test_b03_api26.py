@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verify_b03_api26 import check_retry, crash_summary, database_summary, legacy_path, retry_summary
+from verify_b03_api26 import (check_retry, crash_summary, database_summary, input_method_shown,
+                              legacy_path, retry_summary)
 
 
 class B03Test(unittest.TestCase):
@@ -42,6 +43,12 @@ W/Other(123): java.lang.RuntimeException: unrelated'''
             exceptions=['java.lang.IllegalStateException'],
             appFrames=['dev.notecore.app.NoteStore.list(NoteStore.kt:782)'],
         )])
+
+    def test_input_method_summary_keeps_only_boolean(self):
+        self.assertTrue(input_method_shown('mInputShown=true secret input content'))
+        self.assertFalse(input_method_shown('mInputShown=false'))
+        self.assertTrue(input_method_shown('mIsInputViewShown=true'))
+        self.assertIsNone(input_method_shown('no matching state'))
 
     def test_database_summary_returns_only_metadata(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -63,6 +63,10 @@ def main():
             'editorVisible': any(n.get('content-desc', '').startswith('手写画布，') for n in tree.iter('node')),
             'syntheticRows': len(synthetic),
             'unsavedSyntheticRows': sum('（未保存）' in value for value in synthetic),
+            'listViewBounds': [n.get('bounds') for n in tree.iter('node')
+                               if n.get('class') == 'android.widget.ListView'][-2:],
+            'focusedEditTexts': sum(n.get('class') == 'android.widget.EditText' and
+                                    n.get('focused') == 'true' for n in tree.iter('node')),
             'messages': sorted(messages.intersection(texts)),
         }
         if expected_title is not None:
@@ -123,13 +127,30 @@ def main():
 
         def entry(title, trash=False):
             prefix = ('回收站 · ' if trash else '') + title + '\n'
-            try:
-                return wait(lambda tree: next((n for n in tree.iter('node')
-                            if n.get('text', '').startswith(prefix)), None), 'synthetic library row')
-            except AssertionError:
-                diagnostics = screen_diagnostics(dump(), title)
-                diagnostics['trashExpected'] = trash
-                raise AssertionError('synthetic library row; ' + json.dumps(diagnostics)) from None
+            deadline = time.monotonic() + 40
+            scrolls = 0
+            last_tree = None
+            while time.monotonic() < deadline:
+                last_tree = dump()
+                node = next((n for n in last_tree.iter('node')
+                             if n.get('text', '').startswith(prefix)), None)
+                if node is not None:
+                    return node
+                list_view = find(last_tree, **{'class': 'android.widget.ListView'})
+                if list_view is not None and scrolls < 6:
+                    x1, y1, x2, y2 = bounds(list_view)
+                    if y2 - y1 >= 80:
+                        x = (x1 + x2) // 2
+                        adb('shell', 'input', 'swipe', str(x), str(y2 - 20),
+                            str(x), str(y1 + 20), '250')
+                        scrolls += 1
+                        time.sleep(0.4)
+                        continue
+                time.sleep(0.5)
+            diagnostics = screen_diagnostics(last_tree if last_tree is not None else dump(), title)
+            diagnostics['trashExpected'] = trash
+            diagnostics['scrollAttempts'] = scrolls
+            raise AssertionError('synthetic library row; ' + json.dumps(diagnostics))
 
         def verify_note(title, strokes):
             click(entry(title)); text(title); count(strokes)

@@ -70,6 +70,15 @@ def crash_summary(log):
     return crashes[-3:]
 
 
+def input_method_shown(log):
+    """Extract only the boolean IME state; never retain the raw dumpsys output."""
+    for key in ('mInputShown', 'mIsInputViewShown'):
+        match = re.search(r'\b' + key + r'=(true|false)\b', log)
+        if match:
+            return match.group(1) == 'true'
+    return None
+
+
 def database_summary(path):
     """Query only metadata in a temporary private copy; never return IDs or checkpoints."""
     db = sqlite3.connect(path, timeout=5)
@@ -128,6 +137,10 @@ def failure_diagnostics(adb, expected_title_hash=None):
             'unsavedSyntheticRows': sum(row['unsaved'] for row in synthetic),
             'rows': synthetic,
             'expectedTitleSha256': expected_title_hash,
+            'listViewBounds': [node.get('bounds') for node in tree.iter('node')
+                               if node.get('class') == 'android.widget.ListView'][-2:],
+            'focusedEditTexts': sum(node.get('class') == 'android.widget.EditText' and
+                                    node.get('focused') == 'true' for node in tree.iter('node')),
             'catalogMessage': next((value for value in texts if value in {
                 '正在读取笔记…', '暂时无法读取笔记，请稍后重试。', '还没有笔记，写下第一个想法。',
                 '没有匹配标题的笔记。', '回收站是空的。',
@@ -140,6 +153,8 @@ def failure_diagnostics(adb, expected_title_hash=None):
         result['processAlive'] = bool(process.stdout.decode('utf-8', 'replace').strip())
         log = run('logcat', '-d', '-v', 'brief').stdout.decode('utf-8', 'replace')
         result['crashes'] = crash_summary(log)
+        ime = run('shell', 'dumpsys', 'input_method').stdout.decode('utf-8', 'replace')
+        result['inputMethodShown'] = input_method_shown(ime)
     except (OSError, subprocess.SubprocessError) as error:
         result['logError'] = type(error).__name__
     try:
