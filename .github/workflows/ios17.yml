@@ -133,7 +133,7 @@ jobs:
       - name: Verify original App host and ordinary UI on requested iOS17
         if: matrix.scope == 'ordinary-app'
         run: python3 ci/verify_apple_candidate.py
-      - name: Expose ordinary UI failure in check annotation
+      - name: Expose ordinary-app failure in check annotation
         if: failure() && matrix.scope == 'ordinary-app'
         run: |
           python3 - <<'PY'
@@ -161,7 +161,7 @@ jobs:
               lines = log_path.read_text(encoding='utf-8', errors='replace').splitlines()
               message += '\nordinary-ui.log tail:\n' + '\n'.join(lines[-60:])
           message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-          print(f'::error title=iOS17 ordinary UI failure::{message[:60000]}')
+          print(f'::error title=iOS17 ordinary-app failure::{message[:60000]}')
           PY
       - name: Retain actual runtime results, including failures
         if: always()

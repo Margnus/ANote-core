@@ -91,7 +91,7 @@ def ui_failure_details(output):
     summary = _failure_json(output / 'ui-summary.json', errors)
     tree = _failure_json(output / 'ui-tests.json', errors)
     lines = []
-    raw_messages = []
+    raw_by_case = {}
     seen = set()
 
     def add(line):
@@ -113,7 +113,7 @@ def ui_failure_details(output):
             if node.get('nodeType') == 'Test Case':
                 current_case = name
             elif node.get('nodeType') == 'Failure Message' and name:
-                raw_messages.append(name)
+                raw_by_case.setdefault(current_case, []).append(name)
                 add(f'{current_case}: {name}' if current_case and current_case not in name else name)
             walk(node.get('children', []), current_case)
 
@@ -124,9 +124,12 @@ def ui_failure_details(output):
             if not isinstance(failure, dict):
                 continue
             text = failure.get('failureText')
-            if not isinstance(text, str) or not text.strip() or any(text in raw for raw in raw_messages):
+            if not isinstance(text, str) or not text.strip():
                 continue
             test = failure.get('testIdentifierString') or failure.get('testName') or 'failed UI test'
+            test_name = failure.get('testName') or str(test).rsplit('/', 1)[-1]
+            if any(text in raw for raw in raw_by_case.get(test_name, [])):
+                continue
             add(f'{test}: {text}')
     if errors and not lines:
         add('xcresult failure detail extraction failed: ' + '; '.join(errors))

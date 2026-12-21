@@ -125,6 +125,22 @@ class UIFailureDetailsTest(unittest.TestCase):
         self.assertIn(PDF_JOURNEY_TEST, details)
         self.assertEqual(details.count('save button missing'), 1)
 
+    def test_common_failure_text_does_not_suppress_another_tests_summary(self):
+        message = 'PreviewJourneyUITests.swift:104: XCTAssertTrue failed'
+        self.write_json('ui-tests.json', {'testNodes': [{
+            'nodeType': 'Test Case', 'name': JOURNEY_TEST,
+            'children': [{'nodeType': 'Failure Message', 'name': message}],
+        }]})
+        pdf_identifier = 'PreviewJourneyUITests/testPDFSystemPickerImportAndReopen()'
+        self.write_json('ui-summary.json', {'testFailures': [
+            {'testName': JOURNEY_TEST, 'failureText': 'XCTAssertTrue failed'},
+            {'testName': PDF_JOURNEY_TEST, 'testIdentifierString': pdf_identifier,
+             'failureText': 'XCTAssertTrue failed'},
+        ]})
+        details = ui_failure_details(self.output)
+        self.assertIn(message, details)
+        self.assertIn(f'{pdf_identifier}: XCTAssertTrue failed', details)
+
     def test_missing_and_corrupt_json_degrade_without_raising(self):
         self.assertEqual(ui_failure_details(self.output), '')
         (self.output / 'ui-summary.json').write_text('{', encoding='utf-8')
