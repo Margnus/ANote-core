@@ -1,0 +1,185 @@
+{
+  "schema": "c05-storage-wiring-audit-verification-1",
+  "status": "passed-doc-audit",
+  "verified_at": "2026-12-21T12:02:47Z",
+  "base_commit": "4a3fb843b47a57250de306ef83c36592a1325b82",
+  "origin_main_at_start": "4a3fb843b47a57250de306ef83c36592a1325b82",
+  "branch": "docs/c05-storage-wiring-audit",
+  "audit_document": "docs/C05存储接线差异审计.md",
+  "scope": "Read-only source and existing-report audit of directory durability, joint transactions, references/retirement and read-only migration; document the production wiring sequence and differences from the Android alpha. No storage implementation, schema, build configuration or device behavior was changed.",
+  "change_boundary": {
+    "allowed": [
+      "docs/上线任务板.md",
+      "docs/C1未决事项.md",
+      "docs/当前开发状态.md",
+      "docs/C05存储接线差异审计.md",
+      "reports/c05-storage-wiring-audit-20261221/"
+    ],
+    "product_code_changed": false,
+    "schema_changed": false,
+    "build_files_changed": false,
+    "a06_files_changed": false,
+    "b03_files_changed": false
+  },
+  "source_evidence": {
+    "main_base_blobs": {
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "bf67529da1049e8f9da40e2be0b250c31c7e02a9",
+      "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt": "3cfd58a5c2c14386ef4665cd5f86161c67653243",
+      "android-app/src/main/java/dev/notecore/app/PdfLibraryStore.kt": "0777dd3a53bc8429f162db1fd2343e2f1a37bd72",
+      "android-app/src/main/java/dev/notecore/app/PdfAnnotationStore.kt": "7e8c1c7a78825ea58f2cf5ba10efcd1286268914",
+      "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "f6a59f1182647df408d95efeb125d1f6a92b8576",
+      "ios-app/NoteCorePreview/PreviewFileIO.swift": "9ea877bf3d0d422369569e7f1436a13dd1fa822d",
+      "ios-app/NoteCorePreview/PDFPreview.swift": "4e1f37778c071c739379cd23bf9227acc320d477",
+      "docs/资源联合提交恢复边界.md": "6867dfe5e03320d420a057ddc9a1dc5ead743ac5",
+      "docs/资源GC引用保护规则.md": "44674442bb3b24f99bb17c73a462a6a877c49e75",
+      "tools/probes/SqliteJointCheckpointAndroid.java": "f8556bbddbd0255154e01b203e8a9a7a19343aeb",
+      "tools/probes/SqliteJointCheckpoint.swift": "598f6668b3d92446b8a453ecb57b4005cccbf1b9"
+    },
+    "alpha_b01": {
+      "commit": "ed1506de8fcf11b1914c0bcb3834e0fd152f2f55",
+      "note": "Read with git show; these files were not present on the main base commit.",
+      "blobs": {
+        "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "904ac0a29a27255a8ac2098c7dafab998b40c24d",
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt": "80d46c7500345e072a0fa46c0096e62212fb442e",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "5759baa953513ee444feda3b1bab48aac634e277"
+      },
+      "schema_version": 1,
+      "tables": [
+        "note_document",
+        "note_backup"
+      ],
+      "pragmas_observed": [
+        "synchronous=FULL",
+        "busy_timeout=5000"
+      ],
+      "production_dev041_operation_resource_schema": false
+    },
+    "b03_reference_only": {
+      "ref": "origin/integration/b03-api26",
+      "commit_at_audit": "d397c546cdefb2f714f27b73b7bf2b7bbdf084fa",
+      "integrated_into_main": false,
+      "note": "B03 continues on the same alpha storage code. Its results belong to B03 and are not counted as C05 runtime evidence."
+    },
+    "historical_receipt_blobs": {
+      "reports/dev041-resource-directory-sync-20261213/verification.json": "1ce6d56b345616a6e106dce6ac383367e2cd48b4",
+      "reports/dev041-concurrent-retry-20261213/verification.json": "f29629f770d5dd382f2fb78f133459f01ea8ca41",
+      "reports/dev041-android-segmented-migration-20261203/verification.json": "f0ed6885437fb19ade66ae72d53d75d309915b20",
+      "reports/dev041-apple-segmented-migration-20261204/verification.json": "6097f801a71630c2489b9e19e5293961d1f68134",
+      "reports/dev041-snapshot-owner-recovery-20261204/verification.json": "ffb14d08fc482fde398511f336b8fc789b5b0230",
+      "reports/c1-s2-android-read-admission-20261203/verification.json": "c4d124794251199e583c601663a955be4c0f883b",
+      "reports/a07-ios17-storage-20261220/verification.json": "2325dfd1cb5d6cfa2a1e992f8b93c2f6cf01155e",
+      "docs/M1真机采集.md": "60a93a7b7207d479bb15a587f717891595933045"
+    }
+  },
+  "findings": [
+    {
+      "area": "android_main",
+      "observed": "NCP and PDF staging writes flush and sync file descriptors before atomic replacement; NCP also reads back size and SHA-256 and restores a prior .bak when appropriate.",
+      "missing": "No parent-directory fsync was found for creation, replacement, deletion, staging cleanup or directory creation. In-process ledger state is not a persistent operation receipt."
+    },
+    {
+      "area": "ios_main",
+      "observed": "NCP and many PDF metadata/annotation writes use Foundation atomic writes; PDF import has its own copy/replace path.",
+      "missing": "No explicit file/parent-directory sync and readback protocol equivalent to the Android candidate was found. Foundation atomicity alone is not physical power-loss durability evidence."
+    },
+    {
+      "area": "android_alpha",
+      "observed": "SQLite schema v1 stores current and previous checkpoints with FULL synchronous and transactions, plus trash, restore and lazy legacy NCP import.",
+      "missing": "No persistent operation identity, expected baseline conflict check beyond revision ordering, resource manifest/task ownership, reader pin or retirement state machine. Equal revision with different checkpoint content can still replace current content."
+    },
+    {
+      "area": "dev041_probes",
+      "observed": "Isolated host/Android/Apple probes cover segmented checkpoints, operation idempotency, resource manifests, directory-sync failures, concurrent retry, migration and reader recovery.",
+      "missing": "The probe database and test wiring are not the ordinary product library and do not establish production schema approval, physical power-loss behavior, actual concurrent memory or queue-tail latency."
+    },
+    {
+      "area": "pdf_library",
+      "observed": "PDF copies, metadata JSON and annotation JSON have platform-specific temporary-file and validation protections and remain separate from NCP notes.",
+      "missing": "PDF records and annotations are not in the note joint transaction or complete reference enumeration. They must be treated as retained owners until explicitly migrated or covered by GC."
+    }
+  ],
+  "wiring_work_packages": [
+    "W1 freeze production schema and ownership after C1/joint review",
+    "W2 implement and test platform storage ports, no-clobber publish and required directory sync",
+    "W3 connect the joint transaction core and persistent operation/ACK semantics",
+    "W4 implement replayable read-only migration including NCP, pending envelopes and alpha SQLite v1 if released",
+    "W5 connect the original Android NoteStore and iOS PreviewModel as the single document authority",
+    "W6 integrate readers, PDF boundaries, history, trash, backup and outbox into reference enumeration",
+    "W7 enable actual retirement only after all owners are represented and crash points are replayable",
+    "W8 measure queue/transaction/ACK tails and memory on target devices and complete physical power-loss/C1-5 acceptance"
+  ],
+  "owner_decisions_remaining": [
+    "Whether every accepted UP command must survive process kill or power loss, versus only explicitly durable checkpoints",
+    "Whether sync, backup, extensions or a second process may open the same library and how space/account identity scopes operations and resources",
+    "Whether B01/B03 alpha enters internal testing, requiring migration of its SQLite v1 current/previous generations",
+    "Whether PDF records and resources join the same space, operation, resource and backup wave",
+    "Retention periods and final deletion approval for history, trash, backups, outbox, cloud references and unknown future owners",
+    "Repair responsibility, source-archive rebuild policy and rejection/downgrade behavior for newer or damaged schemas",
+    "Performance acceptance allocation and queue limits for API 26 serial storage and UI ACK"
+  ],
+  "checks": {
+    "ci_python_tests": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": "77 tests passed",
+      "failures": 0,
+      "errors": 0
+    },
+    "architecture": {
+      "command": "python3 tools/check_architecture.py",
+      "status": "passed",
+      "common_source_files": 79,
+      "imports_checked": 94,
+      "scope": "commonMain imports and direct project dependencies, not a transitive bytecode audit"
+    },
+    "audit_markdown_local_links": {
+      "count": 8,
+      "missing": []
+    },
+    "modified_documents_local_links": {
+      "documents": [
+        "docs/C05存储接线差异审计.md",
+        "docs/C1未决事项.md",
+        "docs/上线任务板.md",
+        "docs/当前开发状态.md"
+      ],
+      "count": 386,
+      "missing": [],
+      "note": "The pre-existing B01 receipt link in the task board was branch-only on main and was pinned to ed1506de; no B01 conclusion changed."
+    },
+    "source_hash_binding_passed": true,
+    "json_parse_passed": true,
+    "git_diff_check_passed": true
+  },
+  "not_run": {
+    "gradle": false,
+    "xcode": false,
+    "android_or_ios_runtime": false,
+    "physical_power_loss": false,
+    "physical_storage_fault_injection": false,
+    "actual_concurrent_memory_measurement": false,
+    "production_queue_tail_latency_measurement": false,
+    "new_storage_probe": false
+  },
+  "boundaries": {
+    "c05_document_card_closed": true,
+    "c1_5_closed": false,
+    "dev041_production_accepted": false,
+    "c1_frozen": false,
+    "c06_closed": false,
+    "production_schema_frozen": false,
+    "production_joint_transaction_connected": false,
+    "production_gc_delete_authorized": false,
+    "physical_directory_durability_proven": false,
+    "power_loss_verified": false,
+    "actual_concurrent_memory_verified": false,
+    "write_queue_tail_latency_verified": false,
+    "overall_product_accepted": false
+  },
+  "remaining_gates": [
+    "Jointly approve the production schema, revision/conflict rules, persistent operation and unknown-result ownership.",
+    "Prove required mobile file/directory durability and physical power-loss recovery on target devices and filesystems.",
+    "Measure actual concurrent save/read/render memory and production write-queue P50/P95/P99/maximum and WAL growth.",
+    "Connect NCP/pending/alpha v1/PDF migration and the original app owners without dual authority or silent loss.",
+    "Enumerate every current and future resource owner before enabling any real unlink; validate retirement crash recovery."
+  ]
+}
