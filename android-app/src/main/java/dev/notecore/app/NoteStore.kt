@@ -38,7 +38,7 @@ private sealed interface CatalogReadOutcome {
 
 data class NoteSummary(val id: String, val title: String, val modified: Long,
                        val deletedAt: Long? = null, val hasPrevious: Boolean = false,
-                       val unsavedRecovery: Boolean = false)
+                       val unsavedRecovery: Boolean = false, val revision: Long? = null)
 internal data class NoteLibraryFilter(val scope: NoteListScope = NoteListScope.ACTIVE, val query: String = "")
 
 /** App lifetime storage owner is the main thread. Only immutable captures / exclusive read results cross IO. */
@@ -882,12 +882,16 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
     }
 
-    fun restorePrevious(id: String, callback: (String?) -> Unit) {
+    fun restorePrevious(id: String, callback: (String?) -> Unit) =
+        restorePrevious(id, null, callback)
+
+    fun restorePrevious(id: String, expectedRevision: Long? = null, callback: (String?) -> Unit) {
         executor.checkOwnerThread()
         if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
             notifyUi { callback("请先关闭并保存该笔记，再恢复上一版本") }; return
         }
-        request(id to io, STORAGE_WORK_BYTES, { it.second.restorePrevious(it.first) },
+        request(Triple(id, expectedRevision, io), STORAGE_WORK_BYTES,
+            { it.third.restorePrevious(it.first, it.second) },
             { callback("后台队列繁忙，版本恢复未执行，请重试") }) { result ->
             when (result) {
                 is WorkResult.Succeeded -> callback(result.value.refusal)

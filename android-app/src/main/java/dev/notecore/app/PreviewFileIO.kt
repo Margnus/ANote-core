@@ -180,7 +180,9 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         }
         val rows = database.rows(scope, PreviewCatalogBudget.maxDiskRows + 1)
         if (rows.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
-        val stored = rows.map { NoteSummary(it.id, it.title, it.modifiedAt, it.deletedAt, it.hasPrevious) }
+        val stored = rows.map {
+            NoteSummary(it.id, it.title, it.modifiedAt, it.deletedAt, it.hasPrevious, revision = it.revision)
+        }
         if (scope == NoteListScope.TRASH) return stored
         // Every directory candidate counts before database exclusion; a large set of DB-owned files
         // cannot make enumeration or the exclusion set unbounded. Each lookup uses the primary key.
@@ -365,7 +367,7 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
     internal data class PreviousRestoreResult(val refusal: String?)
 
     /** A known safe refusal; a null refusal means the generation swap committed. */
-    fun restorePrevious(id: String): PreviousRestoreResult {
+    fun restorePrevious(id: String, expectedRevision: Long? = null): PreviousRestoreResult {
         val database = checkNotNull(sqlite) { "Previous-version restore requires SQLite" }
         val current = readRecovery(id)
         if (current.pending != null) {
@@ -375,7 +377,9 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         // A pending previous generation is allowed to become current: opening it adopts the exact
         // recovery command, and the same current-pending guard then prevents another swap.
         decodeStoredCheckpoint(previous.checkpoint, id)
-        database.restorePrevious(id)
+        if (!database.restorePrevious(id, expectedRevision)) {
+            return PreviousRestoreResult("列表中的保存版本已变化，请刷新后再恢复；本次未再次交换版本")
+        }
         return PreviousRestoreResult(null)
     }
 
