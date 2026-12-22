@@ -19,8 +19,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-21T14:03:19Z",
-  "updated_at": "2026-12-21T14:23:39Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T11:25:56Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-21T14:23:39Z",
@@ -36,9 +36,24 @@
       "at": "2026-12-21T14:23:39Z",
       "owner": "opencode/ses_d72a37e45ffdE06Hbey5D1hM94",
       "value": "https://github.com/Margnus/ANote-core/actions/runs/50821348117"
+    },
+    {
+      "at": "2026-12-22T11:25:56Z",
+      "owner": "opencode",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51044888131"
+    },
+    {
+      "at": "2026-12-22T11:25:56Z",
+      "owner": "opencode",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51044893955"
+    },
+    {
+      "at": "2026-12-22T11:25:56Z",
+      "owner": "opencode",
+      "value": "https://github.com/Margnus/ANote-core/tree/2442496972652bf32eb8b4e39b798292190b2be7/reports/a06-ipad185-independent-verification-20261221"
     }
   ],
-  "last_note": "扩大 scope：A06 验收必须留存并核验真实 PDF 私有原件、批注、取消/成功导出，故仅增加 CI 采集、守卫测试和 artifact 上传，不改 App 产品代码。6bfec5e6 的 iPadOS18.5 ordinary UI 已 3/3 通过；71399b1e 已推送，最终 18.5 与 17.0 运行已派发。",
+  "last_note": "71399b1e 的 iPadOS18.5 ordinary UI 3/3 与 PDF M3 证据采集通过，独立 pypdf/Pillow 核验通过；iOS17 失败于 Browse 转场后已显示 On My iPhone 目标文件夹、代码仍强制等待位置行。c1f77d70 改为循环识别文件夹/位置/Browse，未改 PDF 产品代码；完整 UI 源 iOS17 SDK typecheck 通过（临时 XCTest 宏 stub）。新 worktree 为 /Users/lixiaofan/StudioProjects/notecore-a06-navigation（旧临时目录重启后消失）。新一轮 51044888131/51044893955 运行中。",
   "history": [
     {
       "at": "2026-12-21T14:03:19Z",
@@ -77,7 +92,31 @@
         ".github/workflows/ios17.yml",
         "reports/a06-*/**"
       ]
+    },
+    {
+      "at": "2026-12-22T11:25:56Z",
+      "from": "running",
+      "status": "running",
+      "owner": "opencode",
+      "updated_by": "opencode",
+      "forced": false,
+      "commit": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "note": "71399b1e 的 iPadOS18.5 ordinary UI 3/3 与 PDF M3 证据采集通过，独立 pypdf/Pillow 核验通过；iOS17 失败于 Browse 转场后已显示 On My iPhone 目标文件夹、代码仍强制等待位置行。c1f77d70 改为循环识别文件夹/位置/Browse，未改 PDF 产品代码；完整 UI 源 iOS17 SDK typecheck 通过（临时 XCTest 宏 stub）。新 worktree 为 /Users/lixiaofan/StudioProjects/notecore-a06-navigation（旧临时目录重启后消失）。新一轮 51044888131/51044893955 运行中。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/actions/runs/51044888131",
+        "https://github.com/Margnus/ANote-core/actions/runs/51044893955",
+        "https://github.com/Margnus/ANote-core/tree/2442496972652bf32eb8b4e39b798292190b2be7/reports/a06-ipad185-independent-verification-20261221"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+        "ci/verify_apple_candidate.py",
+        "ci/test_apple_candidate_results.py",
+        "tools/ios_pdf_picker_fixture.py",
+        ".github/workflows/apple-candidate.yml",
+        ".github/workflows/ios17.yml",
+        "reports/a06-*/**"
+      ]
     }
   ],
-  "commit": "71399b1e7dddbef258419e6ab80fb092f66c7e0e"
+  "commit": "c1f77d705f099ae1e135e97592ab81d691e8030b"
 }
