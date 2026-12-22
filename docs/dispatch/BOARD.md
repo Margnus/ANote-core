@@ -9,6 +9,7 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
+| B01-CORRUPT-OPEN | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b01-corrupt-open | 2026-12-22T15:10:40Z | SQLite 损坏打开时保留原库，禁止默认处理器删除后空库成功 | — |
 
 ## 已完成或释放
 
