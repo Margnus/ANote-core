@@ -22,7 +22,9 @@
     "architecture_dependency_check": "passed; common source files 79, imports checked 94",
     "compileall_ci_tools": "passed",
     "git_diff_check": "passed",
-    "evidence_hash_audit": "passed: report PDF/annotation hashes, provenance export bytes, private source and Files source all match"
+    "evidence_hash_audit": "passed: report PDF/annotation hashes, provenance export bytes, private source and Files source all match",
+    "post_merge_ci_python_tests": 101,
+    "post_merge_dispatch_tests": 7
   },
   "platforms": [
     {
@@ -153,5 +155,41 @@
     "No physical iPhone/iPad, Apple Pencil, stylus pressure, touch sampling, rotation, performance or memory claim.",
     "Hosted simulator evidence does not close A02-A05, C1-5, production SQLite joint transactions/GC, C1 freeze or overall product acceptance.",
     "The iOS17 overall run 51044888131 is failure/cancelled due to runner capacity; no c1f77d70 storage-sdk success is claimed. The historical same-input control is separately labelled and does not change that run conclusion."
-  ]
+  ],
+  "integration": {
+    "main_code_and_evidence_commit": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+    "picker_nav_dispatch_commit": "3502e997d5174392ddf58794244becbd1d289a07",
+    "parent_progress_dispatch_commit": "7448581848d983e3debd0345b24b4cd0064c8506",
+    "picker_nav_status": "done_limited_to_navigation_and_pdf_journey_evidence",
+    "parent_status": "running_not_closed",
+    "sibling_claims_modified": false
+  },
+  "main_push_runs": {
+    "snapshot": "GitHub Actions API listing immediately after main integration; point-in-time queued/in-progress status only",
+    "head_sha": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+    "runs": [
+      {
+        "id": 51054058904,
+        "name": "Minimum iOS17 App and SDK verification",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058904"
+      },
+      {
+        "id": 51054058273,
+        "name": "Apple candidate",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058273"
+      },
+      {
+        "id": 51054058264,
+        "name": "JVM shared contracts",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058264"
+      }
+    ],
+    "note": "No final-SHA workflow conclusion is claimed from this queued snapshot; collect and archive the actual results separately."
+  }
 }
