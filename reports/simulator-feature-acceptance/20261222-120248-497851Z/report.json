@@ -1,0 +1,38 @@
+{
+  "schema": "simulator-feature-acceptance-1",
+  "status": "passed",
+  "generated_at": "2026-12-22T12:03:19.029726+00:00",
+  "source_commit": "dc8aa5b21e50066260b62aeea5b895d7b0d6a677",
+  "targets": {
+    "android": {
+      "serial": "emulator-5554",
+      "avd": "NoteCorePreview",
+      "api": 36,
+      "apk_sha256": {
+        "android-app-debug.apk": "de070d7b43544cbc61d4ab491091c8d6507d88b2b67360870f0d393030d397aa",
+        "android-app-debug-androidTest.apk": "0bd8333f4d047b73e65537fdb0dded3f344d8b72f53d99d42f54f19c9272a53f"
+      }
+    }
+  },
+  "complete": true,
+  "total": 1,
+  "completed": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "android-storage-retention",
+      "name": "存储保留",
+      "platform": "android",
+      "group": "恢复与存储",
+      "command": "/Users/lixiaofan/Library/Android/sdk/platform-tools/adb -s emulator-5554 shell am instrument -w -r -e notecore_case storage_retention dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation",
+      "started_at": "2026-12-22T12:03:08.569343+00:00",
+      "finished_at": "2026-12-22T12:03:19.029634+00:00",
+      "duration_seconds": 10.46,
+      "returncode": 0,
+      "passed": true,
+      "log": "reports/simulator-feature-acceptance/20261222-120248-497851Z/android-storage-retention.log",
+      "summary": "k4NzEwMzcJNDI1Ljc1MDY3MTY4MTg5MTQ1CTAuNQk5NzYzOTA4MTYKUAkzMTEuMDczMzQ3NjYyNTQ3CTQyOC4wMTI4OTYyOTIzMTYJMC41CTk3NjQwNzQ4MwpQCTMxOC43NjQ5MTEzMzc5OTAzCTQzMC4yNzUxMjA5MDI3NDA0NwkwLjUJOTc2NDI0MTUwClAJMzI2LjQ1NjQ3NTAxMzQzMzYJNDMyLjUzNzM0NTUxMzE2NQkwLjUJOTc2NDQwODE2ClAJMzMzLjY5NTU5Mzc2Njc5Mgk0MzQuNzk5NTcwMTIzNTg5NQkwLjUJOTc2NDU3NDgzClAJMzQwLjQ4MjI2NzU5ODA2NTU2CTQzNy4wNjE3OTQ3MzQwMTQJMC41CTk3NjQ3NDE1MApQCTM0Ny4yNjg5NDE0MjkzMzkwNwk0MzguODcxNTc0NDIyMzUzNgkwLjUJOTc2NDkwMzIwClAJMzUzLjYwMzE3MDMzODUyNzY2CTQ0MS4xMzM3OTkwMzI3NzgxCTAuNQk5NzY1MDcxNTIKUAkzNTkuNDg0OTU0MzI1NjMxMzUJNDQyLjk0MzU3ODcyMTExNzcJMC41CTk3NjUyNDE1MApQCTM2NC40NjE4NDg0Njg1NjUzCTQ0NC4zMDA5MTM0ODczNzI0CTAuNQk5NzY1NDA4MTYKUAkzNjguOTg2Mjk3Njg5NDE0MjQJNDQ1LjY1ODI0ODI1MzYyNzEJMC41CTk3NjU1NzQ4MwpQCTM3MC43OTYwNzczNzc3NTM5CTQ0Ni4xMTA2OTMxNzU3MTIJMC41CTk3NjU3NDE1MApQCTM3MC43OTYwNzczNzc3NTM5CTQ0Ni4xMTA2OTMxNzU3MTIJMC41CTk3NjU3NDE1MApFTkQK\",\"system_file_picker_verified\":false}\nINSTRUMENTATION_RESULT: storage_status=passed\nINSTRUMENTATION_CODE: -1\n"
+    }
+  ]
+}

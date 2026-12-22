@@ -1,0 +1,112 @@
+{
+  "schema": "storage-retention-current-verification-1",
+  "card": "B01-FOLLOWUP-6",
+  "parent": "B01",
+  "title": "当前 alpha main 的 API36 存储保留契约复跑",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "status": "passed",
+  "recorded_at": "2026-12-22T12:03:55Z",
+  "branch": "verify/android-storage-retention-current",
+  "source_commit": "dc8aa5b21e50066260b62aeea5b895d7b0d6a677",
+  "scope_result": {
+    "product_code_changed": false,
+    "test_code_changed": false,
+    "build_configuration_changed": false,
+    "changed_paths_only": [
+      "reports/simulator-feature-acceptance/20261222-120248-497851Z/**",
+      "reports/storage-retention-current-20261222/**",
+      "docs/当前开发状态.md"
+    ]
+  },
+  "environment": {
+    "host": "macOS arm64",
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_sdk": "~/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "avd": "NoteCorePreview",
+    "serial": "emulator-5554",
+    "api": 36,
+    "abi": "arm64-v8a",
+    "physical_device": false
+  },
+  "command": "JAVA_HOME=<jbr-17> ANDROID_HOME=<android-sdk> ANDROID_SDK_ROOT=<android-sdk> ANDROID_AVD_HOME=<shared-main-worktree>/.android-avd python3 tools/run_feature_acceptance.py --case android-storage-retention --android-serial emulator-5554",
+  "build": {
+    "tasks": [
+      ":android-app:assembleDebug",
+      ":android-app:assembleDebugAndroidTest"
+    ],
+    "result": "BUILD SUCCESSFUL in 973ms; 101 actionable tasks: 2 executed, 99 up-to-date",
+    "log": "reports/simulator-feature-acceptance/20261222-120248-497851Z/android-build.log",
+    "log_sha256": "54756eeaf58339b9dbb32db18d530b0bd6c1087a3c473e3948315724756688e2"
+  },
+  "acceptance": {
+    "report": "reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json",
+    "report_sha256": "cf79e478a6b4f04877e5f97dbcdb8e3b430d22e8db35d7aff4d778236a053207",
+    "test_log": "reports/simulator-feature-acceptance/20261222-120248-497851Z/android-storage-retention.log",
+    "test_log_sha256": "0723940f3c22e5cb1da546229c453c803561c46e074b9b0b1f7f08ecaf12c9ed",
+    "status": "passed",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "returncode": 0,
+    "duration_seconds": 10.46,
+    "apk_sha256": {
+      "android-app-debug.apk": "de070d7b43544cbc61d4ab491091c8d6507d88b2b67360870f0d393030d397aa",
+      "android-app-debug-androidTest.apk": "0bd8333f4d047b73e65537fdb0dded3f344d8b72f53d99d42f54f19c9272a53f"
+    },
+    "same_apk_pair_as_a01_followup_1": true,
+    "check_count": 30,
+    "unique_check_count": 30,
+    "checks": [
+      "local_file_identity_refusal_preserves_owner_input_and_io",
+      "catalog_capacity_failure_preserves_owner_snapshot",
+      "derived_text_capacity_checkpoint_save_and_reopen",
+      "read_failure_classification_to_owner",
+      "pending_recovery_atomic_failure_retry_new_owner_and_canonical_reopen",
+      "import_refusal_preserves_source_and_retry_remaps_identity",
+      "backup_round_trip_preserves_source_and_remaps_ink_references",
+      "apple_ui_backup_import_preserves_two_pages_and_three_strokes",
+      "validated_creation_refusal_and_independent_authority",
+      "validated_open_refusal_preserves_original_store_owner",
+      "saved_unchanged_skips_io",
+      "changed_revision_failure_retained",
+      "repair_retries_exact_root",
+      "damaged_legacy_backup_preserves_original_during_list_and_open",
+      "catalog_ignores_directories_and_recovers_legacy_backup",
+      "legacy_backup_survives_failed_write_until_verified_replacement",
+      "catalog_retry_preserves_retained_edits_and_recovers_disk_list",
+      "catalog_preserves_unreadable_note_and_lists_valid_neighbor",
+      "staging_conflict_preserves_original_then_retries_and_reopens",
+      "export_target_failure_preserves_note_and_allows_retry",
+      "single_export_snapshot_preserves_original",
+      "export_picker_release_dispatches_waiting_save",
+      "late_capture_refused_after_latest_ack_without_disk_rollback",
+      "reopened_saved_marker_skips_stopped_backend",
+      "foreign_same_revision_is_not_acknowledged_as_saved",
+      "retained_reopen_observes_preceding_write_ack",
+      "retained_reopen_reserves_capture_at_exact_byte_boundary",
+      "superseded_open_acks_without_disk_retry_or_delivery",
+      "unrelated_save_does_not_retry_requested_open",
+      "same_note_save_supersedes_in_flight_read"
+    ],
+    "original_note_files_used": false,
+    "system_file_picker_verified": false,
+    "final_markers": [
+      "INSTRUMENTATION_RESULT: storage_status=passed",
+      "INSTRUMENTATION_CODE: -1"
+    ]
+  },
+  "interpretation": {
+    "apple_backup_check": "The named apple_ui_backup_import check is an Android instrumentation round trip over an Apple-generated backup fixture. It is not an Apple runtime or XCTest result.",
+    "same_apk_scope": "The exact App and test APK bytes were also used by A01-FOLLOWUP-1 on API32. This supports those two targeted cases on the same binaries, but does not constitute the full Android feature matrix.",
+    "storage_scope": "The result exercises the existing isolated file-backed storage-retention instrumentation and its nested checks. It is not a physical disk-full, power-loss, production DEV-041 transaction/GC or alpha SQLite capacity-injection rerun."
+  },
+  "post_run_cleanup": "The API36 emulator was terminated with adb -s emulator-5554 emu kill after the passing report was read.",
+  "excluded": [
+    "the full 14-case Android acceptance matrix and same-APK full regression",
+    "real SAF system picker interaction and physical external storage behavior",
+    "physical disk exhaustion, directory/file sync faults, power loss and process kill durability",
+    "production DEV-041 operation manifest, resource GC, concurrent memory and queue-tail latency",
+    "B03/API26, other OEM devices, Apple runtime validation and C1/release-gate closure"
+  ]
+}
