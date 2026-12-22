@@ -1,0 +1,10 @@
+{
+  "artifact_id": 17549756983,
+  "artifact_name": "b03-api26-ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+  "zip_bytes": 911,
+  "zip_sha256": "d93a5cc3ff2c5bde944889bb7c012cea088d13a91f43dc75b01dab32909795cf",
+  "entries": [
+    "report.json",
+    "stage.txt"
+  ]
+}

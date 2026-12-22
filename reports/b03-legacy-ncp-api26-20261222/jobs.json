@@ -1,0 +1,62 @@
+[
+  {
+    "id": 157670558918,
+    "name": "verify",
+    "status": "completed",
+    "conclusion": "success",
+    "started_at": "2026-12-22T13:06:08Z",
+    "completed_at": "2026-12-22T13:12:17Z",
+    "runner_id": 1000000840,
+    "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51064964656/job/157670558918",
+    "steps": [
+      {
+        "number": 1,
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 2,
+        "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 3,
+        "name": "Prepare pinned API26 image and JDK 17",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 4,
+        "name": "Build debug App and instrumentation",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 5,
+        "name": "Verify library journey and SQLite recovery",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 6,
+        "name": "Retain sanitized verification summary",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 12,
+        "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "number": 13,
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  }
+]

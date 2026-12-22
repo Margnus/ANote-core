@@ -1,0 +1,18 @@
+{
+  "run_id": 51066630768,
+  "head_sha": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51066630768",
+  "created_at": "2026-12-22T13:14:21Z",
+  "updated_at": "2026-12-22T13:19:55Z",
+  "jobs": [
+    {
+      "id": 157676306358,
+      "name": "verify",
+      "conclusion": "success",
+      "runner_id": 1000000843
+    }
+  ],
+  "scope": "main push JVM workflow; not Android API26 runtime evidence"
+}

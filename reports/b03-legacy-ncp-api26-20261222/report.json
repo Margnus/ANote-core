@@ -1,0 +1,49 @@
+{
+  "commit": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+  "run_id": "51064964656",
+  "status": "passed",
+  "stage": "passed",
+  "ro.build.version.sdk": "26",
+  "ro.product.cpu.abi": "x86_64",
+  "android-app-debug.apk": "86bea2c383b6285e577ea9edcaa362c5d6de2880b79bbe1847fb9566ed21f7d1",
+  "android-app-debug-androidTest.apk": "5e4d77a7efdecfce706b61d6af2f5570465d6e5eca957833d75594fcef206ea3",
+  "fixture_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+  "library": {
+    "status": "passed",
+    "notes": 2,
+    "strokes": [
+      2,
+      1
+    ],
+    "restored": true,
+    "pdf_library": true,
+    "unchanged_legacy_files": 1
+  },
+  "diagnostics": [
+    "INSTRUMENTATION_CODE: -1"
+  ],
+  "legacy_ncp_migration": {
+    "api": 26,
+    "revision": 11,
+    "pages": 3,
+    "strokes": 3,
+    "backup_rows": 0,
+    "catalog_before_migration": true,
+    "source_bytes_preserved": true,
+    "checkpoint_bytes_exact": true,
+    "origin_legacy_ncp": true,
+    "reopened_without_ncp": true,
+    "deleted_at_null": true,
+    "database_integrity_ok": true
+  },
+  "sqlite_full_retry": {
+    "api": 26,
+    "maxPages": 8,
+    "ackAfterFailure": 1,
+    "retryAck": 162,
+    "sqliteFullControl": true,
+    "retained": true,
+    "firstConnectionClosed": true,
+    "reopened": true
+  }
+}

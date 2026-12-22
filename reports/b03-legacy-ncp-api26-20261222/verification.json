@@ -1,0 +1,166 @@
+{
+  "schema": "b03-legacy-ncp-api26-verification-1",
+  "card": "B03-FOLLOWUP-3",
+  "parent": "B03",
+  "title": "API26 预置固定旧 NCP 在隔离 alpha SQLite 资料库中的列表、打开与惰性复制",
+  "status": "passed-limited-runtime-scope",
+  "recorded_at": "2026-12-22T13:20:51Z",
+  "branch": "verify/b03-legacy-ncp",
+  "base_commit": "e96de2bf2c1117fade624ea0815a36e8bbaa7942",
+  "candidate_commit": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+  "main_code_commit": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+  "main_push_verified_by_ls_remote": true,
+  "trigger": {
+    "remote_branch": "integration/b03-api26",
+    "previous_sha": "1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+    "new_sha": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+    "fast_forward": true,
+    "workflow_changed": false
+  },
+  "run": {
+    "id": 51064964656,
+    "name": "B03 Android alpha API26",
+    "status": "completed",
+    "conclusion": "success",
+    "head_sha": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+    "run_attempt": 1,
+    "event": "push",
+    "created_at": "2026-12-22T13:06:05Z",
+    "updated_at": "2026-12-22T13:12:17Z",
+    "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51064964656",
+    "job_id": 157670558918,
+    "job_name": "verify",
+    "job_conclusion": "success",
+    "job_started_at": "2026-12-22T13:06:08Z",
+    "job_completed_at": "2026-12-22T13:12:17Z"
+  },
+  "artifact": {
+    "id": 17549756983,
+    "name": "b03-api26-ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+    "size_in_bytes": 911,
+    "zip_sha256": "d93a5cc3ff2c5bde944889bb7c012cea088d13a91f43dc75b01dab32909795cf",
+    "report_sha256": "5411703511828ea26d9a17e0bb9de8b157ea07d3d835e72ad00a72f7a27bd66d",
+    "report": "reports/b03-legacy-ncp-api26-20261222/report.json",
+    "retained_until": "2027-01-05T13:12:14Z"
+  },
+  "environment": {
+    "host": "GitHub Actions ubuntu-24.04",
+    "jdk": "17",
+    "avd": "B03",
+    "api": 26,
+    "abi": "x86_64",
+    "screen": "1080x1920",
+    "density": 360,
+    "kvm_required_by_workflow": true,
+    "physical_device": false
+  },
+  "apk_sha256": {
+    "android-app-debug.apk": "86bea2c383b6285e577ea9edcaa362c5d6de2880b79bbe1847fb9566ed21f7d1",
+    "android-app-debug-androidTest.apk": "5e4d77a7efdecfce706b61d6af2f5570465d6e5eca957833d75594fcef206ea3"
+  },
+  "legacy_ncp_migration": {
+    "api": 26,
+    "revision": 11,
+    "pages": 3,
+    "strokes": 3,
+    "backup_rows": 0,
+    "catalog_before_migration": true,
+    "source_bytes_preserved": true,
+    "checkpoint_bytes_exact": true,
+    "origin_legacy_ncp": true,
+    "reopened_without_ncp": true,
+    "deleted_at_null": true,
+    "database_integrity_ok": true,
+    "fixture_id": "19efdae2-e14b-44a7-a024-ecd87bf11476",
+    "fixture_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "entry": "ViewportInstrumentation notecore_case=legacy_ncp_migration",
+    "flow": "CI seeds the pinned bytes under app files/preview-notes; instrumentation copies those exact bytes into a fresh cache directory, creates an isolated SQLite-backed NoteStore, lists and opens through PreviewFileIO, retires the owner, preserves and renames the copied source, then opens through a second owner and queries SQLite read-only.",
+    "meaning": "The single pinned NCP is decoded by the real Android Store/IO path and lazily inserted as legacy-ncp with the original checkpoint bytes. The second owner reads the migrated SQLite checkpoint after the copied NCP is renamed. This is direct Store API verification in an isolated cache library, not a UI journey or an in-place migration of the seeded/default library.",
+    "exact_status_marker": "INSTRUMENTATION_RESULT: legacy_ncp_migration_status=passed",
+    "exact_completion_code": "INSTRUMENTATION_CODE: -1"
+  },
+  "library_journey_regression": {
+    "status": "passed",
+    "notes": 2,
+    "strokes": [
+      2,
+      1
+    ],
+    "restored": true,
+    "pdf_library": true,
+    "unchanged_legacy_files": 1,
+    "meaning": "The existing two-note B03 UI/storage journey still passes. Its unchanged legacy files remain byte-identical and are not opened by that UI journey; the new isolated migration case is separate."
+  },
+  "sqlite_full_retry_regression": {
+    "api": 26,
+    "maxPages": 8,
+    "ackAfterFailure": 1,
+    "retryAck": 162,
+    "sqliteFullControl": true,
+    "retained": true,
+    "firstConnectionClosed": true,
+    "reopened": true,
+    "meaning": "Existing isolated SQLITE_FULL control still preserves and retries the accepted write and reopens through a new owner; not physical disk-full evidence."
+  },
+  "local_verification": {
+    "compile_android_test_kotlin": "BUILD SUCCESSFUL; :android-app:compileDebugAndroidTestKotlin",
+    "ci_python": "116/116",
+    "dispatch_python": "7/7",
+    "dispatch_claims_at_base": "20 records valid at e96de2bf2c1117fade624ea0815a36e8bbaa7942",
+    "architecture": "passed; commonMain imports/direct dependencies only",
+    "git_diff_check": "passed before candidate commit",
+    "independent_android_review": "two rounds; first Cursor-position blocker and cleanup suggestion fixed, second round no remaining blockers",
+    "scope": "Local compile/Python/static checks are not API26 runtime evidence; the hosted run above supplies that limited evidence."
+  },
+  "source_files_sha256": {
+    ".github/workflows/b03-api26.yml": "e3d104963866521b07581be6a8ea598aef917b47e8f8a8a88c1f038ce02313c7",
+    "ci/verify_b03_api26.py": "9c89df13ecdc64f54bf9bce62e9858e8edd71ab97f9936cc950de44ad10a4408",
+    "ci/test_b03_api26.py": "1a1ead189ba70f37e6e68e74bb47a031d4838b89782d5690b902bede0c5945b3",
+    "tools/android_paged_smoke.py": "6826170643cc93ba1f35f83712a4b115c1a24fff8bff90002671e872a58ed4a1",
+    "fixtures/transfer/android-paged-v2.ncp": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "android-app/src/androidTest/java/dev/notecore/app/LegacyNcpMigrationHostChecks.kt": "9487eef3ffd899db629b1cb576b14658eada13800d4ccbf06cb8e6d560134574",
+    "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt": "68fc615ea256029dcdca13d1b153d834accf34c0c14422d5b54dcbf41f0e38bd",
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "6ee644ed606715a79272e6ce1b370b46d865e4b986514f201a5afb7448730023",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt": "e79fb98603569979dc0043a8d60d0179ce365358213c66a131b1c6154748cb12"
+  },
+  "evidence_files_sha256": {
+    "reports/b03-legacy-ncp-api26-20261222/architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab",
+    "reports/b03-legacy-ncp-api26-20261222/artifact-download.json": "6ff2ef6714fcc8acb2a8b5d8d42795ce31241be8e93c7adb93ee4e57b29dd82a",
+    "reports/b03-legacy-ncp-api26-20261222/artifacts.json": "d7ae9157c94a47566f3f47e8ad6017330461814460a13c5287c8139248eddc91",
+    "reports/b03-legacy-ncp-api26-20261222/jobs.json": "d4ba9b58d531315df62c225a8ec238e631816a200d44cd3c84e2f45d7709c3f1",
+    "reports/b03-legacy-ncp-api26-20261222/local-ci-python.log": "43fc895574d94ded672d77212c97ec939c05948ee41c57e3c9c9718546508c92",
+    "reports/b03-legacy-ncp-api26-20261222/local-compile-android-test.log": "6cb67d50af6a3e34b4156bae4d52ffa12abd140143728e26260deacbf0490545",
+    "reports/b03-legacy-ncp-api26-20261222/local-dispatch-python.log": "520f30fb2894b90c3918c3b2e1d839822d3c04caa2ee32ef9ac554c12daac3f4",
+    "reports/b03-legacy-ncp-api26-20261222/main-jvm.json": "424347b49ba4c27e0dc548e5944cc6e52898fd5d5cb2f15b8662ab19073b2848",
+    "reports/b03-legacy-ncp-api26-20261222/report.json": "5411703511828ea26d9a17e0bb9de8b157ea07d3d835e72ad00a72f7a27bd66d",
+    "reports/b03-legacy-ncp-api26-20261222/run.json": "e56428a43e37aae83ed69f380f16773428febebda9a5f9e8bde534e8f4c48a62",
+    "reports/b03-legacy-ncp-api26-20261222/stage.txt": "2700165975f68815c97d605c56eca8e90d497ade1264b6282401d13fee99ac27"
+  },
+  "excluded": [
+    "alpha v1 current/backup two-generation migration, replay, upgrade, interrupted migration and W4/C1-5 closure",
+    "production DEV-041 operation/resource/manifest transactions, GC, cross-page/schema exchange and production approval",
+    "in-place opening or mutation of the default files/preview-notes library and UI-list opening of the seeded legacy note",
+    "legacy .ncp.bak selection/recovery, multiple or corrupt NCP records, real user data, process death, power loss and concurrent owners",
+    "API26 ARM64, other Android API levels, physical/OEM devices, real disk-full and performance/endurance claims",
+    "Apple, Pencil, C1 closure, formal support-list decisions and public release approval"
+  ],
+  "main_jvm": {
+    "run_id": 51066630768,
+    "head_sha": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51066630768",
+    "created_at": "2026-12-22T13:14:21Z",
+    "updated_at": "2026-12-22T13:19:55Z",
+    "jobs": [
+      {
+        "id": 157676306358,
+        "name": "verify",
+        "conclusion": "success",
+        "runner_id": 1000000843
+      }
+    ],
+    "scope": "main push JVM workflow; not Android API26 runtime evidence"
+  }
+}
