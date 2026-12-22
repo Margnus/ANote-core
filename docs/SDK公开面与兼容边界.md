@@ -1,6 +1,6 @@
 # SDK 公开面与兼容边界（C1-3 待批准草案）
 
-状态：**草案，尚未经过 owner/失败契约联合评审，不是生产 API 冻结，也不关闭 C1-3 或 C1。**
+状态：**兼容级别已于 2026-12-22 由 owner 决定为“仅当前候选可复现”；具体支持类型/成员清单、版本与弃用规则、失败/owner 契约仍待批准，不是生产 API 冻结，也不关闭 C1-3 或 C1。**
 
 本文件把已有独立消费者、Apple 签名 profile 和未承诺导出面放到同一登记中。机器登记位于 [`c1-preview-api-register.json`](../fixtures/sdk/c1-preview-api-register.json)，由 [`audit_sdk_api_register.py`](../tools/audit_sdk_api_register.py) 核验；Apple 成员和类型分类仍由 [`audit_sdk_type_closure.py`](../tools/audit_sdk_type_closure.py) 核验。Android 历史 JVM 表面由 [`audit_android_jvm_surface.py`](../tools/audit_android_jvm_surface.py) 按固定描述 [`c1-f9706fde-android-jvm.json`](../fixtures/sdk/c1-f9706fde-android-jvm.json) 复算和比较。
 
@@ -38,9 +38,11 @@ Android 历史基线固定 `f9706fde3c7068f16e2a92822770b1c583dea879` 的两份 
 4. 历史 `recovery-consumer.jar` 在当前 AAR 上恢复成功，只是一个旧二进制消费者兼容点，不能推广为所有类、方法或 Kotlin 语言特性的二进制保证。
 5. Apple Swift 消费者通过生成的 Objective-C 声明使用框架。现有检查不是 Swift module resilience、完整 Objective-C ABI 或旧 Apple 二进制跨版本兼容证明。
 
-### 3.2 待 owner 选择的正式级别
+### 3.2 正式级别（2026-12-22 已决定）
 
-建议先在 C1 评审中明确选择以下一种级别，而不是用“API 未冻结”长期代替决定：
+2026-12-22 owner 选择 **仅当前候选可复现**：只对同一源码提交、同一候选产物和已验证消费者路径声明可复现性；不承诺下一预览版源码兼容，也不承诺旧二进制直接替换。历史 JVM 表面观察和 Apple 选定 profile 继续用于候选防漂移与评审，不提升为批准的跨版本 ABI 基线。
+
+以下“源码兼容候选”和“源码与二进制兼容候选”仅是未来可改选的备选，不是当前承诺：
 
 - **源码兼容候选**：只对批准的成员清单承诺下一预览版源码兼容；Android 增加成员级源码/签名检查，Apple 保持精确或基线差分检查；不承诺旧二进制直接替换。
 - **源码与二进制兼容候选**：除上述检查外，Android 增加 fail-closed 的历史 AAR/JAR 基线和二进制比较，Apple 明确支持的二进制架构、selector/type encoding、Swift 编译与框架替换规则；任何删除、改签名、改空值或改变异常通道都按破坏变更处理。
@@ -65,9 +67,9 @@ Android 历史基线固定 `f9706fde3c7068f16e2a92822770b1c583dea879` 的两份 
 
 ## 5. C1-3 剩余出口
 
-1. owner 批准正式支持类型/成员清单、稳定级别、版本与弃用规则。
-2. Android 历史版本比较已完成，但仍需 owner 选择正式级别：把观察面中的哪部分提升为批准清单，是否将删除/改签名设为 CI 阻断，以及是否要求 Kotlin metadata 与完整 ABI 检查；或者明确只承诺当前候选、不提供跨版本保证。
-3. 对 Apple 明确源码与二进制边界，并将 Swift/ObjC 消费者覆盖扩大到批准清单，而非仅依赖结构 profile。
+1. owner 批准候选内正式支持类型/成员清单、版本与弃用规则；跨版本兼容级别已定为“仅当前候选可复现”。
+2. Android 历史版本比较已完成；owner 已选择只承诺当前候选、不提供跨版本保证，因此不把观察面提升为批准 ABI 清单，也不因该历史比较新增跨版本删除/改签名阻断或 Kotlin metadata/完整 ABI 承诺。仍需决定候选内具体支持哪些类型/成员及相应消费者和失败契约。
+3. 对 Apple 明确当前候选的源码与二进制产物边界，并将 Swift/ObjC 消费者覆盖扩大到批准清单，而非仅依赖结构 profile。
 4. 完成失败通道、索引、异常/NSError、owner 存活与恢复语义的联合评审。
 5. 保留签名真机、真实触笔及性能/内存等独立设备门禁，不用本登记或 CI 成功替代。
 
