@@ -140,8 +140,10 @@
     "allowed": [
       "fixtures/storage/alpha-v1/**",
       "docs/C05存储接线差异审计.md",
+      "docs/当前开发状态.md",
       "reports/c05-alpha-v1-fixture-20261221/**"
     ],
+    "scope_expansion_reason": "Added docs/当前开发状态.md through the dispatch reopen/scope update because project AGENTS.md requires a current-state entry after each verified milestone; no product scope expanded.",
     "product_code_changed": false,
     "production_schema_changed": false,
     "build_files_changed": false,
