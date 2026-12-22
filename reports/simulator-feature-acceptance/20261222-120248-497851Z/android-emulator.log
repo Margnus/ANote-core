@@ -15,7 +15,7 @@ INFO         |      Ok: System requirements to run avd: `NoteCorePreview` are me
 INFO         | Storing crashdata in: /tmp/android-lixiaofan/emu-crash-37.2.12.db, detection is enabled for process: 11045
 INFO         | Initializing gfxstream backend
 INFO         | startOpenglesRendererImpl: gpu info
-INFO         | 
+INFO         |
 INFO         | initIcdPaths: ICD set to 'swiftshader', using Swiftshader ICD
 INFO         | Setting ICD filenames for the loader = /Users/lixiaofan/Library/Android/sdk/emulator/lib64/vulkan/vk_swiftshader_icd.json
 INFO         | SharedLibrary::open for [/Users/lixiaofan/Library/Android/sdk/emulator/qemu/darwin-aarch64/lib64/vulkan/libvulkan.dylib]
@@ -41,7 +41,7 @@ INFO         |     enableProtectedMemoryEmulation: false
 INFO         | Graphics Adapter Vendor Google (Google Inc. (Google))
 INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver-5.0.0))
 INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.1.0 (ANGLE 2.1.1 git hash: fbf66f49c7cc))
-INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_OVR_multiview2 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 GL_EXT_draw_buffers_indexed GL_EXT_clip_cull_distance 
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_OVR_multiview2 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 GL_EXT_draw_buffers_indexed GL_EXT_clip_cull_distance
 INFO         | Graphics Device Extensions N/A
 INFO         | Disabling sparse binding feature support
 INFO         | Sending adb public key [QAAAABmRuzTXxLL4Dv3Zn2uMgiVH/gMPWhJSEFFpaS4Qig19oc+EridQj/Wag1RgTdu0mfVvD5wLfo7oDHbSVf6IdS/7fM0vPgP3DH2mwiXnxJOR6QKXexb3OU9CowSY6rlFvMivN+q5j86MqLLDo3FtXYkek4MpU402dlRtE9P+fHa+ddJC3NPcIpDMJ8naFFiZWN36IR52Xj/VqgZ/+CNSjcDSAj+1zsqpjfQ7GJjfHly9n1EO5tE/INAyqIzczxsmhXP3dBJUYgJdx0BO/Qed2rb+cLJMTlW+aDRLkthtMb5QMSTPf976x9Ck+yOe4sJNN20MX9pUSTjCAisYqHKolKa5I0LMfTUxhMgf/kJbyTS1tjOcJKo9ZRR0Ud8qXcBGdyaJHfADB0r4U2pJ/ynXhGEvbs8zkGAMDjzsg+Me0ifcBWtnmXobespKSM/+WxnTZbLeQMy0+2/WJxVF5JIY53Q/mwFD6AQcWoSaRn6jEUWD5V9J+k7+yVr2JtwidHJhn5y+JN8HFOMqPZ7sQWo7PKUeyUt6tsXipPOXJe0d/j8dPWGDgX7lx4ejBZZDLVNLZUjeMpbpyCre/wZY9aGcgwM6vMCLpnL5IpmExnKG/xhZOFPoYclWRQfY3hYCINoP27iuAnp2PA06uDJ5OWfcDNZ76QNQ9cuIYbdKyw+hDfSHUlT1cwEAAQA= lixiaofan@unknown]
@@ -79,7 +79,7 @@ INFO         | Monitoring duration of emulator setup.
 INFO         | Successfully initialized netsim WiFi
 INFO         | Activated packet streamer for uwb emulation
 INFO         | Activated packet streamer for bluetooth emulation
-INFO         | Setting display: 0 configuration to: 1080x1920, dpi: 420x420 
+INFO         | Setting display: 0 configuration to: 1080x1920, dpi: 420x420
 INFO         | setDisplayActiveConfig: id:0, 1080x1920
 INFO         | emulatorSetupEnvironment: Environment scene is not required
 INFO         | GPU Vendor=[Google (Google Inc. (Google))]

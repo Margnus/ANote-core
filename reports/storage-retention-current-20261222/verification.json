@@ -101,7 +101,7 @@
     "same_apk_scope": "The exact App and test APK bytes were also used by A01-FOLLOWUP-1 on API32. This supports those two targeted cases on the same binaries, but does not constitute the full Android feature matrix.",
     "storage_scope": "The result exercises the existing isolated file-backed storage-retention instrumentation and its nested checks. It is not a physical disk-full, power-loss, production DEV-041 transaction/GC or alpha SQLite capacity-injection rerun."
   },
-  "post_run_cleanup": "The API36 emulator was terminated with adb -s emulator-5554 emu kill after the passing report was read.",
+  "post_run_cleanup": "The API36 emulator was terminated with adb -s emulator-5554 emu kill after the passing report was read. Trailing spaces in android-emulator.log were stripped in a follow-up evidence-only commit to satisfy git diff --check; report.json, the instrumentation log and the build log were not reformatted and retain the SHA-256 values above.",
   "excluded": [
     "the full 14-case Android acceptance matrix and same-APK full regression",
     "real SAF system picker interaction and physical external storage behavior",
