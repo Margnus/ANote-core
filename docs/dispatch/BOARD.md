@@ -12,7 +12,7 @@
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | A06-PICKER-NAV | 执行中 | opencode | fix/a06-picker-navigation | 2026-12-22T11:25:56Z | iOS 从本地位置选择 PDF fixture 的导航修复 | https://github.com/Margnus/ANote-core/actions/runs/51044888131<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955<br>https://github.com/Margnus/ANote-core/tree/2442496972652bf32eb8b4e39b798292190b2be7/reports/a06-ipad185-independent-verification-20261221 |
-| C05-FOLLOWUP-1 | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-alpha-v1-fixture | 2026-12-21T14:18:15Z | alpha SQLite v1 两代记录的合成迁移夹具与只读校验 | — |
+| C05-FOLLOWUP-1 | 待复核 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-alpha-v1-fixture | 2026-12-22T11:35:41Z | alpha SQLite v1 两代记录的合成迁移夹具与只读校验 | reports/c05-alpha-v1-fixture-20261221/verification.json |
 
 ## 已完成或释放
 
