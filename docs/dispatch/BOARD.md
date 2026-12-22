@@ -10,7 +10,6 @@
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
-| A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 
 ## 已完成或释放
 
@@ -19,6 +18,7 @@
 | A01-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T12:00:20Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json<br>reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
 | A01-FOLLOWUP-2 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:15:36Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json<br>reports/android-matrix-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json |
 | A06-IOS17-OVERSIZE-TIMEOUT | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-ios17-oversize-timeout | 2026-12-22T12:19:54Z | iOS17 storage-sdk oversize 步骤超时首因审计 | reports/a06-ios17-oversize-audit-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/50819701038/job/156838759735<br>https://github.com/Margnus/ANote-core/actions/runs/50821348117/job/156844443513 |
+| A06-IOS17-SAVE | 已核销 | opencode | fix/a06-ios17-save-panel | 2026-12-22T14:59:18Z | iOS17 PDF 导出位置面板等待与识别 | https://github.com/Margnus/ANote-core/actions/runs/50819701038/job/156838760683<br>reports/a06-ios17-independent-verification-20261222/verification.json |
 | A06-PICKER-NAV | 已核销 | opencode | fix/a06-picker-navigation | 2026-12-22T12:11:27Z | iOS 从本地位置选择 PDF fixture 的导航修复 | reports/a06-ios17-independent-verification-20261222/verification.json<br>reports/a06-ipad185-independent-verification-20261222/verification.json<br>reports/a06-ios17-storage-control-20261222/verification.json |
 | A06-S2-TIMEOUT-DIAGNOSTICS | 已核销 | ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-s2-timeout-diagnostics | 2026-12-22T14:44:10Z | iOS S2 探针超时阶段与进程现场诊断 | reports/a06-s2-timeout-diagnostics-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51084474337<br>https://github.com/Margnus/ANote-core/actions/runs/51084474352 |
 | A08-APPLE-REOPEN | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | docs/a08-apple-reopen-evidence | 2026-12-22T12:05:33Z | A08 Apple 普通 App 后台保存与进程重开证据核验 | reports/a08-apple-reopen-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955 |
