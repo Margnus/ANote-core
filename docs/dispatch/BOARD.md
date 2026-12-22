@@ -8,7 +8,6 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| A01-FOLLOWUP-2 | 待复核 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:14:28Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | reports/android-matrix-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json |
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:11:41Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/verification.json<br>reports/a06-ios17-storage-control-20261222/verification.json |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-OVERSIZE-TIMEOUT | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-ios17-oversize-timeout | 2026-12-22T12:07:10Z | iOS17 storage-sdk oversize 步骤超时首因审计 | — |
@@ -19,6 +18,7 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A01-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T12:00:20Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json<br>reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
+| A01-FOLLOWUP-2 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:15:36Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json<br>reports/android-matrix-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json |
 | A06-PICKER-NAV | 已核销 | opencode | fix/a06-picker-navigation | 2026-12-22T12:11:27Z | iOS 从本地位置选择 PDF fixture 的导航修复 | reports/a06-ios17-independent-verification-20261222/verification.json<br>reports/a06-ipad185-independent-verification-20261222/verification.json<br>reports/a06-ios17-storage-control-20261222/verification.json |
 | A08-APPLE-REOPEN | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | docs/a08-apple-reopen-evidence | 2026-12-22T12:05:33Z | A08 Apple 普通 App 后台保存与进程重开证据核验 | reports/a08-apple-reopen-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955 |
 | B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |

@@ -3,7 +3,7 @@
   "id": "A01-FOLLOWUP-2",
   "parent": "A01",
   "title": "当前 alpha main 的同 APK Android 功能矩阵复跑",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "verify/android-matrix-current",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b01-rename-recovery",
@@ -18,8 +18,8 @@
     "B01-FOLLOWUP-6"
   ],
   "created_at": "2026-12-22T12:09:59Z",
-  "updated_at": "2026-12-22T12:14:28Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T12:15:36Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-22T12:14:28Z",
@@ -30,9 +30,19 @@
       "at": "2026-12-22T12:14:28Z",
       "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
       "value": "reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json"
+    },
+    {
+      "at": "2026-12-22T12:15:36Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/android-matrix-current-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:15:36Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json"
     }
   ],
-  "last_note": "API36 当前 Android 矩阵 14/14，逐项 passed 标记、返回码和 INSTRUMENTATION_CODE 已独立复核；App/test APK 与前两轮相同，20 个证据文件哈希绑定。仅证据/状态文档变更，等待最新 main 集成后核销；不含 minimum_api/API26、真机、真实 SAF、性能、物理耐久、生产 DEV-041 或 Apple。",
+  "last_note": "API36 Android 14/14，逐项标记与日志哈希复核通过；证据提交 c900eaed，合并 main 1d4aa811 并核对远端。集成时无 Android/common/Gradle 输入变化，CI Python 101/101、dispatch、架构检查通过。仅关闭该同 APK 仪器矩阵，不覆盖 minimum_api/API26、真机、真实 SAF、性能、物理耐久、生产 DEV-041 或 Apple。",
   "history": [
     {
       "at": "2026-12-22T12:09:59Z",
@@ -66,7 +76,26 @@
         "reports/android-matrix-current-20261222/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-22T12:15:36Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "1d4aa8113d077143749c6ad9357bb675d1b9b2d3",
+      "note": "API36 Android 14/14，逐项标记与日志哈希复核通过；证据提交 c900eaed，合并 main 1d4aa811 并核对远端。集成时无 Android/common/Gradle 输入变化，CI Python 101/101、dispatch、架构检查通过。仅关闭该同 APK 仪器矩阵，不覆盖 minimum_api/API26、真机、真实 SAF、性能、物理耐久、生产 DEV-041 或 Apple。",
+      "evidence": [
+        "reports/android-matrix-current-20261222/verification.json",
+        "reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json"
+      ],
+      "scope": [
+        "reports/simulator-feature-acceptance/**",
+        "reports/android-matrix-current-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "c900eaed6e995dad8f8d04bcba0bd6a91fcfb1bd"
+  "commit": "1d4aa8113d077143749c6ad9357bb675d1b9b2d3"
 }
