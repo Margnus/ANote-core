@@ -3,6 +3,7 @@ import XCTest
 /// Separate automation process: no @testable import, model calls or launch fixtures.
 final class PreviewJourneyUITests: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "dev.notecore.preview")
+    private let exportActionLabels = ["Save", "存储", "保存", "Move", "移动"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -36,35 +37,100 @@ final class PreviewJourneyUITests: XCTestCase {
             XCUIApplication(bundleIdentifier: "com.apple.DocumentManager.Service"),
             XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp"),
         ]
-        let saveLabels = ["Save", "存储", "保存"]
-        let cancelLabels = ["Cancel", "取消"]
+        // iOS 17/18's destination picker confirms export with Move. Its Move
+        // button and filename field can omit accessibility identifiers, so a
+        // Cancel-only Recents browser is not sufficient evidence of the export
+        // destination panel.
         let deadline = Date().addingTimeInterval(timeout)
         Thread.sleep(forTimeInterval: 1.0)
         while Date() < deadline {
             for candidate in candidates {
-                let hasSave = saveLabels.contains { candidate.buttons[$0].exists }
-                let hasCancel = cancelLabels.contains { candidate.buttons[$0].exists }
-                if hasSave || hasCancel { return candidate }
+                let hasExportAction = exportActionButton(in: candidate).exists
+                let hasFilename = candidate.textFields.firstMatch.exists
+                if hasExportAction || hasFilename { return candidate }
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
+        screenshot("pdf-system-picker-missing-buttons")
         for (index, candidate) in candidates.enumerated() {
             print("PDF-SYSTEM-PICKER-\(index)\n\(candidate.debugDescription)")
+            let hierarchy = XCTAttachment(string: candidate.debugDescription)
+            hierarchy.name = "pdf-system-picker-timeout-\(index).txt"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
         }
         XCTFail("System save panel buttons are missing")
         return app
     }
 
+    private func systemButton(_ label: String, in picker: XCUIApplication) -> XCUIElement {
+        // Keyed subscripts match identifiers only. System buttons such as
+        // Cancel, Browse and Move often expose just their localized label.
+        picker.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", label, label)).firstMatch
+    }
+
+    private func exportActionButton(in picker: XCUIApplication) -> XCUIElement {
+        let identifiers = ["DOCPicker.actionButton"] + exportActionLabels
+        return picker.buttons.matching(NSPredicate(
+            format: "identifier IN %@ OR label IN %@",
+            identifiers, exportActionLabels)).firstMatch
+    }
+
     private func tapSystemButton(_ labels: [String], in picker: XCUIApplication,
                                  timeout: TimeInterval = 10) -> Bool {
         for label in labels {
-            let button = picker.buttons[label]
+            let button = systemButton(label, in: picker)
             if button.waitForExistence(timeout: timeout) {
                 button.tap()
                 return true
             }
         }
         return false
+    }
+
+    private func openPDFPickerFixtureLocation(in picker: XCUIApplication) {
+        let folder = picker.cells.matching(
+            NSPredicate(format: "label CONTAINS %@", "NoteCore-UI-Backup")).firstMatch
+        let locationPredicate = NSPredicate(
+            format: "identifier IN %@ OR label IN %@",
+            ["DOC.sidebar.item.On My iPhone", "DOC.sidebar.item.On My iPad"],
+            ["On My iPhone", "On My iPad", "我的 iPhone", "我的 iPad"])
+        let location = picker.cells.matching(locationPredicate).firstMatch
+        let browsePredicate = NSPredicate(
+            format: "identifier IN %@ OR label IN %@",
+            ["Browse", "浏览"], ["Browse", "浏览"])
+        let browseTab = picker.tabBars.buttons.matching(browsePredicate).firstMatch
+
+        // Browse can replace Recents with the On My iPhone root, where there
+        // is no On My iPhone location cell. Re-check the folder throughout the
+        // transition instead of requiring the locations list after tapping
+        // Browse. iPad may expose the location row and folder together.
+        let deadline = Date().addingTimeInterval(30)
+        var tappedBrowse = false
+        while Date() < deadline {
+            if folder.waitForExistence(timeout: 1) && folder.isHittable {
+                folder.tap()
+                return
+            }
+            if location.waitForExistence(timeout: 1) && location.isHittable {
+                location.tap()
+                XCTAssertTrue(folder.waitForExistence(timeout: 10) && folder.isHittable,
+                              "PDF fixture folder is unavailable: \(picker.debugDescription)")
+                folder.tap()
+                return
+            }
+            if !tappedBrowse {
+                if browseTab.waitForExistence(timeout: 1) && browseTab.isHittable {
+                    browseTab.tap()
+                    tappedBrowse = true
+                } else if tapSystemButton(["Browse", "浏览"], in: picker, timeout: 1) {
+                    tappedBrowse = true
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTFail("PDF picker could not reach NoteCore-UI-Backup: \(picker.debugDescription)")
     }
 
     private func replaceRangeText(_ value: String) {
@@ -87,8 +153,16 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func setExportFilename(_ filename: String, in picker: XCUIApplication) {
-        let field = picker.textFields["DOCPicker.filenameTextField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        let identified = picker.textFields["DOCPicker.filenameTextField"]
+        let field: XCUIElement
+        if identified.waitForExistence(timeout: 2) {
+            field = identified
+        } else {
+            // iOS 17/18 expose one filename TextField without an identifier.
+            field = picker.textFields.firstMatch
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 13),
+                      "PDF export filename field is unavailable: \(picker.debugDescription)")
         let oldValue = field.value as? String ?? ""
         field.tap()
         let deleteCount = max(oldValue.count, 80) + 4
@@ -98,7 +172,7 @@ final class PreviewJourneyUITests: XCTestCase {
     }
 
     private func savePanelIsPresent(_ picker: XCUIApplication) -> Bool {
-        picker.buttons["DOCPicker.actionButton"].exists
+        exportActionButton(in: picker).exists || picker.textFields.firstMatch.exists
     }
 
     private func waitForSavePanelToClose(_ picker: XCUIApplication, timeout: TimeInterval = 15) -> Bool {
@@ -317,14 +391,13 @@ final class PreviewJourneyUITests: XCTestCase {
         XCTAssertTrue(picker.wait(for: .runningForeground, timeout: 20))
         let fixture = picker.cells.matching(NSPredicate(format: "label CONTAINS %@", "notecore-pdf-picker")).firstMatch
         if !fixture.waitForExistence(timeout: 8) {
-            let search = picker.searchFields.firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 10), "PDF fixture and picker search are unavailable")
-            search.tap()
-            search.typeText("notecore-pdf-picker")
+            // A freshly published fixture need not appear in Recents, and
+            // Recents search does not reliably search the local location.
+            openPDFPickerFixtureLocation(in: picker)
         }
-        if !fixture.waitForExistence(timeout: 20) {
+        if !fixture.waitForExistence(timeout: 15) {
             print("PDF-PICKER-FIXTURE-MISSING\n\(picker.debugDescription)")
-            XCTFail("PDF fixture not visible in system document picker search")
+            XCTFail("PDF fixture is not visible in NoteCore-UI-Backup")
             return
         }
         fixture.tap()
@@ -419,9 +492,9 @@ final class PreviewJourneyUITests: XCTestCase {
         let savePicker = frontmostSystemPicker()
         setExportFilename(exportedFilename, in: savePicker)
         screenshot("pdf-export-save-picker-success")
-        let saveButton = savePicker.buttons["DOCPicker.actionButton"]
+        let saveButton = exportActionButton(in: savePicker)
         XCTAssertTrue(saveButton.waitForExistence(timeout: 15),
-                      "System Save action is missing: \(savePicker.debugDescription)")
+                      "System Save/Move action is missing: \(savePicker.debugDescription)")
         saveButton.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         label(exportStatus, "合成 PDF 已导出（高清），原 PDF 未更改")

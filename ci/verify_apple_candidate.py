@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import uuid
@@ -160,6 +161,94 @@ def ordinary_ui_notes(notes, originals):
     return after, by_title_prefix
 
 
+def collect_pdf_m3_evidence(container, backup_directory, output, expected_source_sha):
+    """Retain the real imported source, annotations and Files export before simulator disposal."""
+    library = container / 'Documents/PDFlibrary'
+    evidence = output / 'pdf-m3'
+    exports = evidence / 'exports'
+    exports.mkdir(parents=True, exist_ok=True)
+    retained_library = evidence / 'PDFlibrary'
+    if library.is_dir():
+        shutil.copytree(library, retained_library, dirs_exist_ok=True)
+
+    matching_records = []
+    for metadata_path in sorted(library.glob('*.json')):
+        if metadata_path.name.endswith('.annotations.json'):
+            continue
+        record = json.loads(metadata_path.read_text(encoding='utf-8'))
+        if record.get('sha256') == expected_source_sha and record.get('pageCount') == 4:
+            matching_records.append((metadata_path, record))
+    assert len(matching_records) == 1, (
+        f'Expected one imported four-page fixture record, found {len(matching_records)}')
+    metadata_path, record = matching_records[0]
+    record_id = record['id']
+    private_source = library / f'{record_id}.pdf'
+    annotations = library / f'{record_id}.annotations.json'
+    assert private_source.is_file() and annotations.is_file(), 'PDF source or annotations are missing'
+    assert sha(private_source) == expected_source_sha, 'Private PDF copy changed during annotation/export'
+
+    files_source = backup_directory / 'notecore-pdf-picker.pdf'
+    assert files_source.is_file() and sha(files_source) == expected_source_sha, (
+        'Original Files PDF changed during import/export')
+    shutil.copy2(files_source, evidence / 'files-source.pdf')
+
+    provider_root = backup_directory.parent
+    search_roots = (('file-provider', provider_root), ('app-container', container))
+    journey_files = []
+    for location, root in search_roots:
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob('notecore-pdf-m3-*')):
+            if path.is_file():
+                relative = path.relative_to(root).as_posix()
+                journey_files.append((f'{location}:{relative}', location, relative, path))
+
+    for index, (_, location, relative, path) in enumerate(journey_files):
+        destination = exports / f'{index:02d}' / location / Path(relative).name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, destination)
+
+    cancelled = [description for description, _, _, path in journey_files
+                 if '-cancelled' in path.name]
+    successful = [entry for entry in journey_files if '-cancelled' not in entry[3].name]
+    assert not cancelled, f'Cancelled export left Files artifacts: {cancelled}'
+    assert len(successful) == 1, (
+        f'Expected one successful M3 export in {[root for _, root in search_roots]}, '
+        f'found {[description for description, _, _, _ in successful]}')
+    export_description, export_location, export_relative, exported = successful[0]
+    exported_copy = exports / f'{journey_files.index(successful[0]):02d}' / export_location / exported.name
+
+    provider_files = sorted(path.name for path in backup_directory.iterdir() if path.is_file())
+    return {
+        'record_id': record_id,
+        'metadata': (retained_library / metadata_path.name).relative_to(output).as_posix(),
+        'private_source': {
+            'path': (retained_library / private_source.name).relative_to(output).as_posix(),
+            'sha256': expected_source_sha,
+            'unchanged': True,
+        },
+        'files_source': {
+            'path': 'pdf-m3/files-source.pdf',
+            'sha256': expected_source_sha,
+            'unchanged': True,
+        },
+        'annotations': {
+            'path': (retained_library / annotations.name).relative_to(output).as_posix(),
+            'sha256': sha(annotations),
+        },
+        'export': {
+            'original_name': exported.name,
+            'actual_location': export_description,
+            'path': exported_copy.relative_to(output).as_posix(),
+            'sha256': sha(exported),
+            'bytes': exported.stat().st_size,
+        },
+        'cancelled_export': {'matching_files': cancelled, 'without_file': True},
+        'fixture_directory_files': provider_files,
+        'searched_roots': [location for location, _ in search_roots],
+    }
+
+
 def capture_ui_result(capture, result, output):
     payloads = []
     for kind, name in (('summary', 'ui-summary.json'), ('tests', 'ui-tests.json')):
@@ -222,7 +311,8 @@ def main():
     before = inputs()
     try:
         sys.path.insert(0, str(ROOT / 'tools'))
-        from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
+        from ios_pdf_picker_fixture import (
+            ios_pdf_picker_backup_directory, prepare_ios_pdf_picker_fixture)
         from verify_ios_host import expected_host_tests, host_test_selection
         expected_host = expected_host_tests()
         expected_ui = expected_ordinary_ui_tests()
@@ -273,7 +363,8 @@ def main():
         verify_test_runtime(summary, device, runtime_info)
         report['app_host'] = {'tests': len(actual), 'checks': sorted(expected_host), 'summary': summary}
         report['stage'] = 'pdf_picker_fixture'
-        report['pdf_picker_fixture_sha256'] = prepare_ios_pdf_picker_fixture(device)
+        pdf_source_sha = prepare_ios_pdf_picker_fixture(device)
+        report['pdf_picker_fixture_sha256'] = pdf_source_sha
         report['stage'] = 'ordinary_app_ui_tests'
         container = Path(capture('xcrun', 'simctl', 'get_app_container', device, 'dev.notecore.preview', 'data').strip())
         notes = container / 'Documents/PreviewNotes'
@@ -299,6 +390,9 @@ def main():
         assert list((OUTPUT / 'ui-attachments').rglob('*.png')), 'No UI screenshots retained'
         # Re-resolve the installed container rather than assuming its path survived launch.
         container = Path(capture('xcrun', 'simctl', 'get_app_container', device, 'dev.notecore.preview', 'data').strip())
+        report['stage'] = 'pdf_m3_evidence'
+        pdf_m3_evidence = collect_pdf_m3_evidence(
+            container, ios_pdf_picker_backup_directory(device), OUTPUT, pdf_source_sha)
         notes = container / 'Documents/PreviewNotes'
         after, added_notes = ordinary_ui_notes(notes, originals)
         actual_file, lines = added_notes['AppleUI']
@@ -311,6 +405,7 @@ def main():
         (OUTPUT / 'ordinary-ui-note.ncp').write_bytes(actual_file.read_bytes())
         (OUTPUT / 'ordinary-ui-pen-note.ncp').write_bytes(pen_note.read_bytes())
         report['ordinary_ui'] = {'tests': len(expected_ui), 'checks': sorted(expected_ui), 'summary': ui_summary,
+            'pdf_m3': pdf_m3_evidence,
             'original_files_sha256': originals, 'final_files_sha256': after,
             'saved_note_sha256': sha(actual_file), 'pen_note_sha256': sha(pen_note),
             'pages': 2, 'strokes_per_page': [2, 1],

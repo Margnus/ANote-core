@@ -1,0 +1,55 @@
+{
+  "schema": "a06-hosted-export-provenance-1",
+  "platform": "iPadOS 18.5 simulator",
+  "candidate": "71399b1e7dddbef258419e6ab80fb092f66c7e0e",
+  "run_id": 50821339589,
+  "run_url": "https://github.com/Margnus/ANote-core/actions/runs/50821339589",
+  "artifact_id": 17449471278,
+  "artifact_name": "apple-candidate-71399b1e7dddbef258419e6ab80fb092f66c7e0e",
+  "ui_tests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "pdf_m3": {
+    "record_id": "3d245412-b4b9-41a9-a9eb-08523a198a31",
+    "metadata": "pdf-m3/PDFlibrary/3d245412-b4b9-41a9-a9eb-08523a198a31.json",
+    "private_source": {
+      "path": "pdf-m3/PDFlibrary/3d245412-b4b9-41a9-a9eb-08523a198a31.pdf",
+      "sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+      "unchanged": true
+    },
+    "files_source": {
+      "path": "pdf-m3/files-source.pdf",
+      "sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+      "unchanged": true
+    },
+    "annotations": {
+      "path": "pdf-m3/PDFlibrary/3d245412-b4b9-41a9-a9eb-08523a198a31.annotations.json",
+      "sha256": "2f84d538b628b9cb8746e2f636ff5bd3040a0daf8e8c8ea687ecd1cbade731aa"
+    },
+    "export": {
+      "original_name": "notecore-pdf-m3-1797864358.pdf",
+      "actual_location": "file-provider:NoteCore-UI-Backup/notecore-pdf-m3-1797864358.pdf",
+      "path": "pdf-m3/exports/00/file-provider/notecore-pdf-m3-1797864358.pdf",
+      "sha256": "d3cf41f0d4ead78067eedd4ccc73ba437c95752377b7136a60fd2b1231114247",
+      "bytes": 88360
+    },
+    "cancelled_export": {
+      "matching_files": [],
+      "without_file": true
+    },
+    "fixture_directory_files": [
+      "notecore-pdf-m3-1797864358.pdf",
+      "notecore-pdf-picker.pdf"
+    ],
+    "searched_roots": [
+      "file-provider",
+      "app-container"
+    ]
+  },
+  "android_control": {
+    "source_report": "reports/pdf-m3-independent-verification-20261220T025152Z/verification.json",
+    "note": "Reused fixed archived Android real SAF export and annotation evidence solely as the CLI geometry control; not evidence from this iOS run."
+  },
+  "scope": "Hosted simulator and independent parser evidence only; no physical iPad, Apple Pencil, stylus pressure, performance or full product acceptance claim."
+}

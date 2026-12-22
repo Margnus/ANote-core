@@ -3,7 +3,7 @@
   "id": "A06-PICKER-NAV",
   "parent": "A06",
   "title": "iOS 从本地位置选择 PDF fixture 的导航修复",
-  "status": "running",
+  "status": "done",
   "owner": "opencode",
   "branch": "fix/a06-picker-navigation",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-navigation",
@@ -19,8 +19,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-21T14:03:19Z",
-  "updated_at": "2026-12-22T11:25:56Z",
-  "revision": 3,
+  "updated_at": "2026-12-22T12:11:27Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-21T14:23:39Z",
@@ -51,9 +51,29 @@
       "at": "2026-12-22T11:25:56Z",
       "owner": "opencode",
       "value": "https://github.com/Margnus/ANote-core/tree/2442496972652bf32eb8b4e39b798292190b2be7/reports/a06-ipad185-independent-verification-20261221"
+    },
+    {
+      "at": "2026-12-22T12:11:27Z",
+      "owner": "opencode",
+      "value": "reports/a06-apple-journey-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:11:27Z",
+      "owner": "opencode",
+      "value": "reports/a06-ios17-independent-verification-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:11:27Z",
+      "owner": "opencode",
+      "value": "reports/a06-ipad185-independent-verification-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:11:27Z",
+      "owner": "opencode",
+      "value": "reports/a06-ios17-storage-control-20261222/verification.json"
     }
   ],
-  "last_note": "71399b1e 的 iPadOS18.5 ordinary UI 3/3 与 PDF M3 证据采集通过，独立 pypdf/Pillow 核验通过；iOS17 失败于 Browse 转场后已显示 On My iPhone 目标文件夹、代码仍强制等待位置行。c1f77d70 改为循环识别文件夹/位置/Browse，未改 PDF 产品代码；完整 UI 源 iOS17 SDK typecheck 通过（临时 XCTest 宏 stub）。新 worktree 为 /Users/lixiaofan/StudioProjects/notecore-a06-navigation（旧临时目录重启后消失）。新一轮 51044888131/51044893955 运行中。",
+  "last_note": "c1f77d70 的双端 ordinary UI 均 3/3；真实 Files 导入、1 笔批注及重开持久化、取消零残留、成功导出恰好 1 个、源 PDF 不变和独立 pypdf/Pillow 几何核验通过。代码与证据已随 be379edb 进入 main。当前 SHA 的 iOS17 storage-sdk 两次均因 macOS arm64 runner 容量未分配而 cancelled，无测试失败；历史同输入控制不冒充当前 SHA 通过。本卡仅核销选择器导航及所留存 PDF 旅程证据，不代核销 A06-IOS17-SAVE、A06-APPLE-SEARCH，不关闭父 A06、C1-5 或整体验收。",
   "history": [
     {
       "at": "2026-12-21T14:03:19Z",
@@ -116,7 +136,32 @@
         ".github/workflows/ios17.yml",
         "reports/a06-*/**"
       ]
+    },
+    {
+      "at": "2026-12-22T12:11:27Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode",
+      "updated_by": "opencode",
+      "forced": false,
+      "commit": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+      "note": "c1f77d70 的双端 ordinary UI 均 3/3；真实 Files 导入、1 笔批注及重开持久化、取消零残留、成功导出恰好 1 个、源 PDF 不变和独立 pypdf/Pillow 几何核验通过。代码与证据已随 be379edb 进入 main。当前 SHA 的 iOS17 storage-sdk 两次均因 macOS arm64 runner 容量未分配而 cancelled，无测试失败；历史同输入控制不冒充当前 SHA 通过。本卡仅核销选择器导航及所留存 PDF 旅程证据，不代核销 A06-IOS17-SAVE、A06-APPLE-SEARCH，不关闭父 A06、C1-5 或整体验收。",
+      "evidence": [
+        "reports/a06-apple-journey-20261222/verification.json",
+        "reports/a06-ios17-independent-verification-20261222/verification.json",
+        "reports/a06-ipad185-independent-verification-20261222/verification.json",
+        "reports/a06-ios17-storage-control-20261222/verification.json"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+        "ci/verify_apple_candidate.py",
+        "ci/test_apple_candidate_results.py",
+        "tools/ios_pdf_picker_fixture.py",
+        ".github/workflows/apple-candidate.yml",
+        ".github/workflows/ios17.yml",
+        "reports/a06-*/**"
+      ]
     }
   ],
-  "commit": "c1f77d705f099ae1e135e97592ab81d691e8030b"
+  "commit": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf"
 }

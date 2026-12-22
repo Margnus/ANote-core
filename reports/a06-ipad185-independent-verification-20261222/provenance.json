@@ -1,0 +1,63 @@
+{
+  "schema": "a06-hosted-export-provenance-1",
+  "platform": "ipad185",
+  "runtime": "iPadOS 18.5 simulator / iPad Pro 11-inch (M4)",
+  "candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+  "run_id": 51044893955,
+  "run_url": "https://github.com/Margnus/ANote-core/actions/runs/51044893955",
+  "run_conclusion_at_capture": "success",
+  "ordinary_job": "verify",
+  "ordinary_job_id": 157602067739,
+  "ordinary_job_conclusion": "success",
+  "artifact_id": 17541852446,
+  "artifact_name": "apple-candidate-c1f77d705f099ae1e135e97592ab81d691e8030b",
+  "ui_tests": {
+    "passed": 3,
+    "failed": 0,
+    "total": 3
+  },
+  "annotation_stroke_count": 1,
+  "cancelled_filename_checked": "notecore-pdf-m3-1797939302-cancelled.pdf",
+  "pdf_m3": {
+    "record_id": "22a6626a-5f0a-4502-8108-c3fab7103f66",
+    "metadata": "pdf-m3/PDFlibrary/22a6626a-5f0a-4502-8108-c3fab7103f66.json",
+    "private_source": {
+      "path": "pdf-m3/PDFlibrary/22a6626a-5f0a-4502-8108-c3fab7103f66.pdf",
+      "sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+      "unchanged": true
+    },
+    "files_source": {
+      "path": "pdf-m3/files-source.pdf",
+      "sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+      "unchanged": true
+    },
+    "annotations": {
+      "path": "pdf-m3/PDFlibrary/22a6626a-5f0a-4502-8108-c3fab7103f66.annotations.json",
+      "sha256": "904f4d5166f820e7fa1e7475008adcaff79ec0ad98dc3402e1a866ebbde2c605"
+    },
+    "export": {
+      "original_name": "notecore-pdf-m3-1797939302.pdf",
+      "actual_location": "file-provider:NoteCore-UI-Backup/notecore-pdf-m3-1797939302.pdf",
+      "path": "pdf-m3/exports/00/file-provider/notecore-pdf-m3-1797939302.pdf",
+      "sha256": "54616877dceabd102c482a41cf87cafc9474c75de550c1564df5fe7d666fc28c",
+      "bytes": 88302
+    },
+    "cancelled_export": {
+      "matching_files": [],
+      "without_file": true
+    },
+    "fixture_directory_files": [
+      "notecore-pdf-m3-1797939302.pdf",
+      "notecore-pdf-picker.pdf"
+    ],
+    "searched_roots": [
+      "file-provider",
+      "app-container"
+    ]
+  },
+  "android_control": {
+    "source_report": "reports/pdf-m3-independent-verification-20261220T025152Z/verification.json",
+    "note": "Reused fixed archived Android real SAF export and annotation evidence solely as the CLI geometry control; not evidence from this iOS run."
+  },
+  "scope": "Hosted simulator ordinary UI and independent parser evidence only; no physical iPhone/iPad, Apple Pencil, stylus pressure, performance or full product acceptance claim."
+}
