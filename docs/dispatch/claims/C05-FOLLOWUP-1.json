@@ -3,7 +3,7 @@
   "id": "C05-FOLLOWUP-1",
   "parent": "C05",
   "title": "alpha SQLite v1 两代记录的合成迁移夹具与只读校验",
-  "status": "running",
+  "status": "done",
   "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "fix/c05-alpha-v1-fixture",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-c05-alpha-v1",
@@ -18,8 +18,8 @@
     "C05"
   ],
   "created_at": "2026-12-21T14:04:08Z",
-  "updated_at": "2026-12-22T11:38:08Z",
-  "revision": 5,
+  "updated_at": "2026-12-22T11:39:03Z",
+  "revision": 6,
   "evidence": [
     {
       "at": "2026-12-22T11:35:41Z",
@@ -30,9 +30,14 @@
       "at": "2026-12-22T11:37:12Z",
       "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
       "value": "reports/c05-alpha-v1-fixture-20261221/verification.json"
+    },
+    {
+      "at": "2026-12-22T11:39:03Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "reports/c05-alpha-v1-fixture-20261221/verification.json"
     }
   ],
-  "last_note": "首次核销遗漏 AGENTS 要求的当前开发状态入口；仅补 docs/当前开发状态.md，不改变已通过的夹具实现和验收边界。",
+  "last_note": "当前开发状态入口已补齐；实现与文档提交 255a7279 已推送并核对远端 main。最终边界不变：仅合成夹具和本地只读验证，W4/C1-5 未关闭。",
   "history": [
     {
       "at": "2026-12-21T14:04:08Z",
@@ -91,7 +96,26 @@
       "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
       "forced": false,
       "note": "首次核销遗漏 AGENTS 要求的当前开发状态入口；仅补 docs/当前开发状态.md，不改变已通过的夹具实现和验收边界。"
+    },
+    {
+      "at": "2026-12-22T11:39:03Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "updated_by": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "commit": "255a727946ae0770ef415cff5e5ba7423e2e6c66",
+      "note": "当前开发状态入口已补齐；实现与文档提交 255a7279 已推送并核对远端 main。最终边界不变：仅合成夹具和本地只读验证，W4/C1-5 未关闭。",
+      "evidence": [
+        "reports/c05-alpha-v1-fixture-20261221/verification.json"
+      ],
+      "scope": [
+        "fixtures/storage/alpha-v1/**",
+        "docs/C05存储接线差异审计.md",
+        "docs/当前开发状态.md",
+        "reports/c05-alpha-v1-fixture-*/**"
+      ]
     }
   ],
-  "commit": "f0fcea400fa3169f81f957b07ea55b09940e6a1e"
+  "commit": "255a727946ae0770ef415cff5e5ba7423e2e6c66"
 }
