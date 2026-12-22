@@ -1,0 +1,31 @@
+{
+  "format": "notecore-alpha-v1-manifest-v1",
+  "fixture": "alpha-v1",
+  "source": "synthetic",
+  "user_version": 1,
+  "time_unit": "epoch_ms",
+  "files": {
+    "database": {
+      "path": "alpha-v1.sqlite",
+      "bytes": 24576,
+      "sha256": "2bdafeb931242662eaadecff411b6457a6fc760392b5115dd382af0a641d55d9"
+    },
+    "schema": {
+      "path": "schema.sql",
+      "sha256": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664"
+    },
+    "seed": {
+      "path": "seed.json",
+      "sha256": "f484595e5b3f2a00be4ed8d86e52143f6a48b460d7681a16b69ccf4920d47829"
+    }
+  },
+  "boundaries": {
+    "generation_identity": "current is note_document and backup is note_backup for the same ID; never choose a generation by MAX(revision), modified_at, or backed_up_at.",
+    "orphans": "The schema permits backup-only IDs; the Python ID union retains them, and current-only IDs are also retained.",
+    "soft_delete_and_restore": "deleted_at belongs only to the current row. The restored case has current revision 1 and backup revision 8; library position comes from current metadata, not the backup.",
+    "checkpoints": "All checkpoint payloads are explicitly synthetic opaque UTF-8 bytes, not valid NCP and not canonical notebook encodings. SHA256 here pins raw fixture bytes only.",
+    "canonical_codec_verified": false,
+    "migration_executed": false,
+    "scope": "Read-only migration-mapping fixture for internal alpha v1. It is not the DEV-041 operation/resource schema, a full history, a restore test, or production/C1 acceptance evidence."
+  }
+}

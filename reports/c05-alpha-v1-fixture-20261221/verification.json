@@ -1,0 +1,182 @@
+{
+  "schema": "c05-alpha-v1-fixture-verification-1",
+  "status": "passed-synthetic-fixture-local-verification",
+  "verified_at": "2026-12-22T11:34:18Z",
+  "report_date_scope": "20261221",
+  "branch": "fix/c05-alpha-v1-fixture",
+  "claim_base": "4db44ae30e801512c2181c301615f70fe5a6a75b",
+  "origin_main_at_verification": "cfe0affd028fa5f43c7278efaf123bf67aa5f5a4",
+  "verification_base": "cfe0affd028fa5f43c7278efaf123bf67aa5f5a4",
+  "integration_note": "Fast-forwarded the claim branch from b8794cbd to cfe0affd before verification; the fixture files remained untracked and no tracked conflict resolution was needed.",
+  "environment": {
+    "python": "3.9.6",
+    "sqlite": "3.54.0",
+    "host": "macOS-27.3-arm64-arm-64bit"
+  },
+  "fixture": {
+    "path": "fixtures/storage/alpha-v1",
+    "source": "synthetic",
+    "contains_real_notes_or_credentials": false,
+    "user_version": 1,
+    "database_bytes": 24576,
+    "counts": {
+      "document_rows": 5,
+      "backup_rows": 5,
+      "unique_ids": 6,
+      "paired": 4,
+      "current_only": 1,
+      "backup_only": 1
+    },
+    "cases": [
+      "active",
+      "trashed",
+      "restored",
+      "same-revision",
+      "legacy-ncp current-only",
+      "backup-only orphan"
+    ],
+    "generation_identity": "Current is note_document and previous is note_backup for the same ID. Revision, modified_at and backed_up_at never select a generation.",
+    "orphan_handling": "The verifier queries both tables independently and unions their IDs in Python; it does not use an INNER JOIN that would discard backup-only rows.",
+    "checkpoint_scope": "Opaque UTF-8 bytes explicitly marked not-NCP. SHA-256 pins and compares the original bytes only.",
+    "files": {
+      "alpha-v1.sqlite": {
+        "bytes": 24576,
+        "sha256": "2bdafeb931242662eaadecff411b6457a6fc760392b5115dd382af0a641d55d9"
+      },
+      "schema.sql": {
+        "bytes": 693,
+        "sha256": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664"
+      },
+      "seed.json": {
+        "bytes": 4219,
+        "sha256": "f484595e5b3f2a00be4ed8d86e52143f6a48b460d7681a16b69ccf4920d47829"
+      },
+      "manifest.json": {
+        "bytes": 1567,
+        "sha256": "34613d909c0cbe2116f576ea2c7e150f326fac321b29028f41f836f7ebc0a4e1"
+      },
+      "generate_fixture.py": {
+        "bytes": 3497,
+        "sha256": "07fb76c282c4036d4ba7d20faf5691b2ee117356a0233a8dce3c010dd20bfb8d"
+      },
+      "verify_alpha_v1.py": {
+        "bytes": 23043,
+        "sha256": "bad4722dfcefc5a470058bfb1eec56eee144b716b13e4b4d4b05c6fea9b698d3"
+      },
+      "test_alpha_v1.py": {
+        "bytes": 14502,
+        "sha256": "e2e11e697fce96d352c95b52a32d63a6df08f7883f0f257041e8629153d6ff55"
+      },
+      "README.md": {
+        "bytes": 4151,
+        "sha256": "b5a0b83a3541b176cef48d89d8a2b3b2db401d2b693db1634ff552ec8ccb28d2"
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "read_only_fixture_verification",
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 fixtures/storage/alpha-v1/verify_alpha_v1.py",
+      "result": "passed",
+      "report": "reports/c05-alpha-v1-fixture-20261221/read-only-map.json",
+      "source_unchanged": true,
+      "mode_ro": true,
+      "query_only": true,
+      "migration_executed": false,
+      "canonical_codec_verified": false
+    },
+    {
+      "name": "independent_fixture_unittest",
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s fixtures/storage/alpha-v1 -p 'test_*.py' -v",
+      "result": "10/10 passed",
+      "coverage": [
+        "user_version 0 and 2 rejection",
+        "current and backup checkpoint corruption rejection without cross-generation substitution",
+        "deterministic repeated read-only mapping and unchanged source hashes",
+        "current-only and backup-only ID preservation",
+        "trash and restored position from note_document only",
+        "same revision with distinct generation checkpoints",
+        "pre-existing WAL/SHM/journal sidecar rejection",
+        "safe structured diagnostics for binary metadata and mixed ID types",
+        "generator overwrite refusal and logical rebuild in a temporary copy"
+      ]
+    },
+    {
+      "name": "existing_ci_python_suite",
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s ci -p 'test_*.py'",
+      "result": "93/93 passed"
+    },
+    {
+      "name": "architecture_dependency_check",
+      "command": "python3 tools/check_architecture.py",
+      "result": "passed",
+      "common_source_files": 79,
+      "imports_checked": 94,
+      "errors": []
+    },
+    {
+      "name": "staged_diff_whitespace_check",
+      "command": "git diff --cached --check",
+      "result": "passed"
+    }
+  ],
+  "independent_review": {
+    "conclusion": "passed-no-blocking-findings",
+    "reviewer": "android-reviewer",
+    "initial_candidate_commit": "bfb965878b625b930527dcb77f680913ac10ba52",
+    "review_scope": "Static read-only diff and fixture/schema/document review; the reviewer could not execute Git or tests in its environment.",
+    "nonblocking_suggestions_addressed": [
+      "Reject pre-existing SQLite WAL/SHM/journal sidecars and recheck after read-only mapping.",
+      "Serialize binary rejection details as type, length and SHA-256; stabilize mixed-type ID diagnostics.",
+      "Close the test-only read-only SQLite connection explicitly."
+    ],
+    "residual_boundaries_documented": [
+      "The offline generator exists/connect sequence is not an atomic no-clobber publish for concurrent or untrusted directories; failed generation can leave a partial file.",
+      "The manifest is not a signature and cannot resist a consistent malicious rewrite without trusted Git state, an external pin or a signature."
+    ],
+    "final_local_verification": "10/10 fixture tests, 93/93 CI Python tests and architecture check passed after the review hardening changes."
+  },
+  "change_boundary": {
+    "allowed": [
+      "fixtures/storage/alpha-v1/**",
+      "docs/C05存储接线差异审计.md",
+      "docs/当前开发状态.md",
+      "reports/c05-alpha-v1-fixture-20261221/**"
+    ],
+    "scope_expansion_reason": "Added docs/当前开发状态.md through the dispatch reopen/scope update because project AGENTS.md requires a current-state entry after each verified milestone; no product scope expanded.",
+    "product_code_changed": false,
+    "production_schema_changed": false,
+    "build_files_changed": false,
+    "migration_implementation_changed": false,
+    "a06_files_changed": false,
+    "dispatch_claim_changed_in_this_implementation": false
+  },
+  "not_run": {
+    "gradle": false,
+    "xcode": false,
+    "android_or_ios_runtime": false,
+    "actual_alpha_database_migration": false,
+    "migration_upgrade_replay_or_interruption": false,
+    "canonical_ncp_decode_or_codec": false,
+    "physical_device_or_power_loss": false,
+    "performance_or_memory_measurement": false
+  },
+  "boundaries": {
+    "synthetic_fixture_and_local_python_tests_only": true,
+    "w4_completed": false,
+    "c1_5_closed": false,
+    "c1_frozen": false,
+    "production_schema_approved": false,
+    "production_migration_accepted": false,
+    "real_alpha_user_data_validated": false,
+    "android_device_verified": false,
+    "apple_platform_verified": false,
+    "overall_product_accepted": false
+  },
+  "remaining_gates": [
+    "Use the fixed source and expected generation map in actual W4 migration tests when production migration is authorized.",
+    "Cover real upgrade, repeated upgrade, interruption, conflict, damaged-current-row and newer-schema behavior separately.",
+    "Verify canonical NCP/content decoding with valid codec fixtures; opaque not-NCP bytes here cannot establish content preservation.",
+    "Obtain owner approval for production schema and alpha rollback/migration policy, then complete target-platform and physical-device acceptance."
+  ]
+}

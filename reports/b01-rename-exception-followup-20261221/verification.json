@@ -1,0 +1,147 @@
+{
+  "card": "B01-FOLLOWUP-4",
+  "parent": "B01",
+  "title": "rename 异常路径的确定性资源收尾与隐私安全诊断",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "status": "audit_passed_with_test_cleanup",
+  "recorded_at": "2026-12-21T14:31:14Z",
+  "branch": "fix/rename-resource-diagnostics",
+  "candidate_commit": "2dac261f3fa110fd410278b96ec81ffa1538e26b",
+  "base_main_at_recording": "96bf3bad617479b270d8e5c3d793dbaab76fd4d1",
+  "scope_result": {
+    "product_code_changed": false,
+    "test_code_changed": true,
+    "production_files_in_scope_audited": [
+      "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+      "android-app/src/main/java/dev/notecore/app/NoteStore.kt"
+    ],
+    "changed_code_files": [
+      "android-app/src/test/java/dev/notecore/app/SqliteNoteStoreTest.kt"
+    ],
+    "report": "reports/b01-rename-exception-followup-20261221/verification.json"
+  },
+  "decision": "Do not add a global rename registry, extra production retirement machinery or new diagnostic logging without evidence of an external resource owner. The audit found no such missing rename cleanup. It did find a real test-only SQLite connection cleanup gap: the shared SqliteNoteStoreTest stop() stopped the worker without requesting owner retirement and therefore never reached PreviewFileIO.close(). That helper is corrected for quiescent owners, and the two rename tests assert RETIRED from the main test thread after the synchronous retirement path has returned; this is not a claim that RETIRED is published after io.close in production code.",
+  "resource_evidence": [
+    {
+      "area": "SQLite cursors and statements",
+      "evidence": "AlphaNoteDatabase.query, loadPrevious and rows use Cursor.use; readCheckpoint uses Cursor.use for metadata and each substring chunk; sameCheckpoint, copyCurrentToBackup and restorePrevious use SQLiteStatement.use. No rename-specific cursor or statement survives its call."
+    },
+    {
+      "area": "Legacy file migration",
+      "evidence": "PreviewFileIO.readLegacyBytesForMigration opens FileInputStream(...).use and performs bounded reads inside that scope. Other catalog/header streams likewise use .use. A pre-write legacy insert can migrate the original checkpoint, but does not persist the renamed title."
+    },
+    {
+      "area": "Long-lived SQLite connection",
+      "evidence": "AlphaNoteDatabase deliberately keeps one connection for the serial store owner. NoteStore.advanceOwnerRetirement waits for accepted work and executor entries to drain, then sets ownerRetired=true, clears inkView, calls io.close and clears catalog snapshots. Thus RETIRED is set before io.close, not afterward. Per-rename closing would contradict this ownership model. If io.close throws after ownerRetired was set, a later advanceOwnerRetirement returns early; this close-exception retry edge was identified by review but has no injected failure evidence and is not changed by this card."
+    },
+    {
+      "area": "Temporary PagedPreviewNotebook",
+      "evidence": "PagedPreviewNotebook is common Kotlin editing state, not a Closeable file, SQLite, GPU or native resource registration. retire clears the mixed-hit query and projection, cancels an input session and calls memory.retireEditingState. MemoryDocumentAuthority.retireEditingState is idempotent, releases session-only journal/identity references and deliberately retains the immutable root; it is not a storage/GPU receipt or a claim that GC has already reclaimed bytes."
+    },
+    {
+      "area": "Rename-specific ownership",
+      "evidence": "NoteStore.renameStored rejects activeNotebook, editors or retained ledger work. PreviewFileIO.renameStored also rejects snapshot.pending before opening the temporary notebook. Therefore this path has no active stroke or pending command that could make retire fail. rename=false computes its refusal and explicitly retires; rename=true captures the checkpoint and check(note.retire()) before write(renamed)."
+    },
+    {
+      "area": "Remaining theoretical exception window",
+      "evidence": "A runtime exception between notebook creation and the explicit retire calls could skip retireEditingState. No external closeable resource was found behind that call, and the temporary notebook becomes unreachable after worker stack unwinds. This audit does not claim that OOM or every possible runtime exception leaves no managed heap residue. A future concrete native/global ownership leak would justify a narrower finally or injection seam, not a speculative global registry now."
+    }
+  ],
+  "privacy_evidence": {
+    "prewrite_failures": "ReadRefused, SQLiteException and IOException map to fixed sanitized user messages. The generic prewrite Exception fallback also returns a fixed message and does not log failure.message, title, id, path or a throwable.",
+    "write_unknown": "BoundedOwnerExecutor constructs WorkResult.OutcomeUnknown(exceptionType, detail), where detail may contain failure.message. This audit does not erase that shared in-memory field. NoteStore.renameStored ignores both exceptionType and detail in its OutcomeUnknown branch and returns only a fixed verify-list/reopen message; it does not log the raw detail or throwable. TypedWork.clear() nulls input, compute, receive and result after ACK.",
+    "existing_safe_log": "The save-write path logs only result.exceptionType. No new rename log was added because there was no diagnosed failure requiring it and the card permits leaving a reproducible no-change basis.",
+    "not_changed": "The shared executor's raw detail behavior is outside this card's allowed production scope and is not asserted to be privacy-safe for every consumer. This conclusion is limited to rename logging/diagnostics and transient result ownership."
+  },
+  "write_outcome_boundary": {
+    "prewrite": "readRecovery, pending guard, openRecovery, rename, capture and retire remain inside the prewrite try/catch. Known prewrite refusals do not invoke write(renamed), although first-time legacy migration may insert the original document row.",
+    "write": "write(renamed) remains outside that catch. Exceptions from it still reach BoundedOwnerExecutor as OutcomeUnknown, and NoteStore still asks the user to verify before retrying. The request path has no automatic re-execution.",
+    "trash_restore": "Not modified."
+  },
+  "closeguard_finding_and_fix": {
+    "reproduction_before_fix": "The two targeted rename tests passed, but Robolectric XML contained CloseGuard warnings for SQLiteConnection.close, SQLiteConnectionPool.close and SQLiteDatabase close, with stacks rooted at AlphaNoteDatabase.open from save. A rerun containing only invalidRenameIsKnownPreWriteRefusalAndKeepsListedRevision produced the same warning class, proving it was not specific to the synthetic write failure.",
+    "root_cause": "SqliteNoteStoreTest.stop() called stopTestBackend() and waited for workerStopped, but never called beginOwnerRetirement(). Worker termination alone does not execute NoteStore.advanceOwnerRetirement's io.close() path.",
+    "fix": "After review tightening, stop() considers retirement only when the store is ACTIVE, activeDocumentId is null and pendingWrites is zero. It waits for RETIRED only if beginOwnerRetirement() returns STARTED; otherwise it retains the old stopAccepting/wait-for-workerStopped cleanup. This avoids triggering a capture for an active note or waiting forever on retryRequired ledger entries. A separate closeCleanly helper asserts STARTED and waits for RETIRED; both clean rename tests call it before finally cleanup.",
+    "deterministic_meaning": "RETIRED is set before io.close() in production, so it is not a post-close publication guarantee. However, these tests run on the main owner thread and drain the main looper in until(); they cannot observe the flag in the middle of advanceOwnerRetirement. When closeCleanly's until observes RETIRED, that synchronous main-thread retirement call has returned, including io.close when reached. An io.close exception would fail the main-looper test rather than produce a successful closeCleanly. The direct assertions therefore exercise clean closure in these two quiescent cases without redefining the production state ordering. Other stop() fallback paths are explicitly worker-only and do not prove database close.",
+    "after_fix": "The initial helper version passed all 12 SqliteNoteStoreTest cases with no CloseGuard or resource-acquired warning strings in the JUnit XML, and the first four-suite run passed. After independent review, stop() was tightened to wait for RETIRED only for a quiescent ACTIVE owner whose retirement request returns STARTED. The post-review four-suite rerun again passed 31/31, and SqliteNoteStoreTest XML contained none of the tracked CloseGuard or resource-acquired warning strings."
+  },
+  "test_file_sha256": "48fb11ff8cf84a7c9eaf5b08d7ac6a3e93dcf0792a637165e0cd13084df75ae5",
+  "audited_product_sha256": {
+    "PreviewFileIO.kt": "e79fb98603569979dc0043a8d60d0179ce365358213c66a131b1c6154748cb12",
+    "NoteStore.kt": "6ee644ed606715a79272e6ce1b370b46d865e4b986514f201a5afb7448730023",
+    "AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+    "BoundedOwnerExecutor.kt": "dfe46a1f78b3f73b2037c681a87149e0a9b859fc7d9063d7c112f206216b5ae2"
+  },
+  "environment": {
+    "host": "macOS arm64",
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_home": "/Users/lixiaofan/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "robolectric_sdk": 35,
+    "device_tests_run": false
+  },
+  "commands": [
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteNoteStoreTest.invalidRenameIsKnownPreWriteRefusalAndKeepsListedRevision' --tests 'dev.notecore.app.SqliteNoteStoreTest.renameFailureDuringWriteRemainsOutcomeUnknownWithoutAutomaticRetry'",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteNoteStoreTest.invalidRenameIsKnownPreWriteRefusalAndKeepsListedRevision' --rerun",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteNoteStoreTest' --rerun",
+    "./gradlew --console=plain -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests 'dev.notecore.app.SqliteLibraryStorageTest' --tests 'dev.notecore.app.LibraryActionGenerationTest' --tests 'dev.notecore.app.ImportPickerOwnershipTest' --tests 'dev.notecore.app.SqliteNoteStoreTest' :android-app:compileDebugAndroidTestKotlin",
+    "python3 -m unittest discover -s ci -p 'test_*.py'",
+    "python3 -m unittest discover -s docs/dispatch -p 'test_*.py'",
+    "python3 docs/dispatch/dispatch.py validate",
+    "python3 tools/check_architecture.py",
+    "git diff --check"
+  ],
+  "results": {
+    "final_target_jvm_tests": {
+      "post_review_rerun": true,
+      "sqlite_note_store_timestamp": "2026-12-21T14:44:13.615Z",
+      "suites": 4,
+      "tests": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "by_suite": {
+        "SqliteLibraryStorageTest": 8,
+        "LibraryActionGenerationTest": 4,
+        "ImportPickerOwnershipTest": 7,
+        "SqliteNoteStoreTest": 12
+      }
+    },
+    "recovered_worktree_verification": "After the original /private/tmp worktree disappeared, the byte-identical test source was recreated in the OpenCode temporary worktree and SqliteNoteStoreTest was rerun there: 12/12 passed at 2026-12-22T11:20:36.671Z, with no CloseGuard/resource-acquired strings. This confirms the recovered candidate itself; it does not rerun the other three suites in the new directory.",
+    "compileDebugAndroidTestKotlin": "successful; task up-to-date in the 2026-12-21 post-review four-suite run",
+    "ci_python": "93 tests passed",
+    "dispatch_tests": "7 tests passed",
+    "dispatch_validate": "10 records validated initially at 96bf3bad617479b270d8e5c3d793dbaab76fd4d1 and again at abe314793a95b9b3906463e1e2c13434612029d3 after review status publication; final done update will be validated separately",
+    "architecture_check": "passed: 79 common source files and 94 imports checked",
+    "diff_check": "passed",
+    "closeguard_after_test_cleanup": "not present in SqliteNoteStoreTest JUnit XML",
+    "rename_regressions": [
+      "Invalid Unicode title remains a known parameter refusal and keeps listed title/revision.",
+      "A BEFORE UPDATE trigger aborts the real rename write; the result remains uncertain-commit, one callback and no automatic retry.",
+      "Both clean rename tests observe RETIRED on the main thread after the synchronous retirement path returns; production sets the flag before io.close, so this is not a post-close state-contract claim.",
+      "Existing SQLite, action-generation and import-owner suites remain green."
+    ]
+  },
+  "independent_review": {
+    "reviewer": "android-reviewer subagent",
+    "session_id": "ses_d66fd41ebffegp3JhC5pFR1jrA",
+    "first_round": "Conditional pass: no product-resource or scope blocker, but the report and current-state entry incorrectly said RETIRED was published after io.close. The reviewer also asked to narrow shared stop() cleanup so non-quiescent or retry-blocked stores remain explicitly worker-only.",
+    "corrections": "All post-close wording was corrected to the actual order: ownerRetired=true before inkView.clear(), io.close() and catalogSnapshots.clear(). The main-thread observation and exception behavior are described separately from that production ordering. stop() now waits for RETIRED only for ACTIVE + null activeDocumentId + zero pendingWrites + STARTED; all other paths wait only for workerStopped. The close-exception retry edge is recorded as uninjected and out of scope.",
+    "second_round": "The first follow-up review could not run because the reviewer reported an exhausted usage quota. The original /private/tmp worktree was subsequently removed by the environment; the exact source corrections were recreated in the OpenCode temporary directory and checked against the recorded SHA-256 before finalization.",
+    "final_round": {
+      "reviewer": "android-reviewer subagent",
+      "session_id": "ses_d628542b6ffeWWrHpY7Kx3sk5a",
+      "result": "passed with no remaining blocking findings or new suggestions",
+      "confirmed": "The production ordering and report wording are accurate; stop() conditions and waits are correct; the close-exception retry edge remains a non-blocking uninjected risk; verification scope distinguishes the original four-suite run from the recovered 12-test rerun."
+    },
+    "result": "passed after first-round required corrections; no remaining merge blocker",
+    "updated_at": "2026-12-22T11:26:15Z"
+  },
+  "excluded": [
+    "real-device SQLite close behavior, disk exhaustion, process death, power loss and multi-process validation",
+    "trash/restore changes and production DEV-041 transaction/resource semantics",
+    "a global sanitization rewrite of BoundedOwnerExecutor.OutcomeUnknown.detail",
+    "native memory or GC reclamation measurements and Apple validation",
+    "any claim that all tests in the Android app or all CloseGuard warnings across other test classes were eliminated"
+  ]
+}

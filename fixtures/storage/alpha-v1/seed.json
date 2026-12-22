@@ -1,0 +1,122 @@
+{
+  "format": "notecore-alpha-v1-seed-v1",
+  "source": "synthetic",
+  "time_unit": "epoch_ms",
+  "checkpoint_encoding": "utf-8",
+  "document_columns": [
+    "id",
+    "title",
+    "revision",
+    "modified_at",
+    "checkpoint",
+    "deleted_at",
+    "origin"
+  ],
+  "backup_columns": [
+    "id",
+    "title",
+    "revision",
+    "modified_at",
+    "checkpoint",
+    "backed_up_at"
+  ],
+  "documents": [
+    {
+      "case": "active-current-7-backup-6",
+      "id": "synthetic-active",
+      "title": "SYNTHETIC Active not a real note",
+      "revision": 7,
+      "modified_at": 1700000100000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=active; generation=current; revision=7; not-NCP",
+      "deleted_at": null,
+      "origin": "app"
+    },
+    {
+      "case": "trashed-current-4-deleted-after-modified-backup-3",
+      "id": "synthetic-trashed",
+      "title": "SYNTHETIC Trashed not a real note",
+      "revision": 4,
+      "modified_at": 1700000200000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=trashed; generation=current; revision=4; not-NCP",
+      "deleted_at": 1700000250000,
+      "origin": "app"
+    },
+    {
+      "case": "restored-current-1-newer-modified-backup-8",
+      "id": "synthetic-restored",
+      "title": "SYNTHETIC Restored not a real note",
+      "revision": 1,
+      "modified_at": 1700000600000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=restored; generation=current; revision=1; not-NCP",
+      "deleted_at": null,
+      "origin": "app"
+    },
+    {
+      "case": "same-revision-5-different-checkpoints",
+      "id": "synthetic-same-revision",
+      "title": "SYNTHETIC Same revision not a real note",
+      "revision": 5,
+      "modified_at": 1700000500000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=same-revision; generation=current; revision=5; value=A; not-NCP",
+      "deleted_at": null,
+      "origin": "app"
+    },
+    {
+      "case": "legacy-ncp-current-only",
+      "id": "synthetic-legacy",
+      "title": "SYNTHETIC Legacy current-only not a real note",
+      "revision": 2,
+      "modified_at": 1700000150000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=legacy; generation=current; revision=2; not-NCP",
+      "deleted_at": null,
+      "origin": "legacy-ncp"
+    }
+  ],
+  "backups": [
+    {
+      "case": "active-current-7-backup-6",
+      "id": "synthetic-active",
+      "title": "SYNTHETIC Active previous generation",
+      "revision": 6,
+      "modified_at": 1700000090000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=active; generation=backup; revision=6; not-NCP",
+      "backed_up_at": 1700000100000
+    },
+    {
+      "case": "trashed-current-4-deleted-after-modified-backup-3",
+      "id": "synthetic-trashed",
+      "title": "SYNTHETIC Trashed previous generation",
+      "revision": 3,
+      "modified_at": 1700000190000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=trashed; generation=backup; revision=3; not-NCP",
+      "backed_up_at": 1700000200000
+    },
+    {
+      "case": "restored-current-1-newer-modified-backup-8",
+      "id": "synthetic-restored",
+      "title": "SYNTHETIC Restored previous generation",
+      "revision": 8,
+      "modified_at": 1700000300000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=restored; generation=backup; revision=8; not-NCP",
+      "backed_up_at": 1700000310000
+    },
+    {
+      "case": "same-revision-5-different-checkpoints",
+      "id": "synthetic-same-revision",
+      "title": "SYNTHETIC Same revision previous generation",
+      "revision": 5,
+      "modified_at": 1700000490000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=same-revision; generation=backup; revision=5; value=B; not-NCP",
+      "backed_up_at": 1700000500000
+    },
+    {
+      "case": "backup-only-orphan",
+      "id": "synthetic-backup-only-orphan",
+      "title": "SYNTHETIC Backup-only orphan not a real note",
+      "revision": 9,
+      "modified_at": 1700000050000,
+      "checkpoint_utf8": "SYNTHETIC opaque UTF-8 checkpoint; case=backup-only-orphan; generation=backup; revision=9; not-NCP",
+      "backed_up_at": 1700000060000
+    }
+  ]
+}

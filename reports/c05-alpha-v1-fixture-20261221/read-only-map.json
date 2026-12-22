@@ -1,0 +1,152 @@
+{
+  "canonical_codec_verified": false,
+  "counts": {
+    "backup_only": 1,
+    "backup_rows": 5,
+    "current_only": 1,
+    "document_rows": 5,
+    "paired": 4,
+    "unique_ids": 6
+  },
+  "database": {
+    "bytes": 24576,
+    "sha256": "2bdafeb931242662eaadecff411b6457a6fc760392b5115dd382af0a641d55d9"
+  },
+  "fixture": "alpha-v1",
+  "generations": [
+    {
+      "backup": {
+        "backed_up_at": 1700000100000,
+        "checkpoint_bytes": 86,
+        "checkpoint_sha256": "ce00bedf78e501482f4e05ce3b9d4ea9f85bb3db557d34615a4b7bcd4966ac25",
+        "id": "synthetic-active",
+        "modified_at": 1700000090000,
+        "revision": 6,
+        "title": "SYNTHETIC Active previous generation"
+      },
+      "case": "active-current-7-backup-6",
+      "current": {
+        "checkpoint_bytes": 87,
+        "checkpoint_sha256": "df2475c8cfb03be2eaf376bcfd82733326514531ba3a651ddea0d9003f170e40",
+        "deleted_at": null,
+        "id": "synthetic-active",
+        "modified_at": 1700000100000,
+        "origin": "app",
+        "revision": 7,
+        "title": "SYNTHETIC Active not a real note"
+      },
+      "id": "synthetic-active",
+      "state": "paired"
+    },
+    {
+      "backup": {
+        "backed_up_at": 1700000060000,
+        "checkpoint_bytes": 98,
+        "checkpoint_sha256": "e0b364d35aa401544aa751c83f3557ea4fdebc5a99740dd90b8e4f6df3c1ed11",
+        "id": "synthetic-backup-only-orphan",
+        "modified_at": 1700000050000,
+        "revision": 9,
+        "title": "SYNTHETIC Backup-only orphan not a real note"
+      },
+      "case": "backup-only-orphan",
+      "current": null,
+      "id": "synthetic-backup-only-orphan",
+      "state": "backup-only"
+    },
+    {
+      "backup": null,
+      "case": "legacy-ncp-current-only",
+      "current": {
+        "checkpoint_bytes": 87,
+        "checkpoint_sha256": "b69f8e7028d917fbc95c2130672fc532cc2b1238e2d0a4b7af447b4b039b4d67",
+        "deleted_at": null,
+        "id": "synthetic-legacy",
+        "modified_at": 1700000150000,
+        "origin": "legacy-ncp",
+        "revision": 2,
+        "title": "SYNTHETIC Legacy current-only not a real note"
+      },
+      "id": "synthetic-legacy",
+      "state": "current-only"
+    },
+    {
+      "backup": {
+        "backed_up_at": 1700000310000,
+        "checkpoint_bytes": 88,
+        "checkpoint_sha256": "664faaf75485473d0b36fa5f2a1c7a66e577b4b87c9d0bffb61bd0e485f9b604",
+        "id": "synthetic-restored",
+        "modified_at": 1700000300000,
+        "revision": 8,
+        "title": "SYNTHETIC Restored previous generation"
+      },
+      "case": "restored-current-1-newer-modified-backup-8",
+      "current": {
+        "checkpoint_bytes": 89,
+        "checkpoint_sha256": "2030585d2be223e6d71a34c1ec33658a319274268d9b05ba0074eb4a53cd9efd",
+        "deleted_at": null,
+        "id": "synthetic-restored",
+        "modified_at": 1700000600000,
+        "origin": "app",
+        "revision": 1,
+        "title": "SYNTHETIC Restored not a real note"
+      },
+      "id": "synthetic-restored",
+      "state": "paired"
+    },
+    {
+      "backup": {
+        "backed_up_at": 1700000500000,
+        "checkpoint_bytes": 102,
+        "checkpoint_sha256": "e06b06879bb7de2db94021ca7f73ece256a131ae64bc9010678235d066de48e0",
+        "id": "synthetic-same-revision",
+        "modified_at": 1700000490000,
+        "revision": 5,
+        "title": "SYNTHETIC Same revision previous generation"
+      },
+      "case": "same-revision-5-different-checkpoints",
+      "current": {
+        "checkpoint_bytes": 103,
+        "checkpoint_sha256": "c09ce0d4d07ebb365e9ed4522fb8f317fd18d7862dc0860053e73939be9accab",
+        "deleted_at": null,
+        "id": "synthetic-same-revision",
+        "modified_at": 1700000500000,
+        "origin": "app",
+        "revision": 5,
+        "title": "SYNTHETIC Same revision not a real note"
+      },
+      "id": "synthetic-same-revision",
+      "state": "paired"
+    },
+    {
+      "backup": {
+        "backed_up_at": 1700000200000,
+        "checkpoint_bytes": 87,
+        "checkpoint_sha256": "3aee75958e4a572b60791e2ffd779db2ad31a729356bd7560a10a5ab7253c899",
+        "id": "synthetic-trashed",
+        "modified_at": 1700000190000,
+        "revision": 3,
+        "title": "SYNTHETIC Trashed previous generation"
+      },
+      "case": "trashed-current-4-deleted-after-modified-backup-3",
+      "current": {
+        "checkpoint_bytes": 88,
+        "checkpoint_sha256": "c4283c10db2269f94f11c92a19d5113278f40734cd0a49a2960d1a17080c5aba",
+        "deleted_at": 1700000250000,
+        "id": "synthetic-trashed",
+        "modified_at": 1700000200000,
+        "origin": "app",
+        "revision": 4,
+        "title": "SYNTHETIC Trashed not a real note"
+      },
+      "id": "synthetic-trashed",
+      "state": "paired"
+    }
+  ],
+  "migration_executed": false,
+  "schema_sha256": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664",
+  "seed_sha256": "f484595e5b3f2a00be4ed8d86e52143f6a48b460d7681a16b69ccf4920d47829",
+  "source": "synthetic",
+  "source_unchanged": true,
+  "status": "ok",
+  "user_version": 1
+}

@@ -38,8 +38,24 @@ class SqliteNoteStoreTest {
     }
 
     private fun stop(store: NoteStore) {
+        // Worker stopping alone leaves the long-lived SQLite connection open. Only a quiescent ACTIVE
+        // owner can request retirement without triggering a capture or getting stuck on retry ledger
+        // entries. Wait for RETIRED in that case; failed assertions that retain work use the previous
+        // worker-only cleanup and are not claimed to have closed the database.
+        val status = store.ownerRetirementStatus()
+        val retirementRequested = status.phase == StoreOwnerPhase.ACTIVE &&
+            store.activeDocumentId == null && status.pendingWrites == 0 &&
+            store.beginOwnerRetirement() == StoreRetirementRequest.STARTED
         store.stopTestBackend()
-        until { store.ownerRetirementStatus().workerStopped }
+        until {
+            val current = store.ownerRetirementStatus()
+            if (retirementRequested) current.phase == StoreOwnerPhase.RETIRED else current.workerStopped
+        }
+    }
+
+    private fun closeCleanly(store: NoteStore) {
+        assertEquals(StoreRetirementRequest.STARTED, store.beginOwnerRetirement())
+        until { store.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
     }
 
     private fun savedReleasedNote(store: NoteStore, title: String): PagedPreviewNotebook {
@@ -308,6 +324,7 @@ class SqliteNoteStoreTest {
             val after = assertNotNull(assertNotNull(listed).single())
             assertEquals(before.title, after.title)
             assertEquals(before.revision, after.revision)
+            closeCleanly(store)
         } finally {
             stop(store)
             directory.deleteRecursively()
@@ -339,6 +356,7 @@ class SqliteNoteStoreTest {
             assertTrue(renameError.orEmpty().contains("无法确认重命名是否已提交"))
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(1, callbacks)
+            closeCleanly(store)
         } finally {
             stop(store)
             directory.deleteRecursively()
