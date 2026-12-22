@@ -12,6 +12,7 @@
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | B03-FOLLOWUP-2 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/b03-api26-x86-current | 2026-12-22T12:29:55Z | 当前 main 的 API26 x86_64 完整 B03 资料库旅程复跑 | — |
+| C05-FOLLOWUP-3 | 执行中 | ses_d7334b35dffd3A09JyWhfkv2tE | test/c05-alpha-v1-jvm | 2026-12-22T12:38:27Z | alpha-v1 DDL 防漂移检查接入 JVM 主验证触发面 | — |
 
 ## 已完成或释放
 
