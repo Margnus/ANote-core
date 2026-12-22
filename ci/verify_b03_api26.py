@@ -19,6 +19,30 @@ FIXTURE = ROOT / 'fixtures/transfer/android-paged-v2.ncp'
 DIGEST = 'b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3'
 
 
+def storage_summary(case, output):
+    """Reject missing/duplicate markers and retain only known, non-content fields."""
+    lines = output.splitlines()
+    prefix = 'INSTRUMENTATION_RESULT: ' + case
+    for marker, value in ((prefix + '_status=', 'passed'), ('INSTRUMENTATION_CODE: ', '-1')):
+        if [line for line in lines if line.startswith(marker.rstrip())] != [marker + value]:
+            raise ValueError('incomplete storage instrumentation result: ' + case)
+    payload, = [line[len(prefix) + 1:] for line in lines if line.startswith(prefix + '=')]
+    if case == 'sqlite_corrupt_open':
+        if payload != 'generations=2 refused=2 original_preserved=true':
+            raise ValueError('corruption protection not verified')
+        return dict(generations=2, refused=2, original_preserved=True)
+    if case != 'sqlite_large_blob':
+        raise ValueError('unexpected storage case')
+    data = json.loads(payload)
+    flags = ('first_reopen', 'second_save_reopen', 'previous_restore', 'swapped_backup_verified')
+    numbers = ('api', 'bytes', 'max_heap_bytes')
+    if (not isinstance(data, dict) or any(type(data.get(k)) is not int for k in numbers)
+            or data['api'] != 26 or data['bytes'] != 17 * 1024 * 1024 or data['max_heap_bytes'] <= 0
+            or any(data.get(k) is not True for k in flags)):
+        raise ValueError('incomplete large checkpoint verification')
+    return {k: data[k] for k in (*numbers, *flags)}
+
+
 def check_retry(output):
     lines = output.splitlines()
     results = [line for line in lines if line.startswith('INSTRUMENTATION_RESULT: sqlite_full_retry_status=')]
@@ -297,6 +321,13 @@ def verify(report):
         r'INSTRUMENTATION_CODE: -?\d+|[a-zA-Z]+(?:Exception|Error)|[A-Za-z]+\.kt:\d+', output)[-10:]
     check_retry(output)
     report['sqlite_full_retry'] = retry_summary(output)
+    for case in ('sqlite_corrupt_open', 'sqlite_large_blob'):
+        stage(case)
+        output = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', case,
+                        PACKAGE + '.test/dev.notecore.app.ViewportInstrumentation', timeout=180).decode('utf-8')
+        report['diagnostics'] = re.findall(
+            r'INSTRUMENTATION_CODE: -?\d+|[a-zA-Z]+(?:Exception|Error)|[A-Za-z]+\.kt:\d+', output)[-10:]
+        report[case] = storage_summary(case, output)
     stage('legacy_recheck')
     verify_legacy()
     stage('passed')

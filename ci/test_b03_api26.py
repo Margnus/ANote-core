@@ -6,10 +6,38 @@ import unittest
 from pathlib import Path
 
 from verify_b03_api26 import (check_legacy_open, check_retry, crash_summary, database_summary,
-                              input_method_shown, legacy_open_summary, legacy_path, retry_summary)
+                              input_method_shown, legacy_open_summary, legacy_path, retry_summary, storage_summary)
 
 
 class B03Test(unittest.TestCase):
+    def test_corruption_requires_two_refusals_and_original_preservation(self):
+        case = 'sqlite_corrupt_open'
+        status = 'INSTRUMENTATION_RESULT: sqlite_corrupt_open_status=passed\r\n'
+        code = 'INSTRUMENTATION_CODE: -1\r\n'
+        payload = 'INSTRUMENTATION_RESULT: sqlite_corrupt_open=generations=2 refused=2 original_preserved=true\r\n'
+        result = status + payload + code
+        self.assertTrue(storage_summary(case, result)['original_preserved'])
+        for bad in (status + code, payload + code, status + payload, result + code, result + status,
+                    result + payload, result.replace('true', 'false'), result.replace('refused=2', 'refused=1'),
+                    result.replace('-1', '0'), 'log: ' + result):
+            with self.subTest(output=bad), self.assertRaises(ValueError):
+                storage_summary(case, bad)
+
+    def test_large_blob_requires_full_size_and_both_generations(self):
+        def summary(**changes):
+            values = dict(api=26, bytes=17825792, max_heap_bytes=50331648, first_reopen=True,
+                          second_save_reopen=True, previous_restore=True, swapped_backup_verified=True,
+                          private_note='excluded')
+            values.update(changes)
+            return storage_summary('sqlite_large_blob', 'INSTRUMENTATION_RESULT: sqlite_large_blob='
+                                   + json.dumps(values) + '\nINSTRUMENTATION_RESULT: sqlite_large_blob_status=passed'
+                                   + '\nINSTRUMENTATION_CODE: -1')
+        self.assertNotIn('private_note', summary())
+        for bad in (dict(api=25), dict(bytes=17825791), dict(max_heap_bytes=True), dict(first_reopen=1),
+                    dict(second_save_reopen=False), dict(previous_restore=None), dict(swapped_backup_verified=False)):
+            with self.subTest(changes=bad), self.assertRaises(ValueError):
+                summary(**bad)
+
     def test_fixture_filename_matches_notebook(self):
         self.assertEqual(legacy_path(), 'files/preview-notes/19efdae2-e14b-44a7-a024-ecd87bf11476.ncp')
 
