@@ -8,7 +8,7 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| A01-FOLLOWUP-2 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:09:59Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | — |
+| A01-FOLLOWUP-2 | 待复核 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:14:28Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | reports/android-matrix-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json |
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:11:41Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/verification.json<br>reports/a06-ios17-storage-control-20261222/verification.json |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-OVERSIZE-TIMEOUT | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-ios17-oversize-timeout | 2026-12-22T12:07:10Z | iOS17 storage-sdk oversize 步骤超时首因审计 | — |
