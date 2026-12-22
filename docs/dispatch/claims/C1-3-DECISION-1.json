@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "C1-3-DECISION-1",
+  "parent": "C03",
+  "title": "记录 C1-3 仅当前候选可复现的 owner 决定",
+  "status": "running",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "branch": "docs/c1-3-candidate-only-decision",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b01-rename-recovery",
+  "base": "304932cd04afad7dea7a78b98d20ce299b9899a6",
+  "scope": [
+    "docs/SDK公开面与兼容边界.md",
+    "docs/C1未决事项.md",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-22T14:38:16Z",
+  "updated_at": "2026-12-22T14:38:16Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "仅固化 owner 于 2026-12-22 作出的兼容级别选择：仅当前候选可复现，不提供跨版本源码或二进制保证，不把历史 JVM 观察面提升为批准 ABI。不接管 C03，不批准具体支持成员、版本/弃用规则或失败/owner 契约，不改 CI、API 登记、源码或测试。",
+  "history": [
+    {
+      "at": "2026-12-22T14:38:16Z",
+      "status": "open",
+      "note": "仅固化 owner 于 2026-12-22 作出的兼容级别选择：仅当前候选可复现，不提供跨版本源码或二进制保证，不把历史 JVM 观察面提升为批准 ABI。不接管 C03，不批准具体支持成员、版本/弃用规则或失败/owner 契约，不改 CI、API 登记、源码或测试。"
+    },
+    {
+      "at": "2026-12-22T14:38:16Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "branch": "docs/c1-3-candidate-only-decision",
+      "base": "304932cd04afad7dea7a78b98d20ce299b9899a6",
+      "note": "仅固化 owner 于 2026-12-22 作出的兼容级别选择：仅当前候选可复现，不提供跨版本源码或二进制保证，不把历史 JVM 观察面提升为批准 ABI。不接管 C03，不批准具体支持成员、版本/弃用规则或失败/owner 契约，不改 CI、API 登记、源码或测试。"
+    }
+  ]
+}
