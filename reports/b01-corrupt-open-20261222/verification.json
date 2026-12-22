@@ -1,0 +1,35 @@
+{
+  "card": "B01-CORRUPT-OPEN",
+  "commit": "d54c23141d2600d86d67965a7b0b25ef52097e08",
+  "runtime": "API 26 default arm64-v8a read-only emulator",
+  "apk_before": "f9c6486ec91a93e9c50d7426e872a54df8baad4a7f3b828631291fbecbf3e860",
+  "apk_after": "69414bcf70361b0be6c453c028de4df82e5bd7bf2bfa5940db28faf4e4fb3240",
+  "test_apk_sha256": "e61da388fff2e5a71ccdfdbd9453090e0512f0f6f107f8af6b3c9367173e5eb1",
+  "before": "initial read returned normally and changed the damaged file",
+  "after": "generations=2 refused=2 original_preserved=true",
+  "full_retry": {
+    "api": 26,
+    "maxPages": 8,
+    "sqliteFullControl": true,
+    "ackAfterFailure": 1,
+    "retained": true,
+    "firstConnectionClosed": true,
+    "retryAck": 162,
+    "reopened": true
+  },
+  "commands": [
+    "./gradlew --offline -PenableAndroidTargets=true :android-app:assembleDebug :android-app:assembleDebugAndroidTest :android-app:testDebugUnitTest :shared-core:jvmTest :canvas-core:jvmTest",
+    "adb shell am instrument -w -r -e notecore_case sqlite_corrupt_open dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation"
+  ],
+  "checks": {
+    "app": 77,
+    "shared": 562,
+    "canvas": 292,
+    "python": 125
+  },
+  "limits": [
+    "Header damage on a temporary database. No repair, forensic recovery, power loss or physical device claim.",
+    "Separate sqlite_large_blob fixture OOM at first load on 48 MiB heap; investigation required.",
+    "API 36 test installation failed due to available emulator storage."
+  ]
+}
