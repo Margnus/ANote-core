@@ -3,7 +3,7 @@
   "id": "B03-FOLLOWUP-1",
   "parent": "B03",
   "title": "当前 main 的 API26 ARM64 最低版本、存储保留与 SQLITE_FULL 复跑",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "verify/android-api26-arm64-current",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b01-rename-recovery",
@@ -18,16 +18,21 @@
     "B01-FOLLOWUP-5"
   ],
   "created_at": "2026-12-22T12:18:54Z",
-  "updated_at": "2026-12-22T12:25:58Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T12:27:07Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-22T12:25:58Z",
       "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
       "value": "reports/b03-api26-arm64-current-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:27:07Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/b03-api26-arm64-current-20261222/verification.json"
     }
   ],
-  "last_note": "API26 ARM64 定向复跑 minimum_api、storage_retention、sqlite_full_retry 全部通过；30 个唯一存储子检查、SQLite 重试后新 owner 重开内容断言、APK 与 10 份原始证据哈希已独立复核。仅证据/状态文档变更；不替代 B03 x86_64 完整旅程，不覆盖真实磁盘耗尽、旧库迁移、真机、性能、生产 DEV-041 或 Apple。",
+  "last_note": "API26 ARM64 三项定向复跑通过，30 个唯一存储子检查及 SQLite 重试后新 owner 内容相等断言已核验；证据提交 633fd083，合并 main 075afbe5 并核对远端。集成无 Android/common/Gradle 输入变化，CI Python 101/101、dispatch、架构和证据哈希检查通过。仅关闭该定向卡；B03 x86_64 完整旅程、旧库迁移、真实磁盘耗尽/掉电、真机、性能、生产 DEV-041、Apple 与 C1/发布门禁仍未关闭。",
   "history": [
     {
       "at": "2026-12-22T12:18:54Z",
@@ -60,7 +65,25 @@
         "reports/b03-api26-arm64-current-20261222/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-22T12:27:07Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "075afbe51e39f1c4e7e1e44749d0b7af07c077b2",
+      "note": "API26 ARM64 三项定向复跑通过，30 个唯一存储子检查及 SQLite 重试后新 owner 内容相等断言已核验；证据提交 633fd083，合并 main 075afbe5 并核对远端。集成无 Android/common/Gradle 输入变化，CI Python 101/101、dispatch、架构和证据哈希检查通过。仅关闭该定向卡；B03 x86_64 完整旅程、旧库迁移、真实磁盘耗尽/掉电、真机、性能、生产 DEV-041、Apple 与 C1/发布门禁仍未关闭。",
+      "evidence": [
+        "reports/b03-api26-arm64-current-20261222/verification.json"
+      ],
+      "scope": [
+        "reports/simulator-feature-acceptance/**",
+        "reports/b03-api26-arm64-current-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "633fd083d447d3a83837c5b8848717a574f94b19"
+  "commit": "075afbe51e39f1c4e7e1e44749d0b7af07c077b2"
 }

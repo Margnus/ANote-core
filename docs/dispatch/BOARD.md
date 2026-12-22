@@ -11,7 +11,6 @@
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:11:41Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/verification.json<br>reports/a06-ios17-storage-control-20261222/verification.json |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
-| B03-FOLLOWUP-1 | 待复核 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api26-arm64-current | 2026-12-22T12:25:58Z | 当前 main 的 API26 ARM64 最低版本、存储保留与 SQLITE_FULL 复跑 | reports/b03-api26-arm64-current-20261222/verification.json |
 | C05-FOLLOWUP-2 | 执行中 | ses_d7334b35dffd3A09JyWhfkv2tE | test/c05-alpha-v1-ci | 2026-12-22T12:25:15Z | alpha-v1 固定迁移夹具接入标准 CI 测试发现 | — |
 
 ## 已完成或释放
@@ -28,6 +27,7 @@
 | B01-FOLLOWUP-4 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/rename-resource-diagnostics | 2026-12-22T11:27:43Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | reports/b01-rename-exception-followup-20261221/verification.json<br>reports/b01-rename-exception-followup-20261221/verification.json |
 | B01-FOLLOWUP-5 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/restore-previous-classification | 2026-12-21T14:21:17Z | restore-previous 交换前失败分类 | reports/b01-restore-previous-classification-20261221/verification.json |
 | B01-FOLLOWUP-6 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-storage-retention-current | 2026-12-22T12:07:50Z | 当前 alpha main 的 API36 存储保留契约复跑 | reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json<br>reports/storage-retention-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json |
+| B03-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api26-arm64-current | 2026-12-22T12:27:07Z | 当前 main 的 API26 ARM64 最低版本、存储保留与 SQLITE_FULL 复跑 | reports/b03-api26-arm64-current-20261222/verification.json<br>reports/b03-api26-arm64-current-20261222/verification.json |
 | C05-FOLLOWUP-1 | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-alpha-v1-fixture | 2026-12-22T11:39:03Z | alpha SQLite v1 两代记录的合成迁移夹具与只读校验 | reports/c05-alpha-v1-fixture-20261221/verification.json<br>reports/c05-alpha-v1-fixture-20261221/verification.json<br>reports/c05-alpha-v1-fixture-20261221/verification.json |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 
