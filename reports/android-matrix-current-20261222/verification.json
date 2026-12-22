@@ -1,0 +1,204 @@
+{
+  "schema": "android-matrix-current-verification-1",
+  "card": "A01-FOLLOWUP-2",
+  "parent": "A01",
+  "title": "当前 alpha main 的同 APK Android 功能矩阵复跑",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "status": "passed",
+  "recorded_at": "2026-12-22T12:13:40.488098Z",
+  "branch": "verify/android-matrix-current",
+  "source_commit": "91734647e7f653fe24670a3e2b99404379f9ffd3",
+  "scope_result": {
+    "product_code_changed": false,
+    "test_code_changed": false,
+    "build_configuration_changed": false,
+    "changed_paths_only": [
+      "reports/simulator-feature-acceptance/20261222-121034-340950Z/**",
+      "reports/android-matrix-current-20261222/**",
+      "docs/当前开发状态.md"
+    ]
+  },
+  "environment": {
+    "host": "macOS arm64",
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_sdk": "~/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true; script uses --offline",
+    "avd": "NoteCorePreview",
+    "serial": "emulator-5554",
+    "api": 36,
+    "abi": "arm64-v8a",
+    "physical_device": false
+  },
+  "command": "python3 tools/run_feature_acceptance.py --platform android --android-serial emulator-5554 (explicit --case for the 14 IDs below; android-minimum-api excluded)",
+  "build": {
+    "tasks": [
+      ":android-app:assembleDebug",
+      ":android-app:assembleDebugAndroidTest",
+      ":shared-core:generateS2CheckpointFixtures"
+    ],
+    "result": "BUILD SUCCESSFUL in 34s; 108 actionable tasks: 9 executed, 99 up-to-date",
+    "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-build.log",
+    "log_sha256": "f5ce553d994e2a74dc9beb8a45630df79d593e8b7753c6f1829b08909e7849e9"
+  },
+  "acceptance": {
+    "report": "reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json",
+    "report_sha256": "4a0740aa80db2ea0d0ed1e6bf8872ce3d1c6e06e8ff50d462704e9a1c18208f6",
+    "status": "passed",
+    "complete": true,
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "case_duration_seconds_sum": 41.285,
+    "apk_sha256": {
+      "android-app-debug.apk": "de070d7b43544cbc61d4ab491091c8d6507d88b2b67360870f0d393030d397aa",
+      "android-app-debug-androidTest.apk": "0bd8333f4d047b73e65537fdb0dded3f344d8b72f53d99d42f54f19c9272a53f"
+    },
+    "same_apk_pair_as_a01_followup_1_and_b01_followup_6": true,
+    "s2_body_sha256": "2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524",
+    "independent_log_check": "Each selected log contains its exact *_status=passed marker and INSTRUMENTATION_CODE lines exactly ['-1']",
+    "cases": [
+      {
+        "id": "android-title-contract",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 1.533,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-title-contract.log",
+        "log_sha256": "99249f163248a20d19c8e2ee5085b2e948bc4686114ea966051e95dbda41301a"
+      },
+      {
+        "id": "android-preview-edit",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 1.352,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-preview-edit.log",
+        "log_sha256": "d22154b09ed7442823bec03cca1c76483675000c470b7058981467e03a2f08f5"
+      },
+      {
+        "id": "android-input-batches",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 1.32,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-input-batches.log",
+        "log_sha256": "a7e01deafde8973e74f72682065839ba5f481d4be1f02781ee2929cb528183f3"
+      },
+      {
+        "id": "android-tool-terminal",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 1.372,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-tool-terminal.log",
+        "log_sha256": "a636ba003e9e723fa967754b06ec5b6cd3d97833b2781d038c9f4b9f84a39e2e"
+      },
+      {
+        "id": "android-recovery-open-budget",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 1.556,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-recovery-open-budget.log",
+        "log_sha256": "d1e7b5e7b22d313ffde0878c04d1b3d5c45acb2d22c46db46411765164d6b4df"
+      },
+      {
+        "id": "android-catalog-retry",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 1.83,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-catalog-retry.log",
+        "log_sha256": "09b91cd2050198f221157f433d9e9c44791832ac6d389c89eb1664a9ff4d07fd"
+      },
+      {
+        "id": "android-storage-retention",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 5.35,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-storage-retention.log",
+        "log_sha256": "6b49ecb691759ba509190295b93b467f72258017dc29371972de11dc153a1512"
+      },
+      {
+        "id": "android-owner-retirement",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 6.206,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-owner-retirement.log",
+        "log_sha256": "867704d2bc824a2c0ac55bae738261ad00a75b647c8576fce5a2bcf800c1181e"
+      },
+      {
+        "id": "android-mixed-tile-dependencies",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 0.653,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-mixed-tile-dependencies.log",
+        "log_sha256": "edadd6f870a48ad8b3ad37313206e2889a10035e8c977594a5e7b680735a5953"
+      },
+      {
+        "id": "android-image-ownership",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 0.316,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-image-ownership.log",
+        "log_sha256": "88893d86243d71699339aec301d7141015d3515f6d687903c6a94abf2c0cb1d7"
+      },
+      {
+        "id": "android-font-fallback",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 0.413,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-font-fallback.log",
+        "log_sha256": "c460251e3256c483c3e20981d2847802b78bb3ab999ea9a081c9e59681866a04"
+      },
+      {
+        "id": "android-pdf-geometry",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 0.51,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-pdf-geometry.log",
+        "log_sha256": "0b030df5caacf83705dfc4db571e063a65b5a0a07300a1b156bedef4ce2fa2ff"
+      },
+      {
+        "id": "android-pdf-import-reader",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 3.501,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-pdf-import-reader.log",
+        "log_sha256": "94d68638417cfe0001f166f82f2d3a7c14ec9a73d52cfd187beeef4909fa2793"
+      },
+      {
+        "id": "android-mixed-s2-surface",
+        "passed": true,
+        "returncode": 0,
+        "duration_seconds": 15.373,
+        "log": "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-mixed-s2-surface.log",
+        "log_sha256": "07902929e5f6bdbf18e832b741fc05ee2a59dd15e99ef10d1c4e854feb2e50e5"
+      }
+    ]
+  },
+  "evidence_files_sha256": {
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-app-debug-androidTest.apk.install.log": "781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-app-debug.apk.install.log": "781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-build.log": "f5ce553d994e2a74dc9beb8a45630df79d593e8b7753c6f1829b08909e7849e9",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-catalog-retry.log": "09b91cd2050198f221157f433d9e9c44791832ac6d389c89eb1664a9ff4d07fd",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-emulator.log": "06dd0e4aaaba09fbb7106a54e54f677586a85918888dd31f2d2816986e735d3e",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-font-fallback.log": "c460251e3256c483c3e20981d2847802b78bb3ab999ea9a081c9e59681866a04",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-image-ownership.log": "88893d86243d71699339aec301d7141015d3515f6d687903c6a94abf2c0cb1d7",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-input-batches.log": "a7e01deafde8973e74f72682065839ba5f481d4be1f02781ee2929cb528183f3",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-mixed-s2-surface.log": "07902929e5f6bdbf18e832b741fc05ee2a59dd15e99ef10d1c4e854feb2e50e5",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-mixed-tile-dependencies.log": "edadd6f870a48ad8b3ad37313206e2889a10035e8c977594a5e7b680735a5953",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-owner-retirement.log": "867704d2bc824a2c0ac55bae738261ad00a75b647c8576fce5a2bcf800c1181e",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-pdf-geometry.log": "0b030df5caacf83705dfc4db571e063a65b5a0a07300a1b156bedef4ce2fa2ff",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-pdf-import-reader.log": "94d68638417cfe0001f166f82f2d3a7c14ec9a73d52cfd187beeef4909fa2793",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-preview-edit.log": "d22154b09ed7442823bec03cca1c76483675000c470b7058981467e03a2f08f5",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-recovery-open-budget.log": "d1e7b5e7b22d313ffde0878c04d1b3d5c45acb2d22c46db46411765164d6b4df",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-storage-retention.log": "6b49ecb691759ba509190295b93b467f72258017dc29371972de11dc153a1512",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-title-contract.log": "99249f163248a20d19c8e2ee5085b2e948bc4686114ea966051e95dbda41301a",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/android-tool-terminal.log": "a636ba003e9e723fa967754b06ec5b6cd3d97833b2781d038c9f4b9f84a39e2e",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json": "4a0740aa80db2ea0d0ed1e6bf8872ce3d1c6e06e8ff50d462704e9a1c18208f6",
+    "reports/simulator-feature-acceptance/20261222-121034-340950Z/report.md": "74de5f1cd44cd8495990a5037f871a6a1a07eca6f1b16e18e38b962208f4d937"
+  },
+  "post_run_cleanup": "The API36 emulator was terminated with adb -s emulator-5554 emu kill after report inspection. Trailing spaces in android-emulator.log were stripped before hashing to satisfy git diff --check; report.json, report.md, build/install logs and instrumentation logs were not reformatted.",
+  "excluded": [
+    "android-minimum-api on API26/32: API32 was separately passed by A01-FOLLOWUP-1; API26/B03 remains separate",
+    "physical Android/OEM devices, active pen, hardware canvas and real system SAF/external storage behavior",
+    "full S2 performance, frame-time, continuous memory, queue-tail latency and physical power-loss/disk-exhaustion acceptance",
+    "production DEV-041 operation manifest, resource GC and cross-process storage durability",
+    "Apple runtime validation and C1/release-gate closure"
+  ]
+}

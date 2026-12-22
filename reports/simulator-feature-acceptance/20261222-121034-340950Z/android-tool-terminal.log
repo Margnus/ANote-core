@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: tool_terminal={"secondary_pointer_cannot_commit":true,"nonzero_pointer_up_commits":true,"erase_up_without_move":true,"lasso_drag_up_without_move":true,"erase_up_history":true,"cancel_does_not_commit":true,"each_gesture_one_change":true,"undo_restores_transform":true}
+INSTRUMENTATION_RESULT: tool_terminal_status=passed
+INSTRUMENTATION_CODE: -1
