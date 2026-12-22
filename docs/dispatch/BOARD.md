@@ -8,7 +8,6 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| A01-FOLLOWUP-1 | 待复核 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T11:58:34Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-21T14:03:03Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | — |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
@@ -19,6 +18,7 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
+| A01-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T12:00:20Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json<br>reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
 | B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
 | B01-FOLLOWUP-3 | 已核销 | opencode | fix/rename-error-classification | 2026-12-21T14:03:56Z | rename 写入前异常分类 | reports/b01-rename-error-classification-20261221/verification.json |
 | B01-FOLLOWUP-4 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/rename-resource-diagnostics | 2026-12-22T11:27:43Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | reports/b01-rename-exception-followup-20261221/verification.json<br>reports/b01-rename-exception-followup-20261221/verification.json |
