@@ -1,0 +1,43 @@
+{
+  "card": "B01-LARGE-HEAP",
+  "candidate": "6b99eccefa9607c2c7720adb679c819710922c3c",
+  "device": "API 26 default arm64-v8a read-only emulator",
+  "before": "48 MiB heap, OOM allocating 17825808 bytes in first load with two live expected buffers",
+  "scope": "SQLite blob round-trip only, no notebook decode, production heap or physical performance claim",
+  "checks": {
+    "sqlite_large_blob": {
+      "bytes": 17825792,
+      "max_heap_bytes": 50331648,
+      "swapped_backup_verified": true,
+      "first_reopen": true,
+      "second_save_reopen": true,
+      "previous_restore": true,
+      "api": 26,
+      "phases_ms": {
+        "first_save": 45,
+        "first_load": 379,
+        "second_save": 959,
+        "identical_retry": 14,
+        "second_load": 376,
+        "previous_load": 351,
+        "restore": 3720,
+        "restored_load": 360,
+        "swapped_backup_load": 382
+      }
+    },
+    "sqlite_corrupt_open": "generations=2 refused=2 original_preserved=true",
+    "sqlite_full_retry": {
+      "api": 26,
+      "maxPages": 8,
+      "sqliteFullControl": true,
+      "ackAfterFailure": 1,
+      "retained": true,
+      "firstConnectionClosed": true,
+      "retryAck": 162,
+      "reopened": true
+    }
+  },
+  "android-app-debug-androidTest.apk": "8cbd568bbba853ce7bddec4315af3fc8055add52142acbcbc99ed08f52819e42",
+  "android-app-debug.apk": "69414bcf70361b0be6c453c028de4df82e5bd7bf2bfa5940db28faf4e4fb3240",
+  "command": "adb shell am instrument -w -r -e notecore_case <case> dev.notecore.preview.test/dev.notecore.app.ViewportInstrumentation"
+}
