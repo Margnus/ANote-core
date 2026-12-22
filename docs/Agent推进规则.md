@@ -14,11 +14,15 @@
 
 > 在 NoteCore 按 AGENTS.md、当前状态、上线任务板和 Agent 推进规则执行首个依赖已满足且无人领取的卡。先核实远端、既有工作和验收条件，说明写入范围。完成该卡全部适用验证和审查，按仓库规则交付。设备阻塞转允许的备用卡。回报可操作入口、提交与证据、未覆盖风险、下一卡和恢复条件。不得擅自发布。
 
-### 首轮交接示例
+### 按交付结果派工（2026-12-22 起）
 
-- A01 由集成负责人执行。输入为 `git log -1 origin/main`、`git branch -a --contains ceb44389`、`git diff --stat 20d411b4..origin/main -- android-app ios-app shared-core canvas-core`、`adb devices -l` 和 `xcrun xctrace list devices`。按来源区分模拟器、真机和离线设备。输出一张“候选 / 平台 / 已验 / 差异影响 / 缺失 / 恢复动作”表。只存脱敏信息。
-- 若转 A06，先核最新 hosted run 是否覆盖 7969164a 后的实际输入。按配置、构建、安装、测试或证据上传定位首因。修改守卫时运行 `python3 -m unittest discover -s ci -p 'test_apple_candidate_results.py'` 并保留失败反例。无托管回执时只能记本地通过。
-- 若转 B01，先 `git merge-tree --write-tree --name-only HEAD ceb44389`，返回 1 有冲突时逐块对照两侧。检查 MainActivity 的新建、列表、重开、PDF 选择器与返回路径，逐条核自动合并的 ViewportInstrumentation。运行 `./gradlew -PenableAndroidTargets=true :android-app:testDebugUnitTest --tests '*SqliteLibraryStorageTest' --tests '*SqliteNoteStoreTest'`，再跑 App 单测、相关公共测试与 `python3 tools/check_architecture.py`。原分支报告可用 `git show ceb44389:reports/android-api36-alpha-sqlite-20261219/verification.json` 查看。合并候选另做 B02/B03。
+- 集成人维护当前状态首页，只保留当前入口、候选、阻断、负责人和恢复条件。旧回执按日期留在历史区。领取和结案仍用 dispatch，过程只在依赖、候选、风险或交接变化时更新。测试、修复和同一反例的复验留在原卡。
+- 每次交接回答五问：用户能完成什么？消除了什么风险？哪一候选已验证？还缺什么？能否进入下一阶段？集成人据此同步蓝图。子卡不得代替整项验收。
+- 旧卡先核分支独有提交、实际断言和最新回执。主线走不同路径时，记录被替代范围和未覆盖反例，联系原负责人核销或释放。不得仅因看板过期接管。
+- A06 先查对应 SHA 的实际步骤。未分配 runner 时等容量恢复，夹具污染修测试环境，探针超时看阶段和进程证据，产品断言失败才改对应实现。只复跑缺项，历史同输入仅作对照。
+- B01 已进入主线，跳过旧合并预演。Android 内测先测旧请求重放、pending 和强停恢复。若要改 schema、扩大生产写入或跨端契约，回到 C1 与 ADR 评审。
+- 首次设备窗口后按同机采样定位瓶颈。无新反例、输入变化或决策缺口时停止重复实验，转下一个已准入任务。
+
 - D03 示例拆为 DATA-02/Android 写入确认、DATA-02/Apple 写入确认、各端失败重试、双端内容核对。先写 r1 确认，再写 r2 注入失败，确保 UI 不报成功、重启可读 r1、未确认内容按契约保留，重试后读回 r2，迟到 r1 不得覆盖。DATA-09 另验升级，不混入保存结果。
 
 ## 回执和估算
