@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Current-source Apple CI on an isolated simulator; UI scope is separate from host/physical evidence."""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 import hashlib
 import json
 import os
@@ -143,6 +145,71 @@ def verify_ordinary_ui_tests(summary, tree, expected):
     assert all(case['result'] == 'Passed' for case in cases), cases
     assert summary['result'] == 'Passed' and summary['totalTestCount'] == len(expected)
     assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
+
+
+def capture_before_termination(notes, originals, title, output):
+    if not re.fullmatch(r'AppleUI-[0-9A-Fa-f-]{36}', title):
+        raise ValueError('Unexpected UI checkpoint request')
+    matching = []
+    for path in notes.glob('*.ncp'):
+        if path.name in originals:
+            continue
+        data = path.read_bytes()
+        rows = data.splitlines()
+        if len(rows) < 2 or rows[0] != b'NCPREVIEW\t2':
+            continue
+        document = rows[1].split(b'\t')
+        if len(document) >= 3 and document[0] == b'D' and document[2] == title.encode():
+            matching.append((path.name, data))
+    if len(matching) != 1:
+        raise ValueError(f'Expected one new saved AppleUI checkpoint, found {len(matching)}')
+    name, data = matching[0]
+    retained = output / 'ordinary-ui-before-termination.ncp'
+    retained.write_bytes(data)
+    return name, retained
+
+
+def observe_checkpoint(device, capture, originals, output, stop):
+    # The runner is installed by xcodebuild, potentially minutes after CI starts.
+    # Wait for its own Documents directory, then acknowledge only the requested note.
+    def container(bundle):
+        location = capture('xcrun', 'simctl', 'get_app_container', device, bundle, 'data', timeout=8).strip()
+        if not Path(location).is_absolute():
+            raise ValueError('Invalid simulator container')
+        return Path(location) / 'Documents'
+
+    runner = None
+    while not stop.wait(0.5 if runner else 2):
+        if runner is None or not runner.is_dir():
+            try:
+                runner = container('dev.notecore.preview.uitests.xctrunner')
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                continue
+            if not runner.is_dir():
+                continue
+            # A previous run must never satisfy the new handshake.
+            for marker in ('a08-ready', 'a08-captured'):
+                (runner / marker).unlink(missing_ok=True)
+            (runner / 'a08-enabled').touch()
+        request = runner / 'a08-ready'
+        if request.is_file():
+            title = request.read_text(encoding='utf-8')
+            notes = container('dev.notecore.preview') / 'PreviewNotes'
+            snapshot = capture_before_termination(notes, originals, title, output)
+            receipt = runner / 'a08-captured.tmp'
+            receipt.write_text(title, encoding='utf-8')
+            (runner / 'a08-enabled').unlink()
+            request.unlink()
+            receipt.replace(runner / 'a08-captured')
+            return snapshot
+    raise ValueError('Missing pre-termination request from the UI test runner')
+
+
+def verify_restart_snapshot(snapshot, final):
+    name, retained = snapshot
+    if name != final.name or retained.read_bytes() != final.read_bytes():
+        raise ValueError('AppleUI checkpoint identity or bytes changed across restart')
+    return sha(retained)
 
 
 def ordinary_ui_notes(notes, originals):
@@ -376,7 +443,13 @@ def main():
             '-resultBundlePath', str(ui_result), '-collect-test-diagnostics', 'never',
             '-only-testing:NoteCorePreviewUITests', '-parallel-testing-enabled', 'NO', 'test']
         try:
-            run('ordinary-ui', ui_command, 900)
+            stop = Event()
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                observer = pool.submit(observe_checkpoint, device, capture, originals, OUTPUT, stop)
+                try:
+                    run('ordinary-ui', ui_command, 900)
+                finally:
+                    stop.set()
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if ui_result.is_dir():
                 try:
@@ -396,6 +469,8 @@ def main():
         notes = container / 'Documents/PreviewNotes'
         after, added_notes = ordinary_ui_notes(notes, originals)
         actual_file, lines = added_notes['AppleUI']
+        report['stage'] = 'ordinary_app_checkpoint_comparison'
+        before_digest = verify_restart_snapshot(observer.result(), actual_file)
         pen_note, _ = added_notes['PenSlotUI']
         pages = [line for line in lines if line[0] == 'G']
         strokes = [line for line in lines if line[0] == 'S']
@@ -407,7 +482,7 @@ def main():
         report['ordinary_ui'] = {'tests': len(expected_ui), 'checks': sorted(expected_ui), 'summary': ui_summary,
             'pdf_m3': pdf_m3_evidence,
             'original_files_sha256': originals, 'final_files_sha256': after,
-            'saved_note_sha256': sha(actual_file), 'pen_note_sha256': sha(pen_note),
+            'pre_termination_sha256': before_digest, 'saved_note_sha256': sha(actual_file), 'pen_note_sha256': sha(pen_note),
             'pages': 2, 'strokes_per_page': [2, 1],
             'scope': 'Separate XCUITest process, ordinary App UI, simulated finger input; saved-write process reopen only. No Pencil, in-flight IO kill or physical performance claim.'}
         report['ordinary_ui_verified'] = True

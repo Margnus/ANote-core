@@ -274,7 +274,25 @@ final class PreviewJourneyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["新建笔记"].waitForExistence(timeout: 15))
     }
 
-    func testTwoPageInkHistoryBackgroundSaveAndProcessReopen() {
+    // Only the isolated CI host opts in. The runner never opens the App sandbox.
+    private func waitForHostCheckpoint(_ title: String) throws {
+        #if targetEnvironment(simulator)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let enabled = documents.appendingPathComponent("a08-enabled")
+        guard FileManager.default.fileExists(atPath: enabled.path) else { return }
+        let request = documents.appendingPathComponent("a08-ready")
+        let receipt = documents.appendingPathComponent("a08-captured")
+        try title.write(to: request, atomically: true, encoding: .utf8)
+        let received = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (try? String(contentsOf: receipt, encoding: .utf8)) == title
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [received], timeout: 20), .completed,
+                       "No matching pre-termination checkpoint receipt")
+        XCTAssertEqual(app.state, .runningForeground)
+        #endif
+    }
+
+    func testTwoPageInkHistoryBackgroundSaveAndProcessReopen() throws {
         let title = "AppleUI-" + UUID().uuidString
         app.launch()
         XCTAssertTrue(app.buttons["新建笔记"].waitForExistence(timeout: 15))
@@ -361,6 +379,7 @@ final class PreviewJourneyUITests: XCTestCase {
         value(canvas, "1笔")
         app.buttons["返回"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
+        try waitForHostCheckpoint(title)
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         app.launch()

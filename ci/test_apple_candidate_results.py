@@ -11,6 +11,7 @@ from unittest.mock import Mock
 from verify_apple_candidate import (
     JOURNEY_TEST, PDF_JOURNEY_TEST, collect_pdf_m3_evidence, expected_ordinary_ui_tests,
     ordinary_ui_notes, run_host_tests, sha, ui_failure_details, verify_ordinary_ui_tests,
+    capture_before_termination, observe_checkpoint, verify_restart_snapshot,
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from ios_pdf_picker_fixture import prepare_ios_pdf_picker_fixture
@@ -54,6 +55,63 @@ class HostCatalogTest(unittest.TestCase):
                 with patch('verify_ios_host.ROOT', root), patch('verify_ios_host.EXPECTED', expected):
                     with self.assertRaises(ValueError):
                         expected_host_tests()
+
+
+class CheckpointEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.notes = self.root / 'app/Documents/PreviewNotes'
+        self.notes.mkdir(parents=True)
+        self.runner = self.root / 'runner/Documents'
+        self.runner.mkdir(parents=True)
+        self.note = self.notes / 'new.ncp'
+        self.title = 'AppleUI-4D9236BA-B55C-4C6B-A9A1-B0D1C1D14B1A'
+        self.note.write_bytes(('NCPREVIEW\t2\nD\tid\t' + self.title + '\n').encode())
+
+    def test_acknowledge_only_after_copy_and_reject_changed_bytes_or_name(self):
+        request = self.runner / 'a08-ready'
+        request.write_text('stale')
+        (self.runner / 'a08-captured').write_text('stale')
+        capture = Mock(side_effect=[subprocess.CalledProcessError(1, 'simctl'),
+                                    str(self.runner.parent), str(self.notes.parent.parent)])
+        stop = Mock()
+        def poll(delay):
+            self.assertLessEqual(stop.wait.call_count, 3)
+            if delay == 0.5:
+                self.assertTrue((self.runner / 'a08-enabled').exists())
+                self.assertFalse(request.exists())
+                self.assertFalse((self.runner / 'a08-captured').exists())
+                request.write_text(self.title)
+            return False
+        stop.wait.side_effect = poll
+        snapshot = observe_checkpoint('device', capture, {}, self.root, stop)
+        self.assertFalse((self.runner / 'a08-enabled').exists())
+        self.assertFalse(request.exists())
+        self.assertEqual((self.runner / 'a08-captured').read_text(), self.title)
+        self.assertEqual(verify_restart_snapshot(snapshot, self.note), sha(self.note))
+        with self.assertRaises(ValueError):
+            verify_restart_snapshot(snapshot, snapshot[1])
+        self.note.write_bytes(self.note.read_bytes() + b'changed')
+        with self.assertRaises(ValueError):
+            verify_restart_snapshot(snapshot, self.note)
+
+    def test_missing_duplicate_invalid_and_preexisting_are_refused(self):
+        for originals, title in [({}, 'AppleUI-bad'), ({self.note.name: sha(self.note)}, self.title),
+                                 ({}, self.title.replace('4D92', '9999'))]:
+            with self.assertRaises(ValueError):
+                capture_before_termination(self.notes, originals, title, self.root)
+        (self.notes / 'duplicate.ncp').write_bytes(self.note.read_bytes())
+        with self.assertRaises(ValueError):
+            capture_before_termination(self.notes, {}, self.title, self.root)
+        self.assertFalse((self.root / 'ordinary-ui-before-termination.ncp').exists())
+
+    def test_missing_runner_request_is_not_a_pass(self):
+        stop = Mock()
+        stop.wait.return_value = True
+        with self.assertRaisesRegex(ValueError, 'Missing pre-termination'):
+            observe_checkpoint('device', Mock(), {}, self.root, stop)
 
 
 class OrdinaryUIEvidenceTest(unittest.TestCase):
