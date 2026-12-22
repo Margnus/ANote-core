@@ -3,7 +3,7 @@
   "id": "A06-S2-TIMEOUT-DIAGNOSTICS",
   "parent": "A06",
   "title": "iOS S2 探针超时阶段与进程现场诊断",
-  "status": "running",
+  "status": "review",
   "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "fix/a06-s2-timeout-diagnostics",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-s2-diagnostics",
@@ -16,10 +16,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T14:24:59Z",
-  "updated_at": "2026-12-22T14:24:59Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "仅解决历史 oversize 超时无起始时间和进程现场的问题。保持正常命令、退出码、部分输出、不重试及 finally 清理语义；诊断失败不得覆盖原始 TimeoutExpired。不改 SQLite 探针/夹具/schema/workflow，不接管 A06 父卡、A06-IOS17-SAVE、A06-APPLE-SEARCH，不宣称当前 SHA storage 或 Apple S2 通过。验收：定向故障注入与完整 CI Python/dispatch/架构/diff 检查；无设备或托管运行时明确标记未验证。",
+  "updated_at": "2026-12-22T14:36:45Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T14:36:45Z",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "reports/a06-s2-timeout-diagnostics-20261222/verification.json"
+    }
+  ],
+  "last_note": "本地双 Python 121/121、真实子进程超时采样及架构/可移植/dispatch 检查通过；同 Agent 复核未发现阻断问题。等待 main 集成与 hosted 结论，不宣称模拟器或 Apple S2 已验证。",
   "history": [
     {
       "at": "2026-12-22T14:24:59Z",
@@ -34,6 +40,26 @@
       "branch": "fix/a06-s2-timeout-diagnostics",
       "base": "e1c1da50508691d02e13b2654cdfa4f921bb61c9",
       "note": "仅解决历史 oversize 超时无起始时间和进程现场的问题。保持正常命令、退出码、部分输出、不重试及 finally 清理语义；诊断失败不得覆盖原始 TimeoutExpired。不改 SQLite 探针/夹具/schema/workflow，不接管 A06 父卡、A06-IOS17-SAVE、A06-APPLE-SEARCH，不宣称当前 SHA storage 或 Apple S2 通过。验收：定向故障注入与完整 CI Python/dispatch/架构/diff 检查；无设备或托管运行时明确标记未验证。"
+    },
+    {
+      "at": "2026-12-22T14:36:45Z",
+      "from": "running",
+      "status": "review",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "updated_by": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "commit": "4585fe38dd18070ba99b79c7ae2d710acbe829a5",
+      "note": "本地双 Python 121/121、真实子进程超时采样及架构/可移植/dispatch 检查通过；同 Agent 复核未发现阻断问题。等待 main 集成与 hosted 结论，不宣称模拟器或 Apple S2 已验证。",
+      "evidence": [
+        "reports/a06-s2-timeout-diagnostics-20261222/verification.json"
+      ],
+      "scope": [
+        "tools/verify_apple_sqlite_s2.py",
+        "ci/test_apple_sqlite_s2.py",
+        "reports/a06-s2-timeout-diagnostics-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "4585fe38dd18070ba99b79c7ae2d710acbe829a5"
 }
