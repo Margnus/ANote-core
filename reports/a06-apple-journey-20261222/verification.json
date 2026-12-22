@@ -1,0 +1,157 @@
+{
+  "schema": "a06-apple-journey-verification-1",
+  "card": "A06 / A06-PICKER-NAV",
+  "status": "pdf_journey_passed_storage_sdk_current_sha_blocked_by_runner_capacity",
+  "candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+  "evidence_commits": [
+    "2442496972652bf32eb8b4e39b798292190b2be7",
+    "d1e35700ee855989ea027c3c0b694fd1296677af"
+  ],
+  "root_cause_and_fix": [
+    "The earlier iOS17 failure was not PDF rendering, annotation persistence or export generation: after Browse the Files picker was already at the On My iPhone root and displayed NoteCore-UI-Backup, while the test still required a nonexistent On My iPhone location row.",
+    "c1f77d705f099ae1e135e97592ab81d691e8030b changes only openPDFPickerFixtureLocation(in:) to poll the current transition state: visible fixture folder first, then On My iPhone/iPad location, then Browse. No PDF product, storage or SwiftUI production logic was changed by this fix.",
+    "Earlier integrated UI changes recognize localized Save/Move actions and the unlabeled iOS filename field, retain failure hierarchies, and recursively collect real PDF source, annotations and export artifacts."
+  ],
+  "local_verification": {
+    "swift_parse": "passed",
+    "swift_full_ui_source_typecheck": "passed with temporary XCTest Objective-C macro stubs outside the repository; not a simulator run",
+    "ci_python_tests": 96,
+    "dispatch_tests": 7,
+    "dispatch_claims": "valid at generation time",
+    "portable_inputs": "passed",
+    "architecture_dependency_check": "passed; common source files 79, imports checked 94",
+    "compileall_ci_tools": "passed",
+    "git_diff_check": "passed",
+    "evidence_hash_audit": "passed: report PDF/annotation hashes, provenance export bytes, private source and Files source all match"
+  },
+  "platforms": [
+    {
+      "platform": "ipados18_5",
+      "runtime": "iPadOS 18.5 simulator / iPad Pro 11-inch (M4)",
+      "candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "run_id": 51044893955,
+      "run_url": "https://github.com/Margnus/ANote-core/actions/runs/51044893955",
+      "ordinary_job_id": 157602067739,
+      "ordinary_job_conclusion": "success",
+      "artifact_id": 17541852446,
+      "artifact_name": "apple-candidate-c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "native_tests": {
+        "canvas-core": 266,
+        "shared-core": 541
+      },
+      "app_host_tests": 93,
+      "ordinary_ui": {
+        "passed": 3,
+        "failed": 0,
+        "total": 3
+      },
+      "pdf_journey_test": "testPDFSystemPickerImportAndReopen()",
+      "record_id": "22a6626a-5f0a-4502-8108-c3fab7103f66",
+      "annotation_stroke_count": 1,
+      "source_sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+      "private_source_unchanged": true,
+      "files_source_unchanged": true,
+      "cancelled_filename_checked": "notecore-pdf-m3-1797939302-cancelled.pdf",
+      "cancelled_matching_files": [],
+      "cancelled_without_file": true,
+      "successful_export": {
+        "original_name": "notecore-pdf-m3-1797939302.pdf",
+        "actual_location": "file-provider:NoteCore-UI-Backup/notecore-pdf-m3-1797939302.pdf",
+        "path": "pdf-m3/exports/00/file-provider/notecore-pdf-m3-1797939302.pdf",
+        "sha256": "54616877dceabd102c482a41cf87cafc9474c75de550c1564df5fe7d666fc28c",
+        "bytes": 88302
+      },
+      "successful_export_count": 1,
+      "fixture_directory_files": [
+        "notecore-pdf-m3-1797939302.pdf",
+        "notecore-pdf-picker.pdf"
+      ],
+      "independent_verification": "reports/a06-ipad185-independent-verification-20261222/verification.json",
+      "independent_status": "passed",
+      "output_pages": 3,
+      "source_pages_in_output_order": [
+        2,
+        3,
+        4
+      ],
+      "flat_image_only": true,
+      "ink_positions": true
+    },
+    {
+      "platform": "ios17_0",
+      "runtime": "iOS 17.0 (21A328) simulator / iPhone 15",
+      "candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "run_id": 51044888131,
+      "run_url": "https://github.com/Margnus/ANote-core/actions/runs/51044888131",
+      "ordinary_job_id": 157602051783,
+      "ordinary_job_conclusion": "success",
+      "artifact_id": 17542042970,
+      "artifact_name": "ios17-verification-c1f77d705f099ae1e135e97592ab81d691e8030b-17.0-ordinary-app",
+      "native_tests": {
+        "canvas-core": 266,
+        "shared-core": 541
+      },
+      "app_host_tests": 93,
+      "ordinary_ui": {
+        "passed": 3,
+        "failed": 0,
+        "total": 3
+      },
+      "pdf_journey_test": "testPDFSystemPickerImportAndReopen()",
+      "record_id": "62554f38-bea8-4d83-b2d7-c34dd75962ad",
+      "annotation_stroke_count": 1,
+      "source_sha256": "8c29b75c713114288652cbd9afe54a65fc82865543e8d5fd81d3bf8a737aa9ee",
+      "private_source_unchanged": true,
+      "files_source_unchanged": true,
+      "cancelled_filename_checked": "notecore-pdf-m3-1797939661-cancelled.pdf",
+      "cancelled_matching_files": [],
+      "cancelled_without_file": true,
+      "successful_export": {
+        "original_name": "notecore-pdf-m3-1797939661.pdf",
+        "actual_location": "file-provider:NoteCore-UI-Backup/notecore-pdf-m3-1797939661.pdf",
+        "path": "pdf-m3/exports/00/file-provider/notecore-pdf-m3-1797939661.pdf",
+        "sha256": "10d1b74d69cacf1faf7dcbc3bb4843b6ad22b9eb827249fc164752c1a1d22e84",
+        "bytes": 88731
+      },
+      "successful_export_count": 1,
+      "fixture_directory_files": [
+        "notecore-pdf-m3-1797939661.pdf",
+        "notecore-pdf-picker.pdf"
+      ],
+      "independent_verification": "reports/a06-ios17-independent-verification-20261222/verification.json",
+      "independent_status": "passed",
+      "output_pages": 3,
+      "source_pages_in_output_order": [
+        2,
+        3,
+        4
+      ],
+      "flat_image_only": true,
+      "ink_positions": true
+    }
+  ],
+  "android_control": {
+    "report": "reports/pdf-m3-independent-verification-20261220T025152Z/verification.json",
+    "purpose": "Fixed archived real Android SAF export and annotation input for the independent geometry CLI only; not evidence from either iOS run."
+  },
+  "storage_sdk": {
+    "run_id": 51044888131,
+    "run_url": "https://github.com/Margnus/ANote-core/actions/runs/51044888131",
+    "current_candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+    "initial_job_id": 157602051039,
+    "initial_conclusion": "cancelled",
+    "rerun_job_id": 157616735140,
+    "rerun_conclusion": "cancelled",
+    "cause": "Both attempts were not acquired by a hosted macOS arm64 runner after multiple attempts; rerun had runner_id=0 and no steps. GitHub also posted a capacity notice.",
+    "test_failure_observed": false,
+    "ordinary_app_rerun": false,
+    "historical_same_input_control": "reports/a06-ios17-storage-control-20261222/verification.json",
+    "historical_control_scope": "71399b1e hosted storage-sdk success; all 114 SDK, 4 consumer, 5 SQLite S2 and 7 original-App tracked inputs match c1f77d70. One generated consumer build input was not rebuilt.",
+    "current_sha_storage_passed": false
+  },
+  "not_verified": [
+    "No physical iPhone/iPad, Apple Pencil, stylus pressure, touch sampling, rotation, performance or memory claim.",
+    "Hosted simulator evidence does not close A02-A05, C1-5, production SQLite joint transactions/GC, C1 freeze or overall product acceptance.",
+    "The iOS17 overall run 51044888131 is failure/cancelled due to runner capacity; no c1f77d70 storage-sdk success is claimed. The historical same-input control is separately labelled and does not change that run conclusion."
+  ]
+}

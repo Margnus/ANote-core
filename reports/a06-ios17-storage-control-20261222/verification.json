@@ -1,0 +1,79 @@
+{
+  "schema": "a06-ios17-storage-input-control-1",
+  "status": "historical_hosted_pass_with_same_tracked_inputs_current_sha_rerun_blocked_by_capacity",
+  "historical_candidate": "71399b1e7dddbef258419e6ab80fb092f66c7e0e",
+  "current_candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+  "historical_run_id": 50821348117,
+  "historical_run_url": "https://github.com/Margnus/ANote-core/actions/runs/50821348117",
+  "historical_job_id": 156844443513,
+  "historical_job_conclusion": "success",
+  "artifact_id": 17450826246,
+  "artifact_name": "ios17-verification-71399b1e7dddbef258419e6ab80fb092f66c7e0e-17.0-storage-sdk",
+  "runtime": "iOS 17.0 (21A328) simulator",
+  "reports": [
+    {
+      "name": "independent_sdk",
+      "artifact_report": "apple-sdk-current/report.json",
+      "report_sha256": "e2416042e2a5126fae15aec3fb3420138f5b032ec00f77cb79cb3272b1676070",
+      "historical_status": "passed",
+      "same_tracked_inputs": 114,
+      "different_tracked_inputs": 0,
+      "missing_tracked_inputs": 0,
+      "generated_inputs_not_rebuilt": 0
+    },
+    {
+      "name": "independent_consumer",
+      "artifact_report": "apple-sdk-current/consumer/verification.json",
+      "report_sha256": "a258c90c749c9e7e5070b25467c44449eb01e17b1c7f868e16da1f091dc31384",
+      "historical_status": "passed",
+      "same_tracked_inputs": 4,
+      "different_tracked_inputs": 0,
+      "missing_tracked_inputs": 0,
+      "generated_inputs_not_rebuilt": 1
+    },
+    {
+      "name": "sqlite_s2",
+      "artifact_report": "ios17-sqlite-s2/verification.json",
+      "report_sha256": "e99f14fe9e8209647f12029d4e4948c1aa4a6faf4224f359855002c7c63abbd3",
+      "historical_status": "passed",
+      "same_tracked_inputs": 5,
+      "different_tracked_inputs": 0,
+      "missing_tracked_inputs": 0,
+      "generated_inputs_not_rebuilt": 0
+    },
+    {
+      "name": "sqlite_original_app",
+      "artifact_report": "ios17-sqlite-original-app/verification.json",
+      "report_sha256": "2dea8876cba2ce98a04166a7d2705339bcb35aa5268d8ebc1e340f69149fead8",
+      "historical_status": "passed",
+      "same_tracked_inputs": 7,
+      "different_tracked_inputs": 0,
+      "missing_tracked_inputs": 0,
+      "generated_inputs_not_rebuilt": 0
+    }
+  ],
+  "input_comparison": "input-comparison.json",
+  "comparison_method": "For every source_sha256 entry in each historical report, read the same path from git tree c1f77d70 and hash its bytes. Generated build/ inputs are explicitly marked not rebuilt.",
+  "current_candidate_reruns": [
+    {
+      "attempt": 1,
+      "job_id": 157602051039,
+      "conclusion": "cancelled",
+      "annotation": "The job was not acquired by Runner of type hosted even after multiple attempts"
+    },
+    {
+      "attempt": 2,
+      "job_id": 157616735140,
+      "conclusion": "cancelled",
+      "runner_id": 0,
+      "steps": 0,
+      "annotation": "The job was not acquired by Runner of type hosted even after multiple attempts",
+      "capacity_notice": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+    }
+  ],
+  "conclusion": "The 2026-12-21 hosted storage-sdk success remains valid for the listed unchanged tracked inputs, but neither cancelled c1f77d70 job is evidence of a current-SHA storage run. No storage test failure was observed.",
+  "not_verified": [
+    "No c1f77d70 or final-merge storage-sdk execution passed in run 51044888131.",
+    "This control does not close C1-5, production SQLite joint transactions/GC, physical durability, concurrency memory, tail latency or overall C1 acceptance."
+  ]
+}
