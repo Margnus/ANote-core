@@ -30,6 +30,7 @@ class ViewportInstrumentation : Instrumentation() {
     private var storageRetentionOnly = false
     private var pendingWorkBudgetOnly = false
     private var sqliteSourceHandoffOnly = false
+    private var sqliteCorruptOpenOnly = false
     private var sqliteFullRetryOnly = false
     private var legacyNcpMigrationOnly = false
     private var legacyNcpId: String? = null
@@ -118,6 +119,7 @@ class ViewportInstrumentation : Instrumentation() {
         storageRetentionOnly = arguments?.getString("notecore_case") == "storage_retention"
         pendingWorkBudgetOnly = arguments?.getString("notecore_case") == "pending_work_budget"
         sqliteSourceHandoffOnly = arguments?.getString("notecore_case") == "sqlite_source_handoff"
+        sqliteCorruptOpenOnly = arguments?.getString("notecore_case") == "sqlite_corrupt_open"
         sqliteFullRetryOnly = arguments?.getString("notecore_case") == "sqlite_full_retry"
         legacyNcpMigrationOnly = arguments?.getString("notecore_case") == "legacy_ncp_migration"
         legacyNcpId = arguments?.getString("legacy_ncp_id")
@@ -183,6 +185,11 @@ class ViewportInstrumentation : Instrumentation() {
             if (catalogRetryOnly) {
                 result.putString("catalog_retry_observations", CatalogRetryHostChecks.verify(this))
                 result.putString("catalog_retry_status", "passed")
+                finish(Activity.RESULT_OK, result); return
+            }
+            if (sqliteCorruptOpenOnly) {
+                result.putString("sqlite_corrupt_open", SqliteCorruptOpenChecks.verify(targetContext))
+                result.putString("sqlite_corrupt_open_status", "passed")
                 finish(Activity.RESULT_OK, result); return
             }
             if (sqliteFullRetryOnly) {

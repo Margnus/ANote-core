@@ -34,6 +34,33 @@ class SqliteLibraryStorageTest {
     private fun io(directory: File, database: AlphaNoteDatabase): PreviewFileIO =
         PreviewFileIO(directory, context.contentResolver, sqlite = database)
 
+    @Test fun corruptLibraryRefusesOpenWithoutRecreatingOrMigratingLegacyOverIt() {
+        val directory = Files.createTempDirectory("sqlite-corrupt-open-").toFile()
+        val file = File(directory, "library.sqlite")
+        val database = AlphaNoteDatabase(file)
+        val id = "corrupt-open"
+        try {
+            val storage = io(directory, database)
+            val legacy = File(directory, "$id.ncp")
+            val original = snapshot(id, "Older", "legacy").encode().toByteArray()
+            legacy.writeBytes(original)
+            storage.write(snapshot(id, "First", "first"))
+            storage.write(snapshot(id, "First", "second", "Latest"))
+            database.close()
+            java.io.RandomAccessFile(file, "rw").use { it.writeByte(0) }
+            val damaged = file.readBytes()
+            repeat(2) {
+                val outcome = assertIs<LocalRecoveryRead.Refused>(storage.readOutcome(id))
+                assertEquals(LocalReadFailure.DATABASE_FAILURE, outcome.reason)
+                assertContentEquals(damaged, file.readBytes())
+                assertContentEquals(original, legacy.readBytes())
+            }
+        } finally {
+            database.close()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun checkpointRetryAndReopenPreserveOnePreviousGenerationAndTrash() {
         val directory = Files.createTempDirectory("sqlite-library-").toFile()
         val databaseFile = File(directory, "library.sqlite")

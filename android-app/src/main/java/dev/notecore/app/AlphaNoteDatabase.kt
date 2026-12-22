@@ -3,6 +3,7 @@ package dev.notecore.app
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import dev.notecore.document.PagedPreviewCodec
 import java.io.File
 import java.io.IOException
@@ -48,7 +49,11 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
     private fun open(): SQLiteDatabase {
         database?.takeIf { it.isOpen }?.let { return it }
         file.parentFile?.let { parent -> if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Database directory unavailable") }
-        val opened = SQLiteDatabase.openOrCreateDatabase(file, null)
+        // The platform default handler can delete the entire library and retry with an
+        // empty database. A missing row could then resurrect an older legacy NCP.
+        val opened = SQLiteDatabase.openOrCreateDatabase(file.path, null) {
+            throw SQLiteDatabaseCorruptException("Refusing to recreate a damaged note library")
+        }
         try {
             opened.rawQuery("PRAGMA busy_timeout=5000", null).use { it.moveToFirst() }
             opened.rawQuery("PRAGMA synchronous=FULL", null).use { it.moveToFirst() }
