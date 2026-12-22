@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Run the C05 alpha-v1 fixture suite and bind it to current alpha DDL."""
+
+import importlib.util
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_DIRECTORY = ROOT / "fixtures" / "storage" / "alpha-v1"
+FIXTURE_TEST_PATH = FIXTURE_DIRECTORY / "test_alpha_v1.py"
+SCHEMA_PATH = FIXTURE_DIRECTORY / "schema.sql"
+PRODUCTION_DATABASE_PATH = (
+    ROOT / "android-app" / "src" / "main" / "java" / "dev" / "notecore" / "app"
+    / "AlphaNoteDatabase.kt"
+)
+
+
+class SchemaBindingError(AssertionError):
+    pass
+
+
+def _object_names(sql, object_type):
+    unique = r"(?:UNIQUE\s+)?" if object_type == "INDEX" else ""
+    pattern = re.compile(
+        r"CREATE\s+" + unique + object_type + r"\s+"
+        r"(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)",
+        re.IGNORECASE,
+    )
+    return [match.group(1) for match in pattern.finditer(sql)]
+
+
+def _create_statement(sql, object_type, name):
+    unique = r"(?:UNIQUE\s+)?" if object_type == "INDEX" else ""
+    pattern = re.compile(
+        r"CREATE\s+" + unique + object_type + r"\s+"
+        r"(?:IF\s+NOT\s+EXISTS\s+)?" + re.escape(name) + r"\b",
+        re.IGNORECASE,
+    )
+    matches = list(pattern.finditer(sql))
+    if len(matches) != 1:
+        raise SchemaBindingError(
+            f"expected exactly one {object_type} {name} definition, found {len(matches)}"
+        )
+    start = matches[0].start()
+    opening = sql.find("(", matches[0].end())
+    if opening < 0:
+        raise SchemaBindingError(f"{object_type} {name} has no column list")
+
+    depth = 0
+    quoted = False
+    index = opening
+    while index < len(sql):
+        char = sql[index]
+        if char == "'":
+            if quoted and index + 1 < len(sql) and sql[index + 1] == "'":
+                index += 2
+                continue
+            quoted = not quoted
+        elif not quoted:
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    return sql[start:index + 1]
+        index += 1
+    raise SchemaBindingError(f"{object_type} {name} column list is not closed")
+
+
+def _normalise_ddl(sql):
+    sql = re.sub(r"\bIF\s+NOT\s+EXISTS\b", "", sql, flags=re.IGNORECASE)
+    return " ".join(sql.split()).rstrip(";")
+
+
+def assert_production_schema_matches(production_sql, fixture_sql):
+    version_declarations = re.findall(
+        r"\bSCHEMA_VERSION\s*=\s*1\b", production_sql
+    )
+    if len(version_declarations) != 1:
+        raise SchemaBindingError("AlphaNoteDatabase must declare SCHEMA_VERSION = 1 exactly once")
+
+    for object_type in ("TABLE", "INDEX"):
+        expected_names = sorted(_object_names(fixture_sql, object_type))
+        actual_names = sorted(_object_names(production_sql, object_type))
+        if actual_names != expected_names:
+            raise SchemaBindingError(
+                f"alpha-v1 {object_type.lower()} set drifted: "
+                f"fixture={expected_names}, production={actual_names}"
+            )
+        for name in expected_names:
+            expected = _normalise_ddl(_create_statement(fixture_sql, object_type, name))
+            actual = _normalise_ddl(_create_statement(production_sql, object_type, name))
+            if actual != expected:
+                raise SchemaBindingError(
+                    f"alpha-v1 {object_type.lower()} {name} DDL differs from schema.sql\n"
+                    f"fixture: {expected}\nproduction: {actual}"
+                )
+
+
+class AlphaV1ProductionSchemaTest(unittest.TestCase):
+    def setUp(self):
+        self.production_sql = PRODUCTION_DATABASE_PATH.read_text(encoding="utf-8")
+        self.fixture_sql = SCHEMA_PATH.read_text(encoding="utf-8")
+
+    def test_current_alpha_ddl_matches_fixed_v1_fixture(self):
+        assert_production_schema_matches(self.production_sql, self.fixture_sql)
+
+    def test_changed_production_column_is_rejected(self):
+        mutated = self.production_sql.replace(
+            "deleted_at INTEGER,", "deleted_at INTEGER NOT NULL,", 1
+        )
+        self.assertNotEqual(mutated, self.production_sql)
+        with self.assertRaises(SchemaBindingError):
+            assert_production_schema_matches(mutated, self.fixture_sql)
+
+
+def _load_fixture_test_module():
+    spec = importlib.util.spec_from_file_location(
+        "notecore_c05_alpha_v1_fixture_tests", FIXTURE_TEST_PATH
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {FIXTURE_TEST_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+FIXTURE_TEST_MODULE = _load_fixture_test_module()
+
+
+def load_tests(loader, standard_tests, pattern):
+    suite = unittest.TestSuite()
+    suite.addTests(loader.loadTestsFromTestCase(AlphaV1ProductionSchemaTest))
+    suite.addTests(loader.loadTestsFromModule(FIXTURE_TEST_MODULE))
+    return suite

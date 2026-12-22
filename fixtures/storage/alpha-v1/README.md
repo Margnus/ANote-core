@@ -26,7 +26,7 @@ python3 -m unittest discover -s fixtures/storage/alpha-v1 -p 'test_*.py' -v
 
 校验器先核对 `manifest.json` 固定的 DB 字节数、DB/schema/seed SHA256，再用 SQLite URI `mode=ro` 和 `PRAGMA query_only=ON` 打开数据库。它不会创建、初始化、修复或迁移数据库，也不会写出 WAL/journal。成功输出确定性 JSON：计数、每个 ID 的 current/backup 状态与精确元数据、每代原始 checkpoint 的字节数和 SHA256，以及 source unchanged 等边界标记；不含时间戳或绝对路径。损坏、版本不符、异常字段类型/ID 和任何已存在或新出现的 `-wal`、`-shm`、`-journal` sidecar 都会明确拒绝；拒绝报告中的二进制值只给类型、长度和 SHA-256，避免结构化 JSON 再次序列化失败。
 
-上述 unittest 只发现本目录的 `test_*.py`；现有 `ci/test_*.py` **不会**自动发现或运行这些测试。
+上述 unittest 直接发现本目录的 `test_*.py`。此外，`ci/test_c05_alpha_v1_fixture.py` 会把这 10 项测试纳入 `ci/test_*.py` 的标准发现，并增加 2 项只读绑定检查：当前 `AlphaNoteDatabase.kt` 的 v1 表、索引和列定义必须与 `schema.sql` 一致，故意改动生产列定义的反例必须被拒绝。该绑定只防止夹具与当前 alpha schema 意外漂移，不会修改生产源码或执行真实迁移。
 
 ## 重建
 

@@ -1,0 +1,75 @@
+{
+  "schema": "c05-alpha-v1-ci-verification-1",
+  "status": "passed-local-test-and-schema-binding",
+  "verified_at": "2026-12-22T12:31:30Z",
+  "claim": "C05-FOLLOWUP-2",
+  "base_commit": "f171b61746be71221f5274243908d0682280eeab",
+  "claims_snapshot": "1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+  "scope": "Register the existing C05 alpha-v1 fixture suite in standard ci test discovery and add a read-only binding from its schema.sql to AlphaNoteDatabase.kt. No production source, schema, fixture bytes, migration code, Gradle configuration or workflow was changed.",
+  "implementation": {
+    "ci_wrapper": "ci/test_c05_alpha_v1_fixture.py loads fixtures/storage/alpha-v1/test_alpha_v1.py by explicit path and exposes its tests through unittest load_tests.",
+    "production_binding": "The wrapper requires exactly one SCHEMA_VERSION = 1 declaration and equal table/index name sets, then compares normalized CREATE TABLE/INDEX definitions after removing IF NOT EXISTS. Missing, duplicate, extra or changed definitions fail closed. Optional UNIQUE indexes are included in name discovery.",
+    "negative_case": "Changing deleted_at from nullable INTEGER to NOT NULL in an in-memory copy of the Kotlin DDL raises SchemaBindingError; the production file itself is not modified.",
+    "read_only_fixture": "All original fixture tests still copy mutable inputs for mutation cases and verify repeated read-only mapping, unchanged source hashes and no SQLite sidecars."
+  },
+  "verification": {
+    "targeted_suite": {
+      "command": "python3 -m unittest discover -s ci -p 'test_c05_alpha_v1_fixture.py' -v",
+      "tests": 12,
+      "passed": 12,
+      "failed": 0,
+      "errors": 0,
+      "details": "10 existing fixture tests plus 2 production-DDL binding tests"
+    },
+    "full_ci_python": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "tests": 113,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "python-ci.log",
+      "evidence_sha256": "ec161f247f5946540cff16f9e829ba1d3731003be06fe4d3d19118feb95d8af5"
+    },
+    "dispatch_tests": {
+      "command": "python3 -m unittest discover -s docs/dispatch -p 'test_*.py'",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "dispatch-tests.log",
+      "evidence_sha256": "e2280e829b9461a302bea8d7b6739959852c5f7d3a8e6ae4ba561c034375c0bd"
+    },
+    "claims_validate": "18 records valid at 1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+    "compileall": "passed for ci, tools and fixtures/storage/alpha-v1",
+    "architecture": {
+      "status": "passed",
+      "errors": 0,
+      "evidence": "architecture.json",
+      "evidence_sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+    },
+    "portable_inputs": {
+      "status": "passed",
+      "windows_execution_verified": false,
+      "evidence": "portable-inputs.json",
+      "evidence_sha256": "1f7282aff87da3943e5b80e2816f536d60208b0b7b9b585cfd9613cbde4f233c"
+    },
+    "git_diff_check": "passed"
+  },
+  "source_sha256": {
+    "ci/test_c05_alpha_v1_fixture.py": "53140885bdc8f52edb0b5ccfc0193a0a7d7e37708c2367c014046c2b4720c119",
+    "fixtures/storage/alpha-v1/README.md": "3f020f4816631a5104cd93e4a03adfbeba06a5f038f9d5f4d238780d7119d66a",
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+    "fixtures/storage/alpha-v1/schema.sql": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664",
+    "fixtures/storage/alpha-v1/alpha-v1.sqlite": "2bdafeb931242662eaadecff411b6457a6fc760392b5115dd382af0a641d55d9",
+    "fixtures/storage/alpha-v1/manifest.json": "34613d909c0cbe2116f576ea2c7e150f326fac321b29028f41f836f7ebc0a4e1",
+    "fixtures/storage/alpha-v1/test_alpha_v1.py": "e2e11e697fce96d352c95b52a32d63a6df08f7883f0f257041e8629153d6ff55",
+    "fixtures/storage/alpha-v1/verify_alpha_v1.py": "bad4722dfcefc5a470058bfb1eec56eee144b716b13e4b4d4b05c6fea9b698d3"
+  },
+  "not_verified": [
+    "No real W4 migration, alpha database upgrade, repeated upgrade, interruption recovery, conflict handling or canonical checkpoint decode was executed.",
+    "No production schema or migration approval is implied; W4 and C1-5 remain open.",
+    "No Gradle, Android emulator/device, Xcode, iOS simulator, physical stylus, performance, memory, power-loss or disk-exhaustion test was run by this card.",
+    "The DDL binding is a focused source-text guard for the current AlphaNoteDatabase v1 statements, not a complete Kotlin parser or a cross-platform schema compatibility proof.",
+    "No hosted workflow result is claimed for this change. The new ci/test_*.py path matches the existing ios17 workflow push filter, so integrating to main may trigger that workflow independently."
+  ]
+}
