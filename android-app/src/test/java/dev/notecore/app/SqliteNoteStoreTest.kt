@@ -269,6 +269,7 @@ class SqliteNoteStoreTest {
                 assertNull(failure); saved = true
             })
             until { saved && store.ownerRetirementStatus().pendingWrites == 0 }
+            val late = note.captureRecovery()
             assertTrue(store.releaseActive(note))
 
             var listed: List<NoteSummary>? = null
@@ -276,19 +277,24 @@ class SqliteNoteStoreTest {
                 assertNull(failure); listed = rows
             }
             until { listed != null }
-            val revision = assertNotNull(assertNotNull(listed).single().revision)
+            val oldRow = assertNotNull(listed).single()
 
             var firstDone = false
             var firstError: String? = "pending"
-            store.restorePrevious(note.documentId, revision) { failure ->
+            store.restorePrevious(oldRow) { failure ->
                 firstDone = true; firstError = failure
             }
             until { firstDone }
             assertNull(firstError)
 
+            var refused = false
+            assertTrue(!store.save(late) { _, failure -> refused = failure != null })
+            until { refused }
+            assertTrue(store.saveStates().isEmpty())
+
             var repeatedDone = false
             var repeatedError: String? = null
-            store.restorePrevious(note.documentId, revision) { failure ->
+            store.restorePrevious(oldRow) { failure ->
                 repeatedDone = true; repeatedError = failure
             }
             until { repeatedDone }

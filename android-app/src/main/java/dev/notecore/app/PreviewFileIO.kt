@@ -386,7 +386,7 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
     internal data class PreviousRestoreResult(val refusal: String?)
 
     /** A known safe refusal; a null refusal means the generation swap committed. */
-    fun restorePrevious(id: String, expectedRevision: Long? = null): PreviousRestoreResult {
+    fun restorePrevious(id: String, expected: RestoreVersion? = null): PreviousRestoreResult {
         val database = checkNotNull(sqlite) { "Previous-version restore requires SQLite" }
         var readingPrevious = false
         try {
@@ -415,7 +415,7 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
             val source = if (readingPrevious) "上一版本无法读取" else "当前笔记无法读取"
             return PreviousRestoreResult("$source，当前版本与上一版本未交换，请刷新列表确认后重试")
         }
-        if (!database.restorePrevious(id, expectedRevision)) {
+        if (!database.restorePrevious(id, expected)) {
             return PreviousRestoreResult("列表中的保存版本已变化，请刷新后再恢复；本次未再次交换版本")
         }
         return PreviousRestoreResult(null)

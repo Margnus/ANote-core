@@ -7,6 +7,8 @@ import dev.notecore.document.PagedPreviewCodec
 import java.io.File
 import java.io.IOException
 
+internal data class RestoreVersion(val revision: Long, val modifiedAt: Long)
+
 internal enum class NoteListScope { ACTIVE, TRASH }
 
 internal class AlphaStoredNote(
@@ -220,6 +222,13 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
         }
     }
 
+    // A restore can reuse a content revision. Keep the v1 list timestamp strictly
+    // increasing per document even across clock rollback and immediate edits.
+    private fun nextModifiedAt(current: StoredMetadata, now: Long): Long {
+        check(current.modifiedAt < Long.MAX_VALUE) { "Document modification clock exhausted" }
+        return maxOf(now, current.modifiedAt + 1)
+    }
+
     /** Returns false for an identical retry; that retry must not replace the previous generation. */
     fun save(id: String, title: String, revision: Long, checkpoint: ByteArray): Boolean {
         val db = open()
@@ -240,7 +249,7 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
                     changed = false
                 } else {
                     copyCurrentToBackup(db, id, now)
-                    val values = documentValues(title, revision, now, checkpoint)
+                    val values = documentValues(title, revision, nextModifiedAt(current, now), checkpoint)
                     check(db.update(DOCUMENT_TABLE, values, "id = ?", arrayOf(id)) == 1)
                 }
             }
@@ -284,8 +293,8 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
         }
     }
 
-    /** Returns false when [expectedRevision] no longer matches; the transaction is rolled back. */
-    fun restorePrevious(id: String, expectedRevision: Long? = null): Boolean {
+    /** Returns false when [expected] no longer matches; the transaction is rolled back. */
+    fun restorePrevious(id: String, expected: RestoreVersion? = null): Boolean {
         val db = open()
         val now = clock()
         db.execSQL("""
@@ -301,7 +310,7 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
         try {
             val current = query(db, id) ?: throw NoSuchElementException("Document not found: $id")
             if (current.deletedAt != null) throw IllegalStateException("Restore the note from trash before restoring content")
-            if (expectedRevision != null && current.revision != expectedRevision) return false
+            if (expected != null && (current.revision != expected.revision || current.modifiedAt != expected.modifiedAt)) return false
             db.execSQL("DELETE FROM temp.note_restore_swap")
             db.compileStatement("""
                 INSERT INTO temp.note_restore_swap(id, title, revision, modified_at, checkpoint)
@@ -322,7 +331,7 @@ internal class AlphaNoteDatabase(private val file: File, private val clock: () -
             """.trimIndent()).use { update ->
                 update.bindString(1, id)
                 update.bindString(2, id)
-                update.bindLong(3, now)
+                update.bindLong(3, nextModifiedAt(current, now))
                 update.bindString(4, id)
                 update.bindString(5, id)
                 check(update.executeUpdateDelete() == 1) { "Document disappeared during restore: $id" }

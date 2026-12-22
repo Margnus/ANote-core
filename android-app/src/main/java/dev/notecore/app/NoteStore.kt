@@ -51,7 +51,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
     observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
     private val documentBudget: DocumentBudget? = null,
-    useSqlite: Boolean = false) {
+    private val useSqlite: Boolean = false) {
     init {
         // The fixed main wake route requires this owner before allocating a worker or ledger.
         check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
@@ -634,6 +634,13 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             if (callback != null) notifyUi { callback(snapshot.version, "当前会话已结束，原内容仍保留") }; return false
         }
         val active = activeNotebook
+        // The alpha library can restore a different generation after editor release.
+        // Only a previously admitted capture may be retried without its live owner.
+        if (useSqlite && active?.documentId != snapshot.documentId &&
+            ledger.latest(snapshot.documentId)?.sameContent(snapshot) != true) {
+            if (callback != null) notifyUi { callback(snapshot.version, "保存会话已过期，请重新打开笔记") }
+            return false
+        }
         // A drained ledger is not a version fence. The live authority still owns the current capture.
         // This does not change already admitted flights or saves retained for inactive documents.
         if (active?.documentId == snapshot.documentId &&
@@ -885,12 +892,22 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     fun restorePrevious(id: String, callback: (String?) -> Unit) =
         restorePrevious(id, null, callback)
 
-    fun restorePrevious(id: String, expectedRevision: Long? = null, callback: (String?) -> Unit) {
+    fun restorePrevious(note: NoteSummary, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        val revision = note.revision
+        if (revision == null) {
+            notifyUi { callback("列表中的保存版本已变化，请刷新后再恢复") }
+            return
+        }
+        restorePrevious(note.id, RestoreVersion(revision, note.modified), callback)
+    }
+
+    private fun restorePrevious(id: String, expected: RestoreVersion?, callback: (String?) -> Unit) {
         executor.checkOwnerThread()
         if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
             notifyUi { callback("请先关闭并保存该笔记，再恢复上一版本") }; return
         }
-        request(Triple(id, expectedRevision, io), STORAGE_WORK_BYTES,
+        request(Triple(id, expected, io), STORAGE_WORK_BYTES,
             { it.third.restorePrevious(it.first, it.second) },
             { callback("后台队列繁忙，版本恢复未执行，请重试") }) { result ->
             when (result) {

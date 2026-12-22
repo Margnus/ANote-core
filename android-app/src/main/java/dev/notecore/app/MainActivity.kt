@@ -226,7 +226,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("取消", null)
                     .setPositiveButton("确认恢复") { _, _ ->
                         if (!isCurrentLibraryView(generation)) return@setPositiveButton
-                        store.restorePrevious(note.id, note.revision) { failure ->
+                        store.restorePrevious(note) { failure ->
                             receiveLibraryStorageResult(generation, failure) {
                                 Toast.makeText(this, "已恢复上一保存版本", Toast.LENGTH_LONG).show()
                                 refreshLibraryAfterStorageAck(generation)

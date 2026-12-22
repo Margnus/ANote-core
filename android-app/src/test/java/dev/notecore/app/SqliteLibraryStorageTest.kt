@@ -75,6 +75,37 @@ class SqliteLibraryStorageTest {
         }
     }
 
+    @Test fun staleListCannotRestoreAfterRevisionReuseEvenWithFrozenClock() {
+        val directory = Files.createTempDirectory("restore-aba-").toFile()
+        val file = File(directory, "library.sqlite")
+        val database = AlphaNoteDatabase(file) { 100L }
+        val id = "restore-aba"
+        try {
+            val storage = io(directory, database)
+            storage.write(snapshot(id, "A", "first"))
+            storage.write(snapshot(id, "A", "second", "B"))
+            val stale = storage.catalog().single()
+            assertNull(storage.restorePrevious(id, RestoreVersion(assertNotNull(stale.revision), stale.modified)).refusal)
+            val edited = snapshot(id, "A", "third", "C")
+            storage.write(edited)
+            database.close()
+            val fresh = storage.catalog().single()
+            assertEquals(stale.revision, fresh.revision)
+            assertEquals("C", fresh.title)
+            val current = assertNotNull(database.load(id)).checkpoint
+            val backup = assertNotNull(database.loadPrevious(id)).checkpoint
+            assertTrue(storage.restorePrevious(id, RestoreVersion(assertNotNull(stale.revision), stale.modified)).refusal.orEmpty().contains("保存版本已变化"))
+            assertContentEquals(current, assertNotNull(database.load(id)).checkpoint)
+            assertContentEquals(backup, assertNotNull(database.loadPrevious(id)).checkpoint)
+            storage.write(edited)
+            assertNull(storage.restorePrevious(id, RestoreVersion(assertNotNull(fresh.revision), fresh.modified)).refusal)
+            assertEquals("A", storage.readRecovery(id).title)
+        } finally {
+            database.close()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun repeatedRestoreWithListRevisionDoesNotSwapGenerationsTwice() {
         val directory = Files.createTempDirectory("sqlite-restore-cas-").toFile()
         val database = AlphaNoteDatabase(File(directory, "library.sqlite"))
@@ -84,15 +115,15 @@ class SqliteLibraryStorageTest {
             storage.write(snapshot(id, "First", "restore-first"))
             storage.write(snapshot(id, "Second", "restore-second", "Renamed"))
             val listed = storage.catalog().single()
-            val expectedRevision = assertNotNull(listed.revision)
+            val expected = RestoreVersion(assertNotNull(listed.revision), listed.modified)
             assertTrue(listed.hasPrevious)
 
-            assertNull(storage.restorePrevious(id, expectedRevision).refusal)
+            assertNull(storage.restorePrevious(id, expected).refusal)
             val restoredCurrent = assertNotNull(database.load(id)).checkpoint
             val restoredPrevious = assertNotNull(database.loadPrevious(id)).checkpoint
             assertEquals(0L, assertNotNull(database.load(id)).revision)
 
-            val repeated = storage.restorePrevious(id, expectedRevision)
+            val repeated = storage.restorePrevious(id, expected)
             assertTrue(repeated.refusal.orEmpty().contains("保存版本已变化"))
             assertContentEquals(restoredCurrent, assertNotNull(database.load(id)).checkpoint)
             assertContentEquals(restoredPrevious, assertNotNull(database.loadPrevious(id)).checkpoint)
