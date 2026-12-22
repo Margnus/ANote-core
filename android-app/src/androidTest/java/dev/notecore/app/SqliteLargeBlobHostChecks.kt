@@ -6,6 +6,33 @@ import org.json.JSONObject
 
 /** Device evidence for SQLite rows larger than an Android CursorWindow. No-backup fixture. */
 internal class SqliteLargeBlobHostChecks(private val context: android.content.Context) {
+    // Never keep expected payloads live while allocating another 17 MiB read.
+    // Both versions differ only at the last byte, so a prefix-only check cannot pass.
+    private val size = 17 * 1024 * 1024
+    private val id = "large-checkpoint"
+
+    private fun writeVersion(database: AlphaNoteDatabase, second: Boolean, retry: Boolean = false) {
+        val payload = ByteArray(size) { index -> (index * 31 + 7).toByte() }
+        if (second) payload[payload.lastIndex] = 0x51
+        val changed = database.save(id, if (second) "Large renamed" else "Large",
+            if (second) 2L else 1L, payload)
+        check(changed != retry)
+    }
+
+    private fun verifyVersion(database: AlphaNoteDatabase, second: Boolean, backup: Boolean = false) {
+        val revision = if (second) 2L else 1L
+        val bytes = if (backup) {
+            checkNotNull(database.loadPrevious(id)).also { check(it.revision == revision) }.checkpoint
+        } else {
+            checkNotNull(database.load(id)).also { check(it.revision == revision) }.checkpoint
+        }
+        check(bytes.size == size)
+        for (i in bytes.indices) {
+            val expected = if (second && i == bytes.lastIndex) 0x51 else (i * 31 + 7) and 0xff
+            check(bytes[i] == expected.toByte()) { "Checkpoint mismatch at $i" }
+        }
+    }
+
     fun verify(): String {
         // cacheDir may be purged by installd under storage pressure while the connection is open.
         val directory = File(context.noBackupFilesDir, "sqlite-large-blob-${UUID.randomUUID()}").apply { check(mkdirs()) }
@@ -18,26 +45,22 @@ internal class SqliteLargeBlobHostChecks(private val context: android.content.Co
             started = now
         }
         try {
-            val id = "large-checkpoint"
-            val first = ByteArray(17 * 1024 * 1024) { index -> (index * 31 + 7).toByte() }
-            val second = first.copyOf().also { it[it.size - 1] = 0x51 }
-            mark("fixture")
-            check(database.save(id, "Large", 1, first)); mark("first_save")
-            val loaded = checkNotNull(database.load(id))
-            check(loaded.checkpoint.contentEquals(first)) { "First large checkpoint changed" }
-            mark("first_load")
-            check(database.save(id, "Large renamed", 2, second)); mark("second_save")
-            check(!database.save(id, "Large renamed", 2, second)); mark("identical_retry")
-            val reopened = checkNotNull(database.load(id))
-            check(reopened.revision == 2L && reopened.checkpoint.contentEquals(second))
-            mark("second_load")
-            check(database.loadPrevious(id)?.checkpoint?.contentEquals(first) == true); mark("previous_load")
-            database.restorePrevious(id); mark("restore")
-            val restored = checkNotNull(database.load(id))
-            check(restored.revision == 1L && restored.checkpoint.contentEquals(first))
-            mark("restored_load")
+            writeVersion(database, second = false); mark("first_save")
+            database.close()
+            verifyVersion(database, second = false); mark("first_load")
+            writeVersion(database, second = true); mark("second_save")
+            writeVersion(database, second = true, retry = true); mark("identical_retry")
+            database.close()
+            verifyVersion(database, second = true); mark("second_load")
+            verifyVersion(database, second = false, backup = true); mark("previous_load")
+            check(database.restorePrevious(id)); mark("restore")
+            database.close()
+            verifyVersion(database, second = false); mark("restored_load")
+            verifyVersion(database, second = true, backup = true); mark("swapped_backup_load")
             return JSONObject()
-                .put("bytes", first.size)
+                .put("bytes", size)
+                .put("max_heap_bytes", Runtime.getRuntime().maxMemory())
+                .put("swapped_backup_verified", true)
                 .put("first_reopen", true)
                 .put("second_save_reopen", true)
                 .put("previous_restore", true)
