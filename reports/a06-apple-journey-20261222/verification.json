@@ -1,7 +1,7 @@
 {
   "schema": "a06-apple-journey-verification-1",
   "card": "A06 / A06-PICKER-NAV",
-  "status": "pdf_journey_passed_storage_sdk_current_sha_blocked_by_runner_capacity",
+  "status": "pdf_journey_passed_final_main_apple_runs_cancelled_before_runner",
   "candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
   "evidence_commits": [
     "2442496972652bf32eb8b4e39b798292190b2be7",
@@ -154,42 +154,80 @@
   "not_verified": [
     "No physical iPhone/iPad, Apple Pencil, stylus pressure, touch sampling, rotation, performance or memory claim.",
     "Hosted simulator evidence does not close A02-A05, C1-5, production SQLite joint transactions/GC, C1 freeze or overall product acceptance.",
-    "The iOS17 overall run 51044888131 is failure/cancelled due to runner capacity; no c1f77d70 storage-sdk success is claimed. The historical same-input control is separately labelled and does not change that run conclusion."
+    "The iOS17 overall run 51044888131 is failure/cancelled due to runner capacity; no c1f77d70 storage-sdk success is claimed. The historical same-input control is separately labelled and does not change that run conclusion.",
+    "Final integrated code be379edb: JVM run 51054058264 passed; Apple runs 51054058904 and 51054058273 had all three jobs cancelled before runner acquisition (runner_id=0, zero steps) amid GitHub macOS arm64 capacity constraints. No final-SHA ordinary-app or storage-sdk test pass is claimed."
   ],
   "integration": {
     "main_code_and_evidence_commit": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
     "picker_nav_dispatch_commit": "3502e997d5174392ddf58794244becbd1d289a07",
     "parent_progress_dispatch_commit": "7448581848d983e3debd0345b24b4cd0064c8506",
     "picker_nav_status": "done_limited_to_navigation_and_pdf_journey_evidence",
-    "parent_status": "running_not_closed",
-    "sibling_claims_modified": false
+    "parent_status": "blocked_not_closed",
+    "sibling_claims_modified": false,
+    "final_main_run_evidence": "reports/a06-apple-journey-20261222/final-main-runs.json"
   },
   "main_push_runs": {
-    "snapshot": "GitHub Actions API listing immediately after main integration; point-in-time queued/in-progress status only",
     "head_sha": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+    "snapshot": "2026-12-22T12:29:31.417932+00:00",
+    "evidence": "reports/a06-apple-journey-20261222/final-main-runs.json",
+    "classification": "JVM shared contracts passed. All three Apple jobs were cancelled before runner acquisition with runner_id=0 and zero steps; GitHub reported hosted macOS arm64 capacity constraints. No Apple test failure or pass was observed.",
     "runs": [
       {
         "id": 51054058904,
         "name": "Minimum iOS17 App and SDK verification",
-        "status": "queued",
-        "conclusion": null,
-        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058904"
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058904",
+        "jobs": [
+          {
+            "id": 157633214726,
+            "name": "Minimum iOS / ordinary-app",
+            "conclusion": "cancelled",
+            "runner_id": 0,
+            "step_count": 0
+          },
+          {
+            "id": 157633215217,
+            "name": "Minimum iOS / storage-sdk",
+            "conclusion": "cancelled",
+            "runner_id": 0,
+            "step_count": 0
+          }
+        ]
       },
       {
         "id": 51054058273,
         "name": "Apple candidate",
-        "status": "queued",
-        "conclusion": null,
-        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058273"
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058273",
+        "jobs": [
+          {
+            "id": 157633213720,
+            "name": "verify",
+            "conclusion": "cancelled",
+            "runner_id": 0,
+            "step_count": 0
+          }
+        ]
       },
       {
         "id": 51054058264,
         "name": "JVM shared contracts",
-        "status": "in_progress",
-        "conclusion": null,
-        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058264"
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Margnus/ANote-core/actions/runs/51054058264",
+        "jobs": [
+          {
+            "id": 157633441042,
+            "name": "verify",
+            "conclusion": "success",
+            "runner_id": 1000000818,
+            "step_count": 13
+          }
+        ]
       }
     ],
-    "note": "No final-SHA workflow conclusion is claimed from this queued snapshot; collect and archive the actual results separately."
+    "note": "No final-code-SHA Apple test result was produced. Cancellation before runner acquisition neither passes nor fails the UI or storage tests; JVM shared contracts passed."
   }
 }

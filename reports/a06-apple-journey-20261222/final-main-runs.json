@@ -1,0 +1,215 @@
+{
+  "schema": "a06-final-main-runs-1",
+  "generated_at": "2026-12-22T12:29:31.417932+00:00",
+  "repository": "Margnus/ANote-core",
+  "integrated_code_head_sha": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+  "scope": "GitHub Actions API metadata and annotations only; no simulator test log or artifact is implied for jobs with zero steps.",
+  "runs": [
+    {
+      "id": 51054058904,
+      "name": "Minimum iOS17 App and SDK verification",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+      "event": "push",
+      "run_attempt": 1,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51054058904",
+      "created_at": "2026-12-22T12:11:01Z",
+      "updated_at": "2026-12-22T12:26:05Z",
+      "jobs": [
+        {
+          "id": 157633214726,
+          "name": "Minimum iOS / ordinary-app",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "created_at": "2026-12-22T12:11:02Z",
+          "started_at": "2026-12-22T12:11:02Z",
+          "completed_at": "2026-12-22T12:26:04Z",
+          "runner_id": 0,
+          "runner_name": "",
+          "steps": [],
+          "annotations": [
+            {
+              "level": "failure",
+              "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+            },
+            {
+              "level": "notice",
+              "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+            }
+          ]
+        },
+        {
+          "id": 157633215217,
+          "name": "Minimum iOS / storage-sdk",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "created_at": "2026-12-22T12:11:02Z",
+          "started_at": "2026-12-22T12:11:02Z",
+          "completed_at": "2026-12-22T12:26:04Z",
+          "runner_id": 0,
+          "runner_name": "",
+          "steps": [],
+          "annotations": [
+            {
+              "level": "failure",
+              "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+            },
+            {
+              "level": "notice",
+              "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 51054058273,
+      "name": "Apple candidate",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+      "event": "push",
+      "run_attempt": 1,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51054058273",
+      "created_at": "2026-12-22T12:11:01Z",
+      "updated_at": "2026-12-22T12:26:05Z",
+      "jobs": [
+        {
+          "id": 157633213720,
+          "name": "verify",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "created_at": "2026-12-22T12:11:02Z",
+          "started_at": "2026-12-22T12:11:02Z",
+          "completed_at": "2026-12-22T12:26:04Z",
+          "runner_id": 0,
+          "runner_name": "",
+          "steps": [],
+          "annotations": [
+            {
+              "level": "failure",
+              "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+            },
+            {
+              "level": "notice",
+              "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 51054058264,
+      "name": "JVM shared contracts",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+      "event": "push",
+      "run_attempt": 1,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51054058264",
+      "created_at": "2026-12-22T12:11:01Z",
+      "updated_at": "2026-12-22T12:18:55Z",
+      "jobs": [
+        {
+          "id": 157633441042,
+          "name": "verify",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-22T12:11:23Z",
+          "started_at": "2026-12-22T12:11:26Z",
+          "completed_at": "2026-12-22T12:18:55Z",
+          "runner_id": 1000000818,
+          "runner_name": "GitHub Actions 1000000818",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Cache pinned Gradle downloads",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Select bundled JDK 17",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Verify current shared contracts and source bindings",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "Compile and test current Android App adapter",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Build source-bound Android preview APK",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Retain preview APK and build receipt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Compile independent Java calls against current JVM classes",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 10,
+              "name": "Retain source-bound results, including failures",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 19,
+              "name": "Post Cache pinned Gradle downloads",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 20,
+              "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "number": 21,
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "annotations": [
+            {
+              "level": "warning",
+              "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684, actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "classification": "JVM shared contracts passed. All three Apple jobs were cancelled before runner acquisition with runner_id=0 and zero steps; GitHub reported hosted macOS arm64 capacity constraints. No Apple test failure or pass was observed."
+}
