@@ -1,0 +1,10 @@
+......................[*] iOS Files fixture ready: /var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/tmpw9c_ou_j/Library/Developer/CoreSimulator/Devices/ci-device/data/Containers/Shared/AppGroup/group/File Provider Storage/NoteCore-UI-Backup/notecore-pdf-picker.pdf
+[*] iOS Files fixture ready: /var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/tmpw9c_ou_j/Library/Developer/CoreSimulator/Devices/ci-device/data/Containers/Shared/AppGroup/group/File Provider Storage/NoteCore-UI-Backup/notecore-pdf-picker.pdf
+.................................................framework: explicit transient download failure; retrying identical command once
+..framework: explicit transient download failure; retrying identical command once
+...framework: explicit transient download failure; retrying identical command once
+.............................................
+----------------------------------------------------------------------
+Ran 121 tests in 0.577s
+
+OK

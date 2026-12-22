@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "scope": "Real local sleeping-python child on macOS; no simctl, simulator, SQLite or Gradle run.",
+  "python": "3.9.6",
+  "timeout_seconds": 1,
+  "timeout_propagated": true,
+  "process_gone_after_reraise": true,
+  "process_snapshot_written": true,
+  "sample_exit": 0,
+  "sample_bytes": 68704,
+  "sample_file_count": 1,
+  "sample_file_retained": false
+}

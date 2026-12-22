@@ -1,0 +1,6 @@
+START 2026-12-22T14:32:33+00:00 timeout=1s /Applications/Xcode.app/Contents/Developer/usr/bin/python3 -c 'import time; time.sleep(30)'
+TIMEOUT 1s elapsed=1.0s pid=31888 /Applications/Xcode.app/Contents/Developer/usr/bin/python3 -c 'import time; time.sleep(30)'
+
+TIMEOUT PROCESS SNAPSHOT pid ppid state elapsed selection
+31888 31887 S 00:01 tree
+TIMEOUT SAMPLE pid=31888 selection=tree exit=0 bytes=68704 file=timeout-31888-31888.sample

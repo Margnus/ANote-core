@@ -1,0 +1,60 @@
+{
+  "schema": "a06-s2-timeout-diagnostics-verification-1",
+  "card": "A06-S2-TIMEOUT-DIAGNOSTICS",
+  "parent": "A06",
+  "status": "passed-local-diagnostics-only",
+  "verified_at": "2026-12-22T14:33:39Z",
+  "base": "2469d816269f97dfdc7b8892878db059e9f36385",
+  "candidate": "4585fe38dd18070ba99b79c7ae2d710acbe829a5",
+  "scope": "Only tools/verify_apple_sqlite_s2.py and ci/test_apple_sqlite_s2.py. Timeout commands now record UTC start, elapsed timeout, child pid and partial streams; before killing the direct child they best-effort record process metadata and sample up to four related processes. Probe calls pass the exact temporary SqliteS2Apple path so a guest launched outside the simctl process tree can also be selected. Process argv is not copied into the diagnostic process table. Normal command return values, exit-code validation and no-retry behavior are preserved; the command log intentionally gains START records.",
+  "source_sha256": {
+    "tools/verify_apple_sqlite_s2.py": "06d02a9593bc3a0d99fb628f89c4a345bb9a6fba1ceb3b3e0b97e27faa0078c3",
+    "ci/test_apple_sqlite_s2.py": "cd179274b8f4b2acfa69b71f83aa911bbc12bd2839a6bd193b45497d88d00ef4"
+  },
+  "local_verification": {
+    "targeted_python_3_9": "6/6 passed",
+    "targeted_python_3_12": "6/6 passed",
+    "full_ci_python_3_9": "121/121 passed",
+    "full_ci_python_3_12": "121/121 passed",
+    "dispatch_tests": "7/7 passed",
+    "dispatch_claims": "22 records valid at 2469d816269f97dfdc7b8892878db059e9f36385",
+    "portable_inputs": "passed; windows_execution_verified=false",
+    "architecture": "passed; 79 common source files and 94 imports checked",
+    "compileall": "passed for both changed Python files",
+    "git_diff_check": "passed",
+    "simulator_or_gradle_started": false
+  },
+  "real_process_smoke": {
+    "status": "passed",
+    "python": "3.9.6",
+    "command": "sleeping Python child, timeout=1s",
+    "timeout_propagated": true,
+    "process_gone_after_reraise": true,
+    "sample_exit": 0,
+    "sample_bytes": 68704,
+    "sample_file_count": 1,
+    "sample_file_retained": false,
+    "not_a_simulator_or_sqlite_result": true,
+    "evidence": [
+      "timeout-smoke.json",
+      "timeout-smoke-commands.log"
+    ]
+  },
+  "evidence_sha256": {
+    "architecture.json": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab",
+    "ci-tests-py312.log": "afa09a6bddfd868ea66289156c3c10e67e2ce950c4640c6e21e35542aefbe81d",
+    "ci-tests.log": "5bda9b3f0873833756196d20df5f947206abc0a116f78ff9ff1f293f7386ab7a",
+    "dispatch-tests.log": "97cd123260f94c0990fec1f857ace6d2cf844b5e3f70d418ce1005eb39c25ae4",
+    "dispatch-validate.txt": "9a57ea7536143788c944f8777154c9aff0d9fd7053424fda90b512c1cbdada7f",
+    "portable-inputs.json": "1f7282aff87da3943e5b80e2816f536d60208b0b7b9b585cfd9613cbde4f233c",
+    "timeout-smoke-commands.log": "62d7d7333553dddd0060f41bdd4d30279b68ed3a645d7f74550525be9320fee2",
+    "timeout-smoke.json": "3db6fe15487a3ef41ca4d59ccb86b6acd7928afa0a9b6e50fecadc4aa737a03c"
+  },
+  "not_verified": [
+    "No iOS simulator, simctl spawn, system SQLite S2, Xcode build or Gradle task was run for this candidate.",
+    "No hosted Actions result for 4585fe38 or its integrated main SHA is asserted here.",
+    "The historical oversize timeout's blocking layer remains unproven; added diagnostics do not establish a SQLite, I/O, lock or Simulator root cause.",
+    "A06 parent, A06-IOS17-SAVE and A06-APPLE-SEARCH remain with their existing owners and are not closed or modified.",
+    "Current-main storage-sdk clean-tree status, Apple S2, C1-5, production joint transactions/GC, physical durability, real-device/Pencil behavior, performance and release acceptance remain unverified by this package."
+  ]
+}
