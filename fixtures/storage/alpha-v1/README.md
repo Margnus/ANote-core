@@ -1,0 +1,39 @@
+# alpha SQLite v1 两代记录夹具
+
+全部 ID、标题和 checkpoint 均为合成数据；不含真实笔记、凭据或设备原始数据库。时间为 epoch ms。固定库有 5 条 `note_document`、5 条 `note_backup`，按 ID 合并后为 6 个唯一 ID：4 对、1 个 current-only、1 个 backup-only。
+
+| 场景 | 当前代 `note_document` | 上一代 `note_backup` |
+| --- | --- | --- |
+| active | revision 7，未删除 | revision 6 |
+| trashed | revision 4，`deleted_at=1700000250000`，晚于 `modified_at=1700000200000` | revision 3 |
+| restored | revision 1，未删除，`modified_at=1700000600000` | revision 8，较旧的 `modified_at=1700000300000` |
+| same-revision | revision 5，checkpoint A | revision 5，checkpoint B |
+| legacy | `origin=legacy-ncp`，current-only | 无 |
+| orphan | 无 | revision 9，backup-only |
+
+代际只由 ID 和所在表决定，不能用 `MAX(revision)`、修改时间或 backed-up 时间选择。校验器分别查询两表，再在 Python 中取 ID 并集，不使用会丢弃孤儿的 `INNER JOIN`。当前库位和软删除状态只看 `note_document`；restored 样本表示“已恢复后的状态”，没有在只读校验中执行恢复交换。`deleted_at` 可空，`backed_up_at` 按真实 schema 保留整数值；验证器不额外给这两列添加 schema 中不存在的 CHECK 或先后顺序约束。
+
+checkpoint 是带场景名的不透明 UTF-8 字节，**不是合法 NCP，也不是已解码的 canonical notebook**。输出的 SHA256 只用于固定和比较原始字节；`canonical_codec_verified=false`，`migration_executed=false`。本夹具不覆盖完整历史、资源 manifest/GC、操作回执、实际迁移或 Android/设备验收，也不是 DEV-041 生产 schema 的批准。
+
+## 校验
+
+从仓库根目录运行：
+
+```sh
+python3 fixtures/storage/alpha-v1/verify_alpha_v1.py
+python3 -m unittest discover -s fixtures/storage/alpha-v1 -p 'test_*.py' -v
+```
+
+校验器先核对 `manifest.json` 固定的 DB 字节数、DB/schema/seed SHA256，再用 SQLite URI `mode=ro` 和 `PRAGMA query_only=ON` 打开数据库。它不会创建、初始化、修复或迁移数据库，也不会写出 WAL/journal。成功输出确定性 JSON：计数、每个 ID 的 current/backup 状态与精确元数据、每代原始 checkpoint 的字节数和 SHA256，以及 source unchanged 等边界标记；不含时间戳或绝对路径。损坏、版本不符和行差异会明确拒绝，当前代与 backup 代的错误分别标识。
+
+上述 unittest 只发现本目录的 `test_*.py`；现有 `ci/test_*.py` **不会**自动发现或运行这些测试。
+
+## 重建
+
+`schema.sql` 是 alpha v1 的精确 DDL 和 `PRAGMA user_version=1`，`seed.json` 按表列顺序列出全部行，checkpoint 以 UTF-8 字符串保存并在插入时编码为原始字节。需要从这两个逻辑源重建到一个**尚不存在**的路径时：
+
+```sh
+python3 fixtures/storage/alpha-v1/generate_fixture.py --output /path/that/does/not/exist/alpha-v1-rebuilt.sqlite
+```
+
+生成器拒绝覆盖已有 DB，也不读取或改写固定 manifest。不同 SQLite 版本、页分配和工具链可能产生不同的 DB 字节，因此不承诺跨环境二进制 SHA256 重生一致；**入库的 `alpha-v1.sqlite` 字节及 manifest 哈希才是固定源事实**。逻辑重建后必须重新核对 schema、逐行数据，并在确有变更需要固定时人工更新 manifest，不能把新生成文件直接当作原固定字节。
