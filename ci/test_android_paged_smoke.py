@@ -46,6 +46,23 @@ class AndroidPagedSmokeTest(unittest.TestCase):
         self.assertEqual(library.ids(), {first, second})
         self.assertEqual(library.checkpoint(first), checkpoint)
 
+    def test_generations_require_matching_id_and_preserve_order(self):
+        self.add_row('target', 'current')
+        library = self.library()
+        with sqlite3.connect(self.database) as db:
+            db.execute('CREATE TABLE note_backup (id TEXT PRIMARY KEY, checkpoint BLOB)')
+            db.execute("INSERT INTO note_backup VALUES ('other', ?)", (b'wrong',))
+        with self.assertRaises(AssertionError):
+            library.generations('target')
+        with db:
+            db.execute("INSERT INTO note_backup VALUES ('target', ?)", (b'previous',))
+        self.assertEqual(library.generations('target'), (b'current', b'previous'))
+        with db:
+            db.execute("UPDATE note_backup SET checkpoint = NULL WHERE id = 'target'")
+        db.close()
+        with self.assertRaises(AssertionError):
+            library.generations('target')
+
     def test_reads_updated_checkpoint_from_wal_over_stale_main_database(self):
         connection = sqlite3.connect(self.database)
         try:

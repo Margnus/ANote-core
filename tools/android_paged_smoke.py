@@ -48,6 +48,15 @@ class SqliteLibrary:
             raise AssertionError('invalid document ID in SQLite library')
         return ids
 
+    def generations(self, document_id):
+        # Read the two blobs from one SQLite view of the same temporary copy.
+        rows = self.query(
+            'SELECT d.checkpoint, b.checkpoint FROM note_document d '
+            'JOIN note_backup b ON b.id = d.id WHERE d.id = ?', (document_id,))
+        if len(rows) != 1 or not all(isinstance(blob, bytes) and blob for blob in rows[0]):
+            raise AssertionError('expected one current and one previous SQLite checkpoint')
+        return rows[0]
+
     def checkpoint(self, document_id):
         rows = self.query('SELECT checkpoint FROM note_document WHERE id = ?', (document_id,))
         if len(rows) != 1 or not isinstance(rows[0][0], bytes):
@@ -278,23 +287,28 @@ def main():
     if args.reopen_only:
         click(text('撤销')); count(0); saved(1)
         click(text('重做')); count(1); saved(2)
+        before_rename = read(note_id).encode()
         title = rename(2)
         final = read(note_id)
         assert title in final and len([row for row in final.splitlines() if row.startswith('S\t')]) == 2
+        expected = (final.encode(), before_rename)
+        assert expected[0] != expected[1]
+        assert library.generations(note_id) == expected, 'rename did not preserve previous checkpoint'
         pid = adb('shell', 'pidof', PACKAGE).strip()
         assert pid
         adb('shell', 'input', 'keyevent', 'HOME')
         wait(lambda tree: not any(n.get('package') == PACKAGE for n in tree.iter('node')), 'background')
-        assert read(note_id) == final
+        assert library.generations(note_id) == expected, 'background changed saved generations'
         launch()
         assert adb('shell', 'pidof', PACKAGE).strip() not in ('', pid)
         entry = wait(lambda tree: next((n for n in tree.iter('node')
                      if n.get('text', '').startswith(title+'\n')), None), 'synthetic entry')
         click(entry); page('1/2'); count(1)
         click(text('下一页')); page('2/2'); count(1)
-        assert read(note_id) == final
+        assert library.generations(note_id) == expected, 'restart changed saved generations'
         print(json.dumps(dict(status='passed', pages=2, strokes=2, process_changed=True,
-                              sha256=hashlib.sha256(final.encode()).hexdigest())))
+                              sha256=hashlib.sha256(expected[0]).hexdigest(),
+                              previous_sha256=hashlib.sha256(expected[1]).hexdigest())))
         return
     click(text('复制页')); page('3/3'); count(1); saved(3)
     copied = read(note_id)
