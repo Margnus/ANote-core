@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "A08-APPLE-REOPEN",
+  "parent": "A08",
+  "title": "A08 Apple 普通 App 后台保存与进程重开证据核验",
+  "status": "running",
+  "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+  "branch": "docs/a08-apple-reopen-evidence",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-child-receipts",
+  "base": "8494f7d09f272ae108bc47fd802e89f9c99cf6df",
+  "scope": [
+    "tools/verify_a08_apple_reopen.py",
+    "ci/test_a08_apple_reopen.py",
+    "reports/a08-apple-reopen-20261222/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-22T11:53:26Z",
+  "updated_at": "2026-12-22T11:53:26Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "复用已通过的 iOS17 与 iPadOS18.5 ordinary UI 运行及归档 NCP，离线核对版本、页/笔/采样和重开断言；不改产品、UI 测试、workflow，不重复派发模拟器。若缺少终止前后可比内容证据，只记录实际覆盖并保留缺口。",
+  "history": [
+    {
+      "at": "2026-12-22T11:53:26Z",
+      "status": "open",
+      "note": "复用已通过的 iOS17 与 iPadOS18.5 ordinary UI 运行及归档 NCP，离线核对版本、页/笔/采样和重开断言；不改产品、UI 测试、workflow，不重复派发模拟器。若缺少终止前后可比内容证据，只记录实际覆盖并保留缺口。"
+    },
+    {
+      "at": "2026-12-22T11:53:26Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "branch": "docs/a08-apple-reopen-evidence",
+      "base": "8494f7d09f272ae108bc47fd802e89f9c99cf6df",
+      "note": "复用已通过的 iOS17 与 iPadOS18.5 ordinary UI 运行及归档 NCP，离线核对版本、页/笔/采样和重开断言；不改产品、UI 测试、workflow，不重复派发模拟器。若缺少终止前后可比内容证据，只记录实际覆盖并保留缺口。"
+    }
+  ]
+}

@@ -8,16 +8,18 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| A01-FOLLOWUP-1 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T11:36:23Z | 当前 alpha main 的 API32 最低版本契约复跑 | — |
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-21T14:03:03Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | — |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | A06-PICKER-NAV | 执行中 | opencode | fix/a06-picker-navigation | 2026-12-22T11:25:56Z | iOS 从本地位置选择 PDF fixture 的导航修复 | https://github.com/Margnus/ANote-core/actions/runs/51044888131<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955<br>https://github.com/Margnus/ANote-core/tree/2442496972652bf32eb8b4e39b798292190b2be7/reports/a06-ipad185-independent-verification-20261221 |
+| A08-APPLE-REOPEN | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | docs/a08-apple-reopen-evidence | 2026-12-22T11:53:26Z | A08 Apple 普通 App 后台保存与进程重开证据核验 | — |
+| B01-FOLLOWUP-6 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-storage-retention-current | 2026-12-22T12:02:23Z | 当前 alpha main 的 API36 存储保留契约复跑 | — |
 
 ## 已完成或释放
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
+| A01-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T12:00:20Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json<br>reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
 | B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
 | B01-FOLLOWUP-3 | 已核销 | opencode | fix/rename-error-classification | 2026-12-21T14:03:56Z | rename 写入前异常分类 | reports/b01-rename-error-classification-20261221/verification.json |
 | B01-FOLLOWUP-4 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/rename-resource-diagnostics | 2026-12-22T11:27:43Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | reports/b01-rename-exception-followup-20261221/verification.json<br>reports/b01-rename-exception-followup-20261221/verification.json |
