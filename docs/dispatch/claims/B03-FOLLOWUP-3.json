@@ -3,7 +3,7 @@
   "id": "B03-FOLLOWUP-3",
   "parent": "B03",
   "title": "API26 预置旧 NCP 打开与惰性迁入 Android SQLite 的实际运行时验证",
-  "status": "running",
+  "status": "done",
   "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "verify/b03-legacy-ncp",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b03-legacy-ncp",
@@ -20,10 +20,21 @@
     "B03-FOLLOWUP-2"
   ],
   "created_at": "2026-12-22T12:50:11Z",
-  "updated_at": "2026-12-22T12:50:16Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "",
+  "updated_at": "2026-12-22T13:22:12Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-22T13:22:12Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "reports/b03-legacy-ncp-api26-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T13:22:12Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51064964656"
+    }
+  ],
+  "last_note": "有限目标完成：API26 x86_64 hosted run 51064964656 / job 157670558918 通过固定旧 NCP 的 Store 列表与打开、原样 checkpoint、legacy-ncp 惰性行、无源 SQLite 重开、完整性和源字节保持；既有 B03 旅程及 SQLITE_FULL 回归通过，main JVM 51066630768 成功。仅为隔离 cache 直接 Store API 验证，不是默认库就地 UI 迁移、alpha-v1 两代记录/W4/C1-5、真机或生产验收；不代核销 B03 父卡。",
   "history": [
     {
       "at": "2026-12-22T12:50:11Z",
@@ -38,6 +49,29 @@
       "branch": "verify/b03-legacy-ncp",
       "base": "e34f94520b62e64bc433affa1f7506c54d8a0434",
       "note": "claimed existing open card"
+    },
+    {
+      "at": "2026-12-22T13:22:12Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "updated_by": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "commit": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5",
+      "note": "有限目标完成：API26 x86_64 hosted run 51064964656 / job 157670558918 通过固定旧 NCP 的 Store 列表与打开、原样 checkpoint、legacy-ncp 惰性行、无源 SQLite 重开、完整性和源字节保持；既有 B03 旅程及 SQLITE_FULL 回归通过，main JVM 51066630768 成功。仅为隔离 cache 直接 Store API 验证，不是默认库就地 UI 迁移、alpha-v1 两代记录/W4/C1-5、真机或生产验收；不代核销 B03 父卡。",
+      "evidence": [
+        "reports/b03-legacy-ncp-api26-20261222/verification.json",
+        "https://github.com/Margnus/ANote-core/actions/runs/51064964656"
+      ],
+      "scope": [
+        "android-app/src/androidTest/java/dev/notecore/app/LegacyNcpMigrationHostChecks.kt",
+        "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt",
+        "ci/verify_b03_api26.py",
+        "ci/test_b03_api26.py",
+        "reports/b03-legacy-ncp-api26-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "ad61b3a5b7bcf153809e25b81c0ddd8820f23aa5"
 }
