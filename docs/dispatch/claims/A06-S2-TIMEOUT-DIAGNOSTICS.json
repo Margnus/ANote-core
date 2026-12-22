@@ -3,7 +3,7 @@
   "id": "A06-S2-TIMEOUT-DIAGNOSTICS",
   "parent": "A06",
   "title": "iOS S2 探针超时阶段与进程现场诊断",
-  "status": "review",
+  "status": "done",
   "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "fix/a06-s2-timeout-diagnostics",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-s2-diagnostics",
@@ -16,16 +16,31 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T14:24:59Z",
-  "updated_at": "2026-12-22T14:36:45Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T14:44:10Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-22T14:36:45Z",
       "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
       "value": "reports/a06-s2-timeout-diagnostics-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T14:44:10Z",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "reports/a06-s2-timeout-diagnostics-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T14:44:10Z",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51084474337"
+    },
+    {
+      "at": "2026-12-22T14:44:10Z",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51084474352"
     }
   ],
-  "last_note": "本地双 Python 121/121、真实子进程超时采样及架构/可移植/dispatch 检查通过；同 Agent 复核未发现阻断问题。等待 main 集成与 hosted 结论，不宣称模拟器或 Apple S2 已验证。",
+  "last_note": "有限目标完成：超时时间线、进程树/精确 guest 标记、best-effort sample 与失败隔离已实现并随 6524e8d0 入 main，远端 ls-remote 已核对。Python 3.9/3.12 各 121/121，最终合并树 121/121，dispatch 7/7、23 claims、架构/可移植/哈希/diff 检查通过；真实 sleeping-child 采样成功。iOS run 51084474337 仍 queued/0-2，JVM run 51084474352 仍 in progress，均无结论。本卡不关闭 A06 父卡、Apple S2、C1-5 或任何真机/发布门禁。",
   "history": [
     {
       "at": "2026-12-22T14:24:59Z",
@@ -59,7 +74,28 @@
         "reports/a06-s2-timeout-diagnostics-20261222/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-22T14:44:10Z",
+      "from": "review",
+      "status": "done",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "updated_by": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "commit": "6524e8d0d2fb7acc48cb80ecf1531b1cdf86ffac",
+      "note": "有限目标完成：超时时间线、进程树/精确 guest 标记、best-effort sample 与失败隔离已实现并随 6524e8d0 入 main，远端 ls-remote 已核对。Python 3.9/3.12 各 121/121，最终合并树 121/121，dispatch 7/7、23 claims、架构/可移植/哈希/diff 检查通过；真实 sleeping-child 采样成功。iOS run 51084474337 仍 queued/0-2，JVM run 51084474352 仍 in progress，均无结论。本卡不关闭 A06 父卡、Apple S2、C1-5 或任何真机/发布门禁。",
+      "evidence": [
+        "reports/a06-s2-timeout-diagnostics-20261222/verification.json",
+        "https://github.com/Margnus/ANote-core/actions/runs/51084474337",
+        "https://github.com/Margnus/ANote-core/actions/runs/51084474352"
+      ],
+      "scope": [
+        "tools/verify_apple_sqlite_s2.py",
+        "ci/test_apple_sqlite_s2.py",
+        "reports/a06-s2-timeout-diagnostics-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "4585fe38dd18070ba99b79c7ae2d710acbe829a5"
+  "commit": "6524e8d0d2fb7acc48cb80ecf1531b1cdf86ffac"
 }
