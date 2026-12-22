@@ -3,7 +3,7 @@
   "id": "C05-FOLLOWUP-1",
   "parent": "C05",
   "title": "alpha SQLite v1 两代记录的合成迁移夹具与只读校验",
-  "status": "done",
+  "status": "running",
   "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "fix/c05-alpha-v1-fixture",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-c05-alpha-v1",
@@ -11,14 +11,15 @@
   "scope": [
     "fixtures/storage/alpha-v1/**",
     "docs/C05存储接线差异审计.md",
+    "docs/当前开发状态.md",
     "reports/c05-alpha-v1-fixture-*/**"
   ],
   "depends_on": [
     "C05"
   ],
   "created_at": "2026-12-21T14:04:08Z",
-  "updated_at": "2026-12-22T11:37:12Z",
-  "revision": 4,
+  "updated_at": "2026-12-22T11:38:08Z",
+  "revision": 5,
   "evidence": [
     {
       "at": "2026-12-22T11:35:41Z",
@@ -31,7 +32,7 @@
       "value": "reports/c05-alpha-v1-fixture-20261221/verification.json"
     }
   ],
-  "last_note": "独立审查无阻断，加固后完成并集成 main。f0fcea40 已核对远端 main；合并后夹具 10/10、CI Python 93/93、dispatch 7/7、架构和 claims 校验通过。仅合成夹具与只读映射，未执行真实迁移，W4/C1-5 未关闭。",
+  "last_note": "首次核销遗漏 AGENTS 要求的当前开发状态入口；仅补 docs/当前开发状态.md，不改变已通过的夹具实现和验收边界。",
   "history": [
     {
       "at": "2026-12-21T14:04:08Z",
@@ -82,6 +83,14 @@
         "docs/C05存储接线差异审计.md",
         "reports/c05-alpha-v1-fixture-*/**"
       ]
+    },
+    {
+      "at": "2026-12-22T11:38:08Z",
+      "from": "done",
+      "status": "running",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "note": "首次核销遗漏 AGENTS 要求的当前开发状态入口；仅补 docs/当前开发状态.md，不改变已通过的夹具实现和验收边界。"
     }
   ],
   "commit": "f0fcea400fa3169f81f957b07ea55b09940e6a1e"
