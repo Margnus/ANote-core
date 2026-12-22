@@ -38,14 +38,19 @@ class SqliteNoteStoreTest {
     }
 
     private fun stop(store: NoteStore) {
-        // Worker stopping alone leaves the long-lived SQLite connection open. Request normal owner
-        // retirement when possible so every clean test also exercises PreviewFileIO.close(); failed
-        // assertions that still retain work fall back to the previous worker-only cleanup.
-        if (store.ownerRetirementStatus().phase == StoreOwnerPhase.ACTIVE) {
-            store.beginOwnerRetirement()
-        }
+        // Worker stopping alone leaves the long-lived SQLite connection open. Only a quiescent ACTIVE
+        // owner can request retirement without triggering a capture or getting stuck on retry ledger
+        // entries. Wait for RETIRED in that case; failed assertions that retain work use the previous
+        // worker-only cleanup and are not claimed to have closed the database.
+        val status = store.ownerRetirementStatus()
+        val retirementRequested = status.phase == StoreOwnerPhase.ACTIVE &&
+            store.activeDocumentId == null && status.pendingWrites == 0 &&
+            store.beginOwnerRetirement() == StoreRetirementRequest.STARTED
         store.stopTestBackend()
-        until { store.ownerRetirementStatus().workerStopped }
+        until {
+            val current = store.ownerRetirementStatus()
+            if (retirementRequested) current.phase == StoreOwnerPhase.RETIRED else current.workerStopped
+        }
     }
 
     private fun closeCleanly(store: NoteStore) {
