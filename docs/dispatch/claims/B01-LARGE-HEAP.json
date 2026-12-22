@@ -3,7 +3,7 @@
   "id": "B01-LARGE-HEAP",
   "parent": "B01",
   "title": "API26 48 MiB 堆完整验证 17 MiB SQLite 双代",
-  "status": "running",
+  "status": "done",
   "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
   "branch": "codex/b01-large-heap",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -15,10 +15,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T15:17:32Z",
-  "updated_at": "2026-12-22T15:17:32Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "0.25/0.5/1 日，中置信。保留原始 17 MiB、逐字节比较、末字节冲突和备份恢复，分离夹具内存，不提升正式保存限额。",
+  "updated_at": "2026-12-22T15:19:10Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T15:19:10Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "reports/b01-large-heap-20261222/verification.json"
+    }
+  ],
+  "last_note": "同 App、同 48 MiB 堆，17 MiB 逐字节双代、关库重开、交换后备份和原有故障路径通过。",
   "history": [
     {
       "at": "2026-12-22T15:17:32Z",
@@ -33,6 +39,25 @@
       "branch": "codex/b01-large-heap",
       "base": "ee0c0d541d8d11f9a0239da5a6dac32bad3900e1",
       "note": "0.25/0.5/1 日，中置信。保留原始 17 MiB、逐字节比较、末字节冲突和备份恢复，分离夹具内存，不提升正式保存限额。"
+    },
+    {
+      "at": "2026-12-22T15:19:10Z",
+      "from": "running",
+      "status": "done",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": false,
+      "commit": "6b99ecce",
+      "note": "同 App、同 48 MiB 堆，17 MiB 逐字节双代、关库重开、交换后备份和原有故障路径通过。",
+      "evidence": [
+        "reports/b01-large-heap-20261222/verification.json"
+      ],
+      "scope": [
+        "android-app/src/androidTest/java/dev/notecore/app/SqliteLargeBlobHostChecks.kt",
+        "docs/当前开发状态.md",
+        "reports/b01-large-heap-20261222"
+      ]
     }
-  ]
+  ],
+  "commit": "6b99ecce"
 }
