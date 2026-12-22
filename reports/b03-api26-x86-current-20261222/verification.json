@@ -1,0 +1,128 @@
+{
+  "schema": "b03-api26-x86-current-verification-1",
+  "card": "B03-FOLLOWUP-2",
+  "parent": "B03",
+  "title": "当前 main 的 API26 x86_64 完整 B03 资料库旅程复跑",
+  "status": "passed",
+  "recorded_at": "2026-12-22T12:39:40.482687Z",
+  "branch": "verify/b03-api26-x86-current",
+  "candidate_commit": "1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+  "historical_candidate_commit": "40c6d969900d61ee3d9597ce3d4c341337354050",
+  "trigger": {
+    "remote_branch": "integration/b03-api26",
+    "previous_sha": "40c6d969900d61ee3d9597ce3d4c341337354050",
+    "new_sha": "1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+    "fast_forward": true,
+    "workflow_or_verifier_changed_for_rerun": false
+  },
+  "run": {
+    "id": 51057844383,
+    "name": "B03 Android alpha API26",
+    "status": "completed",
+    "conclusion": "success",
+    "head_sha": "1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+    "run_attempt": 1,
+    "event": "push",
+    "created_at": "2026-12-22T12:30:17Z",
+    "updated_at": "2026-12-22T12:36:39Z",
+    "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51057844383",
+    "job_id": 157646201729,
+    "job_name": "verify",
+    "job_conclusion": "success",
+    "job_started_at": "2026-12-22T12:30:20Z",
+    "job_completed_at": "2026-12-22T12:36:38Z"
+  },
+  "artifact": {
+    "id": 17546916828,
+    "name": "b03-api26-1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+    "size_in_bytes": 781,
+    "zip_sha256": "c646dbc78eb0254add623af1d400a3925ac84a4bf0dd8fb2240f56e70a974e15",
+    "report_sha256": "911bcb0fa7ae728826a8d843718f4704b65d405ab4ba17a0df02e7a73dbd7db2",
+    "report": "reports/b03-api26-x86-current-20261222/report.json",
+    "retained_until": "2027-01-05T12:36:36Z"
+  },
+  "environment": {
+    "host": "GitHub Actions ubuntu-24.04",
+    "kvm": true,
+    "jdk": "17",
+    "avd": "B03",
+    "api": 26,
+    "abi": "x86_64",
+    "screen": "1080x1920",
+    "density": 360,
+    "physical_device": false
+  },
+  "apk_sha256": {
+    "android-app-debug.apk": "c70b13de03a8da035f840253f7ed861a0f220696eca7a8deca761e06f8b5e983",
+    "android-app-debug-androidTest.apk": "23a8ad2e0666d22e8c108d1d83d60aa5f36c7bc1437edb1828f5c1758bda24b6"
+  },
+  "library_journey": {
+    "status": "passed",
+    "notes": 2,
+    "strokes": [
+      2,
+      1
+    ],
+    "restored": true,
+    "pdf_library": true,
+    "unchanged_legacy_files": 1,
+    "process_restart_and_switch": true,
+    "trash_and_restore": true,
+    "pdf_library_entry_and_return": true,
+    "final_process_restart": true,
+    "meaning": "Two newly created notes with 2 and 1 strokes are reopened after process restart and switching; the first is trashed/restored and reopened; the internal PDF library entry is opened and returned from; a final restart reopens both. Existing legacy NCP/NCP.bak bytes remain unchanged and are not opened or migrated."
+  },
+  "sqlite_full_retry": {
+    "api": 26,
+    "maxPages": 8,
+    "ackAfterFailure": 1,
+    "retryAck": 162,
+    "sqliteFullControl": true,
+    "retained": true,
+    "firstConnectionClosed": true,
+    "reopened": true,
+    "exact_status_marker": "INSTRUMENTATION_RESULT: sqlite_full_retry_status=passed",
+    "exact_completion_code": "INSTRUMENTATION_CODE: -1",
+    "marker_binding": "ci/verify_b03_api26.py check_retry requires exactly one passed status line and one INSTRUMENTATION_CODE: -1; workflow success proves that assertion passed. The captured instrumentation stdout is not uploaded as a raw log.",
+    "reopened_content_assertion": {
+      "file": "android-app/src/androidTest/java/dev/notecore/app/SqliteFullRetryHostChecks.kt",
+      "line": 123,
+      "assertion": "check(document.persisted && document.recovery.encode() == next.encode())",
+      "meaning": "Fresh owner open after retry equals the retained next canonical encoding; this is isolated SQLite maximum-size control, not physical disk exhaustion."
+    }
+  },
+  "source_files_sha256": {
+    ".github/workflows/b03-api26.yml": "e3d104963866521b07581be6a8ea598aef917b47e8f8a8a88c1f038ce02313c7",
+    "ci/verify_b03_api26.py": "b82d70fb5d5c1d622537129dc2da68c376fb2b3dcc655933c18a0a5808f67f7e",
+    "tools/android_paged_smoke.py": "6826170643cc93ba1f35f83712a4b115c1a24fff8bff90002671e872a58ed4a1",
+    "fixtures/transfer/android-paged-v2.ncp": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+    "android-app/src/androidTest/java/dev/notecore/app/SqliteFullRetryHostChecks.kt": "ef29696473d75f731217f537a8c74aae210463d8bbabcc307211b56e379e5be0",
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt": "4915b42b27ef557de4174c3d5c4b071cabf91279d2ea9475700219ab99ebdbea",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt": "6ee644ed606715a79272e6ce1b370b46d865e4b986514f201a5afb7448730023",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt": "e79fb98603569979dc0043a8d60d0179ce365358213c66a131b1c6154748cb12"
+  },
+  "relevant_files_changed_since_historical_candidate": [
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+    "tools/android_paged_smoke.py"
+  ],
+  "evidence_files_sha256": {
+    "reports/b03-api26-x86-current-20261222/artifact-download.json": "8408c209d76cce440c5a0801584f99968078b19c2c37c4881efcb40ceaf7a594",
+    "reports/b03-api26-x86-current-20261222/artifacts.json": "04ac5e95f5cfb33935cd8d3205e36786d599e96320189473d24a96cf464c56c3",
+    "reports/b03-api26-x86-current-20261222/jobs.json": "ed8d445ec3f4da46587e4e758baf965baa71d55d6cdfd949cb9880aec0d4e1e2",
+    "reports/b03-api26-x86-current-20261222/report.json": "911bcb0fa7ae728826a8d843718f4704b65d405ab4ba17a0df02e7a73dbd7db2",
+    "reports/b03-api26-x86-current-20261222/run.json": "0040f4cdf287357747e12f5c7e4ed20903cf4bc47e9984e8735ee52997094525",
+    "reports/b03-api26-x86-current-20261222/stage.txt": "2700165975f68815c97d605c56eca8e90d497ade1264b6282401d13fee99ac27"
+  },
+  "excluded": [
+    "physical Android devices, OEM storage and real disk-full or power-loss behavior",
+    "new-install legacy migration or opening the seeded legacy note; this run only proves its bytes remain unchanged",
+    "full PDF import/annotation/export journey; B03 only opens the internal PDF library entry and returns",
+    "the complete Android 14-case matrix and the API26 ARM64 full library journey; B03-FOLLOWUP-1 covers only minimum_api, storage_retention and sqlite_full_retry on ARM64",
+    "production DEV-041 resource/manifest transactions, garbage collection, multi-process ownership, concurrent memory and queue tail latency",
+    "stylus, hardware canvas, performance, endurance, Apple, C1 closure and public release approval"
+  ]
+}

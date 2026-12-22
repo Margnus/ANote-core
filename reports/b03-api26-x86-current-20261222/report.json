@@ -1,0 +1,35 @@
+{
+  "commit": "1e3c6ed13a101a381af8846860e1010bcd9c68cb",
+  "run_id": "51057844383",
+  "status": "passed",
+  "stage": "passed",
+  "ro.build.version.sdk": "26",
+  "ro.product.cpu.abi": "x86_64",
+  "android-app-debug.apk": "c70b13de03a8da035f840253f7ed861a0f220696eca7a8deca761e06f8b5e983",
+  "android-app-debug-androidTest.apk": "23a8ad2e0666d22e8c108d1d83d60aa5f36c7bc1437edb1828f5c1758bda24b6",
+  "fixture_sha256": "b5df828070ca8fd08e6a0465e80148c65e633a552bb6172189cd06264a2785c3",
+  "library": {
+    "status": "passed",
+    "notes": 2,
+    "strokes": [
+      2,
+      1
+    ],
+    "restored": true,
+    "pdf_library": true,
+    "unchanged_legacy_files": 1
+  },
+  "diagnostics": [
+    "INSTRUMENTATION_CODE: -1"
+  ],
+  "sqlite_full_retry": {
+    "api": 26,
+    "maxPages": 8,
+    "ackAfterFailure": 1,
+    "retryAck": 162,
+    "sqliteFullControl": true,
+    "retained": true,
+    "firstConnectionClosed": true,
+    "reopened": true
+  }
+}

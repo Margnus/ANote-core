@@ -1,0 +1,77 @@
+[
+  {
+    "id": 157646201729,
+    "name": "verify",
+    "status": "completed",
+    "conclusion": "success",
+    "started_at": "2026-12-22T12:30:20Z",
+    "completed_at": "2026-12-22T12:36:38Z",
+    "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51057844383/job/157646201729",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1,
+        "started_at": "2026-12-22T12:30:21Z",
+        "completed_at": "2026-12-22T12:30:22Z"
+      },
+      {
+        "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2,
+        "started_at": "2026-12-22T12:30:22Z",
+        "completed_at": "2026-12-22T12:30:25Z"
+      },
+      {
+        "name": "Prepare pinned API26 image and JDK 17",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3,
+        "started_at": "2026-12-22T12:30:25Z",
+        "completed_at": "2026-12-22T12:30:55Z"
+      },
+      {
+        "name": "Build debug App and instrumentation",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4,
+        "started_at": "2026-12-22T12:30:55Z",
+        "completed_at": "2026-12-22T12:34:28Z"
+      },
+      {
+        "name": "Verify library journey and SQLite recovery",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5,
+        "started_at": "2026-12-22T12:34:28Z",
+        "completed_at": "2026-12-22T12:36:35Z"
+      },
+      {
+        "name": "Retain sanitized verification summary",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 6,
+        "started_at": "2026-12-22T12:36:35Z",
+        "completed_at": "2026-12-22T12:36:36Z"
+      },
+      {
+        "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 12,
+        "started_at": "2026-12-22T12:36:36Z",
+        "completed_at": "2026-12-22T12:36:36Z"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 13,
+        "started_at": "2026-12-22T12:36:36Z",
+        "completed_at": "2026-12-22T12:36:36Z"
+      }
+    ]
+  }
+]
