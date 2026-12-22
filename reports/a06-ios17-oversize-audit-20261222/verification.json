@@ -1,0 +1,123 @@
+{
+  "schema": "a06-ios17-oversize-timeout-audit-1",
+  "status": "historical_timeout_not_reproduced_exact_blocking_layer_unproven",
+  "audit_scope": "Read-only comparison of the failed iOS17 storage-sdk artifact, its job log, the next successful storage-sdk artifact, and the tracked probe inputs. No product, workflow, fixture or probe code was changed.",
+  "audited_main": "8b1bf30ecdf5d059191f882c508e6090a8b2343e",
+  "failure": {
+    "run_id": 50819701038,
+    "run_url": "https://github.com/Margnus/ANote-core/actions/runs/50819701038",
+    "job_id": 156838759735,
+    "head_sha": "a8a547220651d428c9ce3a63021dcd9808491a86",
+    "job_started_at": "2026-12-21T14:16:41Z",
+    "job_completed_at": "2026-12-21T14:45:01Z",
+    "runner_name": "GitHub Actions 1000000789",
+    "conclusion": "failure",
+    "s2_step_started_at": "2026-12-21T14:25:38Z",
+    "s2_step_failed_at": "2026-12-21T14:32:28Z",
+    "artifact_id": 17447802139,
+    "artifact_name": "ios17-verification-a8a547220651d428c9ce3a63021dcd9808491a86-17.0-storage-sdk",
+    "artifact_zip_sha256": "7a34bc5dfbe6efd8377a810abdd2f1104d51931097cfc3a9e39742f3eba6d26c",
+    "commands_log": "ios17-sqlite-s2/commands.log",
+    "commands_log_sha256": "ad9608162837135ff1a89772db7d9df69efc047ddb45630cf5823329cda3f9f8",
+    "job_log_sha256": "2eb440ca9207faa6b932ec5df03a12f42232698e8342385402e0ae1cd5514450",
+    "terminal_record": "TIMEOUT 60s xcrun simctl spawn ... SqliteS2Apple ... oversize",
+    "partial_stdout_stderr": "",
+    "last_prior_result": "The preceding conflict rejection and verify(2) commands completed successfully; all earlier initial-write, crash-cut, replay and conflict checks in exercise() also completed.",
+    "disk_before": {
+      "host_data_volume_available": "44Gi",
+      "note": "This df sample does not measure every simulator/container quota and is not proof that no I/O problem occurred."
+    }
+  },
+  "successful_control": {
+    "run_id": 50821348117,
+    "run_url": "https://github.com/Margnus/ANote-core/actions/runs/50821348117",
+    "job_id": 156844443513,
+    "head_sha": "71399b1e7dddbef258419e6ab80fb092f66c7e0e",
+    "job_started_at": "2026-12-21T14:45:05Z",
+    "job_completed_at": "2026-12-21T15:14:50Z",
+    "runner_name": "GitHub Actions 1000000797",
+    "conclusion": "success",
+    "artifact_id": 17450826246,
+    "artifact_name": "ios17-verification-71399b1e7dddbef258419e6ab80fb092f66c7e0e-17.0-storage-sdk",
+    "artifact_zip_sha256": "ce8e9835d3e27852f7b6499e8aad6b67901b564d6dc14f9a4bb3696c7bb850f1",
+    "verification_json": "ios17-sqlite-s2/verification.json",
+    "verification_sha256": "e99f14fe9e8209647f12029d4e4948c1aa4a6faf4224f359855002c7c63abbd3",
+    "commands_log_sha256": "065d358fefafd2578ec9f50b7a13e291679316bc0d5110ff9b6850f1686da8ff",
+    "runtime": "iOS 17.0 (21A328), system SQLite 3.39.5",
+    "status": "passed",
+    "oversized_row": {
+      "bytes": 3145728,
+      "result": "rejected at segment 1"
+    },
+    "coverage": "The successful run completed exercise(), changed-resource replay, overlapping reads, staging handoff/recovery and simulator cleanup."
+  },
+  "tracked_input_comparison": {
+    "method": "SHA-256 of each git blob at the failure SHA, successful-control SHA and audited main; the successful values also match source_sha256 in its verification.json.",
+    "all_listed_inputs_identical": true,
+    "inputs": [
+      {
+        "path": "tools/verify_apple_sqlite_s2.py",
+        "sha256": "06df2df9653f10e28632ccc2ca6c2e40a53765970463e89598d08531b6dcac1c"
+      },
+      {
+        "path": "tools/mobile_sqlite_s2_fixture.py",
+        "sha256": "d71833d8e3f9554e45caf980287508791dfc7c71dbe06084e99e6d9cdda80d5a"
+      },
+      {
+        "path": "tools/probes/SqliteS2Apple.swift",
+        "sha256": "4cdca1d97bd81f0a30a29d4394d45fd71d8e1a26f53de2c3a6c294ebc2214374"
+      },
+      {
+        "path": "tools/probes/SqliteProbeSupport.swift",
+        "sha256": "03b410671ecd31016f1c7fa190c8195163526a25d259b91f06fc5c2d88b265e1"
+      },
+      {
+        "path": "tools/sqlite_checkpoint_fixture.py",
+        "sha256": "307a79f9133c39dd80f606f72d66ba1aec34ceebf1dc2e57eea23a8cbc84cec4"
+      }
+    ],
+    "fixture_identity": "Both runs reached and verified revision 2 before oversize. The pinned before/after checkpoint SHA-256 values are 2c13f54f3747e1f1e62a1691cc6214f3fb215fe2f6a6a4ef7709546cac3dd524 and 189017bc080b6225ca7c665e172e49da8b5b17aa20cae0b3380341ff68839fc7; successful-run pinned_bodies() also checked both generated files."
+  },
+  "capacity_cancellations": [
+    {
+      "run_id": 51044888131,
+      "head_sha": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "attempt": 1,
+      "job_id": 157602051039,
+      "conclusion": "cancelled",
+      "evidence": "No runner was acquired; this is not an oversize assertion or timeout result."
+    },
+    {
+      "run_id": 51044888131,
+      "head_sha": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "attempt": 2,
+      "job_id": 157616735140,
+      "conclusion": "cancelled",
+      "runner_id": 0,
+      "steps": 0,
+      "evidence": "No runner was acquired; this is not a new oversize timeout."
+    }
+  ],
+  "findings": [
+    "The failed command produced no stdout or stderr before the Python 60-second subprocess timeout. There is no SQLite error code, assertion failure or Swift backtrace from the blocked process.",
+    "A simple persistent database lock is not established as the cause: DB configures sqlite3_busy_timeout(5000), and the immediately preceding verify(2) spawn succeeded. This does not exclude every lock, I/O or simulator-service stall.",
+    "The same tracked inputs and pinned checkpoint bodies passed the complete storage-sdk flow on a different hosted runner minutes later. A deterministic oversize-row rejection defect is therefore not supported, and no fixture size or assertion was changed to make the failure disappear.",
+    "The available evidence cannot distinguish simctl/process-launch stall, Simulator service stall and SQLite/I/O stall. The exact first cause remains unproven because no command-start timestamp, process sample or spindump was captured."
+  ],
+  "decision": "Close this finite audit as a non-reproduced historical execution timeout with unknown blocking layer. Do not claim a confirmed root cause or a storage pass for the current/main SHA. A future recurrence should retain the runner annotation and capture timestamped probe phases plus a process sample before killing the simulator; any workflow diagnostic change needs its own scoped review.",
+  "local_verification": {
+    "evidence_consistency": "passed: 5 tracked inputs x failure/success/audited-main revisions, both artifact ZIPs, internal commands logs, successful verification report and source hashes",
+    "ci_python": "101/101 passed",
+    "dispatch_tests": "7/7 passed",
+    "claims_validate": "15 records valid at remote snapshot d318e2982f3204eb01c8bd85d6f10a8169cfa437",
+    "architecture": "passed",
+    "portable_inputs": "passed; windows_execution_verified=false",
+    "git_diff_check": "passed",
+    "not_run": "No Gradle, Xcode build, simulator or physical-device test was started."
+  },
+  "not_verified": [
+    "No iOS17 storage-sdk run on the final integrated main SHA is asserted by this report.",
+    "No local iOS simulator, Xcode build or Gradle task was run during this audit.",
+    "This does not close A06, A06-IOS17-SAVE, A06-APPLE-SEARCH, C1-5, production SQLite joint transactions/GC, physical durability, performance, real-device/Pencil acceptance or release gates."
+  ]
+}
