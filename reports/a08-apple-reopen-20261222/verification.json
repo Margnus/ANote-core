@@ -1,0 +1,159 @@
+{
+  "schema": "a08-apple-reopen-verification-1",
+  "status": "passed",
+  "scope": "A08 ordinary App create/rename, two-page ink, background/foreground, save, normal terminate and process relaunch on iOS 17.0 iPhone and iPadOS 18.5 simulator. Final NCP revision and per-page content structure are independently parsed.",
+  "candidate": "c1f77d705f099ae1e135e97592ab81d691e8030b",
+  "journey": {
+    "source_path": "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
+    "source_sha256": "c50e582e90f5ad8251a8f7e358fed6487155f6ef23afc279f560f9f6c27e0961",
+    "test": "testTwoPageInkHistoryBackgroundSaveAndProcessReopen()",
+    "sequence_verified": [
+      "create and rename",
+      "two pages and ink history",
+      "HOME/background and foreground",
+      "save three strokes",
+      "return and reopen both pages",
+      "wait for termination and relaunch",
+      "reopen both pages and assert 2/1 strokes"
+    ]
+  },
+  "platforms": {
+    "ios17": {
+      "run_id": 51044888131,
+      "run_attempt": 2,
+      "job_id": 157616737829,
+      "run_url": "https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829",
+      "artifact_id": 17542042970,
+      "artifact_name": "ios17-verification-c1f77d705f099ae1e135e97592ab81d691e8030b-17.0-ordinary-app",
+      "artifact_sha256": "f26f2a595fa8b86bfefa93d8c89c8f0025fa37cded23556652aecaeaaa9d3696",
+      "runtime_version": "17.0",
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+      "ui_tests": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "journey": "Passed"
+      },
+      "source_report_sha256": "9a5b55b2d8f56cc69144488eaeab28a82cba4d1af54ad5e16b5eddbc5f18f412",
+      "ui_summary_sha256": "4923bad16c6affff33eb45cbb62fc627989eac9334e5cd3d9c97691f9127051a",
+      "ui_tests_sha256": "df94cd591efec699b5ee85494866b49f81955d0dda636dde63aeda0c5a62eb67",
+      "ordinary_ui_note": "ordinary-ui-note.ncp",
+      "ordinary_ui_note_sha256": "0759632c2c44c8a679695a865cbf23ed74d926fd2e702ceb150cd4d3c0d44b75",
+      "original_files_at_test_start": 0,
+      "document": {
+        "format_version": 2,
+        "document_id_sha256": "154d3718646aecbfad0ca0f0b356067f397d77a1074fd2763108c61d1842d128",
+        "title_sha256": "d65116b54fd08b739387687e745af6dbe47cea597098cbdb0cfba2605267e125",
+        "title_prefix": "AppleUI",
+        "revision": 11,
+        "page_count": 2,
+        "object_count": 3,
+        "sample_count": 51,
+        "pages": [
+          {
+            "page_id_sha256": "f2f02138887f8252dab5f36014ac1e219d884c9d8e1e0561ac55fe582a410209",
+            "width": 595.0,
+            "height": 842.0,
+            "paper": "BLANK",
+            "content_revision": 9,
+            "sample_count": 34,
+            "stroke_count": 2
+          },
+          {
+            "page_id_sha256": "f0514c36d7ec93e26ac39f6592ef4588561bfb7737dd4873a61cec4fcb4e6d48",
+            "width": 595.0,
+            "height": 842.0,
+            "paper": "BLANK",
+            "content_revision": 11,
+            "sample_count": 17,
+            "stroke_count": 1
+          }
+        ],
+        "raw_sha256": "0759632c2c44c8a679695a865cbf23ed74d926fd2e702ceb150cd4d3c0d44b75"
+      }
+    },
+    "ipad185": {
+      "run_id": 51044893955,
+      "run_attempt": 1,
+      "job_id": 157602067739,
+      "run_url": "https://github.com/Margnus/ANote-core/actions/runs/51044893955/job/157602067739",
+      "artifact_id": 17541852446,
+      "artifact_name": "apple-candidate-c1f77d705f099ae1e135e97592ab81d691e8030b",
+      "artifact_sha256": "7218dc386275c70b5ac013ff0e5b0496088dfe45863a0bbf77fa94a9ec9fd096",
+      "runtime_version": "18.5",
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB",
+      "ui_tests": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "journey": "Passed"
+      },
+      "source_report_sha256": "b3e14ae5a268ac5998a3960f07deef445d49fe61eb98c3fc97c13e5d27990ac5",
+      "ui_summary_sha256": "62ca82ce0722b5c43e2d3e76cf35f54eaa16dc410074bc41e0901d4473cad097",
+      "ui_tests_sha256": "3c7de342feba97b3cab4fbad135af6af494c607e46adcd17a8c31928e0afc5f9",
+      "ordinary_ui_note": "ordinary-ui-note.ncp",
+      "ordinary_ui_note_sha256": "b5f79bd5f02f745b512e7e3ced0073407b2a7b81d6dce54d11e2f6817d00e860",
+      "original_files_at_test_start": 0,
+      "document": {
+        "format_version": 2,
+        "document_id_sha256": "e6bb36fe9bb958a769cceec3aa3e8ce791da488f3009d42fba0906d80cb09f71",
+        "title_sha256": "881f2d86d3780fea6c233f89fae408efcb8469b32786d1537123debf4839c442",
+        "title_prefix": "AppleUI",
+        "revision": 11,
+        "page_count": 2,
+        "object_count": 3,
+        "sample_count": 99,
+        "pages": [
+          {
+            "page_id_sha256": "685c040d4a9694afd47a958c94d78ec773ed8b6ab47c40f5ca2046300285f945",
+            "width": 595.0,
+            "height": 842.0,
+            "paper": "BLANK",
+            "content_revision": 9,
+            "sample_count": 66,
+            "stroke_count": 2
+          },
+          {
+            "page_id_sha256": "c5572ecd6fc87c14f73853ae22076215e6f6b4a58705d09ac9e3bf4f66d7cdf4",
+            "width": 595.0,
+            "height": 842.0,
+            "paper": "BLANK",
+            "content_revision": 11,
+            "sample_count": 33,
+            "stroke_count": 1
+          }
+        ],
+        "raw_sha256": "b5f79bd5f02f745b512e7e3ced0073407b2a7b81d6dce54d11e2f6817d00e860"
+      }
+    }
+  },
+  "cross_platform_comparison": {
+    "same_document_revision": true,
+    "revision": 11,
+    "pages": 2,
+    "strokes_per_page": [
+      2,
+      1
+    ],
+    "geometry_or_point_bytes_identical": false,
+    "note": "Simulated finger gestures generate different sample counts and coordinates; comparison is revision, page membership, stroke counts, sample presence and persisted content structure, not cross-device pixel or point equality."
+  },
+  "acceptance_mapping": {
+    "a08_parent_closed": false,
+    "ordinary_create_rename_draw_page_and_background_verified": true,
+    "save_and_normal_process_relaunch_ui_assertions_verified": true,
+    "final_revision_and_per_page_content_structure_verified": true,
+    "byte_identical_checkpoint_before_and_after_termination_verified": false,
+    "reason_parent_remains_open": "The retained runs prove the reopen journey and final persisted structure, but did not hash the exact checkpoint immediately before termination. If A08 requires byte-identical pre/post-restart content, add that assertion after the unified Apple UI-test line lands and rerun on hosted simulators."
+  },
+  "limitations": [
+    "The UI test asserts page and stroke counts before normal termination and after relaunch; CI hashes the final NCP, but no raw checkpoint hash was captured immediately before termination, so byte-identical pre/post-restart checkpoint equality is not claimed.",
+    "Termination occurs after a successful save and return to the library; this is not an in-flight-write kill, process crash, power-loss or unknown-ACK recovery test.",
+    "The hosted simulators started with no preexisting Notes, so original-file preservation is not tested by these two runs.",
+    "No physical iPhone/iPad, Apple Pencil, pressure, frame-rate, memory or performance evidence is added.",
+    "This is the unfrozen NCP preview store, not production SQLite/DEV-041, complete S2, PDF overwrite/export acceptance or C1 closure."
+  ],
+  "android_evidence": "reports/a08-android-reopen-20261220/verification.json (referenced separately; not rerun by this Apple evidence package)"
+}

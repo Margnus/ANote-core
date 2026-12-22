@@ -3,7 +3,7 @@
   "id": "A08-APPLE-REOPEN",
   "parent": "A08",
   "title": "A08 Apple 普通 App 后台保存与进程重开证据核验",
-  "status": "running",
+  "status": "done",
   "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "docs/a08-apple-reopen-evidence",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-child-receipts",
@@ -16,10 +16,26 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T11:53:26Z",
-  "updated_at": "2026-12-22T11:53:26Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "复用已通过的 iOS17 与 iPadOS18.5 ordinary UI 运行及归档 NCP，离线核对版本、页/笔/采样和重开断言；不改产品、UI 测试、workflow，不重复派发模拟器。若缺少终止前后可比内容证据，只记录实际覆盖并保留缺口。",
+  "updated_at": "2026-12-22T12:05:33Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T12:05:33Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "reports/a08-apple-reopen-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:05:33Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829"
+    },
+    {
+      "at": "2026-12-22T12:05:33Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51044893955"
+    }
+  ],
+  "last_note": "证据包与校验器已复核并快进集成 main becd54fa；定向 5 项、CI Python 98/98、dispatch 7/7、claims 和架构检查通过。只核销已有 iOS17/18.5 模拟器 ordinary 重开证据的独立核验，不关闭 A08 父卡：终止前未固定原始 checkpoint 哈希，不宣称字节级前后一致，也不覆盖写入中强杀、真机/Pencil、完整 S2、生产 SQLite 或 C1。",
   "history": [
     {
       "at": "2026-12-22T11:53:26Z",
@@ -34,6 +50,28 @@
       "branch": "docs/a08-apple-reopen-evidence",
       "base": "8494f7d09f272ae108bc47fd802e89f9c99cf6df",
       "note": "复用已通过的 iOS17 与 iPadOS18.5 ordinary UI 运行及归档 NCP，离线核对版本、页/笔/采样和重开断言；不改产品、UI 测试、workflow，不重复派发模拟器。若缺少终止前后可比内容证据，只记录实际覆盖并保留缺口。"
+    },
+    {
+      "at": "2026-12-22T12:05:33Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "updated_by": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "commit": "becd54fadcef27f720ae92f2dc37f2ce95bde831",
+      "note": "证据包与校验器已复核并快进集成 main becd54fa；定向 5 项、CI Python 98/98、dispatch 7/7、claims 和架构检查通过。只核销已有 iOS17/18.5 模拟器 ordinary 重开证据的独立核验，不关闭 A08 父卡：终止前未固定原始 checkpoint 哈希，不宣称字节级前后一致，也不覆盖写入中强杀、真机/Pencil、完整 S2、生产 SQLite 或 C1。",
+      "evidence": [
+        "reports/a08-apple-reopen-20261222/verification.json",
+        "https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829",
+        "https://github.com/Margnus/ANote-core/actions/runs/51044893955"
+      ],
+      "scope": [
+        "tools/verify_a08_apple_reopen.py",
+        "ci/test_a08_apple_reopen.py",
+        "reports/a08-apple-reopen-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "becd54fadcef27f720ae92f2dc37f2ce95bde831"
 }
