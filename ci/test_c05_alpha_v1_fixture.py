@@ -3,7 +3,10 @@
 
 import importlib.util
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -128,6 +131,50 @@ class AlphaV1ProductionSchemaTest(unittest.TestCase):
                 f"jvm.yml must retain the {trigger} push trigger",
             )
 
+    def test_fixture_import_does_not_write_bytecode_beside_sources(self):
+        with tempfile.TemporaryDirectory(prefix="notecore-c05-bytecode-") as directory:
+            root = Path(directory)
+            ci_directory = root / "ci"
+            fixture_directory = root / "fixtures" / "storage" / "alpha-v1"
+            ci_directory.mkdir(parents=True)
+            fixture_directory.mkdir(parents=True)
+
+            wrapper_path = Path(__file__).resolve()
+            copied_wrapper = ci_directory / wrapper_path.name
+            shutil.copyfile(wrapper_path, copied_wrapper)
+            for name in ("test_alpha_v1.py", "generate_fixture.py", "verify_alpha_v1.py"):
+                shutil.copyfile(FIXTURE_DIRECTORY / name, fixture_directory / name)
+
+            # Apple's system Python redirects pycache to a user-wide directory.
+            # Force source-adjacent caches so the regression is observable there too.
+            driver = (
+                "import runpy, sys\n"
+                "sys.dont_write_bytecode = False\n"
+                "if hasattr(sys, 'pycache_prefix'):\n"
+                "    sys.pycache_prefix = None\n"
+                f"runpy.run_path({str(copied_wrapper)!r}, "
+                "run_name='notecore_c05_bytecode_probe')\n"
+            )
+            completed = subprocess.run(
+                [sys.executable, "-c", driver],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(
+                completed.returncode,
+                0,
+                f"child import failed\nstdout:\n{completed.stdout}\nstderr:\n{completed.stderr}",
+            )
+            cache_directory = fixture_directory / "__pycache__"
+            generated = sorted(path.name for path in cache_directory.glob("*.pyc")) \
+                if cache_directory.is_dir() else []
+            self.assertEqual(generated, [], "fixture import wrote source-tree bytecode")
+
     def test_changed_production_column_is_rejected(self):
         mutated = self.production_sql.replace(
             "deleted_at INTEGER,", "deleted_at INTEGER NOT NULL,", 1
@@ -144,8 +191,13 @@ def _load_fixture_test_module():
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {FIXTURE_TEST_PATH}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    previous_dont_write_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous_dont_write_bytecode
     return module
 
 
