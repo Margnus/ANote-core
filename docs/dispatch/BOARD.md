@@ -12,7 +12,7 @@
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | A06-S2-TIMEOUT-DIAGNOSTICS | 待复核 | ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-s2-timeout-diagnostics | 2026-12-22T14:36:45Z | iOS S2 探针超时阶段与进程现场诊断 | reports/a06-s2-timeout-diagnostics-20261222/verification.json |
-| C1-3-DECISION-1 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:38:16Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | — |
+| C1-3-DECISION-1 | 待复核 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:20Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
 
 ## 已完成或释放
 
