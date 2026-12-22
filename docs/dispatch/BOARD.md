@@ -8,6 +8,7 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
+| A01-FOLLOWUP-1 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T11:36:23Z | 当前 alpha main 的 API32 最低版本契约复跑 | — |
 | A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-21T14:03:03Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | — |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
