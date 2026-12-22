@@ -13,6 +13,7 @@
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | A06-PICKER-NAV | 执行中 | opencode | fix/a06-picker-navigation | 2026-12-22T11:25:56Z | iOS 从本地位置选择 PDF fixture 的导航修复 | https://github.com/Margnus/ANote-core/actions/runs/51044888131<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955<br>https://github.com/Margnus/ANote-core/tree/2442496972652bf32eb8b4e39b798292190b2be7/reports/a06-ipad185-independent-verification-20261221 |
 | A08-APPLE-REOPEN | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | docs/a08-apple-reopen-evidence | 2026-12-22T11:53:26Z | A08 Apple 普通 App 后台保存与进程重开证据核验 | — |
+| B01-FOLLOWUP-6 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-storage-retention-current | 2026-12-22T12:02:23Z | 当前 alpha main 的 API36 存储保留契约复跑 | — |
 
 ## 已完成或释放
 
