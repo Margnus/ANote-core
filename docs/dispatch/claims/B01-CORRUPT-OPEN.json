@@ -3,7 +3,7 @@
   "id": "B01-CORRUPT-OPEN",
   "parent": "B01",
   "title": "SQLite 损坏打开时保留原库，禁止默认处理器删除后空库成功",
-  "status": "running",
+  "status": "done",
   "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
   "branch": "codex/b01-corrupt-open",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -18,10 +18,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T15:10:40Z",
-  "updated_at": "2026-12-22T15:10:40Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "0.25/0.5/1 日，中置信。故障仅注入新建的独立测试数据库。确认打开和重试均拒绝且原始字节不变，正常新库和备份仍可用。",
+  "updated_at": "2026-12-22T15:17:26Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T15:17:26Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "reports/b01-corrupt-open-20261222/verification.json"
+    }
+  ],
+  "last_note": "API26 同测试包红转绿，损坏库拒绝重建，旧 NCP 不覆盖，写满后重试正常。大正文堆超限单列。",
   "history": [
     {
       "at": "2026-12-22T15:10:40Z",
@@ -36,6 +42,28 @@
       "branch": "codex/b01-corrupt-open",
       "base": "70a7aefaf12f13d983d97ca198f3ddc2344312de",
       "note": "0.25/0.5/1 日，中置信。故障仅注入新建的独立测试数据库。确认打开和重试均拒绝且原始字节不变，正常新库和备份仍可用。"
+    },
+    {
+      "at": "2026-12-22T15:17:26Z",
+      "from": "running",
+      "status": "done",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": false,
+      "commit": "d54c2314",
+      "note": "API26 同测试包红转绿，损坏库拒绝重建，旧 NCP 不覆盖，写满后重试正常。大正文堆超限单列。",
+      "evidence": [
+        "reports/b01-corrupt-open-20261222/verification.json"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+        "android-app/src/test/java/dev/notecore/app/SqliteLibraryStorageTest.kt",
+        "android-app/src/androidTest/java/dev/notecore/app/ViewportInstrumentation.kt",
+        "android-app/src/androidTest/java/dev/notecore/app/SqliteCorruptOpenChecks.kt",
+        "docs/当前开发状态.md",
+        "reports/b01-corrupt-open-20261222"
+      ]
     }
-  ]
+  ],
+  "commit": "d54c2314"
 }

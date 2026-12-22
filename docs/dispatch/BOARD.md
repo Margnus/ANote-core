@@ -9,7 +9,6 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
-| B01-CORRUPT-OPEN | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b01-corrupt-open | 2026-12-22T15:10:40Z | SQLite 损坏打开时保留原库，禁止默认处理器删除后空库成功 | — |
 
 ## 已完成或释放
 
@@ -25,6 +24,7 @@
 | A08-APPLE-REOPEN | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | docs/a08-apple-reopen-evidence | 2026-12-22T12:05:33Z | A08 Apple 普通 App 后台保存与进程重开证据核验 | reports/a08-apple-reopen-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955 |
 | A08-CHECKPOINT-ANDROID | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/a08-generations | 2026-12-22T14:55:45Z | API36 进程重启前后核对 SQLite 当前及上一代 | reports/a08-android-generations-20261222/verification.json |
 | A08-CHECKPOINT-APPLE | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/a08-apple-snapshot | 2026-12-22T15:09:07Z | Apple 普通 App 保存后终止前采集并逐字节核对重启后 NCP | docs/当前开发状态.md<br>ci/verify_apple_candidate.py |
+| B01-CORRUPT-OPEN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b01-corrupt-open | 2026-12-22T15:17:26Z | SQLite 损坏打开时保留原库，禁止默认处理器删除后空库成功 | reports/b01-corrupt-open-20261222/verification.json |
 | B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
 | B01-FOLLOWUP-3 | 已核销 | opencode | fix/rename-error-classification | 2026-12-21T14:03:56Z | rename 写入前异常分类 | reports/b01-rename-error-classification-20261221/verification.json |
 | B01-FOLLOWUP-4 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/rename-resource-diagnostics | 2026-12-22T11:27:43Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | reports/b01-rename-exception-followup-20261221/verification.json<br>reports/b01-rename-exception-followup-20261221/verification.json |
