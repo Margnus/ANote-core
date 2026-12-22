@@ -11,7 +11,7 @@
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
-| B03-FOLLOWUP-3 | 可领取 | — | — | 2026-12-22T12:50:11Z | API26 预置旧 NCP 打开与惰性迁入 Android SQLite 的实际运行时验证 | — |
+| B03-FOLLOWUP-3 | 执行中 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | verify/b03-legacy-ncp | 2026-12-22T12:50:16Z | API26 预置旧 NCP 打开与惰性迁入 Android SQLite 的实际运行时验证 | — |
 
 ## 已完成或释放
 
