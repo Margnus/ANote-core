@@ -3,10 +3,10 @@
   "id": "A06-APPLE-SEARCH",
   "parent": "A06",
   "title": "Apple Recents 仅 Search 按钮的选择器入口适配",
-  "status": "running",
-  "owner": "opencode",
-  "branch": "fix/a06-apple-picker-search",
-  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-apple-search",
+  "status": "released",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
   "base": "226c4cfebcb4146a57baf63aa54001deef7c3666",
   "scope": [
     "ios-app/NoteCorePreviewUITests/PreviewJourneyUITests.swift",
@@ -16,10 +16,10 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-21T14:03:08Z",
-  "updated_at": "2026-12-21T14:20:09Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T14:59:31Z",
+  "revision": 3,
   "evidence": [],
-  "last_note": "实际会话 opencode/ses_d7334b35dffd3A09JyWhfkv2tE。第三代码候选 35f8bdf2，文档 HEAD db31978f；run 50819701942 iPadOS18.5 已派发。优先 hittable On My iPad/iPhone 与 NoteCore-UI-Backup，Search 仅在夹具仍不可见时后备。未接管 A06-PICKER-NAV，后续由 Apple 线统一整合。",
+  "last_note": "原会话已转入后续诊断卡并核销，未见本地旧进程或工作树。分支 db31978f 与远端一致，无本地独有提交，原 run 50819701942 已失败结束。主线 c1f77d70 已通过 Browse/本地目录路径，取消 Search 后备方案占用，未核销 Search，保留分支；仅在仅有 Search 的新现场重开。",
   "history": [
     {
       "at": "2026-12-21T14:03:08Z",
@@ -51,6 +51,16 @@
         "docs/上线任务板.md",
         "reports/a06-apple-picker-search-20261221/**"
       ]
+    },
+    {
+      "at": "2026-12-22T14:59:31Z",
+      "from": "running",
+      "status": "released",
+      "previous_owner": "opencode",
+      "released_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": true,
+      "branch": "fix/a06-apple-picker-search",
+      "note": "原会话已转入后续诊断卡并核销，未见本地旧进程或工作树。分支 db31978f 与远端一致，无本地独有提交，原 run 50819701942 已失败结束。主线 c1f77d70 已通过 Browse/本地目录路径，取消 Search 后备方案占用，未核销 Search，保留分支；仅在仅有 Search 的新现场重开。"
     }
   ],
   "commit": "db31978f104bce29a5e6ac60aece1524263ceb6f"
