@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "A06-S2-TIMEOUT-DIAGNOSTICS",
+  "parent": "A06",
+  "title": "iOS S2 探针超时阶段与进程现场诊断",
+  "status": "running",
+  "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+  "branch": "fix/a06-s2-timeout-diagnostics",
+  "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-s2-diagnostics",
+  "base": "e1c1da50508691d02e13b2654cdfa4f921bb61c9",
+  "scope": [
+    "tools/verify_apple_sqlite_s2.py",
+    "ci/test_apple_sqlite_s2.py",
+    "reports/a06-s2-timeout-diagnostics-20261222/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-22T14:24:59Z",
+  "updated_at": "2026-12-22T14:24:59Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "仅解决历史 oversize 超时无起始时间和进程现场的问题。保持正常命令、退出码、部分输出、不重试及 finally 清理语义；诊断失败不得覆盖原始 TimeoutExpired。不改 SQLite 探针/夹具/schema/workflow，不接管 A06 父卡、A06-IOS17-SAVE、A06-APPLE-SEARCH，不宣称当前 SHA storage 或 Apple S2 通过。验收：定向故障注入与完整 CI Python/dispatch/架构/diff 检查；无设备或托管运行时明确标记未验证。",
+  "history": [
+    {
+      "at": "2026-12-22T14:24:59Z",
+      "status": "open",
+      "note": "仅解决历史 oversize 超时无起始时间和进程现场的问题。保持正常命令、退出码、部分输出、不重试及 finally 清理语义；诊断失败不得覆盖原始 TimeoutExpired。不改 SQLite 探针/夹具/schema/workflow，不接管 A06 父卡、A06-IOS17-SAVE、A06-APPLE-SEARCH，不宣称当前 SHA storage 或 Apple S2 通过。验收：定向故障注入与完整 CI Python/dispatch/架构/diff 检查；无设备或托管运行时明确标记未验证。"
+    },
+    {
+      "at": "2026-12-22T14:24:59Z",
+      "from": null,
+      "status": "running",
+      "owner": "ses_d7334b35dffd3A09JyWhfkv2tE",
+      "branch": "fix/a06-s2-timeout-diagnostics",
+      "base": "e1c1da50508691d02e13b2654cdfa4f921bb61c9",
+      "note": "仅解决历史 oversize 超时无起始时间和进程现场的问题。保持正常命令、退出码、部分输出、不重试及 finally 清理语义；诊断失败不得覆盖原始 TimeoutExpired。不改 SQLite 探针/夹具/schema/workflow，不接管 A06 父卡、A06-IOS17-SAVE、A06-APPLE-SEARCH，不宣称当前 SHA storage 或 Apple S2 通过。验收：定向故障注入与完整 CI Python/dispatch/架构/diff 检查；无设备或托管运行时明确标记未验证。"
+    }
+  ]
+}
