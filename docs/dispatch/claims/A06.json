@@ -3,7 +3,7 @@
   "id": "A06",
   "parent": null,
   "title": "A06 父卡：Apple 选择器与导出旅程收口（勿重复接管）",
-  "status": "running",
+  "status": "blocked",
   "owner": "opencode",
   "branch": "fix/a06-xcresult-diagnostics",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-a06-xcresult",
@@ -15,8 +15,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-21T14:03:03Z",
-  "updated_at": "2026-12-22T12:11:41Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T12:31:00Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-22T12:11:41Z",
@@ -27,9 +27,24 @@
       "at": "2026-12-22T12:11:41Z",
       "owner": "opencode",
       "value": "reports/a06-ios17-storage-control-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:31:00Z",
+      "owner": "opencode",
+      "value": "reports/a06-apple-journey-20261222/final-main-runs.json"
+    },
+    {
+      "at": "2026-12-22T12:31:00Z",
+      "owner": "opencode",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51054058904"
+    },
+    {
+      "at": "2026-12-22T12:31:00Z",
+      "owner": "opencode",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51054058273"
     }
   ],
-  "last_note": "Apple 集成线已将 c1f77d70 与双端独立 PDF 证据随 be379edb 合入 main；A06-PICKER-NAV 已按有限范围核销。父卡不核销：当前 SHA 的 iOS17 storage-sdk 两次因 runner 容量未分配而 cancelled，A06-IOS17-SAVE、A06-APPLE-SEARCH 与新登记的 A06-IOS17-OVERSIZE-TIMEOUT 保持各自 owner/状态，未由本次代核销。恢复条件是取得最终主线 SHA 的 storage-sdk 实际结论并完成剩余兄弟卡集成复核；模拟器结果不覆盖真机、Pencil、性能、C1-5、生产 SQLite 联合事务/GC 或整体验收。",
+  "last_note": "最终集成代码 be379edb 的 JVM run 51054058264 成功；iOS17 run 51054058904 的 ordinary-app/storage-sdk 与 Apple candidate run 51054058273 的 verify 全部在 runner 获取前 cancelled，runner_id=0、零步骤，annotation 明确为 macOS arm64 容量不足，无 Apple 测试失败或通过结论。A06-PICKER-NAV 已按有限范围 done；A06-IOS17-OVERSIZE-TIMEOUT 已由原 owner 完成审计；A06-IOS17-SAVE、A06-APPLE-SEARCH 仍保留各自状态。恢复条件：托管 macOS arm64 容量恢复后，对包含 be379edb 的新主线 SHA 重跑受影响 ordinary-app、storage-sdk 和 Apple candidate，取得实际步骤与 artifact；若出现测试失败再按首因处理。不得把 runner cancellation、历史同输入控制或 c1f77d70 普通 UI 证据写成最终 SHA Apple storage 通过，也不关闭 C1-5、生产 SQLite/GC、C1 或整体验收。",
   "history": [
     {
       "at": "2026-12-21T14:03:03Z",
@@ -57,6 +72,26 @@
       "evidence": [
         "reports/a06-apple-journey-20261222/verification.json",
         "reports/a06-ios17-storage-control-20261222/verification.json"
+      ],
+      "scope": [
+        "docs/上线任务板.md",
+        "docs/当前开发状态.md",
+        "reports/a06-*/**"
+      ]
+    },
+    {
+      "at": "2026-12-22T12:31:00Z",
+      "from": "running",
+      "status": "blocked",
+      "owner": "opencode",
+      "updated_by": "opencode",
+      "forced": false,
+      "commit": "be379edbc9cc296cf7bac940e10ed07b8fe9b3bf",
+      "note": "最终集成代码 be379edb 的 JVM run 51054058264 成功；iOS17 run 51054058904 的 ordinary-app/storage-sdk 与 Apple candidate run 51054058273 的 verify 全部在 runner 获取前 cancelled，runner_id=0、零步骤，annotation 明确为 macOS arm64 容量不足，无 Apple 测试失败或通过结论。A06-PICKER-NAV 已按有限范围 done；A06-IOS17-OVERSIZE-TIMEOUT 已由原 owner 完成审计；A06-IOS17-SAVE、A06-APPLE-SEARCH 仍保留各自状态。恢复条件：托管 macOS arm64 容量恢复后，对包含 be379edb 的新主线 SHA 重跑受影响 ordinary-app、storage-sdk 和 Apple candidate，取得实际步骤与 artifact；若出现测试失败再按首因处理。不得把 runner cancellation、历史同输入控制或 c1f77d70 普通 UI 证据写成最终 SHA Apple storage 通过，也不关闭 C1-5、生产 SQLite/GC、C1 或整体验收。",
+      "evidence": [
+        "reports/a06-apple-journey-20261222/final-main-runs.json",
+        "https://github.com/Margnus/ANote-core/actions/runs/51054058904",
+        "https://github.com/Margnus/ANote-core/actions/runs/51054058273"
       ],
       "scope": [
         "docs/上线任务板.md",

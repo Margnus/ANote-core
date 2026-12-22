@@ -8,7 +8,7 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| A06 | 执行中 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:11:41Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/verification.json<br>reports/a06-ios17-storage-control-20261222/verification.json |
+| A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | B03-FOLLOWUP-2 | 执行中 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/b03-api26-x86-current | 2026-12-22T12:29:55Z | 当前 main 的 API26 x86_64 完整 B03 资料库旅程复跑 | — |
