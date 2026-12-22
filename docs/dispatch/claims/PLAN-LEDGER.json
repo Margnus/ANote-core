@@ -3,7 +3,7 @@
   "id": "PLAN-LEDGER",
   "parent": null,
   "title": "同步蓝图与 Core 入口及项目负责人交接",
-  "status": "running",
+  "status": "done",
   "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
   "branch": "codex/plan-ledger",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -18,10 +18,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T14:55:50Z",
-  "updated_at": "2026-12-22T14:55:50Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "核 LIB/PDF/PERF、接手集成负责人。0.25/0.5/1 日，中置信。保持原验收。",
+  "updated_at": "2026-12-22T14:58:04Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T14:58:04Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02"
+    }
+  ],
+  "last_note": "已同步 10 项需求补证，7 项改为部分实现，无整项验收晋升。进度检查通过，旧工程摘要 26 项不符与基线一致。",
   "history": [
     {
       "at": "2026-12-22T14:55:50Z",
@@ -36,6 +42,28 @@
       "branch": "codex/plan-ledger",
       "base": "6da2332763898c8f6d29d4f4d85279d59fb3b947",
       "note": "核 LIB/PDF/PERF、接手集成负责人。0.25/0.5/1 日，中置信。保持原验收。"
+    },
+    {
+      "at": "2026-12-22T14:58:04Z",
+      "from": "running",
+      "status": "done",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": false,
+      "commit": "a778754e",
+      "note": "已同步 10 项需求补证，7 项改为部分实现，无整项验收晋升。进度检查通过，旧工程摘要 26 项不符与基线一致。",
+      "evidence": [
+        "https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02"
+      ],
+      "scope": [
+        "docs/当前开发状态.md",
+        "docs/Agent推进规则.md",
+        "AI-Note/requirements.csv",
+        "AI-Note/02-完整需求.md",
+        "AI-Note/README.md",
+        "AI-Note/07-开发计划.md"
+      ]
     }
-  ]
+  ],
+  "commit": "a778754e"
 }

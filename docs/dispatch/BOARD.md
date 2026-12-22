@@ -11,7 +11,6 @@
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
-| PLAN-LEDGER | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/plan-ledger | 2026-12-22T14:55:50Z | 同步蓝图与 Core 入口及项目负责人交接 | — |
 
 ## 已完成或释放
 
@@ -40,6 +39,7 @@
 | C1-3-DECISION-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:59Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/C1未决事项.md<br>docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 | PHASE1-PLAN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/phase1-reliability | 2026-12-22T14:48:37Z | 首阶段收敛计划和派工规则，核对 A06–A08 | docs/开发执行计划.md |
+| PLAN-LEDGER | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/plan-ledger | 2026-12-22T14:58:04Z | 同步蓝图与 Core 入口及项目负责人交接 | https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02 |
 
 常用命令（在任意 NoteCore worktree 中执行）：
 
