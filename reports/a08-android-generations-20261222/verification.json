@@ -1,0 +1,34 @@
+{
+  "card": "A08-CHECKPOINT-ANDROID",
+  "candidate": "cf172536afc6e3d2cfaea4a882513008db492b73",
+  "device": "API 36 arm64-v8a NoteCorePreview emulator, read-only AVD",
+  "apk_sha256": "f9c6486ec91a93e9c50d7426e872a54df8baad4a7f3b828631291fbecbf3e860",
+  "installed_base_sha256": "f9c6486ec91a93e9c50d7426e872a54df8baad4a7f3b828631291fbecbf3e860",
+  "tool_sha256": "2f26ebd6cac296094578877ce11bb99860144751b9b44c7349ca50c5f6cc376e",
+  "commands": [
+    "./gradlew --offline -PenableAndroidTargets=true :android-app:assembleDebug",
+    "adb -s emulator-5576 install -r android-app/build/outputs/apk/debug/android-app-debug.apk",
+    "python3 -B tools/android_paged_smoke.py --serial emulator-5576 --reopen-only"
+  ],
+  "checks": [
+    "two pages one stroke each, undo redo, save, rename",
+    "current and previous blobs equal post-rename and pre-rename checkpoints respectively",
+    "both blobs unchanged after HOME, force stop after ACK and different process reopen, page counts checked"
+  ],
+  "result": {
+    "status": "passed",
+    "pages": 2,
+    "strokes": 2,
+    "process_changed": true,
+    "sha256": "750a2fb3efa829a84305a45df87bec2685921e8cbe98453136644f149fe70079",
+    "previous_sha256": "29fe79e56bd83a9957f2c3c051859b5f64490cbd6f3650613c5599040bb0103f"
+  },
+  "ci_python": 122,
+  "excluded": [
+    "in-flight kill",
+    "physical power loss",
+    "physical device",
+    "production schema",
+    "Apple"
+  ]
+}
