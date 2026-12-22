@@ -1,0 +1,94 @@
+{
+  "schema": "a01-api32-current-verification-1",
+  "card": "A01-FOLLOWUP-1",
+  "parent": "A01",
+  "title": "当前 alpha main 的 API32 最低版本契约复跑",
+  "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+  "status": "passed",
+  "recorded_at": "2026-12-22T11:56:19Z",
+  "branch": "verify/android-api32-current",
+  "source_commit": "2a9641b137a0a9fd13e2f9c542f0cadbdb69ea3c",
+  "claim_base": "3a214b74703dcb4eed609ebee01813e2dad30e4b",
+  "integrated_origin_main_before_run": true,
+  "scope_result": {
+    "product_code_changed": false,
+    "test_code_changed": false,
+    "build_configuration_changed": false,
+    "changed_paths_only": [
+      "reports/simulator-feature-acceptance/20261222-115418-491668Z/**",
+      "reports/a01-api32-current-20261222/**",
+      "docs/当前开发状态.md"
+    ]
+  },
+  "environment": {
+    "host": "macOS arm64",
+    "jdk": "17.0.14 JetBrains JBR",
+    "android_sdk": "~/Library/Android/sdk",
+    "gradle_property": "-PenableAndroidTargets=true",
+    "avd": "NoteCoreApi32",
+    "avd_config_sha256": "f53f198bdff353317ad809e2e0680275736dcef041b84348d3f8a707870c3400",
+    "serial": "emulator-5586",
+    "api": 32,
+    "abi": "arm64-v8a",
+    "fingerprint": "google/sdk_gphone64_arm64/emulator64_arm64:12/SE1B.240122.005/11418786:userdebug/dev-keys",
+    "system_image_package": "system-images;android-32;google_apis;arm64-v8a",
+    "system_image_version": "8",
+    "system_image_package_xml_sha256": "cb4e6617fb06ea7a034f103102b4b4e132d3f66b7b27c10cf55b5573ee84d9fd",
+    "physical_device": false,
+    "hardware_canvas_verified": false
+  },
+  "setup_recovery": {
+    "finding": "The existing AVD initially could not boot because its configured arm64-v8a system-image directory was absent. This was an environment provisioning gap, not an App test failure.",
+    "action": "Installed only system-images;android-32;google_apis;arm64-v8a version 8 through sdkmanager and confirmed it in --list_installed. No Gradle, AGP, Kotlin, compileSdk, dependency or project configuration was changed.",
+    "install_command_note": "The yes|sdkmanager shell pipeline returned 141 because yes received SIGPIPE after sdkmanager exited. The image files and package.xml were present and sdkmanager subsequently listed the package as installed before the successful emulator run. Temporary setup logs were used for triage and are not part of this evidence commit."
+  },
+  "commands": [
+    "ANDROID_AVD_HOME=<shared-main-worktree>/.android-avd ANDROID_SDK_ROOT=<android-sdk> <android-sdk>/emulator/emulator -avd NoteCoreApi32 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -read-only -port 5586",
+    "JAVA_HOME=<jbr-17> ANDROID_HOME=<android-sdk> ANDROID_SDK_ROOT=<android-sdk> python3 tools/run_feature_acceptance.py --case android-minimum-api --android-serial emulator-5586"
+  ],
+  "build": {
+    "tasks": [
+      ":android-app:assembleDebug",
+      ":android-app:assembleDebugAndroidTest"
+    ],
+    "result": "BUILD SUCCESSFUL in 20s; 101 actionable tasks: 50 executed, 51 up-to-date",
+    "log": "reports/simulator-feature-acceptance/20261222-115418-491668Z/android-build.log",
+    "log_sha256": "50d99dc2c9ea485f997d8ce900c9ebf159904ecbd19b0654f57e262755f6d55d"
+  },
+  "acceptance": {
+    "report": "reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json",
+    "report_sha256": "ae2685cb64a313ae555063f74ff9636528f308cd62eb1d9ac45f9c2e031f3312",
+    "test_log": "reports/simulator-feature-acceptance/20261222-115418-491668Z/android-minimum-api.log",
+    "test_log_sha256": "7e7af752721c549666ff442fb080b880d55a6cb9d8306e8c79b9629dc39e2051",
+    "status": "passed",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "returncode": 0,
+    "duration_seconds": 2.139,
+    "apk_sha256": {
+      "android-app-debug.apk": "de070d7b43544cbc61d4ab491091c8d6507d88b2b67360870f0d393030d397aa",
+      "android-app-debug-androidTest.apk": "0bd8333f4d047b73e65537fdb0dded3f344d8b72f53d99d42f54f19c9272a53f"
+    },
+    "observations": {
+      "api": 32,
+      "original_view_store": true,
+      "line_dot_undo_redo_page_pixels": true,
+      "surface_render_bytes": 0,
+      "hardware_canvas_verified": false,
+      "physical_device_verified": false
+    },
+    "final_markers": [
+      "INSTRUMENTATION_RESULT: minimum_api_status=passed",
+      "INSTRUMENTATION_CODE: -1"
+    ]
+  },
+  "post_run_cleanup": "The API32 emulator was terminated with adb -s emulator-5586 emu kill after the passing report was read.",
+  "excluded": [
+    "Android API26/B03 and other API levels",
+    "physical phones, active-stylus tablets, OEM-specific behavior and hardware canvas verification",
+    "the full Android or cross-platform feature matrix and same-APK full regression",
+    "performance, memory, storage retention, power loss, process death and production DEV-041 validation",
+    "Apple/iOS validation and any C1 or release-gate closure"
+  ]
+}
