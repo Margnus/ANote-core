@@ -3,7 +3,7 @@
   "id": "A01-FOLLOWUP-1",
   "parent": "A01",
   "title": "当前 alpha main 的 API32 最低版本契约复跑",
-  "status": "running",
+  "status": "review",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "verify/android-api32-current",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b01-rename-recovery",
@@ -17,10 +17,21 @@
     "A01"
   ],
   "created_at": "2026-12-22T11:36:23Z",
-  "updated_at": "2026-12-22T11:36:23Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "在现有 NoteCoreApi32 ARM64 模拟器复跑 android-minimum-api，绑定当前源码与 App/测试 APK SHA，保留原始报告。只覆盖 API32 模拟器最低版本契约，不覆盖 API26/B03、真机、完整 A08、性能、存储耐久或 Apple；若需改产品/测试代码则停止并另开修复卡。",
+  "updated_at": "2026-12-22T11:58:34Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T11:58:34Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/a01-api32-current-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T11:58:34Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json"
+    }
+  ],
+  "last_note": "当前 main 2a9641b1 的 API32 ARM64 模拟器 minimum_api 1/1 通过，App/test APK 摘要和原始日志已绑定；仅证据与状态文档变更，无产品/测试/构建代码改动。等待主线集成后核销，不覆盖真机、API26、完整矩阵或 Apple。",
   "history": [
     {
       "at": "2026-12-22T11:36:23Z",
@@ -35,6 +46,26 @@
       "branch": "verify/android-api32-current",
       "base": "3a214b74703dcb4eed609ebee01813e2dad30e4b",
       "note": "在现有 NoteCoreApi32 ARM64 模拟器复跑 android-minimum-api，绑定当前源码与 App/测试 APK SHA，保留原始报告。只覆盖 API32 模拟器最低版本契约，不覆盖 API26/B03、真机、完整 A08、性能、存储耐久或 Apple；若需改产品/测试代码则停止并另开修复卡。"
+    },
+    {
+      "at": "2026-12-22T11:58:34Z",
+      "from": "running",
+      "status": "review",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "5e9a009765d750c9f0286287b95700f5dab73bae",
+      "note": "当前 main 2a9641b1 的 API32 ARM64 模拟器 minimum_api 1/1 通过，App/test APK 摘要和原始日志已绑定；仅证据与状态文档变更，无产品/测试/构建代码改动。等待主线集成后核销，不覆盖真机、API26、完整矩阵或 Apple。",
+      "evidence": [
+        "reports/a01-api32-current-20261222/verification.json",
+        "reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json"
+      ],
+      "scope": [
+        "reports/simulator-feature-acceptance/**",
+        "reports/a01-api32-current-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "5e9a009765d750c9f0286287b95700f5dab73bae"
 }
