@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "PHASE1-PLAN",
+  "parent": null,
+  "title": "首阶段收敛计划和派工规则，核对 A06–A08",
+  "status": "running",
+  "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+  "branch": "codex/phase1-reliability",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
+  "base": "ec990c869a6f4038323731e47df429b4a9159f2d",
+  "scope": [
+    "docs/开发执行计划.md",
+    "docs/Agent推进规则.md",
+    "docs/上线任务板.md",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-22T14:46:46Z",
+  "updated_at": "2026-12-22T14:46:46Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "",
+  "history": [
+    {
+      "at": "2026-12-22T14:46:46Z",
+      "status": "open",
+      "note": "registered"
+    },
+    {
+      "at": "2026-12-22T14:46:46Z",
+      "from": null,
+      "status": "running",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "branch": "codex/phase1-reliability",
+      "base": "ec990c869a6f4038323731e47df429b4a9159f2d",
+      "note": "claimed new card"
+    }
+  ]
+}
