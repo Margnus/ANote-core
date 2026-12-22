@@ -1,5 +1,6 @@
 """Exercise pinned S2 bodies using system SQLite in a disposable iOS simulator."""
 import argparse
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -16,31 +17,141 @@ from verify_sqlite_s2_checkpoint import ASSETS, ROOT, assets
 SIMCTL = ('xcrun', 'simctl')
 
 
-def run_recorded(log, *command, codes=(0,), timeout=60):
-    argv = list(map(str, command))
+def append_log(log, text):
+    with log.open('a', encoding='utf-8') as stream:
+        stream.write(text)
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def stream_text(value):
+    if isinstance(value, bytes):
+        return value.decode('utf-8', errors='replace')
+    return value or ''
+
+
+def related_processes(root_pid, markers):
+    """Return the direct process tree plus guests from this exact temporary binary."""
+    result = subprocess.run(
+        ('ps', '-axo', 'pid=,ppid=,state=,etime=,command='),
+        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=5)
+    if result.returncode != 0:
+        raise RuntimeError(f'ps failed with {result.returncode}')
+    processes = {}
+    for line in result.stdout.splitlines():
+        parts = line.split(None, 4)
+        if len(parts) < 4:
+            continue
+        try:
+            pid, ppid = int(parts[0]), int(parts[1])
+        except ValueError:
+            continue
+        processes[pid] = {
+            'ppid': ppid, 'state': parts[2], 'elapsed': parts[3],
+            'command': parts[4] if len(parts) == 5 else '',
+        }
+    children = {}
+    for pid, info in processes.items():
+        children.setdefault(info['ppid'], []).append(pid)
+    selected = {root_pid: 'tree'}
+    pending = [root_pid]
+    while pending:
+        parent = pending.pop()
+        for child in children.get(parent, ()):
+            if child not in selected:
+                selected[child] = 'tree'
+                pending.append(child)
+    marker_text = tuple(map(str, markers))
+    for pid, info in processes.items():
+        if any(marker and marker in info['command'] for marker in marker_text):
+            selected[pid] = 'tree+marker' if pid in selected else 'marker'
+    rows = []
+    for pid, reason in sorted(selected.items()):
+        info = processes.get(pid, {'ppid': '?', 'state': '?', 'elapsed': '?'})
+        rows.append((pid, info, reason))
+    return rows
+
+
+def capture_process_diagnostics(log, root_pid, markers=(), sample_path='/usr/bin/sample', limit=4):
+    """Best-effort samples before simctl is killed; never include full process argv in the log."""
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, encoding='utf-8',
-                                errors='replace', timeout=timeout)
+        rows = related_processes(root_pid, markers)
+        lines = ['TIMEOUT PROCESS SNAPSHOT pid ppid state elapsed selection\n']
+        for pid, info, reason in rows:
+            lines.append(f'{pid} {info["ppid"]} {info["state"]} {info["elapsed"]} {reason}\n')
+        append_log(log, ''.join(lines))
+    except Exception as error:
+        append_log(log, f'TIMEOUT PROCESS SNAPSHOT FAILED {type(error).__name__}\n')
+        return
+
+    for pid, info, reason in rows[:limit]:
+        if not Path(sample_path).is_file():
+            append_log(log, f'TIMEOUT SAMPLE UNAVAILABLE pid={pid}\n')
+            continue
+        sample_file = log.parent / f'timeout-{root_pid}-{pid}.sample'
+        try:
+            result = subprocess.run(
+                (str(sample_path), str(pid), '1', '-file', str(sample_file)),
+                capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=8)
+            size = sample_file.stat().st_size if sample_file.is_file() else 0
+            append_log(log, f'TIMEOUT SAMPLE pid={pid} selection={reason} '
+                            f'exit={result.returncode} bytes={size} file={sample_file.name}\n')
+        except Exception as error:
+            append_log(log, f'TIMEOUT SAMPLE FAILED pid={pid} {type(error).__name__}\n')
+    if len(rows) > limit:
+        append_log(log, f'TIMEOUT PROCESS SAMPLE LIMIT omitted={len(rows) - limit}\n')
+
+
+def run_recorded(log, *command, codes=(0,), timeout=60, process_markers=()):
+    argv = list(map(str, command))
+    started = time.monotonic()
+    started_at = utc_now()
+    append_log(log, f'START {started_at} timeout={timeout}s {shlex.join(argv)}\n')
+    process = subprocess.Popen(
+        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding='utf-8', errors='replace')
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as error:
         # TimeoutExpired carries bytes for partial output, even in text mode.
-        stdout = (error.stdout or b'').decode('utf-8', errors='replace')
-        stderr = (error.stderr or b'').decode('utf-8', errors='replace')
-        with log.open('a', encoding='utf-8') as stream:
-            stream.write(f'TIMEOUT {timeout}s {shlex.join(argv)}\n{stdout}{stderr}\n')
+        stdout = stream_text(error.stdout)
+        stderr = stream_text(error.stderr)
+        try:
+            append_log(log, f'TIMEOUT {timeout}s elapsed={time.monotonic() - started:.1f}s '
+                            f'pid={process.pid} {shlex.join(argv)}\n{stdout}{stderr}\n')
+            capture_process_diagnostics(log, process.pid, process_markers)
+        except Exception as diagnostic_error:
+            # A full disk or unavailable diagnostic tool must not replace the original timeout.
+            try:
+                append_log(log, f'TIMEOUT DIAGNOSTIC FAILED {type(diagnostic_error).__name__}\n')
+            except Exception:
+                pass
+        try:
+            process.kill()
+            process.wait(timeout=10)
+        except Exception:
+            pass
+        for stream in (process.stdout, process.stderr):
+            try:
+                stream.close()
+            except Exception:
+                pass
         raise
-    with log.open('a', encoding='utf-8') as stream:
-        stream.write(f'{result.returncode} {shlex.join(argv)}\n{result.stdout}{result.stderr}')
-    if result.returncode not in codes:
-        raise RuntimeError(f'Unexpected command exit {result.returncode}. See {log}')
-    return result.stdout.strip()
+    append_log(log, f'{process.returncode} {shlex.join(argv)}\n{stdout}{stderr}')
+    if process.returncode not in codes:
+        raise RuntimeError(f'Unexpected command exit {process.returncode}. See {log}')
+    return stdout.strip()
 
 
 def verify(args, work):
     expected = pinned_bodies(args.input)
     log = args.output / 'commands.log'
 
-    def run(*command, codes=(0,), timeout=60):
-        return run_recorded(log, *command, codes=codes, timeout=timeout)
+    def run(*command, codes=(0,), timeout=60, process_markers=()):
+        return run_recorded(log, *command, codes=codes, timeout=timeout,
+                            process_markers=process_markers)
 
     binary = work / 'SqliteS2Apple'
     run('xcrun', '--sdk', 'iphonesimulator', 'swiftc', '-target', 'arm64-apple-ios17.0-simulator',
@@ -64,12 +175,14 @@ def verify(args, work):
         run(*SIMCTL, 'bootstatus', device, '-b', timeout=180)
         # A fresh guest can acknowledge bootstatus before its first spawn is responsive.
         # Check the same binary without opening the store or replaying a mutating action.
-        ready = run(*SIMCTL, 'spawn', device, binary, work, 'ready', timeout=180)
+        ready = run(*SIMCTL, 'spawn', device, binary, work, 'ready', timeout=180,
+                    process_markers=(binary,))
         if not ready.startswith('READY SQLITE ') or (work / 's2.sqlite').exists():
             raise RuntimeError(f'Readiness probe did not start cleanly. See {log}')
 
         def probe(*command, codes=(0,)):
-            return run(*SIMCTL, 'spawn', device, binary, work, *command, codes=codes)
+            return run(*SIMCTL, 'spawn', device, binary, work, *command, codes=codes,
+                       process_markers=(binary,))
 
         evidence = exercise(probe, expected)
         evidence['historical_replay_changed_resources'] = exercise_changed_resources(probe)
