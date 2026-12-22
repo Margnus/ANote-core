@@ -1,0 +1,24 @@
+{
+  "base_commit": "7fb4c94c83f5248bb9b7d0efaf3c3673f0c88651",
+  "candidate_commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+  "changed_files": [
+    "ci/test_c05_alpha_v1_fixture.py"
+  ],
+  "sha256": {
+    "ci/test_c05_alpha_v1_fixture.py": "874fdd2d1779fda06f7f08337178d5eb0f1df651b78b4498e8c44695a971a1e9",
+    "fixtures/storage/alpha-v1/test_alpha_v1.py": "e2e11e697fce96d352c95b52a32d63a6df08f7883f0f257041e8629153d6ff55",
+    "fixtures/storage/alpha-v1/generate_fixture.py": "07fb76c282c4036d4ba7d20faf5691b2ee117356a0233a8dce3c010dd20bfb8d",
+    "fixtures/storage/alpha-v1/verify_alpha_v1.py": "bad4722dfcefc5a470058bfb1eec56eee144b716b13e4b4d4b05c6fea9b698d3",
+    "fixtures/storage/alpha-v1/schema.sql": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664",
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+    ".github/workflows/ios17.yml": "4aef9ce8b6319c948339ec2efcc7373ad0887d2820161b5bd875a2c794bdcc74"
+  },
+  "unchanged_from_base": [
+    "fixtures/storage/alpha-v1/test_alpha_v1.py",
+    "fixtures/storage/alpha-v1/generate_fixture.py",
+    "fixtures/storage/alpha-v1/verify_alpha_v1.py",
+    "fixtures/storage/alpha-v1/schema.sql",
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+    ".github/workflows/ios17.yml"
+  ]
+}

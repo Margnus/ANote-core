@@ -1,0 +1,13 @@
+{
+  "base_implementation": "7fb4c94c83f5248bb9b7d0efaf3c3673f0c88651",
+  "regression_test": "test_fixture_import_does_not_write_bytecode_beside_sources",
+  "returncode": 1,
+  "expected_returncode": 1,
+  "failure_observed": true,
+  "setup_error_observed": false,
+  "generated": [
+    "generate_fixture.cpython-312.pyc",
+    "test_alpha_v1.cpython-312.pyc",
+    "verify_alpha_v1.cpython-312.pyc"
+  ]
+}

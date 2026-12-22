@@ -1,0 +1,5 @@
+Selected original lines from job 157689080199, run 51070360864 attempt 1
+2026-12-22T13:39:37.1443240Z Traceback (most recent call last):
+2026-12-22T13:39:37.1684440Z     raise TimeoutExpired(self.args, timeout)
+2026-12-22T13:39:37.1685670Z subprocess.TimeoutExpired: Command '('xcrun', 'simctl', 'list', 'runtimes', '--json')' timed out after 120 seconds
+2026-12-22T13:39:37.1711540Z ##[error]Process completed with exit code 1.

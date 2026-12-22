@@ -1,0 +1,23 @@
+test_fixture_import_does_not_write_bytecode_beside_sources (test_c05_alpha_v1_fixture.AlphaV1ProductionSchemaTest.test_fixture_import_does_not_write_bytecode_beside_sources) ... FAIL
+
+======================================================================
+FAIL: test_fixture_import_does_not_write_bytecode_beside_sources (test_c05_alpha_v1_fixture.AlphaV1ProductionSchemaTest.test_fixture_import_does_not_write_bytecode_beside_sources)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/notecore-c05-counterexample-mynu6cij/ci/test_c05_alpha_v1_fixture.py", line 176, in test_fixture_import_does_not_write_bytecode_beside_sources
+    self.assertEqual(generated, [], "fixture import wrote source-tree bytecode")
+AssertionError: Lists differ: ['generate_fixture.cpython-312.pyc', 'test[57 chars]pyc'] != []
+
+First list contains 3 additional elements.
+First extra element 0:
+'generate_fixture.cpython-312.pyc'
+
++ []
+- ['generate_fixture.cpython-312.pyc',
+-  'test_alpha_v1.cpython-312.pyc',
+-  'verify_alpha_v1.cpython-312.pyc'] : fixture import wrote source-tree bytecode
+
+----------------------------------------------------------------------
+Ran 1 test in 0.034s
+
+FAILED (failures=1)

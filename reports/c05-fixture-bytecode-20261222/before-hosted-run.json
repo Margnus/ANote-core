@@ -1,0 +1,37 @@
+{
+  "run_id": 51060436271,
+  "head_sha": "6f3078a56f737a8f9ddae2afe9d625eeb20accea",
+  "status": "completed",
+  "conclusion": "failure",
+  "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51060436271",
+  "scope": "pre-fix C05-FOLLOWUP-3 SHA; root-cause evidence only, no Apple acceptance claim",
+  "jobs": [
+    {
+      "id": 157655055338,
+      "name": "Minimum iOS / storage-sdk",
+      "conclusion": "failure",
+      "runner_id": 1000000837,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51060436271/job/157655055338",
+      "failed_steps": [
+        {
+          "number": 9,
+          "name": "Verify independent current SDK on requested iOS17",
+          "conclusion": "failure"
+        },
+        {
+          "number": 13,
+          "name": "Check both SQLite S2 run outcomes",
+          "conclusion": "failure"
+        }
+      ]
+    },
+    {
+      "id": 157655055808,
+      "name": "Minimum iOS / ordinary-app",
+      "conclusion": "success",
+      "runner_id": 1000000839,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51060436271/job/157655055808",
+      "failed_steps": []
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "schema": "c05-fixture-bytecode-verification-1",
+  "card": "C05-FOLLOWUP-4",
+  "parent": "C05",
+  "title": "阻止 C05 固定夹具测试字节码污染 SDK 干净工作树",
+  "status": "passed-limited-ci-hygiene-scope",
+  "recorded_at": "2026-12-22T14:14:38Z",
+  "base_commit": "7fb4c94c83f5248bb9b7d0efaf3c3673f0c88651",
+  "candidate_commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+  "main_code_commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+  "main_push_verified_by_ls_remote": true,
+  "task_branch": "fix/c05-fixture-bytecode",
+  "task_branch_remote_contains_candidate": true,
+  "root_cause": {
+    "pre_fix_hosted_commit": "6f3078a56f737a8f9ddae2afe9d625eeb20accea",
+    "run_id": 51060436271,
+    "job_id": 157655055338,
+    "detail": "Full Python discovery passed, then imports of test_alpha_v1.py, generate_fixture.py and verify_alpha_v1.py wrote three untracked __pycache__ files under fixtures/storage/alpha-v1. verify_apple_sdk.py rejected them before its build.",
+    "separate_failure": "The same pre-fix storage job also had a 60-second xcrun simctl shutdown timeout. That timeout is not diagnosed as a product failure and is not fixed by this card."
+  },
+  "fix": {
+    "file": "ci/test_c05_alpha_v1_fixture.py",
+    "behavior": "_load_fixture_test_module sets sys.dont_write_bytecode=True only while exec_module runs, then restores the previous value in finally. This covers sibling imports performed by the fixture test module.",
+    "regression": "Copies the wrapper and three fixture Python modules into a temporary tree, starts a fresh Python process with source-adjacent pycache enabled, and requires no generated .pyc files.",
+    "production_or_fixture_changes": false,
+    "workflow_changes": false
+  },
+  "local_verification": {
+    "pre_fix_python": "3.12.16 (main, Nov 11 2026, 00:09:12) [Clang 23.1.3 ]",
+    "pre_fix_full_ci_tests": "116/116 passed; three untracked fixture pyc files; clean guard returned 1",
+    "regression_test_on_old_loader": "expected failure observed: three pyc files; no setup error",
+    "python_312_full_ci_tests": "117/117 passed",
+    "apple_system_python_39_full_ci_tests": "117/117 passed",
+    "dispatch_tests": "7/7 passed",
+    "candidate_clean_provenance": "after 117 tests, dirty=false and status=[] at candidate commit",
+    "diff_check": "passed",
+    "dispatch_claims": "21 records validated at candidate before evidence commit"
+  },
+  "hosted_verification": {
+    "main_jvm": {
+      "run_id": 51070361155,
+      "job_id": 157689081806,
+      "conclusion": "success",
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51070361155",
+      "scope": "main JVM/shared-contract workflow; not Apple storage S2 evidence"
+    },
+    "ios17": {
+      "run_id": 51070360864,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51070360864",
+      "ordinary_app_attempt1": "success; full Python discovery reported Ran 117 tests and OK",
+      "storage_attempt1": "failure before Python tests: xcrun simctl list runtimes --json timed out after 120 seconds",
+      "storage_attempt2": "cancelled with runner_id=0 and zero steps; no test or clean-tree conclusion",
+      "hosted_clean_tree_verified": false,
+      "conclusion": "No hosted storage-sdk clean-worktree result was obtained for this candidate. The ordinary-app Python result does not invoke the storage SDK clean guard.",
+      "retry_policy": "One failed-job rerun was performed; stopped after the second infrastructure-level failure."
+    }
+  },
+  "source_binding": {
+    "base_commit": "7fb4c94c83f5248bb9b7d0efaf3c3673f0c88651",
+    "candidate_commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+    "changed_files": [
+      "ci/test_c05_alpha_v1_fixture.py"
+    ],
+    "sha256": {
+      "ci/test_c05_alpha_v1_fixture.py": "874fdd2d1779fda06f7f08337178d5eb0f1df651b78b4498e8c44695a971a1e9",
+      "fixtures/storage/alpha-v1/test_alpha_v1.py": "e2e11e697fce96d352c95b52a32d63a6df08f7883f0f257041e8629153d6ff55",
+      "fixtures/storage/alpha-v1/generate_fixture.py": "07fb76c282c4036d4ba7d20faf5691b2ee117356a0233a8dce3c010dd20bfb8d",
+      "fixtures/storage/alpha-v1/verify_alpha_v1.py": "bad4722dfcefc5a470058bfb1eec56eee144b716b13e4b4d4b05c6fea9b698d3",
+      "fixtures/storage/alpha-v1/schema.sql": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664",
+      "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+      ".github/workflows/ios17.yml": "4aef9ce8b6319c948339ec2efcc7373ad0887d2820161b5bd875a2c794bdcc74"
+    },
+    "unchanged_from_base": [
+      "fixtures/storage/alpha-v1/test_alpha_v1.py",
+      "fixtures/storage/alpha-v1/generate_fixture.py",
+      "fixtures/storage/alpha-v1/verify_alpha_v1.py",
+      "fixtures/storage/alpha-v1/schema.sql",
+      "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+      ".github/workflows/ios17.yml"
+    ]
+  },
+  "evidence_files_sha256": {
+    "reports/c05-fixture-bytecode-20261222/before-hosted-excerpt.txt": "8d1b47eaf917cbad7ee8c3d9c647778929e10dd26c3f9e44727daf44f4418d7f",
+    "reports/c05-fixture-bytecode-20261222/before-hosted-run.json": "5a77c2b45a726a03de7343fae1ee669e7019d137f08ad86cbd2e01351d4e1894",
+    "reports/c05-fixture-bytecode-20261222/before-reproduction.json": "a87ae77e75d1408e568b99128e2e247a5d749ebda3077fb23dc9766df48b87a0",
+    "reports/c05-fixture-bytecode-20261222/before-unittest.log": "679b009c7014bb05a021737e2f50a07a28d77e045c6c4a25de38964c01f6040e",
+    "reports/c05-fixture-bytecode-20261222/candidate-clean-provenance.json": "59d36d292964543308059064ab6ccd720f28759f86ba2beef6d1055de42efff4",
+    "reports/c05-fixture-bytecode-20261222/candidate-clean-unittest.log": "a739eae5c5a19a09d959ce4817d8824ee334539e750c91eb4c60d39a2d34f682",
+    "reports/c05-fixture-bytecode-20261222/ios17-attempt1-python-tests.txt": "3c365196bd04e2d03cbdede27add270e3d0fd4e526defe7a2652852f5223682d",
+    "reports/c05-fixture-bytecode-20261222/ios17-attempt1-storage.log": "cf15ea52cee002671667ffd8c68f75c2cea46b08f55da32fb89da14a6198bf3e",
+    "reports/c05-fixture-bytecode-20261222/local-after-py312-unittest.log": "385db9f1761ca985084768940aac9b1997b5f86595a44ca105bd1742b366ee23",
+    "reports/c05-fixture-bytecode-20261222/local-after-py39-unittest.log": "415559b899de8ebc0f7dfb7d514592911fc236b0ad098ea819f8e5979b37a5ff",
+    "reports/c05-fixture-bytecode-20261222/local-dispatch-unittest.log": "81b76534385f3afbcd2eeb39bd1c35fa4e38c49acd5bd5b3ea2178c73d764eb7",
+    "reports/c05-fixture-bytecode-20261222/main-ios17-attempt1.json": "157ad0620c6b69d8ea22017fa8e68cdeae71770f4e146396c21a18d1636b9e5d",
+    "reports/c05-fixture-bytecode-20261222/main-ios17-attempt2.json": "a479570734a98217d7fc68847343500b3a5087c6f0714b46000ca15d9c8dbc57",
+    "reports/c05-fixture-bytecode-20261222/main-jvm.json": "5eb5eb2a41e5fab3b7f6a10595e3de24b4730feab6a4861e909c07a5770ece87",
+    "reports/c05-fixture-bytecode-20261222/regression-counterexample.json": "0bdf0da670cc1597b205827b385495915ba677639d578e75df71a59e7c2e6423",
+    "reports/c05-fixture-bytecode-20261222/regression-counterexample.log": "a624ba3ad556213dd0045944c6cf69c71a5f2619cbabae5c43b39642b6a593aa",
+    "reports/c05-fixture-bytecode-20261222/source-binding.json": "1bb60be584c5b701542da59e0a8161e882e3358080911179941a441d8aae91fd"
+  },
+  "excluded": [
+    "Apple storage-sdk clean-tree confirmation and all iOS17 S2/product acceptance for this SHA",
+    "diagnosis or fix of simctl list/shutdown timeouts and macOS runner capacity",
+    "A06 parent or sibling-card completion, Apple UI export/picker acceptance, and A06 claim changes",
+    "alpha-v1 current/backup migration, replay, interruption recovery, canonical decoding and W4/C1-5 closure",
+    "production DEV-041 transactions/GC, real user data, physical devices, performance, release approval"
+  ]
+}

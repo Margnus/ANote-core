@@ -1,0 +1,11 @@
+{
+  "head_commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+  "expected_commit": null,
+  "head_matches_expected": null,
+  "dirty": false,
+  "status_porcelain": [],
+  "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "unittest_returncode": 0,
+  "unittest_tests": 117,
+  "python": "3.12.16 (main, Nov 11 2026, 00:09:12) [Clang 23.1.3 ]"
+}

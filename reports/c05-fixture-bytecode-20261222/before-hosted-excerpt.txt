@@ -1,0 +1,10 @@
+Source: job 157655055338, run 51060436271, commit 6f3078a56f737a8f9ddae2afe9d625eeb20accea
+Downloaded from GitHub Actions job logs; selected original lines only.
+The simctl shutdown timeout and the later clean-worktree rejection are separate failures.
+
+197: 2026-12-22T12:57:03.3896660Z Ran 114 tests in 1.329s
+248: 2026-12-22T13:03:32.4395620Z subprocess.TimeoutExpired: Command '['xcrun', 'simctl', 'shutdown', '52C90B0D-AFEA-459A-8484-08615A9DFA0A']' timed out after 60 seconds
+249: 2026-12-22T13:03:32.4898250Z ##[error]Process completed with exit code 1.
+296: 2026-12-22T13:12:06.1397190Z AssertionError: before build: SDK verification requires a clean Git worktree; status=['?? fixtures/storage/alpha-v1/__pycache__/generate_fixture.cpython-315.pyc', '?? fixtures/storage/alpha-v1/__pycache__/test_alpha_v1.cpython-315.pyc', '?? fixtures/storage/alpha-v1/__pycache__/verify_alpha_v1.cpython-315.pyc']
+297: 2026-12-22T13:12:06.1500160Z ##[error]Process completed with exit code 1.
+350: 2026-12-22T13:12:08.0154020Z ##[error]Process completed with exit code 1.

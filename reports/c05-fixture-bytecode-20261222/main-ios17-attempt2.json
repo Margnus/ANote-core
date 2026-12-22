@@ -1,0 +1,126 @@
+{
+  "run_id": 51070360864,
+  "run_attempt": 2,
+  "head_sha": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+  "status": "completed",
+  "conclusion": "failure",
+  "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51070360864",
+  "updated_at": "2026-12-22T14:12:22Z",
+  "jobs": [
+    {
+      "id": 157707094780,
+      "name": "Minimum iOS / storage-sdk",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "started_at": "2026-12-22T13:57:20Z",
+      "completed_at": "2026-12-22T14:12:22Z",
+      "runner_id": 0,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51070360864/job/157707094780",
+      "run_attempt": 2,
+      "steps": []
+    },
+    {
+      "id": 157707099931,
+      "name": "Minimum iOS / ordinary-app",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-22T13:32:24Z",
+      "completed_at": "2026-12-22T13:56:21Z",
+      "runner_id": 1000000847,
+      "html_url": "https://github.com/Margnus/ANote-core/actions/runs/51070360864/job/157707099931",
+      "run_attempt": 2,
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Verify host test catalog before downloading runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Acquire and boot requested iOS17 runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Select bundled JDK 17",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Verify exact runtime selection and evidence checks",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Verify complete S2 using the selected iOS system SQLite",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 8,
+          "name": "Verify original App SQLite S2 handoff on requested iOS17",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 9,
+          "name": "Verify independent current SDK on requested iOS17",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 10,
+          "name": "Verify original App host and ordinary UI on requested iOS17",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 11,
+          "name": "Expose ordinary-app failure in check annotation",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 12,
+          "name": "Retain actual runtime results, including failures",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Check both SQLite S2 run outcomes",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 26,
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 27,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}
