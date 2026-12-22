@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Independent unittest coverage for the alpha-v1 fixture and read-only mapper."""
 
+import contextlib
 import hashlib
+import io
 import json
 import shutil
 import sqlite3
@@ -73,6 +75,17 @@ class AlphaV1FixtureTest(unittest.TestCase):
         connection = self._connect()
         try:
             connection.execute(f"PRAGMA user_version = {int(version)}")
+            connection.commit()
+        finally:
+            connection.close()
+
+    def _set_document_title(self, note_id, title):
+        connection = self._connect()
+        try:
+            connection.execute(
+                "UPDATE note_document SET title = ? WHERE id = ?",
+                (title, note_id),
+            )
             connection.commit()
         finally:
             connection.close()
@@ -169,7 +182,7 @@ class AlphaV1FixtureTest(unittest.TestCase):
         for suffix in ("-wal", "-shm", "-journal"):
             self.assertFalse((HERE / (DATABASE + suffix)).exists())
 
-        with verifier.open_read_only(HERE / DATABASE) as connection:
+        with contextlib.closing(verifier.open_read_only(HERE / DATABASE)) as connection:
             self.assertEqual(
                 connection.execute("PRAGMA query_only").fetchone()[0], 1
             )
@@ -294,6 +307,42 @@ class AlphaV1FixtureTest(unittest.TestCase):
             mapping["current"]["checkpoint_sha256"],
             mapping["backup"]["checkpoint_sha256"],
         )
+
+    def test_preexisting_sqlite_sidecars_are_rejected(self):
+        for suffix in ("-wal", "-shm", "-journal"):
+            with self.subTest(suffix=suffix):
+                sidecar = self.root / (DATABASE + suffix)
+                sidecar.write_bytes(b"")
+                try:
+                    error = self._assert_rejected("unexpected_sqlite_sidecar")
+                    self.assertEqual(error.details["files"], [DATABASE + suffix])
+                finally:
+                    sidecar.unlink()
+
+    def test_binary_metadata_and_mixed_ids_produce_structured_rejections(self):
+        mixed_ids = verifier._sorted_id_diagnostics({b"\x00\xff", "synthetic-z"})
+        self.assertEqual(len(mixed_ids), 2)
+        self.assertTrue(all(isinstance(note_id, str) for note_id in mixed_ids))
+
+        binary_title = b"\x00\xff unexpected SQLite title"
+        self._set_document_title(ACTIVE_ID, binary_title)
+        self._repin_mutated_database()
+        error = self._assert_rejected("row_metadata_mismatch")
+        self.assertEqual(error.details["actual"], binary_title)
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            verifier._print_json(
+                {
+                    "status": "rejected",
+                    "error": {"details": error.details},
+                }
+            )
+        payload = json.loads(output.getvalue())
+        actual = payload["error"]["details"]["actual"]
+        self.assertEqual(actual["type"], "bytes")
+        self.assertEqual(actual["bytes"], len(binary_title))
+        self.assertEqual(actual["sha256"], sha256(binary_title))
 
     def test_generator_refuses_overwrite_and_can_logically_rebuild(self):
         before = file_hash(self.database)

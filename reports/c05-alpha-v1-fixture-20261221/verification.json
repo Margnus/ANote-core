@@ -1,7 +1,7 @@
 {
   "schema": "c05-alpha-v1-fixture-verification-1",
   "status": "passed-synthetic-fixture-local-verification",
-  "verified_at": "2026-12-22T11:28:07Z",
+  "verified_at": "2026-12-22T11:34:18Z",
   "report_date_scope": "20261221",
   "branch": "fix/c05-alpha-v1-fixture",
   "claim_base": "4db44ae30e801512c2181c301615f70fe5a6a75b",
@@ -60,16 +60,16 @@
         "sha256": "07fb76c282c4036d4ba7d20faf5691b2ee117356a0233a8dce3c010dd20bfb8d"
       },
       "verify_alpha_v1.py": {
-        "bytes": 21593,
-        "sha256": "84965deff2f9fe3d2c62f3bec89253f17eb049dd327eaaac2dd90343ac5d8e4a"
+        "bytes": 23043,
+        "sha256": "bad4722dfcefc5a470058bfb1eec56eee144b716b13e4b4d4b05c6fea9b698d3"
       },
       "test_alpha_v1.py": {
-        "bytes": 12508,
-        "sha256": "5d7182c67b6eb0d6d3f78900c05d1156e533966eb5d07b7367767db4a15bf579"
+        "bytes": 14502,
+        "sha256": "e2e11e697fce96d352c95b52a32d63a6df08f7883f0f257041e8629153d6ff55"
       },
       "README.md": {
-        "bytes": 3488,
-        "sha256": "282ba4384b86a3b58e78e97b8db0594cff5168c542e1dbb5e1b2e30c9d11ed88"
+        "bytes": 4151,
+        "sha256": "b5a0b83a3541b176cef48d89d8a2b3b2db401d2b693db1634ff552ec8ccb28d2"
       }
     }
   },
@@ -88,7 +88,7 @@
     {
       "name": "independent_fixture_unittest",
       "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s fixtures/storage/alpha-v1 -p 'test_*.py' -v",
-      "result": "8/8 passed",
+      "result": "10/10 passed",
       "coverage": [
         "user_version 0 and 2 rejection",
         "current and backup checkpoint corruption rejection without cross-generation substitution",
@@ -96,6 +96,8 @@
         "current-only and backup-only ID preservation",
         "trash and restored position from note_document only",
         "same revision with distinct generation checkpoints",
+        "pre-existing WAL/SHM/journal sidecar rejection",
+        "safe structured diagnostics for binary metadata and mixed ID types",
         "generator overwrite refusal and logical rebuild in a temporary copy"
       ]
     },
@@ -118,6 +120,22 @@
       "result": "passed"
     }
   ],
+  "independent_review": {
+    "conclusion": "passed-no-blocking-findings",
+    "reviewer": "android-reviewer",
+    "initial_candidate_commit": "bfb965878b625b930527dcb77f680913ac10ba52",
+    "review_scope": "Static read-only diff and fixture/schema/document review; the reviewer could not execute Git or tests in its environment.",
+    "nonblocking_suggestions_addressed": [
+      "Reject pre-existing SQLite WAL/SHM/journal sidecars and recheck after read-only mapping.",
+      "Serialize binary rejection details as type, length and SHA-256; stabilize mixed-type ID diagnostics.",
+      "Close the test-only read-only SQLite connection explicitly."
+    ],
+    "residual_boundaries_documented": [
+      "The offline generator exists/connect sequence is not an atomic no-clobber publish for concurrent or untrusted directories; failed generation can leave a partial file.",
+      "The manifest is not a signature and cannot resist a consistent malicious rewrite without trusted Git state, an external pin or a signature."
+    ],
+    "final_local_verification": "10/10 fixture tests, 93/93 CI Python tests and architecture check passed after the review hardening changes."
+  },
   "change_boundary": {
     "allowed": [
       "fixtures/storage/alpha-v1/**",

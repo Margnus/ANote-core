@@ -19,6 +19,7 @@ SOURCE_FILENAMES = (
     SEED_FILENAME,
     MANIFEST_FILENAME,
 )
+DATABASE_SIDECAR_SUFFIXES = ("-wal", "-shm", "-journal")
 
 DOCUMENT_TABLE = "note_document"
 BACKUP_TABLE = "note_backup"
@@ -89,6 +90,20 @@ def sha256_file(path):
 
 def source_hashes(root):
     return {name: sha256_file(root / name) for name in SOURCE_FILENAMES}
+
+
+def require_no_database_sidecars(root):
+    present = [
+        DATABASE_FILENAME + suffix
+        for suffix in DATABASE_SIDECAR_SUFFIXES
+        if (root / (DATABASE_FILENAME + suffix)).exists()
+    ]
+    _require(
+        not present,
+        "unexpected_sqlite_sidecar",
+        "the fixed database must be verified without pre-existing or new SQLite sidecars",
+        files=present,
+    )
 
 
 def _read_json(path, label):
@@ -369,6 +384,12 @@ def _fetch_rows(connection, table, columns):
     return {row["id"]: dict(row) for row in rows}
 
 
+def _sorted_id_diagnostics(values):
+    # SQLite values may have unexpected storage types in a corrupted DB.
+    # Convert before sorting so rejection reporting cannot raise TypeError.
+    return sorted(str(value) for value in values)
+
+
 def _verify_table_rows(actual_rows, expected_rows, table, columns):
     expected_by_id = {row["id"]: row for row in expected_rows}
     actual_ids = set(actual_rows)
@@ -378,8 +399,8 @@ def _verify_table_rows(actual_rows, expected_rows, table, columns):
         "row_id_set_mismatch",
         "database IDs do not match seed.json",
         table=table,
-        missing=sorted(expected_ids - actual_ids),
-        unexpected=sorted(actual_ids - expected_ids),
+        missing=_sorted_id_diagnostics(expected_ids - actual_ids),
+        unexpected=_sorted_id_diagnostics(actual_ids - expected_ids),
     )
 
     generation = "current" if table == DOCUMENT_TABLE else "backup"
@@ -478,6 +499,7 @@ def _build_generation_map(document_rows, backup_rows, seed):
 
 def verify_fixture(root=ROOT):
     root = Path(root)
+    require_no_database_sidecars(root)
     before = source_hashes(root)
     manifest = _read_json(root / MANIFEST_FILENAME, "manifest.json")
     _require(
@@ -585,6 +607,7 @@ def verify_fixture(root=ROOT):
         "source_changed_during_verification",
         "a fixture source hash changed while verification ran",
     )
+    require_no_database_sidecars(root)
 
     return {
         "status": "ok",
@@ -605,8 +628,31 @@ def verify_fixture(root=ROOT):
     }
 
 
+def _json_default(value):
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        raw = bytes(value)
+        return {
+            "type": type(value).__name__,
+            "bytes": len(raw),
+            "sha256": sha256_bytes(raw),
+        }
+    if isinstance(value, (set, frozenset)):
+        return sorted(str(item) for item in value)
+    # Error details must never make the structured rejection path raise a
+    # second serialization error or leak an unexpected object's repr.
+    return f"<non-JSON {type(value).__name__}>"
+
+
 def _print_json(value):
-    print(json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False))
+    print(
+        json.dumps(
+            value,
+            sort_keys=True,
+            indent=2,
+            ensure_ascii=False,
+            default=_json_default,
+        )
+    )
 
 
 def main():
