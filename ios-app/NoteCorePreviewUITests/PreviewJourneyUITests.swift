@@ -92,31 +92,45 @@ final class PreviewJourneyUITests: XCTestCase {
     private func openPDFPickerFixtureLocation(in picker: XCUIApplication) {
         let folder = picker.cells.matching(
             NSPredicate(format: "label CONTAINS %@", "NoteCore-UI-Backup")).firstMatch
-        // Some iOS17 iPhones open directly at On My iPhone rather than at the
-        // locations list. In that state there is no On My iPhone cell, but the
-        // fixture folder is already visible.
-        if folder.waitForExistence(timeout: 2) && folder.isHittable {
-            folder.tap()
-            return
-        }
-
         let locationPredicate = NSPredicate(
             format: "identifier IN %@ OR label IN %@",
             ["DOC.sidebar.item.On My iPhone", "DOC.sidebar.item.On My iPad"],
             ["On My iPhone", "On My iPad", "我的 iPhone", "我的 iPad"])
         let location = picker.cells.matching(locationPredicate).firstMatch
-        if !location.waitForExistence(timeout: 2) || !location.isHittable {
-            // iPhone starts on Recents with a Browse tab; iPad exposes the
-            // On My device row directly in its sidebar.
-            _ = tapSystemButton(["Browse", "浏览"], in: picker, timeout: 2)
-        }
-        XCTAssertTrue(location.waitForExistence(timeout: 10) && location.isHittable,
-                      "PDF picker On My iPhone/iPad location is unavailable: \(picker.debugDescription)")
-        location.tap()
+        let browsePredicate = NSPredicate(
+            format: "identifier IN %@ OR label IN %@",
+            ["Browse", "浏览"], ["Browse", "浏览"])
+        let browseTab = picker.tabBars.buttons.matching(browsePredicate).firstMatch
 
-        XCTAssertTrue(folder.waitForExistence(timeout: 10) && folder.isHittable,
-                      "PDF fixture folder is unavailable: \(picker.debugDescription)")
-        folder.tap()
+        // Browse can replace Recents with the On My iPhone root, where there
+        // is no On My iPhone location cell. Re-check the folder throughout the
+        // transition instead of requiring the locations list after tapping
+        // Browse. iPad may expose the location row and folder together.
+        let deadline = Date().addingTimeInterval(30)
+        var tappedBrowse = false
+        while Date() < deadline {
+            if folder.waitForExistence(timeout: 1) && folder.isHittable {
+                folder.tap()
+                return
+            }
+            if location.waitForExistence(timeout: 1) && location.isHittable {
+                location.tap()
+                XCTAssertTrue(folder.waitForExistence(timeout: 10) && folder.isHittable,
+                              "PDF fixture folder is unavailable: \(picker.debugDescription)")
+                folder.tap()
+                return
+            }
+            if !tappedBrowse {
+                if browseTab.waitForExistence(timeout: 1) && browseTab.isHittable {
+                    browseTab.tap()
+                    tappedBrowse = true
+                } else if tapSystemButton(["Browse", "浏览"], in: picker, timeout: 1) {
+                    tappedBrowse = true
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTFail("PDF picker could not reach NoteCore-UI-Backup: \(picker.debugDescription)")
     }
 
     private func replaceRangeText(_ value: String) {
