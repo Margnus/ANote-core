@@ -15,6 +15,8 @@ PRODUCTION_DATABASE_PATH = (
     ROOT / "android-app" / "src" / "main" / "java" / "dev" / "notecore" / "app"
     / "AlphaNoteDatabase.kt"
 )
+VERIFY_SCRIPT_PATH = ROOT / "ci" / "verify.sh"
+JVM_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "jvm.yml"
 
 
 class SchemaBindingError(AssertionError):
@@ -106,6 +108,25 @@ class AlphaV1ProductionSchemaTest(unittest.TestCase):
 
     def test_current_alpha_ddl_matches_fixed_v1_fixture(self):
         assert_production_schema_matches(self.production_sql, self.fixture_sql)
+
+    def test_jvm_workflow_and_verify_script_keep_guard_wired(self):
+        verify_script = VERIFY_SCRIPT_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            "-m unittest discover -s ci -p 'test_c05_alpha_v1_fixture.py'",
+            verify_script,
+        )
+        workflow = JVM_WORKFLOW_PATH.read_text(encoding="utf-8")
+        for trigger in (
+            "ci/verify.sh",
+            "ci/test_c05_alpha_v1_fixture.py",
+            "android-app/**",
+            "fixtures/**",
+        ):
+            self.assertRegex(
+                workflow,
+                r"(?m)^\s*-\s*'" + re.escape(trigger) + r"'\s*$",
+                f"jvm.yml must retain the {trigger} push trigger",
+            )
 
     def test_changed_production_column_is_rejected(self):
         mutated = self.production_sql.replace(

@@ -6,6 +6,7 @@ cd "$task_root"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$task_root/.gradle-user-home}"
 task_python="${PYTHON_BIN:-python3}"
 "$task_python" tools/verify_portable_inputs.py
+"$task_python" -m unittest discover -s ci -p 'test_c05_alpha_v1_fixture.py'
 "$task_python" tools/check_architecture.py
 "$task_python" tools/verify_android_m1_capture.py
 "$task_python" tools/verify_android_m1_trace.py

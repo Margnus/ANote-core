@@ -12,6 +12,7 @@ on:
       - 'fixtures/**'
       - 'tools/**'
       - 'ci/verify.sh'
+      - 'ci/test_c05_alpha_v1_fixture.py'
       - 'ci/gradle_download_retry.py'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'

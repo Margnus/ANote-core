@@ -1,0 +1,84 @@
+{
+  "schema": "c05-alpha-v1-jvm-verification-1",
+  "status": "passed-local-ci-wiring",
+  "verified_at": "2026-12-22T12:40:08Z",
+  "claim": "C05-FOLLOWUP-3",
+  "parent": "C05",
+  "base_commit": "01322efded4ce7b000d7e4e800d53df5d85f611a",
+  "claims_snapshot": "01322efded4ce7b000d7e4e800d53df5d85f611a",
+  "problem": {
+    "evidence": "ios17.yml runs all ci/test_*.py only after runtime acquisition, but its push paths do not include fixtures/storage/** or android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt. jvm.yml already triggers on android-app/** and fixtures/** but previously ran ci/verify.sh without the C05 fixture suite.",
+    "gap": "A change limited to the fixed fixture or AlphaNoteDatabase.kt could fail to trigger a workflow that executes the new schema-binding guard.",
+    "fix": "Run the targeted C05 suite from ci/verify.sh and add ci/test_c05_alpha_v1_fixture.py to jvm.yml's own push paths. The existing android-app/** and fixtures/** filters cover the production DDL and fixture inputs."
+  },
+  "implementation": {
+    "changed_files": [
+      "ci/verify.sh",
+      ".github/workflows/jvm.yml",
+      "ci/test_c05_alpha_v1_fixture.py"
+    ],
+    "self_guard": "A third binding test requires the targeted unittest command in ci/verify.sh and retains jvm.yml path triggers for ci/verify.sh, the wrapper itself, android-app/** and fixtures/**.",
+    "production_changes": false,
+    "schema_or_fixture_changes": false
+  },
+  "verification": {
+    "targeted_suite": {
+      "command": "python3 -m unittest discover -s ci -p 'test_c05_alpha_v1_fixture.py' -v",
+      "tests": 13,
+      "passed": 13,
+      "failed": 0,
+      "errors": 0,
+      "details": "10 original fixture tests, 2 DDL binding/negative tests and 1 CI-trigger binding test"
+    },
+    "full_ci_python": {
+      "command": "python3 -m unittest discover -s ci -p 'test_*.py'",
+      "tests": 114,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "python-ci.log",
+      "evidence_sha256": "7159eec62f131e745be7228ca8d2b8b5cc7a37e5531bfe07634b88ea09c53d36"
+    },
+    "dispatch_tests": {
+      "command": "python3 -m unittest discover -s docs/dispatch -p 'test_*.py'",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "result": "OK",
+      "evidence": "dispatch-tests.log",
+      "evidence_sha256": "74afe945c803522f85bea15d199b1d1e51ecfb7496070939108f90e7723594b5"
+    },
+    "claims_validate": "19 records valid at 01322efded4ce7b000d7e4e800d53df5d85f611a",
+    "shell_syntax": "bash -n ci/verify.sh passed",
+    "compileall": "passed for ci, tools and fixtures/storage/alpha-v1",
+    "architecture": {
+      "status": "passed",
+      "errors": 0,
+      "evidence": "architecture.json",
+      "evidence_sha256": "68a2d422ca412f1d8b8e8f040d41d1cce482739677e19b7ec78fca5a2890bbab"
+    },
+    "portable_inputs": {
+      "status": "passed",
+      "errors": 0,
+      "windows_execution_verified": false,
+      "evidence": "portable-inputs.json",
+      "evidence_sha256": "1f7282aff87da3943e5b80e2816f536d60208b0b7b9b585cfd9613cbde4f233c"
+    },
+    "git_diff_check": "passed"
+  },
+  "source_sha256": {
+    "ci/verify.sh": "9a524bb10444e63c0688bdf35697fb54168adc823511e9c2b63516ac6a653191",
+    ".github/workflows/jvm.yml": "d4e4f8140c7be47e2d3ea03d906cb178398e49f5c90d81656d896d3c01a790d2",
+    "ci/test_c05_alpha_v1_fixture.py": "b8ba6069afe282f8e8737382f2b39ca9868c91a6451f990e5c350af7045f089f",
+    "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt": "90d2a03db352a0abc770e95b8da64407d56816c920f026925721e397a20f8e34",
+    "fixtures/storage/alpha-v1/schema.sql": "34e6591f93302b343238211fce718416364934bb9ee2fef0d8b9bcffee8c8664",
+    "fixtures/storage/alpha-v1/alpha-v1.sqlite": "2bdafeb931242662eaadecff411b6457a6fc760392b5115dd382af0a641d55d9"
+  },
+  "not_verified": [
+    "No local Gradle, Android emulator/device, Xcode or iOS simulator test was run by this card. The JVM workflow's Gradle and packaging stages remain separate hosted evidence.",
+    "No hosted run for this new workflow wiring is claimed yet. The earlier runs for 84791fff are not evidence for this commit.",
+    "PyYAML is unavailable locally, so no third-party YAML parser validation was performed; the workflow edit is one quoted path-list entry and its trigger chain is checked by the new Python binding test.",
+    "No real W4 migration, alpha database upgrade, interruption recovery, conflict handling or canonical checkpoint decode was executed. W4 and C1-5 remain open.",
+    "This is a source-text and CI-trigger guard, not a complete Kotlin parser, cross-platform schema compatibility proof, production schema approval or physical-device/durability acceptance."
+  ]
+}
