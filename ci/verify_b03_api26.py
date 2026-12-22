@@ -27,6 +27,30 @@ def check_retry(output):
         raise ValueError('unexpected SQLite retry status or completion code')
 
 
+def check_legacy_open(output):
+    lines = output.splitlines()
+    results = [line for line in lines if line.startswith('INSTRUMENTATION_RESULT: legacy_ncp_migration_status=')]
+    codes = [line for line in lines if line.startswith('INSTRUMENTATION_CODE:')]
+    if results != ['INSTRUMENTATION_RESULT: legacy_ncp_migration_status=passed'] or codes != ['INSTRUMENTATION_CODE: -1']:
+        raise ValueError('unexpected legacy NCP migration status or completion code')
+
+
+def legacy_open_summary(output):
+    prefix = 'INSTRUMENTATION_RESULT: legacy_ncp_migration='
+    payload, = [line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)]
+    data = json.loads(payload)
+    if any(type(data.get(k)) is not int for k in ('api', 'revision', 'pages', 'strokes', 'backup_rows')):
+        raise ValueError('invalid legacy NCP metrics')
+    if (data['api'] != 26 or data['revision'] != 11 or data['pages'] != 3 or
+            data['strokes'] != 3 or data['backup_rows'] != 0):
+        raise ValueError('unexpected legacy NCP content or backup generation')
+    flags = ('catalog_before_migration', 'source_bytes_preserved', 'checkpoint_bytes_exact',
+             'origin_legacy_ncp', 'reopened_without_ncp', 'deleted_at_null', 'database_integrity_ok')
+    if not all(data.get(k) is True for k in flags):
+        raise ValueError('incomplete legacy NCP migration checks')
+    return {k: data[k] for k in ('api', 'revision', 'pages', 'strokes', 'backup_rows', *flags)}
+
+
 def legacy_path():
     data = FIXTURE.read_bytes()
     if hashlib.sha256(data).hexdigest() != DIGEST:
@@ -257,6 +281,15 @@ def verify(report):
     if json.loads(result.stdout) != expected:
         raise ValueError('unexpected library result')
     report['library'] = expected
+    stage('legacy_ncp_open')
+    legacy_id = Path(legacy_path()).stem
+    output = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', 'legacy_ncp_migration',
+                    '-e', 'legacy_ncp_id', legacy_id, '-e', 'legacy_ncp_sha256', DIGEST,
+                    PACKAGE + '.test/dev.notecore.app.ViewportInstrumentation', timeout=180).decode('utf-8')
+    report['diagnostics'] = re.findall(
+        r'INSTRUMENTATION_CODE: -?\d+|[a-zA-Z]+(?:Exception|Error)|[A-Za-z]+\.kt:\d+', output)[-10:]
+    check_legacy_open(output)
+    report['legacy_ncp_migration'] = legacy_open_summary(output)
     stage('sqlite_full_retry')
     output = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', 'sqlite_full_retry',
                     PACKAGE + '.test/dev.notecore.app.ViewportInstrumentation', timeout=180).decode('utf-8')

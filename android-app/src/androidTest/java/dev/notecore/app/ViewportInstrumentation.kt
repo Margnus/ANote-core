@@ -31,6 +31,9 @@ class ViewportInstrumentation : Instrumentation() {
     private var pendingWorkBudgetOnly = false
     private var sqliteSourceHandoffOnly = false
     private var sqliteFullRetryOnly = false
+    private var legacyNcpMigrationOnly = false
+    private var legacyNcpId: String? = null
+    private var legacyNcpSha256: String? = null
     private var sqliteLargeBlobOnly = false
     private var toolTerminalOnly = false
     private var recoveryOpenBudgetOnly = false
@@ -116,6 +119,9 @@ class ViewportInstrumentation : Instrumentation() {
         pendingWorkBudgetOnly = arguments?.getString("notecore_case") == "pending_work_budget"
         sqliteSourceHandoffOnly = arguments?.getString("notecore_case") == "sqlite_source_handoff"
         sqliteFullRetryOnly = arguments?.getString("notecore_case") == "sqlite_full_retry"
+        legacyNcpMigrationOnly = arguments?.getString("notecore_case") == "legacy_ncp_migration"
+        legacyNcpId = arguments?.getString("legacy_ncp_id")
+        legacyNcpSha256 = arguments?.getString("legacy_ncp_sha256")
         sqliteLargeBlobOnly = arguments?.getString("notecore_case") == "sqlite_large_blob"
         toolTerminalOnly = arguments?.getString("notecore_case") == "tool_terminal"
         recoveryOpenBudgetOnly = arguments?.getString("notecore_case") == "recovery_open_budget"
@@ -182,6 +188,12 @@ class ViewportInstrumentation : Instrumentation() {
             if (sqliteFullRetryOnly) {
                 result.putString("sqlite_full_retry", SqliteFullRetryHostChecks(this).verify())
                 result.putString("sqlite_full_retry_status", "passed")
+                finish(Activity.RESULT_OK, result); return
+            }
+            if (legacyNcpMigrationOnly) {
+                result.putString("legacy_ncp_migration", LegacyNcpMigrationHostChecks(this, targetContext)
+                    .verify(checkNotNull(legacyNcpId), checkNotNull(legacyNcpSha256)))
+                result.putString("legacy_ncp_migration_status", "passed")
                 finish(Activity.RESULT_OK, result); return
             }
             if (sqliteLargeBlobOnly) {
