@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: sqlite_full_retry={"api":26,"maxPages":8,"sqliteFullControl":true,"ackAfterFailure":1,"retained":true,"firstConnectionClosed":true,"retryAck":162,"reopened":true}
+INSTRUMENTATION_RESULT: sqlite_full_retry_status=passed
+INSTRUMENTATION_CODE: -1
