@@ -3,7 +3,7 @@
   "id": "B01-FOLLOWUP-6",
   "parent": "B01",
   "title": "当前 alpha main 的 API36 存储保留契约复跑",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "verify/android-storage-retention-current",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b01-rename-recovery",
@@ -17,8 +17,8 @@
     "B01"
   ],
   "created_at": "2026-12-22T12:02:23Z",
-  "updated_at": "2026-12-22T12:05:58Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T12:07:50Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-22T12:05:58Z",
@@ -29,9 +29,19 @@
       "at": "2026-12-22T12:05:58Z",
       "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
       "value": "reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json"
+    },
+    {
+      "at": "2026-12-22T12:07:50Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/storage-retention-current-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T12:07:50Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json"
     }
   ],
-  "last_note": "API36 存储保留仪器入口 1/1，30 个唯一子检查通过；APK 与 API32 复跑完全相同，报告、测试和构建日志已绑定。仅证据/状态文档变更，等待最新 main 集成后核销；不覆盖完整矩阵、真实 SAF、物理掉电、生产 DEV-041 或 Apple。",
+  "last_note": "API36 存储保留 1/1、30 个唯一子检查通过；报告/日志/APK 摘要已校验，证据提交 56cab034 与空白整理 b1f7c070，合并 main 401697c3 并核对远端。仅关闭该定向仪器复跑，不覆盖完整矩阵、真实 SAF、物理掉电/磁盘耗尽、生产 DEV-041、API26、真机或 Apple。",
   "history": [
     {
       "at": "2026-12-22T12:02:23Z",
@@ -65,7 +75,26 @@
         "reports/storage-retention-current-20261222/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-22T12:07:50Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "401697c3a4769d80fd2509e3a87bc132d7c76f50",
+      "note": "API36 存储保留 1/1、30 个唯一子检查通过；报告/日志/APK 摘要已校验，证据提交 56cab034 与空白整理 b1f7c070，合并 main 401697c3 并核对远端。仅关闭该定向仪器复跑，不覆盖完整矩阵、真实 SAF、物理掉电/磁盘耗尽、生产 DEV-041、API26、真机或 Apple。",
+      "evidence": [
+        "reports/storage-retention-current-20261222/verification.json",
+        "reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json"
+      ],
+      "scope": [
+        "reports/simulator-feature-acceptance/**",
+        "reports/storage-retention-current-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "b1f7c07034c19dd40715ce34417bb493935c811d"
+  "commit": "401697c3a4769d80fd2509e3a87bc132d7c76f50"
 }
