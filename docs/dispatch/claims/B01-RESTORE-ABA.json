@@ -3,7 +3,7 @@
   "id": "B01-RESTORE-ABA",
   "parent": null,
   "title": "阻止恢复再编辑后同修订号旧列表交换正文",
-  "status": "running",
+  "status": "done",
   "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
   "branch": "codex/restore-aba",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -15,10 +15,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T14:48:42Z",
-  "updated_at": "2026-12-22T14:48:42Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "乐观/常规/风险 0.5/1/2 人日，低置信。固定时钟反例，保持 v1 schema。",
+  "updated_at": "2026-12-22T14:52:41Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T14:52:41Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "冻结时钟旧请求红转绿，拒绝释放后的过期保存。76 Android、854 JVM、121 Python 及架构检查通过。",
   "history": [
     {
       "at": "2026-12-22T14:48:42Z",
@@ -33,6 +39,25 @@
       "branch": "codex/restore-aba",
       "base": "b87298bc4a5b8a3dd9b8a34daa09b4b9fe0f2790",
       "note": "乐观/常规/风险 0.5/1/2 人日，低置信。固定时钟反例，保持 v1 schema。"
+    },
+    {
+      "at": "2026-12-22T14:52:41Z",
+      "from": "running",
+      "status": "done",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": false,
+      "commit": "afa251ed",
+      "note": "冻结时钟旧请求红转绿，拒绝释放后的过期保存。76 Android、854 JVM、121 Python 及架构检查通过。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app",
+        "android-app/src/test/java/dev/notecore/app",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "afa251ed"
 }

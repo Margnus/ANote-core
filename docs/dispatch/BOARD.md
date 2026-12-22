@@ -11,7 +11,6 @@
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
-| B01-RESTORE-ABA | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/restore-aba | 2026-12-22T14:48:42Z | 阻止恢复再编辑后同修订号旧列表交换正文 | — |
 
 ## 已完成或释放
 
@@ -28,6 +27,7 @@
 | B01-FOLLOWUP-4 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/rename-resource-diagnostics | 2026-12-22T11:27:43Z | rename 异常路径的确定性资源收尾与隐私安全诊断 | reports/b01-rename-exception-followup-20261221/verification.json<br>reports/b01-rename-exception-followup-20261221/verification.json |
 | B01-FOLLOWUP-5 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | fix/restore-previous-classification | 2026-12-21T14:21:17Z | restore-previous 交换前失败分类 | reports/b01-restore-previous-classification-20261221/verification.json |
 | B01-FOLLOWUP-6 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-storage-retention-current | 2026-12-22T12:07:50Z | 当前 alpha main 的 API36 存储保留契约复跑 | reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json<br>reports/storage-retention-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-120248-497851Z/report.json |
+| B01-RESTORE-ABA | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/restore-aba | 2026-12-22T14:52:41Z | 阻止恢复再编辑后同修订号旧列表交换正文 | docs/当前开发状态.md |
 | B03-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api26-arm64-current | 2026-12-22T12:27:07Z | 当前 main 的 API26 ARM64 最低版本、存储保留与 SQLITE_FULL 复跑 | reports/b03-api26-arm64-current-20261222/verification.json<br>reports/b03-api26-arm64-current-20261222/verification.json |
 | B03-FOLLOWUP-2 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/b03-api26-x86-current | 2026-12-22T12:41:37Z | 当前 main 的 API26 x86_64 完整 B03 资料库旅程复跑 | https://github.com/Margnus/ANote-core/actions/runs/51057844383<br>reports/b03-api26-x86-current-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51057844383 |
 | B03-FOLLOWUP-3 | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | verify/b03-legacy-ncp | 2026-12-22T13:22:12Z | API26 预置旧 NCP 打开与惰性迁入 Android SQLite 的实际运行时验证 | reports/b03-legacy-ncp-api26-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51064964656 |
