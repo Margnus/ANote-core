@@ -12,7 +12,6 @@
 | A06-APPLE-SEARCH | 执行中 | opencode | fix/a06-apple-picker-search | 2026-12-21T14:20:09Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-SAVE | 执行中 | opencode | fix/a06-ios17-save-panel | 2026-12-21T14:19:50Z | iOS17 PDF 导出位置面板等待与识别 | — |
 | A06-S2-TIMEOUT-DIAGNOSTICS | 待复核 | ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-s2-timeout-diagnostics | 2026-12-22T14:36:45Z | iOS S2 探针超时阶段与进程现场诊断 | reports/a06-s2-timeout-diagnostics-20261222/verification.json |
-| C1-3-DECISION-1 | 待复核 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:20Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
 
 ## 已完成或释放
 
@@ -35,6 +34,7 @@
 | C05-FOLLOWUP-2 | 已核销 | ses_d7334b35dffd3A09JyWhfkv2tE | test/c05-alpha-v1-ci | 2026-12-22T12:33:42Z | alpha-v1 固定迁移夹具接入标准 CI 测试发现 | reports/c05-alpha-v1-ci-20261222/verification.json |
 | C05-FOLLOWUP-3 | 已核销 | ses_d7334b35dffd3A09JyWhfkv2tE | test/c05-alpha-v1-jvm | 2026-12-22T12:43:41Z | alpha-v1 DDL 防漂移检查接入 JVM 主验证触发面 | reports/c05-alpha-v1-jvm-20261222/verification.json |
 | C05-FOLLOWUP-4 | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-fixture-bytecode | 2026-12-22T14:15:35Z | 阻止 C05 固定夹具测试字节码污染 SDK 干净工作树 | reports/c05-fixture-bytecode-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51070361155<br>https://github.com/Margnus/ANote-core/actions/runs/51070360864 |
+| C1-3-DECISION-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:59Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/C1未决事项.md<br>docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 
 常用命令（在任意 NoteCore worktree 中执行）：

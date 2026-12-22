@@ -3,7 +3,7 @@
   "id": "C1-3-DECISION-1",
   "parent": "C03",
   "title": "记录 C1-3 仅当前候选可复现的 owner 决定",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
   "branch": "docs/c1-3-candidate-only-decision",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-b01-rename-recovery",
@@ -15,8 +15,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-22T14:38:16Z",
-  "updated_at": "2026-12-22T14:41:20Z",
-  "revision": 2,
+  "updated_at": "2026-12-22T14:41:59Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-22T14:41:20Z",
@@ -27,9 +27,19 @@
       "at": "2026-12-22T14:41:20Z",
       "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
       "value": "docs/C1未决事项.md"
+    },
+    {
+      "at": "2026-12-22T14:41:59Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "docs/SDK公开面与兼容边界.md"
+    },
+    {
+      "at": "2026-12-22T14:41:59Z",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "value": "docs/C1未决事项.md"
     }
   ],
-  "last_note": "已固化 owner 选择“仅当前候选可复现”：不承诺跨版本源码或二进制兼容，历史 JVM/Apple 观察面不提升为批准 ABI。仅改 C1/SDK/当前状态三份文档；CI Python 121/121、dispatch 23 条、架构、可移植输入、compileall、diff 检查通过。具体支持成员、版本/弃用、失败与 owner 契约仍待批准，C1-3/C1 不关闭。",
+  "last_note": "owner 已决定仅当前候选可复现；决策写入 SDK/C1 文档和当前状态。文档提交 9a7f2802，合并 main 0871b314 已推送并核对远端。CI Python 121/121、dispatch 23 条、架构、可移植输入、compileall 与 diff 检查通过。该卡只核销决策记录；具体支持清单、版本/弃用、失败/owner 契约、签名真机、独立消费者扩面及 C1-3/C1 仍未关闭。",
   "history": [
     {
       "at": "2026-12-22T14:38:16Z",
@@ -63,7 +73,26 @@
         "docs/C1未决事项.md",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-22T14:41:59Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "updated_by": "opencode/ses_d6dacae33ffe2SdzQlykISXLqv",
+      "forced": false,
+      "commit": "0871b314ec6d0c23f06600787cbc16344201c419",
+      "note": "owner 已决定仅当前候选可复现；决策写入 SDK/C1 文档和当前状态。文档提交 9a7f2802，合并 main 0871b314 已推送并核对远端。CI Python 121/121、dispatch 23 条、架构、可移植输入、compileall 与 diff 检查通过。该卡只核销决策记录；具体支持清单、版本/弃用、失败/owner 契约、签名真机、独立消费者扩面及 C1-3/C1 仍未关闭。",
+      "evidence": [
+        "docs/SDK公开面与兼容边界.md",
+        "docs/C1未决事项.md"
+      ],
+      "scope": [
+        "docs/SDK公开面与兼容边界.md",
+        "docs/C1未决事项.md",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "9a7f28026e0a28642ab1378ddfd96aa63662ef57"
+  "commit": "0871b314ec6d0c23f06600787cbc16344201c419"
 }
