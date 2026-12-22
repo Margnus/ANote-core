@@ -6,6 +6,7 @@
   "status": "audit_passed_with_test_cleanup",
   "recorded_at": "2026-12-21T14:31:14Z",
   "branch": "fix/rename-resource-diagnostics",
+  "candidate_commit": "2dac261f3fa110fd410278b96ec81ffa1538e26b",
   "base_main_at_recording": "96bf3bad617479b270d8e5c3d793dbaab76fd4d1",
   "scope_result": {
     "product_code_changed": false,
@@ -127,8 +128,14 @@
     "first_round": "Conditional pass: no product-resource or scope blocker, but the report and current-state entry incorrectly said RETIRED was published after io.close. The reviewer also asked to narrow shared stop() cleanup so non-quiescent or retry-blocked stores remain explicitly worker-only.",
     "corrections": "All post-close wording was corrected to the actual order: ownerRetired=true before inkView.clear(), io.close() and catalogSnapshots.clear(). The main-thread observation and exception behavior are described separately from that production ordering. stop() now waits for RETIRED only for ACTIVE + null activeDocumentId + zero pendingWrites + STARTED; all other paths wait only for workerStopped. The close-exception retry edge is recorded as uninjected and out of scope.",
     "second_round": "The first follow-up review could not run because the reviewer reported an exhausted usage quota. The original /private/tmp worktree was subsequently removed by the environment; the exact source corrections were recreated in the OpenCode temporary directory and checked against the recorded SHA-256 before finalization.",
-    "result": "first-round required corrections applied; final verification and review disposition pending",
-    "updated_at": "2026-12-22T11:19:40Z"
+    "final_round": {
+      "reviewer": "android-reviewer subagent",
+      "session_id": "ses_d628542b6ffeWWrHpY7Kx3sk5a",
+      "result": "passed with no remaining blocking findings or new suggestions",
+      "confirmed": "The production ordering and report wording are accurate; stop() conditions and waits are correct; the close-exception retry edge remains a non-blocking uninjected risk; verification scope distinguishes the original four-suite run from the recovered 12-test rerun."
+    },
+    "result": "passed after first-round required corrections; no remaining merge blocker",
+    "updated_at": "2026-12-22T11:26:15Z"
   },
   "excluded": [
     "real-device SQLite close behavior, disk exhaustion, process death, power loss and multi-process validation",
