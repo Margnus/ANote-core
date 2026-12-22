@@ -3,7 +3,7 @@
   "id": "C05-FOLLOWUP-4",
   "parent": "C05",
   "title": "阻止 C05 固定夹具测试字节码污染 SDK 干净工作树",
-  "status": "running",
+  "status": "done",
   "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
   "branch": "fix/c05-fixture-bytecode",
   "worktree": "/private/var/folders/x5/x0t1s_jn287dtzzv1l28jrtc0000gn/T/opencode/notecore-c05-bytecode",
@@ -17,10 +17,26 @@
     "C05-FOLLOWUP-3"
   ],
   "created_at": "2026-12-22T13:27:08Z",
-  "updated_at": "2026-12-22T13:27:08Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "已从 6f3078a5 iOS17 storage job 157655055338 取得确定性证据：完整 Python 测试后 fixtures/storage/alpha-v1/__pycache__ 下 generate_fixture/test_alpha_v1/verify_alpha_v1 三个 pyc 被 verify_apple_sdk.py clean-worktree 守卫拒绝。只修 C05 测试加载的副作用并加反例/回归，不改固定 SQLite 夹具、生产 schema、Apple UI 或 ios17.yml；不把 simctl shutdown 60 秒超时归因于产品，不宣称 Apple storage S2 或 W4/C1-5 通过。验收：干净工作区复现污染，修复后同一测试不再产生未跟踪 pyc 且 clean provenance 通过，相关 Python/调度测试通过，代码合入推送并回收被触发主链的有限结论。",
+  "updated_at": "2026-12-22T14:15:35Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-22T14:15:35Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "reports/c05-fixture-bytecode-20261222/verification.json"
+    },
+    {
+      "at": "2026-12-22T14:15:35Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51070361155"
+    },
+    {
+      "at": "2026-12-22T14:15:35Z",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "value": "https://github.com/Margnus/ANote-core/actions/runs/51070360864"
+    }
+  ],
+  "last_note": "有限 CI 卫生目标完成：7fb 基线复现 116 测试 OK 但生成 3 个夹具 pyc 且 clean guard rc=1；dee7b1e3 仅改 C05 加载器，新反例旧实现失败/新实现通过，py3.12 与 py3.9 完整 CI 117/117、dispatch 7/7、候选测试后 dirty=false，main JVM 51070361155 成功。iOS17 ordinary-app 117/117；storage attempt1 在测试前 simctl list runtimes 120s 超时，attempt2 runner_id=0 零步骤 cancelled，故 hosted storage clean-tree 未验证。未改夹具/schema/生产代码/workflow，不关闭 A06、Apple S2、W4/C1-5 或生产迁移。",
   "history": [
     {
       "at": "2026-12-22T13:27:08Z",
@@ -35,6 +51,27 @@
       "branch": "fix/c05-fixture-bytecode",
       "base": "615aa9463b6cc96017b2c0403196661d24a9159f",
       "note": "已从 6f3078a5 iOS17 storage job 157655055338 取得确定性证据：完整 Python 测试后 fixtures/storage/alpha-v1/__pycache__ 下 generate_fixture/test_alpha_v1/verify_alpha_v1 三个 pyc 被 verify_apple_sdk.py clean-worktree 守卫拒绝。只修 C05 测试加载的副作用并加反例/回归，不改固定 SQLite 夹具、生产 schema、Apple UI 或 ios17.yml；不把 simctl shutdown 60 秒超时归因于产品，不宣称 Apple storage S2 或 W4/C1-5 通过。验收：干净工作区复现污染，修复后同一测试不再产生未跟踪 pyc 且 clean provenance 通过，相关 Python/调度测试通过，代码合入推送并回收被触发主链的有限结论。"
+    },
+    {
+      "at": "2026-12-22T14:15:35Z",
+      "from": "running",
+      "status": "done",
+      "owner": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "updated_by": "opencode/ses_d7334b35dffd3A09JyWhfkv2tE",
+      "forced": false,
+      "commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9",
+      "note": "有限 CI 卫生目标完成：7fb 基线复现 116 测试 OK 但生成 3 个夹具 pyc 且 clean guard rc=1；dee7b1e3 仅改 C05 加载器，新反例旧实现失败/新实现通过，py3.12 与 py3.9 完整 CI 117/117、dispatch 7/7、候选测试后 dirty=false，main JVM 51070361155 成功。iOS17 ordinary-app 117/117；storage attempt1 在测试前 simctl list runtimes 120s 超时，attempt2 runner_id=0 零步骤 cancelled，故 hosted storage clean-tree 未验证。未改夹具/schema/生产代码/workflow，不关闭 A06、Apple S2、W4/C1-5 或生产迁移。",
+      "evidence": [
+        "reports/c05-fixture-bytecode-20261222/verification.json",
+        "https://github.com/Margnus/ANote-core/actions/runs/51070361155",
+        "https://github.com/Margnus/ANote-core/actions/runs/51070360864"
+      ],
+      "scope": [
+        "ci/test_c05_alpha_v1_fixture.py",
+        "reports/c05-fixture-bytecode-20261222/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "dee7b1e330ebf0cd60e2d261a3804544ae8322a9"
 }
