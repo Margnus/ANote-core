@@ -10,7 +10,6 @@
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | B03-CORRUPTION-CI | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b03-storage-ci | 2026-12-22T15:19:26Z | 将损坏拒绝和 17 MiB 双代重开加入 API26 持续回归 | — |
-| D03-ANDROID-STORE-WIRE | 执行中 | antigravity/5616d7e1 | feat/d03-android-store-wire-v2 | 2026-12-23T09:41:42Z | Android NoteStore 接入统一 SQLite | reports/d03-android-store-wire-20261223/verification.json |
 | D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
 | D04-PDF-RESOURCE-UNIFY | 可领取 | — | — | 2026-12-23T07:01:23Z | PDF 资料库与批注并入统一资源事务 | — |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
@@ -56,6 +55,7 @@
 | C1-3-DECISION-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:59Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/C1未决事项.md<br>docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
 | D01-SCHEMA-FREEZE | 已核销 | antigravity/38613911 | feat/d01-unified-schema | 2026-12-23T07:53:59Z | 冻结统一生产 SQLite schema v1 与迁移映射 | https://github.com/Margnus/ANote-core/commit/e582ccd<br>https://github.com/Margnus/ANote-core/commit/e4262e1 |
 | D02-UNIFIED-STORE-CORE | 已核销 | antigravity/5616d7e1 | feat/d02-unified-store-core | 2026-12-23T08:25:54Z | 实现统一 SQLite 协调器与只读迁入核心 | https://github.com/Margnus/ANote-core/commit/4331707<br>https://github.com/Margnus/ANote-core/commit/389aa5f |
+| D03-ANDROID-STORE-WIRE | 已核销 | antigravity/5616d7e1 | feat/d03-android-store-wire-v2 | 2026-12-23T09:48:58Z | Android NoteStore 接入统一 SQLite | reports/d03-android-store-wire-20261223/verification.json<br>https://github.com/Margnus/ANote-core/commit/95853cd |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 | F03-IMAGE-ZORDER-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-image-zorder-mvp | 2026-12-23T09:39:59Z | 双端图片插入、EXIF 与对象层级首通 | https://github.com/Margnus/ANote-core/commit/4e50b73 |
 | F03-TEXTBOX-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T09:17:17Z | 双端基础文本框与 IME 混排首通 | https://github.com/Margnus/ANote-core/commit/766872f<br>https://github.com/Margnus/ANote-core/commit/98756dc |
