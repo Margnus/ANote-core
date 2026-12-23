@@ -121,6 +121,33 @@ object PagedPreviewCodec {
     fun maximumUtf8ByteCount(): Int = MAX_UTF8_BYTES
     fun maximumDecodingWorkByteCharge(): Long = decodingWorkByteCharge(MAX_CHARACTERS)
     private const val MAX_RETAINED_BYTES = 8L * 1024 * 1024
+    internal const val MAX_TEXT_UTF16 = 4096
+    internal const val MAX_TEXT_RUNS = 256
+    private const val MAX_TEXT_CHUNK_UTF16 = 256
+    private const val MAX_TEXT_CHUNKS = 32
+    internal val TEXT_CODEC_BUDGET = TextPayloadBudget(MAX_TEXT_UTF16, MAX_TEXT_RUNS, 64L * 1024L)
+
+    private fun encodeOptionalFont(font: String?): String = if (font == null) "" else "=" + escape(font)
+    private fun decodeOptionalFont(token: String): String? {
+        if (token.isEmpty()) return null
+        require(token.startsWith('=')) { "Invalid font encoding" }
+        return unescape(token.substring(1))
+    }
+
+    private fun chunkText(text: String): List<String> {
+        if (text.isEmpty()) return emptyList()
+        val chunks = mutableListOf<String>()
+        var start = 0
+        while (start < text.length) {
+            var end = minOf(start + MAX_TEXT_CHUNK_UTF16, text.length)
+            if (end < text.length && end > start && text[end - 1].isHighSurrogate() && text[end].isLowSurrogate()) {
+                end--
+            }
+            chunks.add(text.substring(start, end))
+            start = end
+        }
+        return chunks
+    }
 
     /** Bounded metadata only. Callers must decode the whole document before trusting its body. */
     @Throws(IllegalArgumentException::class)
@@ -159,24 +186,61 @@ object PagedPreviewCodec {
             retained += pageCharge(page); require(retained <= MAX_RETAINED_BYTES)
             pages.add(page)
         }
-        val objects = ArrayList<StrokeObject>(header.objectCount); val ids = mutableSetOf<ObjectId>()
+        val objects = ArrayList<SceneObject>(header.objectCount); val ids = mutableSetOf<ObjectId>()
         val points = PreviewPointReader(rows)
         var total = 0
         repeat(header.objectCount) {
-            val row = rows.row(15); require(row[0] == "S")
-            val id = ObjectId(unescape(row[1])); val layer = LayerId(unescape(row[2])); val revision = row[3].toLong()
-            val brush = BrushSpec(BrushKind.valueOf(row[4]), row[5].toInt(), row[7].toDouble(), row[6].toInt())
-            require(ids.add(id) && layer in layers && revision > 0 && brush.algorithmVersion == 1)
-            val size = row[8].toInt(); require(size in 1..MAX_STROKE_POINTS && size <= MAX_POINTS - total)
-            total += size
-            retained += 256L + (id.value.length + layer.value.length) * 2L + size.toLong() * 28
-            require(retained <= MAX_RETAINED_BYTES)
-            val transform = Affine2D(row[9].toDouble(), row[10].toDouble(), row[11].toDouble(), row[12].toDouble(), row[13].toDouble(), row[14].toDouble())
-            require(transform.inverseOrNull() != null)
-            objects.add(StrokeObject(id, revision, layer, brush, points.read(size), transform))
+            val firstLine = rows.line()
+            when {
+                firstLine.startsWith("S\t") -> {
+                    val row = previewFields(firstLine, 15)
+                    val id = ObjectId(unescape(row[1])); val layer = LayerId(unescape(row[2])); val revision = row[3].toLong()
+                    val brush = BrushSpec(BrushKind.valueOf(row[4]), row[5].toInt(), row[7].toDouble(), row[6].toInt())
+                    require(ids.add(id) && layer in layers && revision > 0 && brush.algorithmVersion == 1)
+                    val size = row[8].toInt(); require(size in 1..MAX_STROKE_POINTS && size <= MAX_POINTS - total)
+                    total += size
+                    retained += 256L + (id.value.length + layer.value.length) * 2L + size.toLong() * 28
+                    require(retained <= MAX_RETAINED_BYTES)
+                    val transform = Affine2D(row[9].toDouble(), row[10].toDouble(), row[11].toDouble(), row[12].toDouble(), row[13].toDouble(), row[14].toDouble())
+                    require(transform.inverseOrNull() != null)
+                    objects.add(StrokeObject(id, revision, layer, brush, points.read(size), transform))
+                }
+                firstLine.startsWith("T\t") -> {
+                    val row = previewFields(firstLine, 18)
+                    val id = ObjectId(unescape(row[1])); val layer = LayerId(unescape(row[2])); val revision = row[3].toLong()
+                    require(ids.add(id) && layer in layers && revision > 0)
+                    val width = row[4].toDouble(); val height = row[5].toDouble()
+                    val transform = Affine2D(row[6].toDouble(), row[7].toDouble(), row[8].toDouble(), row[9].toDouble(), row[10].toDouble(), row[11].toDouble())
+                    require(transform.inverseOrNull() != null)
+                    val defaultStyle = TextStyleDraft(row[12].toDouble(), row[13].toInt(), row[14].toBooleanStrict(), decodeOptionalFont(row[15]))
+                    val chunkCount = row[16].toInt(); val runCount = row[17].toInt()
+                    require(chunkCount in 0..MAX_TEXT_CHUNKS && runCount in 0..MAX_TEXT_RUNS)
+                    val textBuilder = StringBuilder()
+                    repeat(chunkCount) {
+                        val chunkRow = rows.row(2); require(chunkRow[0] == "TC")
+                        val chunk = unescape(chunkRow[1])
+                        require(chunk.isNotEmpty() && chunk.length <= MAX_TEXT_CHUNK_UTF16)
+                        textBuilder.append(chunk)
+                        require(textBuilder.length <= MAX_TEXT_UTF16)
+                    }
+                    val runs = ArrayList<TextRunDraft>(runCount)
+                    repeat(runCount) {
+                        val runRow = rows.row(7); require(runRow[0] == "TR")
+                        val style = TextStyleDraft(runRow[3].toDouble(), runRow[4].toInt(), runRow[5].toBooleanStrict(), decodeOptionalFont(runRow[6]))
+                        runs.add(TextRunDraft(runRow[1].toInt(), runRow[2].toInt(), style))
+                    }
+                    val payload = requireNotNull(
+                        TextPayloadDraft.create(1, textBuilder.toString(), width, height, defaultStyle, runs, TEXT_CODEC_BUDGET).payload
+                    ) { "Invalid textbox payload" }
+                    retained += 256L + (id.value.length + layer.value.length) * 2L + payload.logicalByteCharge
+                    require(retained <= MAX_RETAINED_BYTES)
+                    objects.add(TextSceneObject(id, layer, payload, transform, revision))
+                }
+                else -> throw IllegalArgumentException("Unsupported preview object row")
+            }
         }
         require(rows.row(1) == listOf("END")); rows.end()
-        return DocumentRoot.compose(header.title, SceneSnapshot.restored(SceneId(header.documentId), header.revision, objects), pages)
+        return DocumentRoot.compose(header.title, SceneSnapshot.restoredObjects(SceneId(header.documentId), header.revision, objects), pages)
     }
 
     /** Conservative retained charge; validates encode/decode capacity and known preview algorithms. */
@@ -187,14 +251,23 @@ object PagedPreviewCodec {
         var charge = 512L + (root.id.value.length + root.title.length) * 2L
         for (page in root.pages()) { validText(page.id.value); validText(page.layerId.value); charge += pageCharge(page) }
         var total = 0
-        root.scene.forEachObject { obj ->
+        root.scene.forEachSceneObject { obj ->
             validText(obj.id.value); validText(obj.layerId.value)
-            require(obj.brush.algorithmVersion == 1 && obj.transform.hasInverse())
-            require(obj.samples.size in 1..MAX_STROKE_POINTS && obj.samples.size <= MAX_POINTS - total)
-            // Public canonical snapshots already validate geometry at restore/prepare boundaries.
-            // Charging a UI capture must not rescan every immutable real sample.
-            total += obj.samples.size
-            charge += 256L + (obj.id.value.length + obj.layerId.value.length) * 2L + obj.samples.size.toLong() * 28
+            require(obj.transform.hasInverse())
+            when (obj) {
+                is StrokeObject -> {
+                    require(obj.brush.algorithmVersion == 1)
+                    require(obj.samples.size in 1..MAX_STROKE_POINTS && obj.samples.size <= MAX_POINTS - total)
+                    total += obj.samples.size
+                    charge += 256L + (obj.id.value.length + obj.layerId.value.length) * 2L + obj.samples.size.toLong() * 28
+                }
+                is TextSceneObject -> {
+                    val p = obj.payload
+                    require(p.text.length <= MAX_TEXT_UTF16 && p.runCount <= MAX_TEXT_RUNS)
+                    charge += 256L + (obj.id.value.length + obj.layerId.value.length) * 2L + p.logicalByteCharge
+                }
+                else -> throw IllegalArgumentException("Unsupported preview object")
+            }
         }
         require(charge <= MAX_RETAINED_BYTES)
         return charge
@@ -204,7 +277,7 @@ object PagedPreviewCodec {
     internal fun validateCompletedStrokeCapacity(root: DocumentRoot, objectId: ObjectId, layerId: LayerId, points: Int) {
         require(root.scene.objectCount < MAX_OBJECTS && points in 1..MAX_STROKE_POINTS)
         var existingPoints = 0L
-        root.scene.forEachObject { existingPoints += it.samples.size }
+        root.scene.forEachSceneObject { if (it is StrokeObject) existingPoints += it.samples.size }
         require(points.toLong() <= MAX_POINTS - existingPoints)
         val futureCharge = retainedByteCharge(root) + 256L + (objectId.value.length + layerId.value.length) * 2L + points.toLong() * 28L
         require(futureCharge <= MAX_RETAINED_BYTES)
@@ -218,8 +291,16 @@ object PagedPreviewCodec {
     /** Internal caller must already have validated the same immutable root's retained charge. */
     internal fun encodingTextWorkByteCharge(root: DocumentRoot): Long {
         var points = 0L
-        root.scene.forEachObject { points += it.samples.size }
-        val characters = minOf(MAX_CHARACTERS.toLong(), 2048L + root.pageCount * 1024L + root.scene.objectCount * 1024L + points * 144L)
+        var textBytes = 0L
+        root.scene.forEachSceneObject { obj ->
+            when (obj) {
+                is StrokeObject -> points += obj.samples.size
+                is TextSceneObject -> textBytes += obj.payload.logicalByteCharge
+                else -> Unit
+            }
+        }
+        val characters = minOf(MAX_CHARACTERS.toLong(),
+            2048L + root.pageCount * 1024L + root.scene.objectCount * 1024L + points * 144L + textBytes * 4L)
         return characters * 8L
     }
 
@@ -245,11 +326,30 @@ object PagedPreviewCodec {
         out.metadata(documentRow(root))
         for (page in root.pages()) out.row("G", escape(page.id.value), escape(page.layerId.value), page.width, page.height, page.paper.name, page.contentRevision)
         val pointText = PointText()
-        root.scene.forEachObject { obj ->
+        root.scene.forEachSceneObject { obj ->
             val m = obj.transform
-            out.row("S", escape(obj.id.value), escape(obj.layerId.value), obj.objectRevision, obj.brush.kind.name, obj.brush.algorithmVersion,
-                obj.brush.argb, obj.brush.width, obj.samples.size, m.a, m.b, m.c, m.d, m.tx, m.ty)
-            for (p in 0 until obj.samples.size) out.point(pointText.row(obj.samples, p))
+            when (obj) {
+                is StrokeObject -> {
+                    out.row("S", escape(obj.id.value), escape(obj.layerId.value), obj.objectRevision, obj.brush.kind.name, obj.brush.algorithmVersion,
+                        obj.brush.argb, obj.brush.width, obj.samples.size, m.a, m.b, m.c, m.d, m.tx, m.ty)
+                    for (p in 0 until obj.samples.size) out.point(pointText.row(obj.samples, p))
+                }
+                is TextSceneObject -> {
+                    val p = obj.payload
+                    val chunks = chunkText(p.text)
+                    out.row("T", escape(obj.id.value), escape(obj.layerId.value), obj.objectRevision,
+                        p.width, p.height, m.a, m.b, m.c, m.d, m.tx, m.ty,
+                        p.defaultStyle.size, p.defaultStyle.argb, p.defaultStyle.bold,
+                        encodeOptionalFont(p.defaultStyle.fontRequest), chunks.size, p.runCount)
+                    for (chunk in chunks) out.row("TC", escape(chunk))
+                    for (r in 0 until p.runCount) {
+                        val run = p.run(r)
+                        out.row("TR", run.start, run.end, run.style.size, run.style.argb, run.style.bold,
+                            encodeOptionalFont(run.style.fontRequest))
+                    }
+                }
+                else -> throw IllegalArgumentException("Unsupported preview object")
+            }
         }
         out.row("END")
         return out.size
@@ -272,9 +372,14 @@ object PagedPreviewCodec {
             require(mapping.keys == expected && mapping.values.toSet().size == mapping.size && mapping.values.none { it in expected })
         }
         fresh(pages, source.pages().map { it.id }.toSet()); fresh(layers, source.pages().map { it.layerId }.toSet())
-        fresh(objects, source.scene.objects().map { it.id }.toSet())
-        val copied = DocumentRoot.compose(source.title, SceneSnapshot.restored(documentId, 0, source.scene.objects().map {
-            it.copy(id = objects.getValue(it.id), layerId = layers.getValue(it.layerId), objectRevision = 1)
+        val sourceObjects = source.scene.sceneObjects()
+        fresh(objects, sourceObjects.map { it.id }.toSet())
+        val copied = DocumentRoot.compose(source.title, SceneSnapshot.restoredObjects(documentId, 0, sourceObjects.map { obj ->
+            when (obj) {
+                is StrokeObject -> obj.copy(id = objects.getValue(obj.id), layerId = layers.getValue(obj.layerId), objectRevision = 1)
+                is TextSceneObject -> obj.copy(id = objects.getValue(obj.id), layerId = layers.getValue(obj.layerId), objectRevision = 1)
+                else -> throw IllegalArgumentException("Unsupported preview object")
+            }
         }), source.pages().map { it.copy(id = pages.getValue(it.id), layerId = layers.getValue(it.layerId), contentRevision = 0) })
         retainedByteCharge(copied)
         return copied

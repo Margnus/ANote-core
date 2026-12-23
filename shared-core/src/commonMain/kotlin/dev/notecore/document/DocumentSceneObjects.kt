@@ -31,9 +31,29 @@ internal class TextSceneObject(
     override val layerId: LayerId,
     val payload: TextPayloadDraft,
     override val transform: Affine2D,
+    override val objectRevision: Long = 1,
 ) : SceneObject {
-    override val objectRevision: Long get() = 1
     override fun bounds(): BoundsD = transform.mapBounds(BoundsD(0.0, 0.0, payload.width, payload.height))
+    fun copy(
+        id: ObjectId = this.id,
+        layerId: LayerId = this.layerId,
+        payload: TextPayloadDraft = this.payload,
+        transform: Affine2D = this.transform,
+        objectRevision: Long = this.objectRevision,
+    ): TextSceneObject = TextSceneObject(id, layerId, payload, transform, objectRevision)
+
+    override fun equals(other: Any?): Boolean = this === other || (
+        other is TextSceneObject && id == other.id && layerId == other.layerId &&
+            payload == other.payload && transform == other.transform && objectRevision == other.objectRevision
+        )
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + layerId.hashCode()
+        result = 31 * result + payload.hashCode()
+        result = 31 * result + transform.hashCode()
+        return 31 * result + objectRevision.hashCode()
+    }
 }
 
 /** C1 fixture/verified resource boundary. Bytes and native image ownership stay in the host. */

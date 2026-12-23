@@ -3,6 +3,7 @@ package dev.notecore.document
 import dev.notecore.canvas.prototype.BrushKind
 import dev.notecore.canvas.prototype.BrushSpec
 import dev.notecore.canvas.prototype.Affine2D
+import dev.notecore.canvas.prototype.StrokeObject
 import kotlin.math.abs
 
 /** Unfrozen preview capability boundary, not the canonical format's complete support matrix. */
@@ -29,19 +30,33 @@ object PreviewDocumentReader {
         try { PagedPreviewCodec.retainedByteCharge(root) }
         catch (_: IllegalArgumentException) { return PreviewDocumentRead(null, PreviewReadFailure.INVALID_OR_UNSUPPORTED_FORMAT) }
         var supported = true
-        root.scene.forEachObject { stroke ->
-            val m = stroke.transform
-            if (!supportedBrush(stroke.brush) ||
-                !supportedCoefficient(m.a) || !supportedCoefficient(m.b) || !supportedCoefficient(m.c) ||
-                !supportedCoefficient(m.d) || !supportedCoefficient(m.tx) || !supportedCoefficient(m.ty))
-                { supported = false; return@forEachObject }
-            // Common preview capability includes the original Android Float Path/Matrix consumer.
-            // Preserve canonical doubles; refuse zero-radius/hairline or singular derived geometry.
-            if (stroke.brush.width.toFloat() / 2f <= 0f ||
+        root.scene.forEachSceneObject { obj ->
+            val m = obj.transform
+            if (!supportedCoefficient(m.a) || !supportedCoefficient(m.b) || !supportedCoefficient(m.c) ||
+                !supportedCoefficient(m.d) || !supportedCoefficient(m.tx) || !supportedCoefficient(m.ty) ||
                 Affine2D(m.a.toFloat().toDouble(), m.b.toFloat().toDouble(),
                     m.c.toFloat().toDouble(), m.d.toFloat().toDouble(),
-                    m.tx.toFloat().toDouble(), m.ty.toFloat().toDouble()).hasInverse().not())
+                    m.tx.toFloat().toDouble(), m.ty.toFloat().toDouble()).hasInverse().not()) {
                 supported = false
+                return@forEachSceneObject
+            }
+            when (obj) {
+                is StrokeObject -> {
+                    if (!supportedBrush(obj.brush) || obj.brush.width.toFloat() / 2f <= 0f) {
+                        supported = false
+                    }
+                }
+                is TextSceneObject -> {
+                    val p = obj.payload
+                    if (!p.width.isFinite() || !p.height.isFinite() ||
+                        p.width !in 1.0..14_400.0 || p.height !in 1.0..14_400.0 ||
+                        !TextPayloadDraft.validStyle(p.defaultStyle)
+                    ) {
+                        supported = false
+                    }
+                }
+                else -> supported = false
+            }
         }
         return if (supported) PreviewDocumentRead(root, null)
             else PreviewDocumentRead(null, PreviewReadFailure.UNSUPPORTED_PREVIEW_CONTENT)

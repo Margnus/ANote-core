@@ -15,6 +15,19 @@ internal class TextPayloadDraft private constructor(
     val runCount: Int get() = entries.size
     fun run(index: Int): TextRunDraft = entries[index]
 
+    override fun equals(other: Any?): Boolean = this === other || (
+        other is TextPayloadDraft && text == other.text && width == other.width && height == other.height &&
+            defaultStyle == other.defaultStyle && entries == other.entries
+        )
+
+    override fun hashCode(): Int {
+        var result = text.hashCode()
+        result = 31 * result + width.hashCode()
+        result = 31 * result + height.hashCode()
+        result = 31 * result + defaultStyle.hashCode()
+        return 31 * result + entries.hashCode()
+    }
+
     companion object {
         internal fun validStyle(style: TextStyleDraft): Boolean = style.size.isFinite() && style.size > 0 &&
             (style.fontRequest == null || (style.fontRequest.isNotBlank() && style.fontRequest.length <= 128 &&
