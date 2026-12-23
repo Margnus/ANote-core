@@ -11,7 +11,7 @@
 | A02-ELISH-PRECHECK | 执行中 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-s2 | 2026-12-23T05:23:00Z | Xiaomi elish 真机 S2 与 M-1 工具预检 | — |
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | B03-CORRUPTION-CI | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b03-storage-ci | 2026-12-22T15:19:26Z | 将损坏拒绝和 17 MiB 双代重开加入 API26 持续回归 | — |
-| D01-SCHEMA-FREEZE | 可领取 | — | — | 2026-12-23T07:00:15Z | 冻结统一生产 SQLite schema v1 与迁移映射 | — |
+| D01-SCHEMA-FREEZE | 执行中 | antigravity/38613911 | feat/d01-unified-schema | 2026-12-23T07:36:12Z | 冻结统一生产 SQLite schema v1 与迁移映射 | — |
 | D02-UNIFIED-STORE-CORE | 可领取 | — | — | 2026-12-23T07:00:33Z | 实现统一 SQLite 协调器与只读迁入核心 | — |
 | D03-ANDROID-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:00:50Z | Android NoteStore 接入统一 SQLite | — |
 | D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |

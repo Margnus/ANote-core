@@ -3,11 +3,11 @@
   "id": "D01-SCHEMA-FREEZE",
   "parent": "DEV-041",
   "title": "冻结统一生产 SQLite schema v1 与迁移映射",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "d65681bf7ac509fb02fbf5502fdd7fee12bd6e57",
+  "status": "running",
+  "owner": "antigravity/38613911",
+  "branch": "feat/d01-unified-schema",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "c227fea712f5155b6ae709f74700750a7ef91e6c",
   "scope": [
     "shared-core/src/commonMain/kotlin/dev/notecore/storage/**",
     "docs/adr/0026-unified-storage-schema.md"
@@ -16,15 +16,24 @@
     "ADR-0025-APPLY"
   ],
   "created_at": "2026-12-23T07:00:15Z",
-  "updated_at": "2026-12-23T07:00:15Z",
-  "revision": 1,
+  "updated_at": "2026-12-23T07:36:12Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "含 document/page/segment/resource/manifest/operation/task/reader_pin 契约与 alpha-v1/ncp 映射表。",
+  "last_note": "冻结统一生产 SQLite schema v1、ADR-0026 与 shared-core 纯 Kotlin 存储契约",
   "history": [
     {
       "at": "2026-12-23T07:00:15Z",
       "status": "open",
       "note": "含 document/page/segment/resource/manifest/operation/task/reader_pin 契约与 alpha-v1/ncp 映射表。"
+    },
+    {
+      "at": "2026-12-23T07:36:12Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/38613911",
+      "branch": "feat/d01-unified-schema",
+      "base": "c227fea712f5155b6ae709f74700750a7ef91e6c",
+      "note": "冻结统一生产 SQLite schema v1、ADR-0026 与 shared-core 纯 Kotlin 存储契约"
     }
   ]
 }
