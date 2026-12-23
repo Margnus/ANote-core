@@ -3,7 +3,7 @@
   "id": "D01-SCHEMA-FREEZE",
   "parent": "DEV-041",
   "title": "冻结统一生产 SQLite schema v1 与迁移映射",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/38613911",
   "branch": "feat/d01-unified-schema",
   "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
@@ -16,10 +16,21 @@
     "ADR-0025-APPLY"
   ],
   "created_at": "2026-12-23T07:00:15Z",
-  "updated_at": "2026-12-23T07:36:12Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "冻结统一生产 SQLite schema v1、ADR-0026 与 shared-core 纯 Kotlin 存储契约",
+  "updated_at": "2026-12-23T07:53:59Z",
+  "revision": 4,
+  "evidence": [
+    {
+      "at": "2026-12-23T07:39:25Z",
+      "owner": "antigravity/38613911",
+      "value": "https://github.com/Margnus/ANote-core/commit/e582ccd"
+    },
+    {
+      "at": "2026-12-23T07:53:59Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/e4262e1"
+    }
+  ],
+  "last_note": "已变基并 fast-forward 合入 main (ADR-0025 @ 355dffe, D01 @ e4262e1，原分支 commit e582ccd)。",
   "history": [
     {
       "at": "2026-12-23T07:00:15Z",
@@ -34,6 +45,41 @@
       "branch": "feat/d01-unified-schema",
       "base": "c227fea712f5155b6ae709f74700750a7ef91e6c",
       "note": "冻结统一生产 SQLite schema v1、ADR-0026 与 shared-core 纯 Kotlin 存储契约"
+    },
+    {
+      "at": "2026-12-23T07:39:25Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/38613911",
+      "updated_by": "antigravity/38613911",
+      "forced": false,
+      "commit": "e582ccd",
+      "note": "产出 ADR-0026 (11表/8索引)、UnifiedStorageSchema/Contracts 及 7 项 commonTest；Gradle jvmTest、SQLite 3.50.4 真实 DDL 校验与 check_architecture 全过。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/e582ccd"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/kotlin/dev/notecore/storage/**",
+        "docs/adr/0026-unified-storage-schema.md"
+      ]
+    },
+    {
+      "at": "2026-12-23T07:53:59Z",
+      "from": "review",
+      "status": "done",
+      "owner": "antigravity/38613911",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": true,
+      "commit": "e4262e1",
+      "note": "已变基并 fast-forward 合入 main (ADR-0025 @ 355dffe, D01 @ e4262e1，原分支 commit e582ccd)。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/e4262e1"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/kotlin/dev/notecore/storage/**",
+        "docs/adr/0026-unified-storage-schema.md"
+      ]
     }
-  ]
+  ],
+  "commit": "e4262e1"
 }
