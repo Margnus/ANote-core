@@ -19,6 +19,7 @@
 | D04-PDF-RESOURCE-UNIFY | 可领取 | — | — | 2026-12-23T07:01:23Z | PDF 资料库与批注并入统一资源事务 | — |
 | F03-IMAGE-ZORDER-MVP | 可领取 | — | — | 2026-12-23T07:01:58Z | 双端图片插入、EXIF 与对象层级首通 | — |
 | F03-TEXTBOX-MVP | 可领取 | — | — | 2026-12-23T07:01:41Z | 双端基础文本框与 IME 混排首通 | — |
+| IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
 | LIB10-ANDROID-PDF-SHARE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-23T04:42:46Z | Android PDF 系统分享导入闭环 | reports/lib10-android-pdf-share-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9 |
 | PAGE01-ANDROID-SCREEN-RATIO | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page01-screen-ratio | 2026-12-23T06:42:05Z | Android A4 方向与屏幕比例纸张尺寸 | reports/page01-android-screen-ratio-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/052c57d0ca65a144132afeff17ee3f94dd345d94 |
 | PAGE03-ANDROID-THUMBNAILS | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page03-android-thumbnails | 2026-12-23T06:04:27Z | Android 页面缩略图与拖动排序 | reports/page03-android-thumbnails-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/debab68a219c9fd7aa9f0559d48f04c833d78e89 |
