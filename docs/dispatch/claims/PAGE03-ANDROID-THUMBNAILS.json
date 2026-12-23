@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "PAGE03-ANDROID-THUMBNAILS",
+  "parent": "PAGE-03",
+  "title": "Android 页面缩略图与拖动排序",
+  "status": "running",
+  "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+  "branch": "feat/page03-android-thumbnails",
+  "worktree": "H:/work/StudioProjects/ANote-core-lib10",
+  "base": "43b496ef3e9800269ec69772a63af5da965b48aa",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/PageThumbnailStrip.kt",
+    "android-app/src/test/java/dev/notecore/app/PageDragReorderTest.kt",
+    "reports/page03-android-thumbnails-20261223/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-23T05:50:02Z",
+  "updated_at": "2026-12-23T05:50:02Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "复用现有 pageId、SelectPage/MovePage、CopyPage 和保存链，新增 Android 缩略图与拖动排序；不改规范模型、schema 或 iOS。复制对象新 ID 已有共享测试，本卡补 App 拖动映射与当前页保持验证，不关闭 PAGE03 整项。",
+  "history": [
+    {
+      "at": "2026-12-23T05:50:02Z",
+      "status": "open",
+      "note": "复用现有 pageId、SelectPage/MovePage、CopyPage 和保存链，新增 Android 缩略图与拖动排序；不改规范模型、schema 或 iOS。复制对象新 ID 已有共享测试，本卡补 App 拖动映射与当前页保持验证，不关闭 PAGE03 整项。"
+    },
+    {
+      "at": "2026-12-23T05:50:02Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "feat/page03-android-thumbnails",
+      "base": "43b496ef3e9800269ec69772a63af5da965b48aa",
+      "note": "复用现有 pageId、SelectPage/MovePage、CopyPage 和保存链，新增 Android 缩略图与拖动排序；不改规范模型、schema 或 iOS。复制对象新 ID 已有共享测试，本卡补 App 拖动映射与当前页保持验证，不关闭 PAGE03 整项。"
+    }
+  ]
+}
