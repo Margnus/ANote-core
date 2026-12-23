@@ -3,26 +3,35 @@
   "id": "M1-ELISH-CRASH-AND-BASELINE",
   "parent": "A02",
   "title": "定位 Xiaomi elish S2 崩溃并采首份真机基线",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "ea9b8685ea4b88d0ed0bce229d550643c5331742",
+  "status": "running",
+  "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+  "branch": "m1/elish-crash-baseline",
+  "worktree": "H:/work/StudioProjects/ANote-core-lib10",
+  "base": "4880ca2f110f361ad0f545dddd5205e2f39521c8",
   "scope": [
     "reports/m1-elish-*/**",
     "docs/C1未决事项.md"
   ],
   "depends_on": [],
   "created_at": "2026-12-23T07:02:28Z",
-  "updated_at": "2026-12-23T07:02:28Z",
-  "revision": 1,
+  "updated_at": "2026-12-23T07:35:54Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "归属 C1-Perf，不阻塞 Phase A 统一存储与混排开发。",
+  "last_note": "沿用此前 elish 安装与 build/m1-elish 现场；先取上次 S2 崩溃日志/掉连原因，再决定可执行基线。只写 reports/m1-elish-* 与 C1 状态，不把 6GB 结果冒充4GB或完整M1。",
   "history": [
     {
       "at": "2026-12-23T07:02:28Z",
       "status": "open",
       "note": "归属 C1-Perf，不阻塞 Phase A 统一存储与混排开发。"
+    },
+    {
+      "at": "2026-12-23T07:35:54Z",
+      "from": "open",
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "m1/elish-crash-baseline",
+      "base": "4880ca2f110f361ad0f545dddd5205e2f39521c8",
+      "note": "沿用此前 elish 安装与 build/m1-elish 现场；先取上次 S2 崩溃日志/掉连原因，再决定可执行基线。只写 reports/m1-elish-* 与 C1 状态，不把 6GB 结果冒充4GB或完整M1。"
     }
   ]
 }
