@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private var importPickerSession: String? = null
     private var notebook: PagedPreviewNotebook? = null
     private var canvas: InkCanvasView? = null
+    private var textBoxOverlay: TextBoxOverlayView? = null
     private var status: TextView? = null
     private var titleView: TextView? = null
     private var undoButton: Button? = null
@@ -127,7 +128,7 @@ class MainActivity : Activity() {
         notebook?.let { store.forgetEditor(it, editorIdentity) }
         lastPresentation = null
         viewGeneration++; val generation = viewGeneration
-        notebook = null; canvas = null; status = null; root.removeAllViews()
+        notebook = null; canvas = null; textBoxOverlay = null; status = null; root.removeAllViews()
         root.addView(text("NoteCore", 30f).apply { setPadding(dp(24), dp(20), dp(24), dp(4)) })
         root.addView(text("离线手写 · 内部 Alpha", 14f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         root.addView(button("新建笔记") {
@@ -293,11 +294,14 @@ class MainActivity : Activity() {
             onEditAccepted(note.edit(PreviewEdit.Redo)) { canvas?.refreshPage(); save(); updateControls() }
         }
         tools.addView(undoButton); tools.addView(redoButton)
-        val toolNames = listOf("钢笔" to InkTool.PEN, "橡皮" to InkTool.ERASER, "套索" to InkTool.LASSO)
+        val toolNames = listOf("钢笔" to InkTool.PEN, "橡皮" to InkTool.ERASER, "套索" to InkTool.LASSO, "文本" to InkTool.TEXT)
         val toolButtonViews = mutableListOf<Button>()
         toolNames.forEach { (name, value) ->
             val b = button(if (value == InkTool.PEN) "$name✓" else name) {}
             b.setOnClickListener {
+                if (value != InkTool.TEXT && textBoxOverlay?.isOpen == true) {
+                    if (textBoxOverlay?.commitAndClose(forceFinish = true) != true) return@setOnClickListener
+                }
                 canvas?.cancelInk()
                 canvas?.tool = value
                 toolButtonViews.forEachIndexed { index, view ->
@@ -365,6 +369,80 @@ class MainActivity : Activity() {
         }
         root.addView(status)
         canvas = InkCanvasView(this, note, { save(); updateControls() }, ::showError)
+        val overlay = TextBoxOverlayView(
+            context = this,
+            onCommit = { id, text, style, confirmed ->
+                val existing = TextBoxSessionFacade.findTextBox(note, id, canvas?.availableFonts ?: emptySet())
+                if (existing == null) {
+                    false
+                } else {
+                    val ok = TextBoxSessionFacade.updateTextBox(
+                        note, id, text, style, existing.x, existing.y, existing.width, existing.height, confirmed
+                    )
+                    if (!ok) {
+                        showError(note.lastError)
+                    } else {
+                        canvas?.invalidate()
+                        save()
+                        updateControls()
+                    }
+                    ok
+                }
+            },
+            onDelete = { id ->
+                if (!TextBoxSessionFacade.deleteTextBox(note, id)) {
+                    showError(note.lastError)
+                } else {
+                    canvas?.selectedTextBoxId = null
+                    canvas?.invalidate()
+                    save()
+                    updateControls()
+                }
+            },
+            onClosed = {
+                canvas?.editingTextBoxId = null
+                canvas?.invalidate()
+            },
+        )
+        textBoxOverlay = overlay
+        canvas?.onTextBoxTap = { sceneX, sceneY, hit ->
+            if (overlay.isOpen) {
+                overlay.commitAndClose(forceFinish = true)
+            } else if (hit != null) {
+                canvas?.editingTextBoxId = hit.id
+                canvas?.selectedTextBoxId = hit.id
+                overlay.openFor(hit)
+                canvas?.invalidate()
+            } else {
+                val createdId = TextBoxSessionFacade.createTextBox(note, sceneX, sceneY)
+                if (createdId == null) {
+                    showError(note.lastError)
+                } else {
+                    val created = TextBoxSessionFacade.findTextBox(note, createdId, canvas?.availableFonts ?: emptySet())
+                    if (created != null) {
+                        canvas?.editingTextBoxId = created.id
+                        canvas?.selectedTextBoxId = created.id
+                        overlay.openFor(created)
+                        canvas?.invalidate()
+                        save()
+                        updateControls()
+                    }
+                }
+            }
+        }
+        canvas?.onTextBoxMoved = { id, newX, newY ->
+            if (!TextBoxSessionFacade.moveTextBox(note, id, newX, newY)) {
+                showError(note.lastError)
+            } else {
+                canvas?.invalidate()
+                save()
+                updateControls()
+            }
+        }
+        canvas?.onFontSubstituted = { notice -> status?.text = notice }
+        root.addView(overlay, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(12), 0, dp(12), dp(6))
+        })
         applyActivePen()
         root.addView(if (android.os.Build.VERSION.SDK_INT >= 33) InkSurfaceHost(checkNotNull(canvas),store) else checkNotNull(canvas), LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
         refreshPresentation()
@@ -511,6 +589,9 @@ class MainActivity : Activity() {
     }
     private fun save(): Boolean {
         val note = notebook ?: return true
+        if (textBoxOverlay?.isOpen == true && textBoxOverlay?.isCompositionConfirmed() == true) {
+            textBoxOverlay?.commitCurrent(forceFinish = false)
+        }
         val beforeRetry = note.changeVersion
         note.retryPendingStroke()
         if (note.changeVersion != beforeRetry) { canvas?.refreshPage(); updateControls() }
@@ -524,6 +605,7 @@ class MainActivity : Activity() {
         }
     }
     private fun leaveEditor() {
+        textBoxOverlay?.commitAndClose(forceFinish = true)
         canvas?.cancelInk()
         val note = notebook ?: return
         val before = note.changeVersion
