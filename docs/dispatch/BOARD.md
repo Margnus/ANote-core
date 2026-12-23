@@ -8,6 +8,7 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
+| A02-ELISH-PRECHECK | 执行中 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-s2 | 2026-12-23T05:23:00Z | Xiaomi elish 真机 S2 与 M-1 工具预检 | — |
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | B03-CORRUPTION-CI | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b03-storage-ci | 2026-12-22T15:19:26Z | 将损坏拒绝和 17 MiB 双代重开加入 API26 持续回归 | — |
 | LIB10-ANDROID-PDF-SHARE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-23T04:42:46Z | Android PDF 系统分享导入闭环 | reports/lib10-android-pdf-share-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9 |
