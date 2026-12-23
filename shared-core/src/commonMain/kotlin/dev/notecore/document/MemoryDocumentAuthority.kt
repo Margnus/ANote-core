@@ -138,6 +138,8 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
         }
         is UpsertTextBox -> command.payload.logicalByteCharge
         is DeleteTextBox -> 0L
+        is UpsertImageObject -> 128L + command.original.sha256.length * 2L
+        is DeleteImageObject -> 0L
         is OrderObjects -> command.selectionCharge
         is DocumentCommand.CopyPage -> command.objectMappingCount * 768L
         is DocumentCommand.PreparedCanvas -> command.patch.changes().sumOf {
@@ -159,6 +161,9 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             is OrderObjects -> command.validIds()
             is UpsertTextBox -> command.pageId.value.hasValidUnicode() && command.objectId.value.hasValidUnicode()
             is DeleteTextBox -> command.pageId.value.hasValidUnicode() && command.objectId.value.hasValidUnicode()
+            is UpsertImageObject -> command.pageId.value.hasValidUnicode() && command.objectId.value.hasValidUnicode() &&
+                command.original.sha256.hasValidUnicode()
+            is DeleteImageObject -> command.pageId.value.hasValidUnicode() && command.objectId.value.hasValidUnicode()
             is DocumentCommand.Rename -> true
             is DocumentCommand.Undo -> command.expectedOperationId.value.hasValidUnicode()
             is DocumentCommand.Redo -> command.expectedOperationId.value.hasValidUnicode()
@@ -199,6 +204,7 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
         var title = root.title
         val changes = mutableListOf<ObjectChange>()
         val textChanges = mutableListOf<TextObjectChange>()
+        val imageChanges = mutableListOf<ImageObjectChange>()
         var historyDelta: DocumentDelta? = null
         var objectOrder: PageObjectOrder? = null
         var plannedOrder: ObjectOrderPlan? = null
@@ -260,7 +266,53 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
                     if (epoch == Long.MAX_VALUE) return reject(DocumentRejection.REVISION_EXHAUSTED)
                     textChanges.add(TextObjectChange(current, targetObject?.copy(objectRevision = epoch + 1)))
                 }
+                for (change in delta.imageObjects) {
+                    val expectedObject = if (undoing) change.after else change.before
+                    val targetObject = if (undoing) change.before else change.after
+                    val id = (change.before ?: change.after!!).id
+                    val current = root.scene.findObject(id) as? ImageSceneObject
+                    if (!sameImageContent(current, expectedObject)) return reject(DocumentRejection.HISTORY_CONFLICT)
+                    val epoch = old.epochs[id] ?: return reject(DocumentRejection.HISTORY_CONFLICT)
+                    if (epoch == Long.MAX_VALUE) return reject(DocumentRejection.REVISION_EXHAUSTED)
+                    imageChanges.add(ImageObjectChange(current, targetObject?.copy(objectRevision = epoch + 1)))
+                }
                 affected.addAll(delta.affected)
+            }
+            is UpsertImageObject -> {
+                val page = root.findPage(command.pageId) ?: return reject(DocumentRejection.MISSING_PAGE)
+                if (command.transform.inverseOrNull() == null) return reject(DocumentRejection.SCENE_REJECTED, Rejection.INVALID_GEOMETRY)
+                val expectedRev = command.expectedObjectRevision
+                if (expectedRev == null) {
+                    if (command.objectId in old.objects) return reject(DocumentRejection.REUSED_IDENTITY)
+                    val created = ImageSceneObject.fromVerifiedReference(command.objectId, page.layerId, 1L, command.original, command.transform)
+                    imageChanges.add(ImageObjectChange(null, created))
+                    newObjects.add(command.objectId)
+                } else {
+                    val existing = root.scene.findObject(command.objectId) as? ImageSceneObject
+                        ?: return reject(DocumentRejection.SCENE_REJECTED, Rejection.MISSING_OBJECT)
+                    if (existing.layerId != page.layerId) return reject(DocumentRejection.WRONG_LAYER)
+                    if (existing.objectRevision != expectedRev) return reject(DocumentRejection.SCENE_REJECTED, Rejection.STALE_OBJECT)
+                    if (existing.objectRevision == Long.MAX_VALUE) return reject(DocumentRejection.REVISION_EXHAUSTED)
+                    val updated = existing.copy(
+                        original = command.original,
+                        transform = command.transform,
+                        objectRevision = existing.objectRevision + 1L
+                    )
+                    if (sameImageContent(existing, updated)) return reject(DocumentRejection.NO_CHANGE)
+                    imageChanges.add(ImageObjectChange(existing, updated))
+                }
+                pages[pages.indexOf(page)] = page.copy(contentRevision = nextRevision)
+                affected.add(page.id)
+            }
+            is DeleteImageObject -> {
+                val page = root.findPage(command.pageId) ?: return reject(DocumentRejection.MISSING_PAGE)
+                val existing = root.scene.findObject(command.objectId) as? ImageSceneObject
+                    ?: return reject(DocumentRejection.SCENE_REJECTED, Rejection.MISSING_OBJECT)
+                if (existing.layerId != page.layerId) return reject(DocumentRejection.WRONG_LAYER)
+                if (existing.objectRevision != command.expectedObjectRevision) return reject(DocumentRejection.SCENE_REJECTED, Rejection.STALE_OBJECT)
+                imageChanges.add(ImageObjectChange(existing, null))
+                pages[pages.indexOf(page)] = page.copy(contentRevision = nextRevision)
+                affected.add(page.id)
             }
             is UpsertTextBox -> {
                 val page = root.findPage(command.pageId) ?: return reject(DocumentRejection.MISSING_PAGE)
@@ -342,22 +394,20 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             }
             is DocumentCommand.DeletePage -> {
                 val page = root.findPage(command.pageId) ?: return reject(DocumentRejection.MISSING_PAGE)
-                var hasUnsupported = false
-                root.scene.forEachSceneObject { obj ->
-                    if (obj.layerId == page.layerId && obj !is StrokeObject && obj !is TextSceneObject) hasUnsupported = true
-                }
-                if (hasUnsupported) return reject(DocumentRejection.INVALID_PAGE)
                 root.scene.forEachSceneObject { obj ->
                     if (obj.layerId == page.layerId) {
                         when (obj) {
                             is StrokeObject -> changes.add(ObjectChange(obj, null))
                             is TextSceneObject -> textChanges.add(TextObjectChange(obj, null))
+                            is ImageSceneObject -> imageChanges.add(ImageObjectChange(obj, null))
                             else -> Unit
                         }
                     }
                 }
                 if (pages.size == 1) {
-                    if (changes.isEmpty() && textChanges.isEmpty() && page.paper == PaperKind.BLANK) return reject(DocumentRejection.NO_CHANGE)
+                    if (changes.isEmpty() && textChanges.isEmpty() && imageChanges.isEmpty() && page.paper == PaperKind.BLANK) {
+                        return reject(DocumentRejection.NO_CHANGE)
+                    }
                     pages[0] = page.copy(paper = PaperKind.BLANK, contentRevision = nextRevision)
                 } else pages.removeAll { it.id == page.id }
                 affected.add(page.id)
@@ -429,16 +479,18 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
         // Validate all budgets / identity tombstones before allocating the next canonical scene map.
         val prospectiveObjects = root.scene.objectCount +
             changes.count { it.before == null } - changes.count { it.after == null } +
-            textChanges.count { it.before == null } - textChanges.count { it.after == null }
+            textChanges.count { it.before == null } - textChanges.count { it.after == null } +
+            imageChanges.count { it.before == null } - imageChanges.count { it.after == null }
         if (prospectiveObjects > budget.maxObjects) return reject(DocumentRejection.OBJECT_CAPACITY)
         val prospectiveLive = liveCharge(root) + (title.length - root.title.length) * 2 +
             changes.sumOf { (it.after?.let(::objectCharge) ?: 0L) - (it.before?.let(::objectCharge) ?: 0L) } +
             textChanges.sumOf { (it.after?.let(::objectCharge) ?: 0L) - (it.before?.let(::objectCharge) ?: 0L) } +
+            imageChanges.sumOf { (it.after?.let(::objectCharge) ?: 0L) - (it.before?.let(::objectCharge) ?: 0L) } +
             pages.sumOf { 192L + it.id.value.length * 2 + it.layerId.value.length * 2 } - root.pages().sumOf { 192L + it.id.value.length * 2 + it.layerId.value.length * 2 } +
             projectionCapacityCharge(prospectiveObjects) - projectionCapacityCharge(root.scene.objectCount)
         if (prospectiveLive > budget.liveBytes) return reject(DocumentRejection.LIVE_BYTE_CAPACITY)
         if (pages.size > budget.maxPages) return reject(DocumentRejection.PAGE_CAPACITY)
-        val epochs = if (changes.isEmpty() && textChanges.isEmpty()) null else old.epochs.toMutableMap()
+        val epochs = if (changes.isEmpty() && textChanges.isEmpty() && imageChanges.isEmpty()) null else old.epochs.toMutableMap()
         for (change in changes) {
             val id = (change.before ?: change.after!!).id
             val previous = old.epochs[id] ?: 0L
@@ -448,6 +500,14 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             epochs!![id] = next
         }
         for (change in textChanges) {
+            val id = (change.before ?: change.after!!).id
+            val previous = old.epochs[id] ?: 0L
+            if (previous == Long.MAX_VALUE) return reject(DocumentRejection.REVISION_EXHAUSTED)
+            val next = change.after?.objectRevision ?: (previous + 1)
+            if (next <= previous) return reject(DocumentRejection.SCENE_REJECTED, Rejection.STALE_OBJECT)
+            epochs!![id] = next
+        }
+        for (change in imageChanges) {
             val id = (change.before ?: change.after!!).id
             val previous = old.epochs[id] ?: 0L
             if (previous == Long.MAX_VALUE) return reject(DocumentRejection.REVISION_EXHAUSTED)
@@ -466,14 +526,27 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
         // Original commands have passed canonical preparation above. Reject oversized history before
         // copying the complete scene map. External prepared patches keep their existing CAS-first check.
         if (historyDelta == null && command !is DocumentCommand.PreparedCanvas &&
-            DocumentDelta.projectedCharge(root, title, pages, changes, affected, textChanges) + (objectOrder?.charge ?: 0L) > budget.historyBytes)
+            DocumentDelta.projectedCharge(root, title, pages, changes, affected, textChanges, imageChanges) + (objectOrder?.charge ?: 0L) > budget.historyBytes)
             return reject(DocumentRejection.HISTORY_CAPACITY)
         val application = SceneReducer.apply(root.scene, patch)
         if (application is SceneApplication.Rejected) return reject(DocumentRejection.SCENE_REJECTED, application.reason)
         var scene = (application as SceneApplication.Applied).snapshot
-        if (textChanges.isNotEmpty()) {
+        if (textChanges.isNotEmpty() || imageChanges.isNotEmpty()) {
             val items = scene.sceneObjects().toMutableList()
             for (change in textChanges) {
+                val before = change.before
+                val after = change.after
+                when {
+                    before == null && after != null -> items.add(after)
+                    before != null && after == null -> items.removeAll { it.id == before.id }
+                    before != null && after != null -> {
+                        val idx = items.indexOfFirst { it.id == before.id }
+                        if (idx < 0) return reject(DocumentRejection.SCENE_REJECTED, Rejection.MISSING_OBJECT)
+                        items[idx] = after
+                    }
+                }
+            }
+            for (change in imageChanges) {
                 val before = change.before
                 val after = change.after
                 when {
@@ -494,7 +567,8 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             val positions = if (undoing) delta.beforePositions else delta.afterPositions
             // Only newly restored members need placement; transforms keep their existing draw order.
             val restored = (changes.filter { it.before == null }.map { it.after!!.id } +
-                textChanges.filter { it.before == null }.map { it.after!!.id }).toSet()
+                textChanges.filter { it.before == null }.map { it.after!!.id } +
+                imageChanges.filter { it.before == null }.map { it.after!!.id }).toSet()
             if (restored.isNotEmpty()) {
                 val order = scene.sceneObjects().map { it.id }.filter { it !in restored }.toMutableList()
                 for ((id, position) in positions.filterKeys { it in restored }.entries.sortedBy { it.value }) {
@@ -512,7 +586,7 @@ class MemoryDocumentAuthority @Throws(IllegalArgumentException::class) construct
             nextUndo = if (undoing) old.undo.dropLast(1) else old.undo + traversal
             nextRedo = if (undoing) old.redo + traversal else old.redo.dropLast(1)
         } else {
-            val delta = DocumentDelta(command.id, root, nextRoot, changes, affected, objectOrder, textChanges)
+            val delta = DocumentDelta(command.id, root, nextRoot, changes, affected, objectOrder, textChanges, imageChanges)
             if (delta.charge > budget.historyBytes) return reject(DocumentRejection.HISTORY_CAPACITY)
             val retained = old.undo.toMutableList()
             var retainedBytes = retained.sumOf { it.charge }

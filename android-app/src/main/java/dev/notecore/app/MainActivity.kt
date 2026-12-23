@@ -13,8 +13,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.*
+import dev.notecore.app.storage.ContentAddressedImageStore
 import dev.notecore.canvas.prototype.BrushKind
 import dev.notecore.document.*
+import java.io.File
 
 internal object PageJumpRules {
     fun index(input: String?, pageCount: Int): Int? {
@@ -38,6 +40,8 @@ class MainActivity : Activity() {
     private var notebook: PagedPreviewNotebook? = null
     private var canvas: InkCanvasView? = null
     private var textBoxOverlay: TextBoxOverlayView? = null
+    private val imageStore by lazy { ContentAddressedImageStore(File(filesDir, "preview-notes")) }
+    private val imagePickerRequestCode = 900
     private var status: TextView? = null
     private var titleView: TextView? = null
     private var undoButton: Button? = null
@@ -294,7 +298,7 @@ class MainActivity : Activity() {
             onEditAccepted(note.edit(PreviewEdit.Redo)) { canvas?.refreshPage(); save(); updateControls() }
         }
         tools.addView(undoButton); tools.addView(redoButton)
-        val toolNames = listOf("钢笔" to InkTool.PEN, "橡皮" to InkTool.ERASER, "套索" to InkTool.LASSO, "文本" to InkTool.TEXT)
+        val toolNames = listOf("钢笔" to InkTool.PEN, "橡皮" to InkTool.ERASER, "套索" to InkTool.LASSO, "文本" to InkTool.TEXT, "图片" to InkTool.IMAGE)
         val toolButtonViews = mutableListOf<Button>()
         toolNames.forEach { (name, value) ->
             val b = button(if (value == InkTool.PEN) "$name✓" else name) {}
@@ -310,6 +314,7 @@ class MainActivity : Activity() {
             }
             toolButtonViews.add(b); tools.addView(b)
         }
+        tools.addView(button("插图") { pickImage() })
         tools.addView(button("删除选区") {
             onEditAccepted(note.edit(PreviewEdit.DeleteSelection)) { canvas?.refreshPage(); save(); updateControls() }
         })
@@ -440,6 +445,43 @@ class MainActivity : Activity() {
             }
         }
         canvas?.onFontSubstituted = { notice -> status?.text = notice }
+        canvas?.imageStore = imageStore
+        canvas?.onImageMoved = { id, dx, dy ->
+            if (!ImageOrderSessionFacade.moveImage(note, id, dx, dy)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        }
+        val objectBar = row()
+        objectBar.addView(button("置顶") {
+            val id = canvas?.selectedImageId ?: canvas?.selectedTextBoxId ?: return@button showError("请先选中图片或文本框")
+            if (!ImageOrderSessionFacade.bringToFront(note, id)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("置底") {
+            val id = canvas?.selectedImageId ?: canvas?.selectedTextBoxId ?: return@button showError("请先选中图片或文本框")
+            if (!ImageOrderSessionFacade.sendToBack(note, id)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("图+") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.scaleImage(note, id, 1.25)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("图-") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.scaleImage(note, id, 0.8)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("旋90°") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.rotateImage(note, id, 90.0)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("删图") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.deleteImage(note, id)) showError(note.lastError)
+            else { canvas?.selectedImageId = null; canvas?.invalidate(); save(); updateControls() }
+        })
+        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(objectBar) })
         root.addView(overlay, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             setMargins(dp(12), 0, dp(12), dp(6))
         })
@@ -674,9 +716,54 @@ class MainActivity : Activity() {
             showError("系统文件选择器不可用")
         }
     }
+    private fun pickImage() {
+        canvas?.cancelInk()
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/png", "image/jpeg"))
+            }, imagePickerRequestCode)
+        } catch (_: android.content.ActivityNotFoundException) {
+            showError("系统图片选择器不可用")
+        } catch (_: SecurityException) {
+            showError("系统图片选择器不可用")
+        }
+    }
+
     @Deprecated("Framework result callback keeps the preview dependency-free")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == imagePickerRequestCode) {
+            if (resultCode != RESULT_OK) return
+            val note = notebook ?: return
+            val uri = data?.data ?: return showError("未获取图片")
+            try {
+                val meta = imageStore.importFromUri(contentResolver, uri)
+                val inserted = ImageOrderSessionFacade.insertImage(
+                    notebook = note,
+                    sha256 = meta.sha256,
+                    byteCount = meta.byteCount,
+                    format = meta.format,
+                    pixelWidth = meta.pixelWidth,
+                    pixelHeight = meta.pixelHeight,
+                    exifOrientation = meta.exifOrientation,
+                    topLeftX = 40.0,
+                    topLeftY = 40.0,
+                )
+                if (inserted == null) showError(note.lastError)
+                else {
+                    canvas?.selectedImageId = inserted
+                    canvas?.selectedTextBoxId = null
+                    canvas?.invalidate()
+                    save()
+                    updateControls()
+                }
+            } catch (error: Exception) {
+                showError(error.message ?: "图片导入失败")
+            }
+            return
+        }
         if (requestCode in 1000..65535 && requestCode == exportRequestCode) {
             val session = exportPickerSession
             exportRequestCode = null; exportPickerSession = null

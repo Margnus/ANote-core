@@ -55,6 +55,14 @@ object PreviewDocumentReader {
                         supported = false
                     }
                 }
+                is ImageSceneObject -> {
+                    val o = obj.original
+                    if (o.sha256.length != 64 || !o.sha256.all { it in '0'..'9' || it in 'a'..'f' } ||
+                        o.byteCount <= 0L || o.pixelWidth <= 0 || o.pixelHeight <= 0 || o.exifOrientation !in 1..8
+                    ) {
+                        supported = false
+                    }
+                }
                 else -> supported = false
             }
         }

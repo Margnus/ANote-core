@@ -236,6 +236,26 @@ object PagedPreviewCodec {
                     require(retained <= MAX_RETAINED_BYTES)
                     objects.add(TextSceneObject(id, layer, payload, transform, revision))
                 }
+                firstLine.startsWith("I\t") -> {
+                    val row = previewFields(firstLine, 16)
+                    val id = ObjectId(unescape(row[1])); val layer = LayerId(unescape(row[2])); val revision = row[3].toLong()
+                    require(ids.add(id) && layer in layers && revision > 0)
+                    val sha256 = row[4]
+                    val byteCount = row[5].toLong()
+                    val format = EncodedImageFormat.valueOf(row[6])
+                    val pixelWidth = row[7].toInt()
+                    val pixelHeight = row[8].toInt()
+                    val exifOrientation = row[9].toInt()
+                    require(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' })
+                    require(byteCount > 0L && pixelWidth > 0 && pixelHeight > 0 && exifOrientation in 1..8)
+                    val transform = Affine2D(row[10].toDouble(), row[11].toDouble(), row[12].toDouble(), row[13].toDouble(), row[14].toDouble(), row[15].toDouble())
+                    require(transform.inverseOrNull() != null)
+                    val original = OriginalImageRef(sha256, byteCount, format, pixelWidth, pixelHeight, exifOrientation)
+                    val obj = ImageSceneObject.fromVerifiedReference(id, layer, revision, original, transform)
+                    retained += 256L + (id.value.length + layer.value.length) * 2L + obj.payloadCharge
+                    require(retained <= MAX_RETAINED_BYTES)
+                    objects.add(obj)
+                }
                 else -> throw IllegalArgumentException("Unsupported preview object row")
             }
         }
@@ -265,6 +285,12 @@ object PagedPreviewCodec {
                     val p = obj.payload
                     require(p.text.length <= MAX_TEXT_UTF16 && p.runCount <= MAX_TEXT_RUNS)
                     charge += 256L + (obj.id.value.length + obj.layerId.value.length) * 2L + p.logicalByteCharge
+                }
+                is ImageSceneObject -> {
+                    val o = obj.original
+                    require(o.sha256.length == 64 && o.sha256.all { it in '0'..'9' || it in 'a'..'f' })
+                    require(o.byteCount > 0L && o.pixelWidth > 0 && o.pixelHeight > 0 && o.exifOrientation in 1..8)
+                    charge += 256L + (obj.id.value.length + obj.layerId.value.length) * 2L + obj.payloadCharge
                 }
                 else -> throw IllegalArgumentException("Unsupported preview object")
             }
@@ -348,6 +374,12 @@ object PagedPreviewCodec {
                             encodeOptionalFont(run.style.fontRequest))
                     }
                 }
+                is ImageSceneObject -> {
+                    val o = obj.original
+                    out.row("I", escape(obj.id.value), escape(obj.layerId.value), obj.objectRevision,
+                        o.sha256, o.byteCount, o.format.name, o.pixelWidth, o.pixelHeight, o.exifOrientation,
+                        m.a, m.b, m.c, m.d, m.tx, m.ty)
+                }
                 else -> throw IllegalArgumentException("Unsupported preview object")
             }
         }
@@ -378,6 +410,7 @@ object PagedPreviewCodec {
             when (obj) {
                 is StrokeObject -> obj.copy(id = objects.getValue(obj.id), layerId = layers.getValue(obj.layerId), objectRevision = 1)
                 is TextSceneObject -> obj.copy(id = objects.getValue(obj.id), layerId = layers.getValue(obj.layerId), objectRevision = 1)
+                is ImageSceneObject -> obj.copy(id = objects.getValue(obj.id), layerId = layers.getValue(obj.layerId), objectRevision = 1)
                 else -> throw IllegalArgumentException("Unsupported preview object")
             }
         }), source.pages().map { it.copy(id = pages.getValue(it.id), layerId = layers.getValue(it.layerId), contentRevision = 0) })

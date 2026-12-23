@@ -6,6 +6,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
+import dev.notecore.app.storage.ContentAddressedImageStore
 import dev.notecore.document.*
 import dev.notecore.canvas.prototype.*
 import dev.notecore.canvas.preview.PreviewViewport
@@ -13,8 +14,8 @@ import kotlin.math.hypot
 
 /** Thin native input/render adapter. Paths are cached per committed revision, not rebuilt per MOVE. */
 @android.annotation.SuppressLint("ViewConstructor") // deliberately programmatic: a canonical notebook is mandatory
-/** Preview tool routing: pen strokes, whole-stroke eraser gestures, lasso selection, or text boxes. */
-enum class InkTool { PEN, ERASER, LASSO, TEXT }
+/** Preview tool routing: pen strokes, eraser, lasso, text boxes, or image placement/selection. */
+enum class InkTool { PEN, ERASER, LASSO, TEXT, IMAGE }
 
 class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, private val changed: () -> Unit, private val error: (String) -> Unit) : View(context) {
     internal var renderStore: NoteStore? = null
@@ -31,6 +32,17 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     var onTextBoxTap: ((sceneX: Double, sceneY: Double, hit: TextBoxViewModel?) -> Unit)? = null
     var onTextBoxMoved: ((id: String, newX: Double, newY: Double) -> Unit)? = null
     var onFontSubstituted: ((String) -> Unit)? = null
+    internal var imageStore: ContentAddressedImageStore? = null
+    var selectedImageId: String? = null
+    var onImageSelected: ((ImageBoxViewModel?) -> Unit)? = null
+    var onImageMoved: ((id: String, dx: Double, dy: Double) -> Unit)? = null
+    private var imageDragTarget: ImageBoxViewModel? = null
+    private var imageDragStart: PointD? = null
+    private var imageDragCurrent: PointD? = null
+    private var imageMoved = false
+    private val imageBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; color = 0xff21816b.toInt(); strokeWidth = 2f
+    }
     private val reportedSubstitutions = mutableSetOf<String>()
     private var textDragTarget: TextBoxViewModel? = null
     private var textDragStart: PointD? = null
@@ -190,16 +202,21 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 cachedVersion = notebook.changeVersion; cachedPage = page.id
                 contentDescription = context.getString(R.string.canvas_description, notebook.strokeCount)
             }
+            val textMap = TextBoxSessionFacade.listTextBoxes(notebook, availableFonts).associateBy { it.id }
+            val imageMap = ImageOrderSessionFacade.listImages(notebook).associateBy { it.id }
+            var strokeIndex = 0
             if (notebook.isMixedMemoryPreview) {
                 canvas.clipRect(0f, 0f, page.width.toFloat(), page.height.toFloat())
-                var index = 0
-                notebook.forEachVisibleObject { obj ->
-                    if (obj is StrokeObject) drawCachedStroke(canvas, paths[index++])
-                    else checkNotNull(renderStore).drawMixedFallback(this, canvas, obj)
+            }
+            notebook.forEachVisibleObject { obj ->
+                when {
+                    obj is StrokeObject -> if (strokeIndex < paths.size) drawCachedStroke(canvas, paths[strokeIndex++])
+                    obj.id.value in textMap -> drawSingleTextBox(canvas, textMap.getValue(obj.id.value))
+                    obj.id.value in imageMap -> drawSingleImageBox(canvas, imageMap.getValue(obj.id.value))
+                    notebook.isMixedMemoryPreview -> checkNotNull(renderStore).drawMixedFallback(this, canvas, obj)
                 }
-            } else paths.forEach { drawCachedStroke(canvas, it) }
+            }
         }
-        drawTextBoxes(canvas)
         canvas.clipRect(0f,0f,notebook.currentPage.width.toFloat(),notebook.currentPage.height.toFloat())
         if (staticFrame) renderStore?.drawCommittedAppend(canvas)
         active?.takeIf { ownsInput }?.let {
@@ -389,7 +406,16 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 val x = input.x(event.getX(0)); val y = input.y(event.getY(0))
                 if (!x.isFinite() || !y.isFinite()) return
                 toolPointer = event.getPointerId(0)
-                if (tool == InkTool.TEXT) {
+                if (tool == InkTool.IMAGE) {
+                    val hit = ImageOrderSessionFacade.hitTestImage(notebook, x, y)
+                    imageDragTarget = hit
+                    selectedImageId = hit?.id
+                    if (hit != null) selectedTextBoxId = null
+                    imageDragStart = PointD(x, y)
+                    imageDragCurrent = imageDragStart
+                    imageMoved = false
+                    onImageSelected?.invoke(hit)
+                } else if (tool == InkTool.TEXT) {
                     val hit = TextBoxSessionFacade.hitTestTextBox(notebook, x, y, availableFonts)
                     textDragTarget = hit
                     selectedTextBoxId = hit?.id
@@ -420,6 +446,17 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
                 val index = event.actionIndex
                 if (event.getPointerId(index) != toolPointer) return
                 if (!appendToolBatch(event, index, input, lift = true)) return
+                if (tool == InkTool.IMAGE) {
+                    val target = imageDragTarget
+                    val start = imageDragStart
+                    val end = imageDragCurrent
+                    if (target != null && imageMoved && start != null && end != null) {
+                        onImageMoved?.invoke(target.id, end.x - start.x, end.y - start.y)
+                    }
+                    clearToolGesture()
+                    parent.requestDisallowInterceptTouchEvent(false); performClick()
+                    return
+                }
                 if (tool == InkTool.TEXT) {
                     val target = textDragTarget
                     val start = textDragStart
@@ -478,6 +515,14 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
             eraserPath?.lineTo(point.x.toFloat(), point.y.toFloat())
             return true
         }
+        if (imageDragStart != null) {
+            imageDragCurrent = point
+            val start = imageDragStart!!
+            if (kotlin.math.abs(point.x - start.x) + kotlin.math.abs(point.y - start.y) > 6.0) {
+                imageMoved = true
+            }
+            return true
+        }
         if (textDragStart != null) {
             textDragCurrent = point
             val start = textDragStart!!
@@ -510,44 +555,76 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         eraserPoints = null; eraserPath = null; lassoPolygon = null; lassoPath = null
         lassoDragStart = null; lassoDragCurrent = null
         textDragTarget = null; textDragStart = null; textDragCurrent = null; textMoved = false
+        imageDragTarget = null; imageDragStart = null; imageDragCurrent = null; imageMoved = false
     }
 
-    private fun drawTextBoxes(canvas: Canvas) {
-        val boxes = TextBoxSessionFacade.listTextBoxes(notebook, availableFonts)
-        if (boxes.isEmpty()) return
-        for (box in boxes) {
-            if (box.id == editingTextBoxId) continue
-            val notice = box.resolvedFont.notice
-            if (box.resolvedFont.substituted && notice != null && reportedSubstitutions.add(notice)) {
-                onFontSubstituted?.invoke(notice)
-            }
-            val dx = if (textDragTarget?.id == box.id && textMoved && textDragStart != null && textDragCurrent != null) {
-                textDragCurrent!!.x - textDragStart!!.x
-            } else 0.0
-            val dy = if (textDragTarget?.id == box.id && textMoved && textDragStart != null && textDragCurrent != null) {
-                textDragCurrent!!.y - textDragStart!!.y
-            } else 0.0
-            val drawX = (box.x + dx).toFloat()
-            val drawY = (box.y + dy).toFloat()
-            textBoxPaint.color = box.style.argb
-            textBoxPaint.textSize = box.style.sizePoints.toFloat()
-            val styleFlag = if (box.style.bold) Typeface.BOLD else Typeface.NORMAL
-            val baseTypeface = if (!box.resolvedFont.substituted && box.style.fontRequest != null) {
-                Typeface.create(box.style.fontRequest, styleFlag)
-            } else {
-                Typeface.create(Typeface.SANS_SERIF, styleFlag)
-            }
-            textBoxPaint.typeface = baseTypeface
-            val layoutWidth = box.width.toInt().coerceAtLeast(1)
-            val layout = StaticLayout.Builder.obtain(box.text, 0, box.text.length, textBoxPaint, layoutWidth).build()
-            canvas.save()
-            canvas.translate(drawX, drawY)
-            layout.draw(canvas)
-            if (box.id == selectedTextBoxId) {
-                canvas.drawRect(0f, 0f, box.width.toFloat(), maxOf(box.height.toFloat(), layout.height.toFloat()), textBoxBorderPaint)
-            }
-            canvas.restore()
+    private fun drawSingleTextBox(canvas: Canvas, box: TextBoxViewModel) {
+        if (box.id == editingTextBoxId) return
+        val notice = box.resolvedFont.notice
+        if (box.resolvedFont.substituted && notice != null && reportedSubstitutions.add(notice)) {
+            onFontSubstituted?.invoke(notice)
         }
+        val dx = if (textDragTarget?.id == box.id && textMoved && textDragStart != null && textDragCurrent != null) {
+            textDragCurrent!!.x - textDragStart!!.x
+        } else 0.0
+        val dy = if (textDragTarget?.id == box.id && textMoved && textDragStart != null && textDragCurrent != null) {
+            textDragCurrent!!.y - textDragStart!!.y
+        } else 0.0
+        val drawX = (box.x + dx).toFloat()
+        val drawY = (box.y + dy).toFloat()
+        textBoxPaint.color = box.style.argb
+        textBoxPaint.textSize = box.style.sizePoints.toFloat()
+        val styleFlag = if (box.style.bold) Typeface.BOLD else Typeface.NORMAL
+        val baseTypeface = if (!box.resolvedFont.substituted && box.style.fontRequest != null) {
+            Typeface.create(box.style.fontRequest, styleFlag)
+        } else {
+            Typeface.create(Typeface.SANS_SERIF, styleFlag)
+        }
+        textBoxPaint.typeface = baseTypeface
+        val layoutWidth = box.width.toInt().coerceAtLeast(1)
+        val layout = StaticLayout.Builder.obtain(box.text, 0, box.text.length, textBoxPaint, layoutWidth).build()
+        canvas.save()
+        canvas.translate(drawX, drawY)
+        layout.draw(canvas)
+        if (box.id == selectedTextBoxId) {
+            canvas.drawRect(0f, 0f, box.width.toFloat(), maxOf(box.height.toFloat(), layout.height.toFloat()), textBoxBorderPaint)
+        }
+        canvas.restore()
+    }
+
+    private fun drawSingleImageBox(canvas: Canvas, box: ImageBoxViewModel) {
+        val dx = if (imageDragTarget?.id == box.id && imageMoved && imageDragStart != null && imageDragCurrent != null) {
+            imageDragCurrent!!.x - imageDragStart!!.x
+        } else 0.0
+        val dy = if (imageDragTarget?.id == box.id && imageMoved && imageDragStart != null && imageDragCurrent != null) {
+            imageDragCurrent!!.y - imageDragStart!!.y
+        } else 0.0
+        val reqW = ((box.bounds.right - box.bounds.left) * scale).toInt().coerceIn(64, 2048)
+        val reqH = ((box.bounds.bottom - box.bounds.top) * scale).toInt().coerceIn(64, 2048)
+        val bitmap = imageStore?.decodeSubsampled(
+            box.sha256, box.pixelWidth, box.pixelHeight, box.exifOrientation, reqW, reqH
+        )
+        canvas.save()
+        canvas.translate(dx.toFloat(), dy.toFloat())
+        if (bitmap != null) {
+            val sx = box.pixelWidth.toDouble() / bitmap.width
+            val sy = box.pixelHeight.toDouble() / bitmap.height
+            val m = box.transform
+            val matrix = Matrix().apply {
+                setValues(floatArrayOf(
+                    (m.a * sx).toFloat(), (m.c * sy).toFloat(), m.tx.toFloat(),
+                    (m.b * sx).toFloat(), (m.d * sy).toFloat(), m.ty.toFloat(),
+                    0f, 0f, 1f
+                ))
+            }
+            canvas.drawBitmap(bitmap, matrix, null)
+        } else {
+            canvas.drawRect(box.bounds.left.toFloat(), box.bounds.top.toFloat(), box.bounds.right.toFloat(), box.bounds.bottom.toFloat(), guide)
+        }
+        if (box.id == selectedImageId) {
+            canvas.drawRect(box.bounds.left.toFloat(), box.bounds.top.toFloat(), box.bounds.right.toFloat(), box.bounds.bottom.toFloat(), imageBorderPaint)
+        }
+        canvas.restore()
     }
     /** Page-space union bounds of the current lasso selection; null when nothing is selected. */
     private fun selectionBounds(): BoundsD? {

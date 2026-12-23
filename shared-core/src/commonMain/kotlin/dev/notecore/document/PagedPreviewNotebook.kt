@@ -513,6 +513,96 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
         val op = operation() ?: return false
         return commit(DeleteTextBox(op, root.id, root.revision, selected, objectId, existing.objectRevision))
     }
+
+    internal fun pageImages(): List<ImageSceneObject> {
+        ownerCheck()
+        val layer = currentPage.layerId
+        val out = mutableListOf<ImageSceneObject>()
+        root().scene.forEachSceneObject { obj ->
+            if (obj is ImageSceneObject && obj.layerId == layer) out.add(obj)
+        }
+        return out
+    }
+
+    internal fun insertImage(
+        original: OriginalImageRef,
+        topLeft: PointD,
+        pageUnitsPerPixel: Double,
+        maxSourcePixels: Long = 32_000_000L,
+    ): ObjectId? {
+        if (!prepareEdit()) return null
+        if (input != null) { fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE); return null }
+        val objectId = ObjectId(identity("img") ?: return null)
+        val op = operation() ?: return null
+        val root = root()
+        val request = ImageInsertRequest(op, root.id, root.revision, selected, objectId, topLeft, pageUnitsPerPixel)
+        val prepared = ImageInsertRules.prepare(root, request, original, maxSourcePixels)
+        val plan = (prepared as? ImageInsertResult.Prepared)?.plan
+            ?: run { fail("图片参数或尺寸无效，未插入", PreviewFailureKind.INVALID_ARGUMENT); return null }
+        val decodedTransform = plan.decodedToPage(original.pixelWidth, original.pixelHeight, DecodedImageOrientation.SOURCE)
+            ?: run { fail("图片方向变换无效，未插入", PreviewFailureKind.INVALID_ARGUMENT); return null }
+        return if (commit(UpsertImageObject(op, root.id, root.revision, selected, objectId, original, decodedTransform, null))) {
+            lassoSelection = emptyList()
+            objectId
+        } else null
+    }
+
+    internal fun transformImage(
+        objectId: ObjectId,
+        dx: Double,
+        dy: Double,
+        scaleFactor: Double,
+        rotationDegrees: Double,
+    ): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        if (!dx.isFinite() || !dy.isFinite() || !scaleFactor.isFinite() || scaleFactor <= 0.0 || !rotationDegrees.isFinite()) {
+            return fail("图片变换参数无效", PreviewFailureKind.INVALID_ARGUMENT)
+        }
+        val root = root()
+        val existing = root.scene.findObject(objectId) as? ImageSceneObject
+            ?: return fail("图片不存在", PreviewFailureKind.INVALID_ARGUMENT)
+        if (existing.layerId != currentPage.layerId) return fail("图片不在当前页", PreviewFailureKind.INVALID_ARGUMENT)
+        val b = existing.bounds()
+        val cx = (b.left + b.right) / 2.0
+        val cy = (b.top + b.bottom) / 2.0
+        val rad = rotationDegrees * kotlin.math.PI / 180.0
+        val cos = kotlin.math.cos(rad)
+        val sin = kotlin.math.sin(rad)
+        val toOrigin = Affine2D(tx = -cx, ty = -cy)
+        val scaleRotate = Affine2D(
+            a = cos * scaleFactor,
+            b = sin * scaleFactor,
+            c = -sin * scaleFactor,
+            d = cos * scaleFactor,
+        )
+        val back = Affine2D(tx = cx + dx, ty = cy + dy)
+        val nextTransform = existing.transform.then(toOrigin).then(scaleRotate).then(back)
+        if (nextTransform.inverseOrNull() == null) return fail("图片变换结果无效", PreviewFailureKind.INVALID_ARGUMENT)
+        val next = existing.copy(transform = nextTransform)
+        if (sameImageContent(existing, next)) { clearError(); return true }
+        val op = operation() ?: return false
+        return commit(UpsertImageObject(op, root.id, root.revision, selected, objectId, existing.original, nextTransform, existing.objectRevision))
+    }
+
+    internal fun deleteImage(objectId: ObjectId): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        val root = root()
+        val existing = root.scene.findObject(objectId) as? ImageSceneObject
+            ?: return fail("图片不存在", PreviewFailureKind.INVALID_ARGUMENT)
+        if (existing.layerId != currentPage.layerId) return fail("图片不在当前页", PreviewFailureKind.INVALID_ARGUMENT)
+        val op = operation() ?: return false
+        return commit(DeleteImageObject(op, root.id, root.revision, selected, objectId, existing.objectRevision))
+    }
+
+    internal fun reorderObjects(objectIds: List<ObjectId>, direction: ObjectOrderDirection): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        val root = root()
+        val op = operation() ?: return false
+        return commit(OrderObjects(op, root.id, root.revision, selected, objectIds, direction))
+    }
     fun selectPen(argb: Int, width: Double, kind: BrushKind = BrushKind.MONOLINE): Boolean {
         ownerCheck()
         if (retired) return fail("此会话已关闭，请重新打开笔记", PreviewFailureKind.CLOSED)

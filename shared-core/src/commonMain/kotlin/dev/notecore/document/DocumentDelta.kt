@@ -5,12 +5,15 @@ import dev.notecore.canvas.prototype.*
 /** Authority-owned sparse delta; no root/scene map is retained by a history entry. */
 internal class DocumentDelta(operationId: CommandId, before: DocumentRoot, after: DocumentRoot,
                              changes: List<ObjectChange>, affected: Set<PageId>, val objectOrder: PageObjectOrder? = null,
-                             textChanges: List<TextObjectChange> = emptyList()) {
+                             textChanges: List<TextObjectChange> = emptyList(),
+                             imageChanges: List<ImageObjectChange> = emptyList()) {
     val operationId = operationId
     val objects = changes.toList()
     val textObjects = textChanges.toList()
+    val imageObjects = imageChanges.toList()
     private val membershipIds = (changes.filter { it.before == null || it.after == null }.map { (it.before ?: it.after!!).id } +
-        textChanges.filter { it.before == null || it.after == null }.map { (it.before ?: it.after!!).id }).toSet()
+        textChanges.filter { it.before == null || it.after == null }.map { (it.before ?: it.after!!).id } +
+        imageChanges.filter { it.before == null || it.after == null }.map { (it.before ?: it.after!!).id }).toSet()
     val beforePositions = memberPositions(before.scene, membershipIds)
     val afterPositions = memberPositions(after.scene, membershipIds)
     val affected = affected.toSet()
@@ -22,7 +25,7 @@ internal class DocumentDelta(operationId: CommandId, before: DocumentRoot, after
     val afterTitle = after.title
     // Conservative logical accounting: each side is charged even when immutable samples are shared.
     val charge: Long = chargeFor(beforeTitle, afterTitle, beforeOrder, afterOrder, this.affected, pages,
-        objectChangesCharge(objects) + textChangesCharge(textObjects)) + (objectOrder?.charge ?: 0L)
+        objectChangesCharge(objects) + textChangesCharge(textObjects) + imageChangesCharge(imageObjects)) + (objectOrder?.charge ?: 0L)
 
     companion object {
         /** Metadata and pure order edits retain no membership positions. Scan without dense object lists. */
@@ -39,10 +42,11 @@ internal class DocumentDelta(operationId: CommandId, before: DocumentRoot, after
         /** Same accounting as the accepted delta, before a new canonical scene/root is allocated. */
         fun projectedCharge(before: DocumentRoot, afterTitle: String, afterPages: List<PageDescriptor>,
             changes: List<ObjectChange>, affected: Set<PageId>,
-            textChanges: List<TextObjectChange> = emptyList()): Long = chargeFor(
+            textChanges: List<TextObjectChange> = emptyList(),
+            imageChanges: List<ImageObjectChange> = emptyList()): Long = chargeFor(
             before.title, afterTitle, before.pages().map { it.id }, afterPages.map { it.id },
             affected, pageChanges(before.pages(), afterPages),
-            objectChangesCharge(changes) + textChangesCharge(textChanges))
+            objectChangesCharge(changes) + textChangesCharge(textChanges) + imageChangesCharge(imageChanges))
 
         /** Planning only: zero points means fixed headers, not a canonical zero-point stroke. */
         fun projectedStrokeCharge(before: DocumentRoot, page: PageDescriptor, objectId: ObjectId, points: Int): Long {
@@ -60,6 +64,11 @@ internal class DocumentDelta(operationId: CommandId, before: DocumentRoot, after
         private fun textChangesCharge(objects: List<TextObjectChange>): Long = objects.sumOf { change ->
             192L + listOfNotNull(change.before, change.after).sumOf {
                 256L + (it.id.value.length + it.layerId.value.length) * 2L + it.payload.logicalByteCharge
+            }
+        }
+        private fun imageChangesCharge(objects: List<ImageObjectChange>): Long = objects.sumOf { change ->
+            192L + listOfNotNull(change.before, change.after).sumOf {
+                256L + (it.id.value.length + it.layerId.value.length) * 2L + it.payloadCharge
             }
         }
         private fun pageChanges(before: List<PageDescriptor>, after: List<PageDescriptor>): List<PageChange> {

@@ -14,6 +14,27 @@ internal class ImageSceneObject private constructor(
         BoundsD(0.0, 0.0, original.pixelWidth.toDouble(), original.pixelHeight.toDouble()))
     val payloadCharge: Long get() = 128L + original.sha256.length * 2L
 
+    fun copy(
+        id: ObjectId = this.id,
+        layerId: LayerId = this.layerId,
+        original: OriginalImageRef = this.original,
+        transform: Affine2D = this.transform,
+        objectRevision: Long = this.objectRevision,
+    ): ImageSceneObject = ImageSceneObject(id, layerId, original, transform, objectRevision)
+
+    override fun equals(other: Any?): Boolean = this === other || (
+        other is ImageSceneObject && id == other.id && layerId == other.layerId &&
+            original == other.original && transform == other.transform && objectRevision == other.objectRevision
+        )
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + layerId.hashCode()
+        result = 31 * result + original.hashCode()
+        result = 31 * result + transform.hashCode()
+        return 31 * result + objectRevision.hashCode()
+    }
+
     companion object {
         fun fromVerifiedReference(id: ObjectId, layerId: LayerId, revision: Long, original: OriginalImageRef,
             transform: Affine2D,
