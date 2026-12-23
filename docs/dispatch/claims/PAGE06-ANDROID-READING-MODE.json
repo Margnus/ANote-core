@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "PAGE06-ANDROID-READING-MODE",
+  "parent": "PAGE-06",
+  "title": "Android 只读阅读模式与手指导航",
+  "status": "review",
+  "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+  "branch": "feat/page06-reading-mode",
+  "worktree": "H:/work/StudioProjects/ANote-core-lib10",
+  "base": "6b3c6094b06c9dcc4fffa7c80da4ffd386ac8970",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/test/java/dev/notecore/app/ReadOnlyNavigationTest.kt",
+    "reports/page06-android-reading-mode-20261223/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-23T06:23:21Z",
+  "updated_at": "2026-12-23T06:42:41Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-23T06:42:41Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "reports/page06-android-reading-mode-20261223/verification.json"
+    },
+    {
+      "at": "2026-12-23T06:42:41Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "https://github.com/Margnus/AI-Note/commit/a22c89eb7b0a9a7a8136a1302029e7d6a162ea64"
+    }
+  ],
+  "last_note": "Android阅读模式子范围完成，90项App测试、lint和assemble通过，待复核；书签/耐久位置/真机/iOS未验。",
+  "history": [
+    {
+      "at": "2026-12-23T06:23:21Z",
+      "status": "open",
+      "note": "复用 notebook.setReadOnly 和现有手指 gesture 导航，增加 Android 阅读/编辑切换及只读触摸回归；不改书签、持久位置、规范模型或 iOS，不关闭 PAGE06 整项。"
+    },
+    {
+      "at": "2026-12-23T06:23:21Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "feat/page06-reading-mode",
+      "base": "6b3c6094b06c9dcc4fffa7c80da4ffd386ac8970",
+      "note": "复用 notebook.setReadOnly 和现有手指 gesture 导航，增加 Android 阅读/编辑切换及只读触摸回归；不改书签、持久位置、规范模型或 iOS，不关闭 PAGE06 整项。"
+    },
+    {
+      "at": "2026-12-23T06:42:41Z",
+      "from": "running",
+      "status": "review",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": "a887fa8af6ae0b92eb23c878ff457448980b871f",
+      "note": "Android阅读模式子范围完成，90项App测试、lint和assemble通过，待复核；书签/耐久位置/真机/iOS未验。",
+      "evidence": [
+        "reports/page06-android-reading-mode-20261223/verification.json",
+        "https://github.com/Margnus/AI-Note/commit/a22c89eb7b0a9a7a8136a1302029e7d6a162ea64"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/ReadOnlyNavigationTest.kt",
+        "reports/page06-android-reading-mode-20261223/**",
+        "docs/当前开发状态.md"
+      ]
+    }
+  ],
+  "commit": "a887fa8af6ae0b92eb23c878ff457448980b871f"
+}

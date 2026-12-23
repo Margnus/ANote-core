@@ -7,13 +7,25 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.*
+import dev.notecore.app.storage.ContentAddressedImageStore
 import dev.notecore.canvas.prototype.BrushKind
 import dev.notecore.document.*
+import java.io.File
+
+internal object PageJumpRules {
+    fun index(input: String?, pageCount: Int): Int? {
+        if (pageCount <= 0) return null
+        val pageNumber = input?.trim()?.toIntOrNull() ?: return null
+        if (pageNumber !in 1..pageCount) return null
+        return pageNumber - 1
+    }
+}
 
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
@@ -27,13 +39,19 @@ class MainActivity : Activity() {
     private var importPickerSession: String? = null
     private var notebook: PagedPreviewNotebook? = null
     private var canvas: InkCanvasView? = null
+    private var textBoxOverlay: TextBoxOverlayView? = null
+    private val imageStore by lazy { ContentAddressedImageStore(File(filesDir, "preview-notes")) }
+    private val imagePickerRequestCode = 900
     private var status: TextView? = null
     private var titleView: TextView? = null
     private var undoButton: Button? = null
     private var redoButton: Button? = null
-    private var pageLabel: TextView? = null
+    private var readOnlyButton: Button? = null
+    private var pageLabel: Button? = null
     private var previousPage: Button? = null
     private var nextPage: Button? = null
+    private var pageStrip: PageThumbnailStrip? = null
+    private var pageStripScroll: HorizontalScrollView? = null
     private var viewGeneration = 0L
     private var libraryScope = NoteListScope.ACTIVE
     private var libraryQuery = ""
@@ -114,7 +132,7 @@ class MainActivity : Activity() {
         notebook?.let { store.forgetEditor(it, editorIdentity) }
         lastPresentation = null
         viewGeneration++; val generation = viewGeneration
-        notebook = null; canvas = null; status = null; root.removeAllViews()
+        notebook = null; canvas = null; textBoxOverlay = null; status = null; root.removeAllViews()
         root.addView(text("NoteCore", 30f).apply { setPadding(dp(24), dp(20), dp(24), dp(4)) })
         root.addView(text("离线手写 · 内部 Alpha", 14f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         root.addView(button("新建笔记") {
@@ -280,11 +298,14 @@ class MainActivity : Activity() {
             onEditAccepted(note.edit(PreviewEdit.Redo)) { canvas?.refreshPage(); save(); updateControls() }
         }
         tools.addView(undoButton); tools.addView(redoButton)
-        val toolNames = listOf("钢笔" to InkTool.PEN, "橡皮" to InkTool.ERASER, "套索" to InkTool.LASSO)
+        val toolNames = listOf("钢笔" to InkTool.PEN, "橡皮" to InkTool.ERASER, "套索" to InkTool.LASSO, "文本" to InkTool.TEXT, "图片" to InkTool.IMAGE)
         val toolButtonViews = mutableListOf<Button>()
         toolNames.forEach { (name, value) ->
             val b = button(if (value == InkTool.PEN) "$name✓" else name) {}
             b.setOnClickListener {
+                if (value != InkTool.TEXT && textBoxOverlay?.isOpen == true) {
+                    if (textBoxOverlay?.commitAndClose(forceFinish = true) != true) return@setOnClickListener
+                }
                 canvas?.cancelInk()
                 canvas?.tool = value
                 toolButtonViews.forEachIndexed { index, view ->
@@ -293,10 +314,23 @@ class MainActivity : Activity() {
             }
             toolButtonViews.add(b); tools.addView(b)
         }
+        tools.addView(button("插图") { pickImage() })
         tools.addView(button("删除选区") {
             onEditAccepted(note.edit(PreviewEdit.DeleteSelection)) { canvas?.refreshPage(); save(); updateControls() }
         })
         tools.addView(Switch(this).apply { text = "手指书写"; isChecked = true; setOnCheckedChangeListener { _, enabled -> canvas?.cancelInk(); canvas?.fingerDrawing = enabled } })
+        readOnlyButton = button("阅读模式") {
+            val target = !note.isReadOnly
+            if (note.setReadOnly(target)) {
+                canvas?.cancelInk()
+                canvas?.invalidate()
+                readOnlyButton?.text = if (target) "退出阅读" else "阅读模式"
+                status?.text = if (target) "阅读模式：单指拖动、双指缩放，不会修改笔迹" else "已返回编辑模式，当前工具保持不变"
+            } else {
+                showError(note.lastError)
+            }
+        }
+        tools.addView(readOnlyButton)
         root.addView(tools)
         val slots = row()
         repeat(PenSlotRules.SLOT_COUNT) { index ->
@@ -340,6 +374,117 @@ class MainActivity : Activity() {
         }
         root.addView(status)
         canvas = InkCanvasView(this, note, { save(); updateControls() }, ::showError)
+        val overlay = TextBoxOverlayView(
+            context = this,
+            onCommit = { id, text, style, confirmed ->
+                val existing = TextBoxSessionFacade.findTextBox(note, id, canvas?.availableFonts ?: emptySet())
+                if (existing == null) {
+                    false
+                } else {
+                    val ok = TextBoxSessionFacade.updateTextBox(
+                        note, id, text, style, existing.x, existing.y, existing.width, existing.height, confirmed
+                    )
+                    if (!ok) {
+                        showError(note.lastError)
+                    } else {
+                        canvas?.invalidate()
+                        save()
+                        updateControls()
+                    }
+                    ok
+                }
+            },
+            onDelete = { id ->
+                if (!TextBoxSessionFacade.deleteTextBox(note, id)) {
+                    showError(note.lastError)
+                } else {
+                    canvas?.selectedTextBoxId = null
+                    canvas?.invalidate()
+                    save()
+                    updateControls()
+                }
+            },
+            onClosed = {
+                canvas?.editingTextBoxId = null
+                canvas?.invalidate()
+            },
+        )
+        textBoxOverlay = overlay
+        canvas?.onTextBoxTap = { sceneX, sceneY, hit ->
+            if (overlay.isOpen) {
+                overlay.commitAndClose(forceFinish = true)
+            } else if (hit != null) {
+                canvas?.editingTextBoxId = hit.id
+                canvas?.selectedTextBoxId = hit.id
+                overlay.openFor(hit)
+                canvas?.invalidate()
+            } else {
+                val createdId = TextBoxSessionFacade.createTextBox(note, sceneX, sceneY)
+                if (createdId == null) {
+                    showError(note.lastError)
+                } else {
+                    val created = TextBoxSessionFacade.findTextBox(note, createdId, canvas?.availableFonts ?: emptySet())
+                    if (created != null) {
+                        canvas?.editingTextBoxId = created.id
+                        canvas?.selectedTextBoxId = created.id
+                        overlay.openFor(created)
+                        canvas?.invalidate()
+                        save()
+                        updateControls()
+                    }
+                }
+            }
+        }
+        canvas?.onTextBoxMoved = { id, newX, newY ->
+            if (!TextBoxSessionFacade.moveTextBox(note, id, newX, newY)) {
+                showError(note.lastError)
+            } else {
+                canvas?.invalidate()
+                save()
+                updateControls()
+            }
+        }
+        canvas?.onFontSubstituted = { notice -> status?.text = notice }
+        canvas?.imageStore = imageStore
+        canvas?.onImageMoved = { id, dx, dy ->
+            if (!ImageOrderSessionFacade.moveImage(note, id, dx, dy)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        }
+        val objectBar = row()
+        objectBar.addView(button("置顶") {
+            val id = canvas?.selectedImageId ?: canvas?.selectedTextBoxId ?: return@button showError("请先选中图片或文本框")
+            if (!ImageOrderSessionFacade.bringToFront(note, id)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("置底") {
+            val id = canvas?.selectedImageId ?: canvas?.selectedTextBoxId ?: return@button showError("请先选中图片或文本框")
+            if (!ImageOrderSessionFacade.sendToBack(note, id)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("图+") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.scaleImage(note, id, 1.25)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("图-") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.scaleImage(note, id, 0.8)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("旋90°") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.rotateImage(note, id, 90.0)) showError(note.lastError)
+            else { canvas?.invalidate(); save(); updateControls() }
+        })
+        objectBar.addView(button("删图") {
+            val id = canvas?.selectedImageId ?: return@button showError("请先选中图片")
+            if (!ImageOrderSessionFacade.deleteImage(note, id)) showError(note.lastError)
+            else { canvas?.selectedImageId = null; canvas?.invalidate(); save(); updateControls() }
+        })
+        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(objectBar) })
+        root.addView(overlay, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(12), 0, dp(12), dp(6))
+        })
         applyActivePen()
         root.addView(if (android.os.Build.VERSION.SDK_INT >= 33) InkSurfaceHost(checkNotNull(canvas),store) else checkNotNull(canvas), LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
         refreshPresentation()
@@ -355,8 +500,16 @@ class MainActivity : Activity() {
         previousPage = button("上一页") { action(false) { note.edit(PreviewEdit.SelectPage(note.page(note.currentPageIndex - 1).id.value)) } }
         nextPage = button("下一页") { action(false) { note.edit(PreviewEdit.SelectPage(note.page(note.currentPageIndex + 1).id.value)) } }
         pages.addView(previousPage)
-        pageLabel = text("").apply { setPadding(dp(8), 0, dp(8), 0); contentDescription = "当前页码" }
+        pageLabel = button("") { showPageJump() }.apply {
+            setPadding(dp(8), 0, dp(8), 0)
+            contentDescription = "当前页码，点击输入跳转"
+        }
         pages.addView(pageLabel); pages.addView(nextPage)
+        pages.addView(button("缩略图") {
+            val show = pageStripScroll?.visibility != View.VISIBLE
+            pageStripScroll?.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) pageStrip?.render(note)
+        })
         pages.addView(button("加页") { action { note.edit(PreviewEdit.InsertPage) } })
         pages.addView(button("复制页") { action { note.edit(PreviewEdit.CopyPage) } })
         pages.addView(button("删页") {
@@ -368,6 +521,25 @@ class MainActivity : Activity() {
         pages.addView(button("后移") { if (note.currentPageIndex < note.pageCount - 1) action {
             note.edit(PreviewEdit.MovePage(if (note.currentPageIndex + 2 < note.pageCount) note.page(note.currentPageIndex + 2).id.value else null))
         } })
+        pages.addView(button("尺寸") {
+            AlertDialog.Builder(this).setTitle("页面尺寸").setItems(arrayOf("A4 纵向", "A4 横向", "当前屏幕比例")) { _, index ->
+                val paper = note.currentPage.paper
+                val size = when (index) {
+                    0 -> PageSizePresets.a4(false)
+                    1 -> PageSizePresets.a4(true)
+                    else -> {
+                        val width = canvas?.width?.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+                        val height = canvas?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+                        PageSizePresets.screen(width.toDouble(), height.toDouble())
+                    }
+                }
+                if (size == null) {
+                    status?.text = "当前视口比例无效，未修改页面尺寸"
+                } else {
+                    action { note.edit(PreviewEdit.SetPaper(size.first, size.second, paper)) }
+                }
+            }.show()
+        })
         pages.addView(button("纸张") {
             val kinds = listOf(PaperKind.BLANK, PaperKind.RULED, PaperKind.GRID, PaperKind.DOTS)
             AlertDialog.Builder(this).setTitle("纸张样式").setItems(arrayOf("空白", "横线", "方格", "点阵")) { _, index ->
@@ -375,7 +547,52 @@ class MainActivity : Activity() {
             }.show()
         })
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(pages) })
+        val stripContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val strip = PageThumbnailStrip(this, stripContainer,
+            onSelect = { pageId -> action(false) { note.edit(PreviewEdit.SelectPage(pageId)) } },
+            onReorder = { sourceId, targetId ->
+                val pageIds = note.snapshot().pages().map { it.id.value }
+                val move = PageDragReorder.plan(pageIds, sourceId, targetId)
+                if (move != null) {
+                    action {
+                        val selected = note.edit(PreviewEdit.SelectPage(sourceId))
+                        if (!selected.accepted) selected else note.edit(PreviewEdit.MovePage(move.beforePageId))
+                    }
+                }
+            })
+        pageStrip = strip
+        pageStripScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+            addView(stripContainer)
+        }
+        root.addView(pageStripScroll, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
+    private fun showPageJump() {
+        val note = notebook ?: return
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText((note.currentPageIndex + 1).toString())
+            setSelection(text.length)
+            hint = "1–${note.pageCount}"
+        }
+        AlertDialog.Builder(this).setTitle("跳转到页码").setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("跳转") { _, _ ->
+                val index = PageJumpRules.index(input.text?.toString(), note.pageCount)
+                if (index == null) {
+                    showError("请输入 1–${note.pageCount} 的有效页码")
+                } else {
+                    val pageId = note.page(index).id.value
+                    onEditAccepted(note.edit(PreviewEdit.SelectPage(pageId))) {
+                        canvas?.refreshPage()
+                        updateControls()
+                        store.presentationChanged(note)
+                    }
+                }
+            }.show()
+    }
+
     private fun updateControls() {
         val note = notebook ?: return
         undoButton?.isEnabled = note.canUndo; redoButton?.isEnabled = note.canRedo
@@ -383,6 +600,7 @@ class MainActivity : Activity() {
         pageLabel?.text = "${note.currentPageIndex + 1}/${note.pageCount}"
         previousPage?.isEnabled = note.currentPageIndex > 0
         nextPage?.isEnabled = note.currentPageIndex < note.pageCount - 1
+        if (pageStripScroll?.visibility == View.VISIBLE) pageStrip?.render(note)
     }
     private fun refreshPresentation() {
         val note = notebook ?: return
@@ -395,6 +613,7 @@ class MainActivity : Activity() {
             EditorSavePhase.UNSAVED -> "有更改尚未保存，请保存重试"
             EditorSavePhase.SAVING -> getString(R.string.saving, presentation.strokeCount)
             EditorSavePhase.RETRY_REQUIRED -> "保存失败，更改仍在本机会话中，请重试保存"
+            EditorSavePhase.OUTCOME_UNKNOWN -> "保存结果暂无法确认，更改仍在本机保留；请重试保存或刷新核对，切勿直接覆盖"
             EditorSavePhase.BACKEND_UNAVAILABLE -> "保存后端暂不可用，更改仍保留，请重试"
             EditorSavePhase.WORK_CAPACITY -> getString(R.string.save_task_too_large)
             EditorSavePhase.SAVED -> getString(R.string.saved, presentation.strokeCount)
@@ -413,6 +632,9 @@ class MainActivity : Activity() {
     }
     private fun save(): Boolean {
         val note = notebook ?: return true
+        if (textBoxOverlay?.isOpen == true && textBoxOverlay?.isCompositionConfirmed() == true) {
+            textBoxOverlay?.commitCurrent(forceFinish = false)
+        }
         val beforeRetry = note.changeVersion
         note.retryPendingStroke()
         if (note.changeVersion != beforeRetry) { canvas?.refreshPage(); updateControls() }
@@ -426,6 +648,7 @@ class MainActivity : Activity() {
         }
     }
     private fun leaveEditor() {
+        textBoxOverlay?.commitAndClose(forceFinish = true)
         canvas?.cancelInk()
         val note = notebook ?: return
         val before = note.changeVersion
@@ -494,9 +717,54 @@ class MainActivity : Activity() {
             showError("系统文件选择器不可用")
         }
     }
+    private fun pickImage() {
+        canvas?.cancelInk()
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/png", "image/jpeg"))
+            }, imagePickerRequestCode)
+        } catch (_: android.content.ActivityNotFoundException) {
+            showError("系统图片选择器不可用")
+        } catch (_: SecurityException) {
+            showError("系统图片选择器不可用")
+        }
+    }
+
     @Deprecated("Framework result callback keeps the preview dependency-free")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == imagePickerRequestCode) {
+            if (resultCode != RESULT_OK) return
+            val note = notebook ?: return
+            val uri = data?.data ?: return showError("未获取图片")
+            try {
+                val meta = imageStore.importFromUri(contentResolver, uri)
+                val inserted = ImageOrderSessionFacade.insertImage(
+                    notebook = note,
+                    sha256 = meta.sha256,
+                    byteCount = meta.byteCount,
+                    format = meta.format,
+                    pixelWidth = meta.pixelWidth,
+                    pixelHeight = meta.pixelHeight,
+                    exifOrientation = meta.exifOrientation,
+                    topLeftX = 40.0,
+                    topLeftY = 40.0,
+                )
+                if (inserted == null) showError(note.lastError)
+                else {
+                    canvas?.selectedImageId = inserted
+                    canvas?.selectedTextBoxId = null
+                    canvas?.invalidate()
+                    save()
+                    updateControls()
+                }
+            } catch (error: Exception) {
+                showError(error.message ?: "图片导入失败")
+            }
+            return
+        }
         if (requestCode in 1000..65535 && requestCode == exportRequestCode) {
             val session = exportPickerSession
             exportRequestCode = null; exportPickerSession = null

@@ -1,0 +1,35 @@
+{
+  "status": "passed-jvm-robolectric",
+  "date": "2026-12-23",
+  "scope": "Android A4 portrait/landscape and current-viewport screen-ratio page sizing through the existing SetPaper edit",
+  "implementation": {
+    "entry": "page tools now provide a size dialog independently from the four paper styles",
+    "sizes": "A4 595x842, A4 landscape 842x595 and screen ratio normalized to a 595-unit short edge",
+    "authority": "PreviewEdit.SetPaper retains stable pageId, ink, undo/redo, codec and save behavior; no schema or public SDK type added",
+    "invalid_viewport": "zero, negative, non-finite and extreme ratios are rejected without a document edit"
+  },
+  "verification": {
+    "android_unit_tests": {
+      "suites": 18,
+      "tests": 89,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "new_size_tests": 3,
+    "shared_template_rules": "PageTemplateRulesTest passed",
+    "assemble_debug": "passed",
+    "lint_debug": "passed",
+    "architecture_check": "passed: 79 commonMain files and 94 imports, 0 errors"
+  },
+  "debug_apk": {
+    "sha256": "9796e51421ee075be1fbf13f0ca7755d74981ddb5babc7316d9ec25106b18f30",
+    "bytes": 1833802
+  },
+  "not_verified": [
+    "physical rotation and multi-window viewport behavior",
+    "iOS template UI and cross-platform page-size parity",
+    "physical A4 print dimensions and density independence outside the canonical preview coordinate system",
+    "PAGE-01 whole-requirement acceptance"
+  ]
+}

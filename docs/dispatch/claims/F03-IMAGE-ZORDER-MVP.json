@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "F03-IMAGE-ZORDER-MVP",
+  "parent": "OBJ-03",
+  "title": "双端图片插入、EXIF 与对象层级首通",
+  "status": "done",
+  "owner": "antigravity/5616d7e1",
+  "branch": "feat/f03-image-zorder-mvp",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "738b8d9748cc9cc452e69de84f8e1546174ae952",
+  "scope": [
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/**",
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/document/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/**",
+    "android-app/src/main/java/dev/notecore/app/**",
+    "android-app/src/test/java/dev/notecore/app/**",
+    "ios-app/NoteCorePreview/ImageResourceStore.swift"
+  ],
+  "depends_on": [
+    "D02-UNIFIED-STORE-CORE"
+  ],
+  "created_at": "2026-12-23T07:01:58Z",
+  "updated_at": "2026-12-23T09:39:59Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-23T09:39:59Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/4e50b73"
+    }
+  ],
+  "last_note": "已合入 main（shared-core 587/587、Android 98/98、check_architecture 87/108）；iOS ImageResourceStore.swift 待 macOS/CI 注册进 project.pbxproj 并编译验证。",
+  "history": [
+    {
+      "at": "2026-12-23T07:01:58Z",
+      "status": "open",
+      "note": "不可变原图引用、EXIF 只应用一次、移动/等比缩放/旋转/置顶置底。"
+    },
+    {
+      "at": "2026-12-23T09:17:38Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/5616d7e1",
+      "branch": "feat/f03-image-zorder-mvp",
+      "base": "738b8d9748cc9cc452e69de84f8e1546174ae952",
+      "note": "推进 OBJ-03/05 混排收口：shared-core ImageSceneObject 单一 authority 命令/编解码/Z-order 置顶置底 + Android 不可变原图存储/EXIF 单次应用/按视口采样解码/混排顺序绘制 + iOS 源码。"
+    },
+    {
+      "at": "2026-12-23T09:39:59Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/5616d7e1",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": false,
+      "commit": "4e50b73",
+      "note": "已合入 main（shared-core 587/587、Android 98/98、check_architecture 87/108）；iOS ImageResourceStore.swift 待 macOS/CI 注册进 project.pbxproj 并编译验证。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/4e50b73"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/kotlin/dev/notecore/document/**",
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/document/**",
+        "shared-core/src/commonTest/kotlin/dev/notecore/document/**",
+        "android-app/src/main/java/dev/notecore/app/**",
+        "android-app/src/test/java/dev/notecore/app/**",
+        "ios-app/NoteCorePreview/ImageResourceStore.swift"
+      ]
+    }
+  ],
+  "commit": "4e50b73"
+}

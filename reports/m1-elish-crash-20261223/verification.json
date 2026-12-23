@@ -1,0 +1,38 @@
+{
+  "status": "blocked-device-native-crash",
+  "date": "2026-12-23",
+  "device": {
+    "serial": "ff44ab86",
+    "model": "M2105K81AC",
+    "codename": "elish",
+    "android": "13",
+    "sdk": 33,
+    "abi": "arm64-v8a",
+    "fingerprint": "Xiaomi/elish/elish:13/TKQ1.221013.002/V14.0.5.0.TKYCNXM:user/release-keys",
+    "mem_total_kib": 5744652
+  },
+  "observations": [
+    "Initial instrumentation could not reach BEFORE while MIUIOP(10021) was ignored; allowing that appop for dev.notecore.preview.profile allowed Activity startup and BEFORE.",
+    "Four S2 attempts subsequently ended with ApplicationExitInfo reason=5 APP CRASH(NATIVE), status=11, before AFTER.",
+    "Crash timestamps: 2026-12-23 13:44:51, 15:00:44, 15:42:13 and 15:56:46.",
+    "All captured tombstones show SIGSEGV at address 0x80 in hwuiTask0/hwuiTask1.",
+    "Common stack: SurfaceComposerClient::Transaction copy -> BLASTBufferQueue::mergeWithNextTransaction -> ViewRootImpl.mergeWithNextTransaction -> ViewRootImpl.applyTransactionOnDraw frame callback.",
+    "No AFTER, complete S2 result, Perfetto metric or physical memory baseline was obtained."
+  ],
+  "experiments": [
+    {
+      "change": "Disable InkSurfaceHost for elish/API33 and use canonical Path.",
+      "result": "Same HWUI/BLAST native crash; ineffective and discarded."
+    },
+    {
+      "change": "Clear FLAG_HARDWARE_ACCELERATED for MainActivity on elish/API33 in addition to disabling InkSurfaceHost.",
+      "result": "Same HWUI/BLAST native crash; ineffective and discarded. No experimental product diff remains."
+    }
+  ],
+  "assessment": "The evidence supports a device/system HWUI-BLAST transaction incompatibility on this MIUI build. It does not prove the ultimate owner or exclude an app-triggered transaction, but it is not an S2 validation failure, OOM result or performance measurement.",
+  "next_actions": [
+    "Reproduce with a minimal hardware-canvas Activity on the same system and collect the complete tombstone plus ViewRoot/SurfaceFlinger context.",
+    "Check for a system update or use another Android device for M-1; do not label this 6 GB device as the 4 GB target or active-stylus acceptance.",
+    "Keep C1-Perf blocked while allowing independent Phase A storage and mixed-object work under ADR-0025."
+  ]
+}

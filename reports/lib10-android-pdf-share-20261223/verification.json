@@ -1,0 +1,41 @@
+{
+  "status": "passed-jvm-robolectric",
+  "date": "2026-12-23",
+  "source_base": "1a9dbc8fbf98e52b6db558a19206454f9ec2590e",
+  "scope": "Android ACTION_SEND application/pdf immediate import through the existing internal PDF library; no production resource transaction",
+  "implementation": {
+    "manifest": "PdfLibraryActivity is exported with a single-top ACTION_SEND/application/pdf intent filter",
+    "activity": "shared URI uses the same copy, SHA-256, page inspection, metadata and failure path as ACTION_OPEN_DOCUMENT",
+    "guards": [
+      "invalid or missing stream shows a visible error",
+      "concurrent import requests are rejected without starting a second copy",
+      "saved-state recreation does not replay the original share",
+      "initial library refresh cannot overwrite an in-flight import status",
+      "onNewIntent accepts a later share while the activity is alive"
+    ]
+  },
+  "verification": {
+    "android_unit_tests": {
+      "suites": 16,
+      "tests": 81,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "new_pdf_share_tests": 4,
+    "debug_assemble": "passed",
+    "lint_debug": "passed",
+    "architecture_check": "passed: 79 commonMain files and 94 imports, 0 errors"
+  },
+  "debug_apk": {
+    "sha256": "682d43def3d15f81ebf97fa97f8df6b46b0f728ace7662435f8be86102591891",
+    "bytes": 1627641
+  },
+  "not_verified": [
+    "real Android Sharesheet and cross-app URI grant",
+    "ART instrumentation and physical device behavior",
+    "PNG/JPEG share import and ACTION_SEND_MULTIPLE",
+    "background task persistence, retry-after-process-death and production resource GC",
+    "iOS share extension and LIB-10 whole-requirement acceptance"
+  ]
+}

@@ -2,7 +2,6 @@ package dev.notecore.app
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -30,6 +29,7 @@ internal class PdfLibraryActivity : Activity() {
     }
     private val main = Handler(Looper.getMainLooper())
     private var destroyed = false
+    private var importInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +67,27 @@ internal class PdfLibraryActivity : Activity() {
         scroll.addView(entries)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         refresh()
+        if (savedInstanceState == null) handleSharedIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSharedIntent(intent)
+    }
+
+    private fun handleSharedIntent(intent: Intent?) {
+        if (!PdfShareIntents.isShare(intent)) return
+        if (!PdfShareIntents.isPdf(intent)) {
+            statusView.text = "仅支持导入分享的 PDF 文件"
+            return
+        }
+        val uri = PdfShareIntents.uri(intent)
+        if (uri == null) {
+            statusView.text = "未获取分享的 PDF，请重试"
+            return
+        }
+        beginImport(uri)
     }
 
     private fun refresh(finalStatus: String? = null) {
@@ -77,14 +98,18 @@ internal class PdfLibraryActivity : Activity() {
                 if (destroyed || isFinishing) return@post
                 result.onSuccess { records ->
                     showRecords(records)
-                    statusView.text = finalStatus ?: if (records.isEmpty()) {
-                        "导入成功后会显示在这里。"
-                    } else {
-                        "共 ${records.size} 份 PDF；可翻页、批注、保存并导出合成 PDF。"
+                    if (!importInFlight) {
+                        statusView.text = finalStatus ?: if (records.isEmpty()) {
+                            "导入成功后会显示在这里。"
+                        } else {
+                            "共 ${records.size} 份 PDF；可翻页、批注、保存并导出合成 PDF。"
+                        }
                     }
                 }.onFailure {
-                    statusView.text = "PDF 列表读取失败，原文件仍保留"
-                    Toast.makeText(this, statusView.text, Toast.LENGTH_LONG).show()
+                    if (!importInFlight) {
+                        statusView.text = "PDF 列表读取失败，原文件仍保留"
+                        Toast.makeText(this, statusView.text, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -143,22 +168,32 @@ internal class PdfLibraryActivity : Activity() {
             statusView.text = "未获取所选 PDF，请重试"
             return
         }
+        beginImport(uri)
+    }
+
+    private fun beginImport(uri: Uri) {
+        if (importInFlight) {
+            statusView.text = "另一份 PDF 正在导入，请完成后再试"
+            return
+        }
+        importInFlight = true
         importButton.isEnabled = false
         statusView.text = "正在复制、计算 SHA-256 并检查页数…"
         worker.execute {
             val result = runCatching { store.import(uri, queryDisplayName(uri)) }
             main.post {
                 if (destroyed) return@post
+                importInFlight = false
                 importButton.isEnabled = true
                 result.onSuccess { record ->
-                    statusView.text = "已导入：${record.pageCount} 页，SHA-256 ${record.sha256.take(12)}…"
+                    val message = "已导入：${record.pageCount} 页，SHA-256 ${record.sha256.take(12)}…"
                     startActivity(Intent(this, PdfReaderActivity::class.java).apply {
                         putExtra(PdfReaderActivity.EXTRA_ID, record.id)
                         putExtra(PdfReaderActivity.EXTRA_TITLE, record.title)
                         putExtra(PdfReaderActivity.EXTRA_PAGE_COUNT, record.pageCount)
                         putExtra(PdfReaderActivity.EXTRA_SHA256, record.sha256)
                     })
-                    refresh()
+                    refresh(message)
                 }.onFailure { failure ->
                     val message = PdfLibraryStore.message((failure as? PdfImportException)?.failure ?: PdfImportFailure.IO)
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
@@ -196,4 +231,19 @@ internal class PdfLibraryActivity : Activity() {
     }
 
     private companion object { const val REQUEST_IMPORT = 4301 }
+}
+
+internal object PdfShareIntents {
+    const val MIME_TYPE = "application/pdf"
+
+    fun isShare(intent: Intent?): Boolean = intent?.action == Intent.ACTION_SEND
+
+    fun isPdf(intent: Intent?): Boolean =
+        intent?.type?.substringBefore(';')?.trim()?.equals(MIME_TYPE, ignoreCase = true) == true
+
+    @Suppress("DEPRECATION")
+    fun uri(intent: Intent?): Uri? {
+        if (!isShare(intent) || !isPdf(intent)) return null
+        return intent?.getParcelableExtra(Intent.EXTRA_STREAM)
+    }
 }

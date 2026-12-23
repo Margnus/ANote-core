@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "LIB10-ANDROID-PDF-SHARE",
+  "parent": "LIB10",
+  "title": "Android PDF 系统分享导入闭环",
+  "status": "review",
+  "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+  "branch": "feat/lib10-android-pdf-share",
+  "worktree": "D:/Temp/Administrator/opencode/ANote-core-1222",
+  "base": "a12cb8926ebe3b3043b5dd4261ec9b4f00c1d18a",
+  "scope": [
+    "android-app/src/main/AndroidManifest.xml",
+    "android-app/src/main/java/dev/notecore/app/PdfLibraryActivity.kt",
+    "android-app/src/test/java/dev/notecore/app/PdfShareImportTest.kt",
+    "reports/lib10-android-pdf-share-20261223/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-23T04:02:44Z",
+  "updated_at": "2026-12-23T04:42:46Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-23T04:42:46Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "reports/lib10-android-pdf-share-20261223/verification.json"
+    },
+    {
+      "at": "2026-12-23T04:42:46Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9"
+    }
+  ],
+  "last_note": "实现、全量 Android 单测、lint、assemble、架构检查和差异自审完成；已入 main 1c2f7d0，蓝图 LIB-10 证据已推送 657d158。待独立复核；真实 Sharesheet/ART、PNG/JPEG、多文件和进程恢复仍未验，不关闭 LIB10。",
+  "history": [
+    {
+      "at": "2026-12-23T04:02:44Z",
+      "status": "open",
+      "note": "仅补 ACTION_SEND application/pdf 的即时导入、URI 授权读取、无效输入和重复提交防护；复用 PdfLibraryStore。不覆盖 PNG/JPEG、系统分享全部类型、任务持久化、跨端或 LIB10 整项验收。"
+    },
+    {
+      "at": "2026-12-23T04:02:44Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "feat/lib10-android-pdf-share",
+      "base": "a12cb8926ebe3b3043b5dd4261ec9b4f00c1d18a",
+      "note": "仅补 ACTION_SEND application/pdf 的即时导入、URI 授权读取、无效输入和重复提交防护；复用 PdfLibraryStore。不覆盖 PNG/JPEG、系统分享全部类型、任务持久化、跨端或 LIB10 整项验收。"
+    },
+    {
+      "at": "2026-12-23T04:05:51Z",
+      "from": "running",
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": "39be37c3e0306e73809a69f28ea737be529095ff",
+      "note": "已修复 Windows 派工 cacheinfo 与 stdin LF 问题，7/7 调度测试通过；开始实现 ACTION_SEND PDF 导入。",
+      "evidence": [],
+      "scope": [
+        "android-app/src/main/AndroidManifest.xml",
+        "android-app/src/main/java/dev/notecore/app/PdfLibraryActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/PdfShareImportTest.kt",
+        "reports/lib10-android-pdf-share-20261223/**",
+        "docs/当前开发状态.md"
+      ]
+    },
+    {
+      "at": "2026-12-23T04:42:46Z",
+      "from": "running",
+      "status": "review",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": "1c2f7d0341e00e70bc0a675547a03b5878ced95a",
+      "note": "实现、全量 Android 单测、lint、assemble、架构检查和差异自审完成；已入 main 1c2f7d0，蓝图 LIB-10 证据已推送 657d158。待独立复核；真实 Sharesheet/ART、PNG/JPEG、多文件和进程恢复仍未验，不关闭 LIB10。",
+      "evidence": [
+        "reports/lib10-android-pdf-share-20261223/verification.json",
+        "https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9"
+      ],
+      "scope": [
+        "android-app/src/main/AndroidManifest.xml",
+        "android-app/src/main/java/dev/notecore/app/PdfLibraryActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/PdfShareImportTest.kt",
+        "reports/lib10-android-pdf-share-20261223/**",
+        "docs/当前开发状态.md"
+      ]
+    }
+  ],
+  "commit": "1c2f7d0341e00e70bc0a675547a03b5878ced95a"
+}

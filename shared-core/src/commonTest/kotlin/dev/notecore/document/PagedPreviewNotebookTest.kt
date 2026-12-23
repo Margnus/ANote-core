@@ -13,7 +13,8 @@ class PagedPreviewNotebookTest {
             "课堂", 120.0, 20.0, 14.0, -16777216, false)
         val root = DocumentRoot.compose("Mixed note", SceneSnapshot.restoredObjects(SceneId("mixed-memory"), 1,
             listOf(image, text)), listOf(page))
-        assertNull(PagedPreviewNotebook.open(root, "legacy").notebook)
+        // F03-TEXTBOX-MVP & F03-IMAGE-ZORDER-MVP now support persisting mixed text+image documents.
+        assertNotNull(PagedPreviewNotebook.open(root, "legacy").notebook)
         val note = PagedPreviewNotebook.openMixedMemoryPreview(root, "memory", {})
         assertSame(root, note.snapshot())
         assertEquals(0, note.totalStrokeCount)

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "A02-ELISH-PRECHECK",
+  "parent": "A02",
+  "title": "Xiaomi elish 真机 S2 与 M-1 工具预检",
+  "status": "released",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "8dff2982abf854d155b6edbdaf34cac92a691308",
+  "scope": [
+    "reports/m1-android-elish-20261223/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [
+    "A01"
+  ],
+  "created_at": "2026-12-23T05:23:00Z",
+  "updated_at": "2026-12-23T08:14:03Z",
+  "revision": 2,
+  "evidence": [],
+  "last_note": "由 M1-ELISH-CRASH-AND-BASELINE 接续并取代；旧预检不再占用。",
+  "history": [
+    {
+      "at": "2026-12-23T05:23:00Z",
+      "status": "open",
+      "note": "设备 ff44ab86，M2105K81AC/elish，API33，arm64-v8a，MemTotal约5.7GB；仅作6GB真机预检和工具兼容性取证，不关闭A02/A03或M-1。保留设备现有数据，不清数据、不卸载普通包。"
+    },
+    {
+      "at": "2026-12-23T05:23:00Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "m1/elish-s2",
+      "base": "8dff2982abf854d155b6edbdaf34cac92a691308",
+      "note": "设备 ff44ab86，M2105K81AC/elish，API33，arm64-v8a，MemTotal约5.7GB；仅作6GB真机预检和工具兼容性取证，不关闭A02/A03或M-1。保留设备现有数据，不清数据、不卸载普通包。"
+    },
+    {
+      "at": "2026-12-23T08:14:03Z",
+      "from": "running",
+      "status": "released",
+      "previous_owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "released_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "branch": "m1/elish-s2",
+      "note": "由 M1-ELISH-CRASH-AND-BASELINE 接续并取代；旧预检不再占用。"
+    }
+  ]
+}

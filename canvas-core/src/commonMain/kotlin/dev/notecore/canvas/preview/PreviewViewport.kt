@@ -50,7 +50,7 @@ class PreviewViewport {
         if (scale <= 0 || !listOf(oldX, oldY, newX, newY, ratio).all { it.isFinite() } || ratio <= 0 ||
             listOf(oldX, oldY, newX, newY).any { it !in -1e9..1e9 }) return
         val anchor = toScene(oldX, oldY)
-        zoom = (zoom * ratio).coerceIn(1.0, 6.0)
+        zoom = (zoom * ratio).coerceIn(0.25, 4.0)
         offsetX = newX - anchor.x * scale; offsetY = newY - anchor.y * scale
         constrain()
     }

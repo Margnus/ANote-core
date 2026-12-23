@@ -71,13 +71,13 @@ class PreviewViewportContractTest {
     }
     @Test fun zoomAndTranslationBoundsKeepPaperReachableAndRejectInvalidGestures() {
         val v = PreviewViewport(); v.resize(1000.0, 1400.0)
-        v.gesture(500.0, 700.0, 500.0, 700.0, 100.0); assertEquals(6.0, v.zoom)
+        v.gesture(500.0, 700.0, 500.0, 700.0, 100.0); assertEquals(4.0, v.zoom)
         v.gesture(0.0, 0.0, 1e9, -1e9, 1.0)
         assertEquals(0.0, v.offsetX); assertEquals(1400.0 - 1400 * v.scale, v.offsetY)
         val before = v.toView(42.0, 99.0)
         v.gesture(Double.NaN, 0.0, 0.0, 0.0, 1.0); v.gesture(0.0, 0.0, 0.0, 0.0, -1.0)
         assertEquals(before, v.toView(42.0, 99.0))
-        v.gesture(500.0, 700.0, 500.0, 700.0, 0.001); assertEquals(1.0, v.zoom)
+        v.gesture(500.0, 700.0, 500.0, 700.0, 0.001); assertEquals(0.25, v.zoom)
     }
     @Test fun resizePreservesCenterWhenUnclampedAndZeroSizeCanRecover() {
         val v = PreviewViewport(); v.resize(1000.0, 1400.0)

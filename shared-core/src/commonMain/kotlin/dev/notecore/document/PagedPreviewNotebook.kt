@@ -86,7 +86,6 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     val currentPage: PageDescriptor get() = root().findPage(selected)!!
     val totalStrokeCount: Int get() {
         val current = root()
-        if (!mixedMemory) return current.scene.objectCount
         var count = 0
         current.scene.forEachSceneObject { if (it is StrokeObject) count++ }
         return count
@@ -116,7 +115,7 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
         root().scene.forEachSceneObject { if (it.layerId == layer) visit(it) }
     }
     private fun project(root: DocumentRoot): List<StrokeObject> =
-        if (mixedMemory) root.pageStrokes(currentPage.layerId) else root.pageObjects(selected)
+        root.pageStrokes(currentPage.layerId)
 
     fun page(index: Int): PageDescriptor = root().page(index)
     /** Owner-only lookup. An out-of-range index is absence and does not change the session. */
@@ -423,6 +422,187 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
         if (!commit(command)) return false
         repairSelection(index); lassoSelection = emptyList(); return true
     }
+
+    internal fun pageTextBoxes(): List<TextSceneObject> {
+        ownerCheck()
+        val layer = currentPage.layerId
+        val out = mutableListOf<TextSceneObject>()
+        root().scene.forEachSceneObject { obj ->
+            if (obj is TextSceneObject && obj.layerId == layer) out.add(obj)
+        }
+        return out
+    }
+
+    internal fun createTextBox(
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+        text: String,
+        size: Double,
+        argb: Int,
+        bold: Boolean,
+        fontRequest: String?,
+        compositionConfirmed: Boolean = true,
+    ): ObjectId? {
+        if (!prepareEdit()) return null
+        if (input != null) { fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE); return null }
+        if (!compositionConfirmed) { fail("输入法尚未确认上屏，未创建文本框", PreviewFailureKind.INVALID_INPUT); return null }
+        if (!x.isFinite() || !y.isFinite() || !width.isFinite() || !height.isFinite() || width !in 1.0..14_400.0 || height !in 1.0..14_400.0) {
+            fail("文本框尺寸或位置无效", PreviewFailureKind.INVALID_ARGUMENT); return null
+        }
+        val style = TextStyleDraft(size, argb, bold, fontRequest)
+        val runs = if (text.isEmpty()) emptyList() else listOf(TextRunDraft(0, text.length, style))
+        val payload = TextPayloadDraft.create(1, text, width, height, style, runs, PagedPreviewCodec.TEXT_CODEC_BUDGET).payload
+            ?: run { fail("文本内容或样式无效", PreviewFailureKind.INVALID_ARGUMENT); return null }
+        val objectId = ObjectId(identity("txt") ?: return null)
+        val op = operation() ?: return null
+        val root = root()
+        val transform = Affine2D(1.0, 0.0, 0.0, 1.0, x, y)
+        return if (commit(UpsertTextBox(op, root.id, root.revision, selected, objectId, payload, transform, expectedObjectRevision = null))) {
+            lassoSelection = emptyList()
+            objectId
+        } else null
+    }
+
+    internal fun updateTextBox(
+        objectId: ObjectId,
+        text: String,
+        width: Double,
+        height: Double,
+        size: Double,
+        argb: Int,
+        bold: Boolean,
+        fontRequest: String?,
+        x: Double,
+        y: Double,
+        compositionConfirmed: Boolean,
+    ): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        if (!compositionConfirmed) return fail("输入法尚未确认上屏，未提交修改", PreviewFailureKind.INVALID_INPUT)
+        if (!x.isFinite() || !y.isFinite() || !width.isFinite() || !height.isFinite() || width !in 1.0..14_400.0 || height !in 1.0..14_400.0) {
+            return fail("文本框尺寸或位置无效", PreviewFailureKind.INVALID_ARGUMENT)
+        }
+        val root = root()
+        val existing = root.scene.findObject(objectId) as? TextSceneObject
+            ?: return fail("文本框不存在", PreviewFailureKind.INVALID_ARGUMENT)
+        if (existing.layerId != currentPage.layerId) {
+            return fail("文本框不在当前页", PreviewFailureKind.INVALID_ARGUMENT)
+        }
+        val style = TextStyleDraft(size, argb, bold, fontRequest)
+        val runs = if (text.isEmpty()) emptyList() else listOf(TextRunDraft(0, text.length, style))
+        val payload = TextPayloadDraft.create(1, text, width, height, style, runs, PagedPreviewCodec.TEXT_CODEC_BUDGET).payload
+            ?: return fail("文本内容或样式无效", PreviewFailureKind.INVALID_ARGUMENT)
+        val transform = Affine2D(1.0, 0.0, 0.0, 1.0, x, y)
+        val next = existing.copy(payload = payload, transform = transform)
+        if (sameTextContent(existing, next)) { clearError(); return true }
+        val op = operation() ?: return false
+        return commit(UpsertTextBox(op, root.id, root.revision, selected, objectId, payload, transform, existing.objectRevision))
+    }
+
+    internal fun deleteTextBox(objectId: ObjectId): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        val root = root()
+        val existing = root.scene.findObject(objectId) as? TextSceneObject
+            ?: return fail("文本框不存在", PreviewFailureKind.INVALID_ARGUMENT)
+        if (existing.layerId != currentPage.layerId) {
+            return fail("文本框不在当前页", PreviewFailureKind.INVALID_ARGUMENT)
+        }
+        val op = operation() ?: return false
+        return commit(DeleteTextBox(op, root.id, root.revision, selected, objectId, existing.objectRevision))
+    }
+
+    internal fun pageImages(): List<ImageSceneObject> {
+        ownerCheck()
+        val layer = currentPage.layerId
+        val out = mutableListOf<ImageSceneObject>()
+        root().scene.forEachSceneObject { obj ->
+            if (obj is ImageSceneObject && obj.layerId == layer) out.add(obj)
+        }
+        return out
+    }
+
+    internal fun insertImage(
+        original: OriginalImageRef,
+        topLeft: PointD,
+        pageUnitsPerPixel: Double,
+        maxSourcePixels: Long = 32_000_000L,
+    ): ObjectId? {
+        if (!prepareEdit()) return null
+        if (input != null) { fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE); return null }
+        val objectId = ObjectId(identity("img") ?: return null)
+        val op = operation() ?: return null
+        val root = root()
+        val request = ImageInsertRequest(op, root.id, root.revision, selected, objectId, topLeft, pageUnitsPerPixel)
+        val prepared = ImageInsertRules.prepare(root, request, original, maxSourcePixels)
+        val plan = (prepared as? ImageInsertResult.Prepared)?.plan
+            ?: run { fail("图片参数或尺寸无效，未插入", PreviewFailureKind.INVALID_ARGUMENT); return null }
+        val decodedTransform = plan.decodedToPage(original.pixelWidth, original.pixelHeight, DecodedImageOrientation.SOURCE)
+            ?: run { fail("图片方向变换无效，未插入", PreviewFailureKind.INVALID_ARGUMENT); return null }
+        return if (commit(UpsertImageObject(op, root.id, root.revision, selected, objectId, original, decodedTransform, null))) {
+            lassoSelection = emptyList()
+            objectId
+        } else null
+    }
+
+    internal fun transformImage(
+        objectId: ObjectId,
+        dx: Double,
+        dy: Double,
+        scaleFactor: Double,
+        rotationDegrees: Double,
+    ): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        if (!dx.isFinite() || !dy.isFinite() || !scaleFactor.isFinite() || scaleFactor <= 0.0 || !rotationDegrees.isFinite()) {
+            return fail("图片变换参数无效", PreviewFailureKind.INVALID_ARGUMENT)
+        }
+        val root = root()
+        val existing = root.scene.findObject(objectId) as? ImageSceneObject
+            ?: return fail("图片不存在", PreviewFailureKind.INVALID_ARGUMENT)
+        if (existing.layerId != currentPage.layerId) return fail("图片不在当前页", PreviewFailureKind.INVALID_ARGUMENT)
+        val b = existing.bounds()
+        val cx = (b.left + b.right) / 2.0
+        val cy = (b.top + b.bottom) / 2.0
+        val rad = rotationDegrees * kotlin.math.PI / 180.0
+        val cos = kotlin.math.cos(rad)
+        val sin = kotlin.math.sin(rad)
+        val toOrigin = Affine2D(tx = -cx, ty = -cy)
+        val scaleRotate = Affine2D(
+            a = cos * scaleFactor,
+            b = sin * scaleFactor,
+            c = -sin * scaleFactor,
+            d = cos * scaleFactor,
+        )
+        val back = Affine2D(tx = cx + dx, ty = cy + dy)
+        val nextTransform = existing.transform.then(toOrigin).then(scaleRotate).then(back)
+        if (nextTransform.inverseOrNull() == null) return fail("图片变换结果无效", PreviewFailureKind.INVALID_ARGUMENT)
+        val next = existing.copy(transform = nextTransform)
+        if (sameImageContent(existing, next)) { clearError(); return true }
+        val op = operation() ?: return false
+        return commit(UpsertImageObject(op, root.id, root.revision, selected, objectId, existing.original, nextTransform, existing.objectRevision))
+    }
+
+    internal fun deleteImage(objectId: ObjectId): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        val root = root()
+        val existing = root.scene.findObject(objectId) as? ImageSceneObject
+            ?: return fail("图片不存在", PreviewFailureKind.INVALID_ARGUMENT)
+        if (existing.layerId != currentPage.layerId) return fail("图片不在当前页", PreviewFailureKind.INVALID_ARGUMENT)
+        val op = operation() ?: return false
+        return commit(DeleteImageObject(op, root.id, root.revision, selected, objectId, existing.objectRevision))
+    }
+
+    internal fun reorderObjects(objectIds: List<ObjectId>, direction: ObjectOrderDirection): Boolean {
+        if (!prepareEdit()) return false
+        if (input != null) return fail("请先完成当前笔画", PreviewFailureKind.ACTIVE_STROKE)
+        val root = root()
+        val op = operation() ?: return false
+        return commit(OrderObjects(op, root.id, root.revision, selected, objectIds, direction))
+    }
     fun selectPen(argb: Int, width: Double, kind: BrushKind = BrushKind.MONOLINE): Boolean {
         ownerCheck()
         if (retired) return fail("此会话已关闭，请重新打开笔记", PreviewFailureKind.CLOSED)
@@ -436,8 +616,7 @@ class PagedPreviewNotebook private constructor(initial: DocumentRoot, private va
     val inputBatchLimit: Int get() = PREVIEW_INPUT_BATCH_LIMIT
     private fun totalPoints(root: DocumentRoot): Int {
         var count = 0
-        if (mixedMemory) root.scene.forEachSceneObject { if (it is StrokeObject) count += it.samples.size }
-        else root.scene.forEachObject { count += it.samples.size }
+        root.scene.forEachSceneObject { if (it is StrokeObject) count += it.samples.size }
         return count
     }
     /** Copy-before-admission guard for synchronous platform producers. Null permits preparation only:

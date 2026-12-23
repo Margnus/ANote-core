@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "id": "D03-ANDROID-STORE-WIRE",
+  "parent": "DEV-041",
+  "title": "Android NoteStore 接入统一 SQLite",
+  "status": "done",
+  "owner": "antigravity/5616d7e1",
+  "branch": "feat/d03-android-store-wire-v2",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "a748ec6cdcb3a86bfdce4db9cb9209d2ee6b3b5e",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/storage/**",
+    "android-app/src/test/java/dev/notecore/app/storage/**"
+  ],
+  "depends_on": [
+    "D02-UNIFIED-STORE-CORE"
+  ],
+  "created_at": "2026-12-23T07:00:50Z",
+  "updated_at": "2026-12-23T09:48:58Z",
+  "revision": 7,
+  "evidence": [
+    {
+      "at": "2026-12-23T08:13:47Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "reports/d03-android-store-wire-20261223/verification.json"
+    },
+    {
+      "at": "2026-12-23T09:48:58Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/95853cd"
+    }
+  ],
+  "last_note": "接手完成 D03 并合入 main：NoteStore.get() 默认启用统一 notecore.sqlite（保留 AlphaNoteDatabase 零改动兼容旧测试），支持 alpha-v1/ncp 只读迁入且原件 SHA-256 不变，新增 EditorSavePhase.OUTCOME_UNKNOWN 区分显示与重试清除。验证：check_architecture 通过 (87/108)、shared-core 587/587、android-app 101/101。",
+  "history": [
+    {
+      "at": "2026-12-23T07:00:50Z",
+      "status": "open",
+      "note": "旧 ncp 与 alpha-v1 只读迁入无损；UI 区分 memory-only/已保存/OutcomeUnknown。"
+    },
+    {
+      "at": "2026-12-23T08:03:52Z",
+      "from": "open",
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "feat/d03-android-store-wire",
+      "base": "f4d7856d843ad7bf51828a30e19a3aec427e1637",
+      "note": "基于 D02 4331707 先在本机 Android SDK36/JDK17 编译并修正适配器，再把 NoteStore 接到统一协调器；保留 ncp/alpha-v1 只读迁入和 unknown ACK。若 D02 接口变化，优先协调而非另建存储权威。"
+    },
+    {
+      "at": "2026-12-23T08:13:47Z",
+      "from": "running",
+      "status": "blocked",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": "14c0df8",
+      "note": "D02 Android 编译、2项Robolectric、全量94项App测试和lint通过；分支已推送。D02尚未合入且完整存储方法面不能双写，NoteStore/PreviewFileIO主接线待接口稳定后继续。",
+      "evidence": [
+        "reports/d03-android-store-wire-20261223/verification.json"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+        "android-app/src/main/java/dev/notecore/app/storage/**",
+        "android-app/src/test/java/dev/notecore/app/storage/**",
+        "reports/d03-android-store-wire-20261223/**",
+        "docs/当前开发状态.md"
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:24Z",
+      "from": "blocked",
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": null,
+      "note": "D02 已核销并合入 389aa5f，恢复 D03。将以完整 NoteDatabase 接口适配统一协调器，覆盖保存/读取/列表/迁移/回收站/恢复后再切换默认后端。",
+      "evidence": [],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/AlphaNoteDatabase.kt",
+        "android-app/src/main/java/dev/notecore/app/storage/**",
+        "android-app/src/test/java/dev/notecore/app/storage/**",
+        "reports/d03-android-store-wire-20261223/**",
+        "docs/当前开发状态.md"
+      ]
+    },
+    {
+      "at": "2026-12-23T09:41:23Z",
+      "from": "running",
+      "status": "released",
+      "previous_owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "released_by": "antigravity/5616d7e1",
+      "forced": true,
+      "branch": "feat/d03-android-store-wire",
+      "note": "原 opencode 会话配额耗尽，按用户指令由 antigravity/5616d7e1 接手继续完成 D03-ANDROID-STORE-WIRE。"
+    },
+    {
+      "at": "2026-12-23T09:41:42Z",
+      "from": "released",
+      "status": "running",
+      "owner": "antigravity/5616d7e1",
+      "branch": "feat/d03-android-store-wire-v2",
+      "base": "a748ec6cdcb3a86bfdce4db9cb9209d2ee6b3b5e",
+      "note": "接手 D03：Android NoteStore/PreviewFileIO 接入统一 SQLite (notecore.sqlite)，不改 AlphaNoteDatabase，保留 alpha-v1/ncp 只读迁入与 OutcomeUnknown UI 区分。"
+    },
+    {
+      "at": "2026-12-23T09:48:58Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/5616d7e1",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": false,
+      "commit": "95853cd",
+      "note": "接手完成 D03 并合入 main：NoteStore.get() 默认启用统一 notecore.sqlite（保留 AlphaNoteDatabase 零改动兼容旧测试），支持 alpha-v1/ncp 只读迁入且原件 SHA-256 不变，新增 EditorSavePhase.OUTCOME_UNKNOWN 区分显示与重试清除。验证：check_architecture 通过 (87/108)、shared-core 587/587、android-app 101/101。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/95853cd"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/storage/**",
+        "android-app/src/test/java/dev/notecore/app/storage/**"
+      ]
+    }
+  ],
+  "commit": "95853cd"
+}

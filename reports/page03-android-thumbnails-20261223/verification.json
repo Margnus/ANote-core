@@ -1,0 +1,37 @@
+{
+  "status": "passed-jvm-robolectric",
+  "date": "2026-12-23",
+  "scope": "Android page thumbnail strip, click selection and drag-to-reorder mapping over the existing document authority",
+  "implementation": {
+    "thumbnail": "renders paper kind, committed stroke paths, page number and current-page border from the immutable root",
+    "selection": "click selects by stable pageId through PreviewEdit.SelectPage",
+    "reorder": "long-press drag computes beforePageId from source/target positions, selects the source and uses PreviewEdit.MovePage; successful edits follow the existing save path",
+    "current_page": "source page remains selected by pageId after movement",
+    "copy": "existing CopyPage authority and identity mapping already generate new page/layer/object IDs; no schema or second authority added"
+  },
+  "verification": {
+    "android_unit_tests": {
+      "suites": 17,
+      "tests": 86,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "new_page_tests": 5,
+    "shared_authority_tests": "DocumentAuthorityTest and PagedPreviewNotebookTest passed",
+    "assemble_debug": "passed",
+    "lint_debug": "passed",
+    "architecture_check": "passed: 79 commonMain files and 94 imports, 0 errors"
+  },
+  "debug_apk": {
+    "sha256": "baa78d1680fe863b726c4ddbda6f15cd764707c7acfe1426045a453223e23c39",
+    "bytes": 1832031
+  },
+  "not_verified": [
+    "real touch long-press/drag gesture and drop on physical hardware",
+    "iOS thumbnail UI and cross-platform interaction parity",
+    "mixed non-stroke page objects, which CopyPage explicitly rejects in the current preview",
+    "large-document thumbnail memory and scroll performance",
+    "PAGE-03 whole-requirement acceptance"
+  ]
+}

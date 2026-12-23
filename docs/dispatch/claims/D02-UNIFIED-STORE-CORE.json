@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "D02-UNIFIED-STORE-CORE",
+  "parent": "DEV-041",
+  "title": "实现统一 SQLite 协调器与只读迁入核心",
+  "status": "done",
+  "owner": "antigravity/5616d7e1",
+  "branch": "feat/d02-unified-store-core",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "874da17e1ed24506e83cdeae218c3164ad5f0562",
+  "scope": [
+    "shared-core/**",
+    "android-app/src/main/java/dev/notecore/app/storage/**",
+    "android-app/src/test/java/dev/notecore/app/storage/**",
+    "ios-app/NoteCorePreview/Storage/**",
+    "docs/adr/0026-unified-storage-schema.md"
+  ],
+  "depends_on": [
+    "D01-SCHEMA-FREEZE"
+  ],
+  "created_at": "2026-12-23T07:00:33Z",
+  "updated_at": "2026-12-23T08:25:54Z",
+  "revision": 4,
+  "evidence": [
+    {
+      "at": "2026-12-23T08:01:24Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/4331707"
+    },
+    {
+      "at": "2026-12-23T08:25:54Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/389aa5f"
+    }
+  ],
+  "last_note": "已完成 shared-core (16/16 真实 SQLite 3.50.4) + Android SDK 36 Robolectric (UnifiedStoreAndroidTest 2/2, SqliteLibraryStorageTest 10/10) + check_architecture (83/94) 实测通过并合入 main；iOS UnifiedSqliteDatabase.swift 待 macOS/CI 在 D03-IOS-STORE-WIRE 阶段编译验证。",
+  "history": [
+    {
+      "at": "2026-12-23T07:00:33Z",
+      "status": "open",
+      "note": "串行执行器 + 同事务分段/清单/operation + fixtures/storage/alpha-v1 回归。"
+    },
+    {
+      "at": "2026-12-23T07:54:40Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/5616d7e1",
+      "branch": "feat/d02-unified-store-core",
+      "base": "874da17e1ed24506e83cdeae218c3164ad5f0562",
+      "note": "实现 shared-core 统一 SQLite 存储协调器、256 KiB 分段/清单/operation 幂等重放、alpha-v1/ncp 只读迁入核心，以及 Android/iOS 存储适配器"
+    },
+    {
+      "at": "2026-12-23T08:01:24Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/5616d7e1",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": false,
+      "commit": "4331707",
+      "note": "已完成 ADR-0026 勘误补齐 backup_segment (12表)、UnifiedSqlPort、UnifiedStoreCoordinator (256KiB 分段/同事务清单/operation 幂等重放/ABA 恢复/fail-closed GC/alpha-v1 并集与 ncp 只读迁入) 及双端适配器。验证：check_architecture 通过 (83/94)，:shared-core:jvmTest 16/16 通过 (含真实 SQLite 3.50.4 + 固定 alpha-v1/ncp 夹具，源件 SHA-256 不变)。待补：本机缺 android-36 SDK 与 macOS Xcode，Android/iOS 适配器尚未在目标工具链编译测试。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/4331707"
+      ],
+      "scope": [
+        "shared-core/**",
+        "android-app/src/main/java/dev/notecore/app/storage/**",
+        "android-app/src/test/java/dev/notecore/app/storage/**",
+        "ios-app/NoteCorePreview/Storage/**",
+        "docs/adr/0026-unified-storage-schema.md"
+      ]
+    },
+    {
+      "at": "2026-12-23T08:25:54Z",
+      "from": "review",
+      "status": "done",
+      "owner": "antigravity/5616d7e1",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": false,
+      "commit": "389aa5f",
+      "note": "已完成 shared-core (16/16 真实 SQLite 3.50.4) + Android SDK 36 Robolectric (UnifiedStoreAndroidTest 2/2, SqliteLibraryStorageTest 10/10) + check_architecture (83/94) 实测通过并合入 main；iOS UnifiedSqliteDatabase.swift 待 macOS/CI 在 D03-IOS-STORE-WIRE 阶段编译验证。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/389aa5f"
+      ],
+      "scope": [
+        "shared-core/**",
+        "android-app/src/main/java/dev/notecore/app/storage/**",
+        "android-app/src/test/java/dev/notecore/app/storage/**",
+        "ios-app/NoteCorePreview/Storage/**",
+        "docs/adr/0026-unified-storage-schema.md"
+      ]
+    }
+  ],
+  "commit": "389aa5f"
+}

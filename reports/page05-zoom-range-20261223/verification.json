@@ -1,0 +1,22 @@
+{
+  "status": "passed-jvm",
+  "date": "2026-12-23",
+  "scope": "shared PreviewViewport zoom range and existing center/resize/reading-position constraints",
+  "implementation": {
+    "range": "zoom relative to fit is clamped to 0.25..4.0 instead of 1.0..6.0",
+    "unchanged": "scene coordinates, anchor mapping, pan bounds, zero-layout center recovery, page reset and document content"
+  },
+  "verification": {
+    "canvas_core_jvm": 292,
+    "shared_core_jvm": 562,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "architecture_check": "passed: 79 commonMain files and 94 imports, 0 errors"
+  },
+  "not_verified": [
+    "physical pinch, rotation, multi-window and 120Hz gesture behavior",
+    "actual display percentage calibration across page sizes",
+    "iOS runtime and PAGE-05 whole-requirement acceptance"
+  ]
+}

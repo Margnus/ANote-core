@@ -10,6 +10,16 @@
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | B03-CORRUPTION-CI | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b03-storage-ci | 2026-12-22T15:19:26Z | 将损坏拒绝和 17 MiB 双代重开加入 API26 持续回归 | — |
+| D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
+| D04-PDF-RESOURCE-UNIFY | 可领取 | — | — | 2026-12-23T07:01:23Z | PDF 资料库与批注并入统一资源事务 | — |
+| IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
+| LIB10-ANDROID-PDF-SHARE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-23T04:42:46Z | Android PDF 系统分享导入闭环 | reports/lib10-android-pdf-share-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9 |
+| M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
+| PAGE01-ANDROID-SCREEN-RATIO | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page01-screen-ratio | 2026-12-23T06:42:05Z | Android A4 方向与屏幕比例纸张尺寸 | reports/page01-android-screen-ratio-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/052c57d0ca65a144132afeff17ee3f94dd345d94 |
+| PAGE03-ANDROID-THUMBNAILS | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page03-android-thumbnails | 2026-12-23T06:04:27Z | Android 页面缩略图与拖动排序 | reports/page03-android-thumbnails-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/debab68a219c9fd7aa9f0559d48f04c833d78e89 |
+| PAGE04-ANDROID-PAGE-JUMP | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page04-page-jump | 2026-12-23T06:42:57Z | Android 页码输入直接跳页 | reports/page04-android-page-jump-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/c2eef12a219c9fd7aa9f0559d48f04c833d78e89 |
+| PAGE05-ZOOM-RANGE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page05-zoom-range | 2026-12-23T06:42:22Z | 视口 25%–400% 缩放边界 | reports/page05-zoom-range-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/03d043c958e4b52ce4cacee1745944b3eaaf7ed4 |
+| PAGE06-ANDROID-READING-MODE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page06-reading-mode | 2026-12-23T06:42:41Z | Android 只读阅读模式与手指导航 | reports/page06-android-reading-mode-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/a22c89eb7b0a9a7a8136a1302029e7d6a162ea64 |
 
 ## 已完成或释放
 
@@ -17,6 +27,7 @@
 |---|---|---|---|---|---|---|
 | A01-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T12:00:20Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json<br>reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
 | A01-FOLLOWUP-2 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:15:36Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json<br>reports/android-matrix-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json |
+| A02-ELISH-PRECHECK | 已释放 | — | — | 2026-12-23T08:14:03Z | Xiaomi elish 真机 S2 与 M-1 工具预检 | — |
 | A06-APPLE-SEARCH | 已释放 | — | — | 2026-12-22T14:59:31Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-OVERSIZE-TIMEOUT | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-ios17-oversize-timeout | 2026-12-22T12:19:54Z | iOS17 storage-sdk oversize 步骤超时首因审计 | reports/a06-ios17-oversize-audit-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/50819701038/job/156838759735<br>https://github.com/Margnus/ANote-core/actions/runs/50821348117/job/156844443513 |
 | A06-IOS17-SAVE | 已核销 | opencode | fix/a06-ios17-save-panel | 2026-12-22T14:59:18Z | iOS17 PDF 导出位置面板等待与识别 | https://github.com/Margnus/ANote-core/actions/runs/50819701038/job/156838760683<br>reports/a06-ios17-independent-verification-20261222/verification.json |
@@ -25,6 +36,7 @@
 | A08-APPLE-REOPEN | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | docs/a08-apple-reopen-evidence | 2026-12-22T12:05:33Z | A08 Apple 普通 App 后台保存与进程重开证据核验 | reports/a08-apple-reopen-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51044888131/job/157616737829<br>https://github.com/Margnus/ANote-core/actions/runs/51044893955 |
 | A08-CHECKPOINT-ANDROID | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/a08-generations | 2026-12-22T14:55:45Z | API36 进程重启前后核对 SQLite 当前及上一代 | reports/a08-android-generations-20261222/verification.json |
 | A08-CHECKPOINT-APPLE | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/a08-apple-snapshot | 2026-12-22T15:09:07Z | Apple 普通 App 保存后终止前采集并逐字节核对重启后 NCP | docs/当前开发状态.md<br>ci/verify_apple_candidate.py |
+| ADR-0025-APPLY | 已核销 | antigravity/38613911 | docs/adr-0025-gate-split | 2026-12-23T07:35:32Z | 落盘 ADR-0025 C1 门禁拆分与下阶段执行计划 | https://github.com/Margnus/ANote-core/commit/d77d7cd<br>https://github.com/Margnus/AI-Note/commit/9b07062 |
 | B01-CORRUPT-OPEN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b01-corrupt-open | 2026-12-22T15:17:26Z | SQLite 损坏打开时保留原库，禁止默认处理器删除后空库成功 | reports/b01-corrupt-open-20261222/verification.json |
 | B01-FOLLOWUP-2 | 已核销 | opencode | fix/paged-smoke-sqlite | 2026-12-21T14:03:45Z | 旧 paged smoke 的新建笔记存储假设 | reports/b01-paged-smoke-sqlite-20261221/verification.json |
 | B01-FOLLOWUP-3 | 已核销 | opencode | fix/rename-error-classification | 2026-12-21T14:03:56Z | rename 写入前异常分类 | reports/b01-rename-error-classification-20261221/verification.json |
@@ -41,7 +53,12 @@
 | C05-FOLLOWUP-3 | 已核销 | ses_d7334b35dffd3A09JyWhfkv2tE | test/c05-alpha-v1-jvm | 2026-12-22T12:43:41Z | alpha-v1 DDL 防漂移检查接入 JVM 主验证触发面 | reports/c05-alpha-v1-jvm-20261222/verification.json |
 | C05-FOLLOWUP-4 | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-fixture-bytecode | 2026-12-22T14:15:35Z | 阻止 C05 固定夹具测试字节码污染 SDK 干净工作树 | reports/c05-fixture-bytecode-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51070361155<br>https://github.com/Margnus/ANote-core/actions/runs/51070360864 |
 | C1-3-DECISION-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:59Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/C1未决事项.md<br>docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
+| D01-SCHEMA-FREEZE | 已核销 | antigravity/38613911 | feat/d01-unified-schema | 2026-12-23T07:53:59Z | 冻结统一生产 SQLite schema v1 与迁移映射 | https://github.com/Margnus/ANote-core/commit/e582ccd<br>https://github.com/Margnus/ANote-core/commit/e4262e1 |
+| D02-UNIFIED-STORE-CORE | 已核销 | antigravity/5616d7e1 | feat/d02-unified-store-core | 2026-12-23T08:25:54Z | 实现统一 SQLite 协调器与只读迁入核心 | https://github.com/Margnus/ANote-core/commit/4331707<br>https://github.com/Margnus/ANote-core/commit/389aa5f |
+| D03-ANDROID-STORE-WIRE | 已核销 | antigravity/5616d7e1 | feat/d03-android-store-wire-v2 | 2026-12-23T09:48:58Z | Android NoteStore 接入统一 SQLite | reports/d03-android-store-wire-20261223/verification.json<br>https://github.com/Margnus/ANote-core/commit/95853cd |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
+| F03-IMAGE-ZORDER-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-image-zorder-mvp | 2026-12-23T09:39:59Z | 双端图片插入、EXIF 与对象层级首通 | https://github.com/Margnus/ANote-core/commit/4e50b73 |
+| F03-TEXTBOX-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T09:17:17Z | 双端基础文本框与 IME 混排首通 | https://github.com/Margnus/ANote-core/commit/766872f<br>https://github.com/Margnus/ANote-core/commit/98756dc |
 | PHASE1-PLAN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/phase1-reliability | 2026-12-22T14:48:37Z | 首阶段收敛计划和派工规则，核对 A06–A08 | docs/开发执行计划.md |
 | PLAN-LEDGER | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/plan-ledger | 2026-12-22T14:58:04Z | 同步蓝图与 Core 入口及项目负责人交接 | https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02 |
 
