@@ -391,16 +391,14 @@ def commit_snapshot(repo: Path, base: str, claims: dict[str, dict], message: str
     with tempfile.TemporaryDirectory(prefix="notecore-dispatch-index-") as directory:
         env = {"GIT_INDEX_FILE": str(Path(directory) / "index")}
         run_git(repo, ["read-tree", base], env=env)
-        entries: list[str] = []
         for card_id, claim in claims.items():
             path = card_path(card_id)
             content = json.dumps(claim, ensure_ascii=False, indent=2) + "\n"
             blob = run_git(repo, ["hash-object", "-w", "--stdin"], input_text=content).stdout.strip()
-            entries.append(f"100644 {blob}\t{path}")
+            run_git(repo, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"], env=env)
         board = render_board(claims, base)
         board_blob = run_git(repo, ["hash-object", "-w", "--stdin"], input_text=board).stdout.strip()
-        entries.append(f"100644 {board_blob}\t{BOARD_PATH}")
-        run_git(repo, ["update-index", "--add", "--index-info"], input_text="\n".join(entries) + "\n", env=env)
+        run_git(repo, ["update-index", "--add", "--cacheinfo", f"100644,{board_blob},{BOARD_PATH}"], env=env)
         tree = run_git(repo, ["write-tree"], env=env).stdout.strip()
         commit = run_git(repo, ["commit-tree", tree, "-p", base, "-m", message], env=env).stdout.strip()
     return commit
