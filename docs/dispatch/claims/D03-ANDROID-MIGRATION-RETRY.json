@@ -3,7 +3,7 @@
   "id": "D03-ANDROID-MIGRATION-RETRY",
   "parent": "D03-ANDROID-STORE-WIRE",
   "title": "Android 迁移失败重试保护及统一库 JVM 验证兼容",
-  "status": "running",
+  "status": "done",
   "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
   "branch": "codex/d03-migration-retry",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -17,10 +17,21 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T14:32:31Z",
-  "updated_at": "2026-12-23T14:32:31Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "0.25/0.5/1 日，中置信。迁移失败后同实例读写仍拒绝，移除模拟故障后双代恢复，python3 上实跑共享层测试。",
+  "updated_at": "2026-12-23T14:37:45Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-23T14:37:45Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "android-app/src/test/java/dev/notecore/app/storage/UnifiedNoteStoreWireTest.kt"
+    },
+    {
+      "at": "2026-12-23T14:37:45Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "红绿回归已复现并修复，Android 102、shared 587、canvas 292、CI 127，双 APK 与架构通过，未替代设备验收。",
   "history": [
     {
       "at": "2026-12-23T14:32:31Z",
@@ -35,6 +46,28 @@
       "branch": "codex/d03-migration-retry",
       "base": "3fbf399daa53f7f379de9d6252418417812257c6",
       "note": "0.25/0.5/1 日，中置信。迁移失败后同实例读写仍拒绝，移除模拟故障后双代恢复，python3 上实跑共享层测试。"
+    },
+    {
+      "at": "2026-12-23T14:37:45Z",
+      "from": "running",
+      "status": "done",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": false,
+      "commit": "ef247213",
+      "note": "红绿回归已复现并修复，Android 102、shared 587、canvas 292、CI 127，双 APK 与架构通过，未替代设备验收。",
+      "evidence": [
+        "android-app/src/test/java/dev/notecore/app/storage/UnifiedNoteStoreWireTest.kt",
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/UnifiedNoteStoreWireTest.kt",
+        "shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt",
+        "docs/当前开发状态.md",
+        ".agents/skills/verify-notecore/features/save-and-reopen.md"
+      ]
     }
-  ]
+  ],
+  "commit": "ef247213"
 }
