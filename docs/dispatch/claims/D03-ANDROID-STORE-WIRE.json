@@ -3,11 +3,11 @@
   "id": "D03-ANDROID-STORE-WIRE",
   "parent": "DEV-041",
   "title": "Android NoteStore 接入统一 SQLite",
-  "status": "released",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "f4d7856d843ad7bf51828a30e19a3aec427e1637",
+  "status": "running",
+  "owner": "antigravity/5616d7e1",
+  "branch": "feat/d03-android-store-wire-v2",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "a748ec6cdcb3a86bfdce4db9cb9209d2ee6b3b5e",
   "scope": [
     "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
     "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
@@ -21,8 +21,8 @@
     "D02-UNIFIED-STORE-CORE"
   ],
   "created_at": "2026-12-23T07:00:50Z",
-  "updated_at": "2026-12-23T09:41:23Z",
-  "revision": 5,
+  "updated_at": "2026-12-23T09:41:42Z",
+  "revision": 6,
   "evidence": [
     {
       "at": "2026-12-23T08:13:47Z",
@@ -30,7 +30,7 @@
       "value": "reports/d03-android-store-wire-20261223/verification.json"
     }
   ],
-  "last_note": "原 opencode 会话配额耗尽，按用户指令由 antigravity/5616d7e1 接手继续完成 D03-ANDROID-STORE-WIRE。",
+  "last_note": "接手 D03：Android NoteStore/PreviewFileIO 接入统一 SQLite (notecore.sqlite)，不改 AlphaNoteDatabase，保留 alpha-v1/ncp 只读迁入与 OutcomeUnknown UI 区分。",
   "history": [
     {
       "at": "2026-12-23T07:00:50Z",
@@ -97,6 +97,15 @@
       "forced": true,
       "branch": "feat/d03-android-store-wire",
       "note": "原 opencode 会话配额耗尽，按用户指令由 antigravity/5616d7e1 接手继续完成 D03-ANDROID-STORE-WIRE。"
+    },
+    {
+      "at": "2026-12-23T09:41:42Z",
+      "from": "released",
+      "status": "running",
+      "owner": "antigravity/5616d7e1",
+      "branch": "feat/d03-android-store-wire-v2",
+      "base": "a748ec6cdcb3a86bfdce4db9cb9209d2ee6b3b5e",
+      "note": "接手 D03：Android NoteStore/PreviewFileIO 接入统一 SQLite (notecore.sqlite)，不改 AlphaNoteDatabase，保留 alpha-v1/ncp 只读迁入与 OutcomeUnknown UI 区分。"
     }
   ],
   "commit": "14c0df8"
