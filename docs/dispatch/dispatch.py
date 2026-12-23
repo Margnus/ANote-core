@@ -56,12 +56,12 @@ def run_git(repo: Path, args: list[str], *, input_text: str | None = None,
         full_env.update(env)
     result = subprocess.run(
         ["git", "-C", str(repo), *args],
-        input=input_text,
-        text=True,
-        encoding="utf-8",
+        input=input_text.encode("utf-8") if input_text is not None else None,
         capture_output=True,
         env=full_env,
     )
+    result.stdout = result.stdout.decode("utf-8")
+    result.stderr = result.stderr.decode("utf-8")
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
         raise DispatchError(f"git {' '.join(args)} failed: {detail}")
