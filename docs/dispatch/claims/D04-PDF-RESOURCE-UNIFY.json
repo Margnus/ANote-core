@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "D04-PDF-RESOURCE-UNIFY",
+  "parent": "DEV-041",
+  "title": "PDF 资料库与批注并入统一资源事务",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "bcd0eec88b6db1d822a7d1e923b099640706a73c",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/Pdf*.kt",
+    "ios-app/NoteCorePreview/PDFPreview.swift",
+    "shared-core/**"
+  ],
+  "depends_on": [
+    "D03-ANDROID-STORE-WIRE",
+    "D03-IOS-STORE-WIRE"
+  ],
+  "created_at": "2026-12-23T07:01:23Z",
+  "updated_at": "2026-12-23T07:01:23Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "先完成 fail-closed 引用枚举与只审计报告，全引用确认后再启删。",
+  "history": [
+    {
+      "at": "2026-12-23T07:01:23Z",
+      "status": "open",
+      "note": "先完成 fail-closed 引用枚举与只审计报告，全引用确认后再启删。"
+    }
+  ]
+}
