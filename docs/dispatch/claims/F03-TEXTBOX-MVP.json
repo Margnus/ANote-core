@@ -3,24 +3,33 @@
   "id": "F03-TEXTBOX-MVP",
   "parent": "OBJ-01",
   "title": "双端基础文本框与 IME 混排首通",
-  "status": "running",
+  "status": "review",
   "owner": "antigravity/5616d7e1",
   "branch": "feat/f03-textbox-mvp",
   "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
   "base": "b493d22e0fc89356cff15c92b3586124791f5cb6",
   "scope": [
-    "shared-core/src/commonMain/kotlin/dev/notecore/document/Text*.kt",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/**",
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/document/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/**",
     "android-app/src/main/java/dev/notecore/app/**",
-    "ios-app/NoteCorePreview/**"
+    "android-app/src/test/java/dev/notecore/app/**",
+    "ios-app/NoteCorePreview/TextBoxOverlay.swift"
   ],
   "depends_on": [
     "D01-SCHEMA-FREEZE"
   ],
   "created_at": "2026-12-23T07:01:41Z",
-  "updated_at": "2026-12-23T08:56:24Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "推进 OBJ-01/02 混排破零：shared-core 单一 authority 文本框命令/编解码/字体替代/撤销 + Android 中文 IME 文本框叠加层与手势互斥 + iOS 叠加层源码。",
+  "updated_at": "2026-12-23T09:03:09Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-23T09:03:09Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/766872f"
+    }
+  ],
+  "last_note": "shared-core 单一 authority 文本框命令/编解码 (T/TC/TR)/字体替代/撤销 + Android TextBoxOverlayView/InkCanvasView/MainActivity 中文 IME 与手势互斥 + iOS TextBoxOverlay.swift 源码。验证：check_architecture 通过 (85/100)、:shared-core:jvmTest 583/583 通过、:android-app:testDebugUnitTest 96/96 通过（含 TextBoxMvpAndroidTest 2/2）。待补：iOS TextBoxOverlay.swift 需 macOS/Xcode 编译并注册进 project.pbxproj，待审阅合入 main。",
   "history": [
     {
       "at": "2026-12-23T07:01:41Z",
@@ -35,6 +44,28 @@
       "branch": "feat/f03-textbox-mvp",
       "base": "b493d22e0fc89356cff15c92b3586124791f5cb6",
       "note": "推进 OBJ-01/02 混排破零：shared-core 单一 authority 文本框命令/编解码/字体替代/撤销 + Android 中文 IME 文本框叠加层与手势互斥 + iOS 叠加层源码。"
+    },
+    {
+      "at": "2026-12-23T09:03:09Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/5616d7e1",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": false,
+      "commit": "766872f",
+      "note": "shared-core 单一 authority 文本框命令/编解码 (T/TC/TR)/字体替代/撤销 + Android TextBoxOverlayView/InkCanvasView/MainActivity 中文 IME 与手势互斥 + iOS TextBoxOverlay.swift 源码。验证：check_architecture 通过 (85/100)、:shared-core:jvmTest 583/583 通过、:android-app:testDebugUnitTest 96/96 通过（含 TextBoxMvpAndroidTest 2/2）。待补：iOS TextBoxOverlay.swift 需 macOS/Xcode 编译并注册进 project.pbxproj，待审阅合入 main。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/766872f"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/kotlin/dev/notecore/document/**",
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/document/**",
+        "shared-core/src/commonTest/kotlin/dev/notecore/document/**",
+        "android-app/src/main/java/dev/notecore/app/**",
+        "android-app/src/test/java/dev/notecore/app/**",
+        "ios-app/NoteCorePreview/TextBoxOverlay.swift"
+      ]
     }
-  ]
+  ],
+  "commit": "766872f"
 }

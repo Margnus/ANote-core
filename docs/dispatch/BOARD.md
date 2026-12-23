@@ -14,7 +14,7 @@
 | D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
 | D04-PDF-RESOURCE-UNIFY | 可领取 | — | — | 2026-12-23T07:01:23Z | PDF 资料库与批注并入统一资源事务 | — |
 | F03-IMAGE-ZORDER-MVP | 可领取 | — | — | 2026-12-23T07:01:58Z | 双端图片插入、EXIF 与对象层级首通 | — |
-| F03-TEXTBOX-MVP | 执行中 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T08:56:24Z | 双端基础文本框与 IME 混排首通 | — |
+| F03-TEXTBOX-MVP | 待复核 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T09:03:09Z | 双端基础文本框与 IME 混排首通 | https://github.com/Margnus/ANote-core/commit/766872f |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
 | LIB10-ANDROID-PDF-SHARE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-23T04:42:46Z | Android PDF 系统分享导入闭环 | reports/lib10-android-pdf-share-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9 |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
