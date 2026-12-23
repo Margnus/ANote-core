@@ -34,7 +34,9 @@ PRAGMA busy_timeout = 5000;
   - `1` → 正常打开；
   - `> 1` 或损坏 → **拒绝打开并返回 `UNSUPPORTED_SCHEMA` / `REPAIR_REQUIRED`**，禁止自动删表重建。
 
-## 4. Schema v1 表结构（11 张表）
+## 4. Schema v1 表结构（12 张表）
+
+> **2026-12-23 D02 勘误补齐**：`D02-UNIFIED-STORE-CORE` 实施时发现原 11 表方案中 `document_backup` 缺少独立分段正文表（`checkpoint_segment` 以 `(document_id, ordinal)` 为主键且外键指向 `document(id)`，无法同时保存同 ID 的 `current` 与 `backup` 两代字节，也无法保存 `alpha-v1` 的 backup-only orphan）。因尚无任何生产库落地，直接在 Schema v1 补齐 `backup_segment` 表（共 12 张表）。
 
 ```sql
 CREATE TABLE workspace (
@@ -93,6 +95,15 @@ CREATE TABLE document_backup (
     backed_up_at INTEGER NOT NULL CHECK(backed_up_at >= 0),
     origin TEXT NOT NULL CHECK(origin IN ('app', 'alpha_v1_backup')),
     PRIMARY KEY(document_id, origin)
+);
+
+CREATE TABLE backup_segment (
+    document_id TEXT NOT NULL,
+    origin TEXT NOT NULL CHECK(origin IN ('app', 'alpha_v1_backup')),
+    ordinal INTEGER NOT NULL CHECK(ordinal >= 0),
+    payload BLOB NOT NULL CHECK(typeof(payload) = 'blob' AND length(payload) <= 262144),
+    PRIMARY KEY(document_id, origin, ordinal),
+    FOREIGN KEY(document_id, origin) REFERENCES document_backup(document_id, origin)
 );
 
 CREATE TABLE resource (

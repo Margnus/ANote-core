@@ -1,0 +1,801 @@
+package dev.notecore.storage
+
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.File
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * End-to-end verification of [UnifiedStoreCoordinator] against a real SQLite 3.x engine
+ * driven via Python's stdlib `sqlite3` module (zero extra Gradle dependencies, works offline),
+ * including read-only migration of the pinned `fixtures/storage/alpha-v1/alpha-v1.sqlite`
+ * and `fixtures/storage/dev041-legacy-v1.ncp` fixtures.
+ */
+class UnifiedStoreRealSqliteTest {
+    private val json = Json { ignoreUnknownKeys = false }
+    private val sha256 = Sha256Digest { bytes -> sha256Hex(bytes) }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun repoRoot(): File {
+        var dir: File? = File("").absoluteFile
+        while (dir != null) {
+            if (File(dir, "fixtures/storage/alpha-v1/alpha-v1.sqlite").isFile) return dir
+            dir = dir.parentFile
+        }
+        error("Unable to locate repository root from ${File("").absolutePath}")
+    }
+
+    private fun withCoordinator(
+        faultHook: (SavePhase) -> Unit = {},
+        clock: () -> Long = { 1_700_000_000_000L },
+        block: (File, PythonSqliteConnection, UnifiedStoreCoordinator) -> Unit
+    ) {
+        val dir = Files.createTempDirectory("notecore-unified-sqlite-").toFile()
+        val dbFile = File(dir, UnifiedStorageSchema.DATABASE_FILE_NAME)
+        val conn = PythonSqliteConnection(dbFile, json)
+        try {
+            val coordinator = UnifiedStoreCoordinator(conn, sha256, StorageClock(clock), faultHook)
+            block(dbFile, conn, coordinator)
+        } finally {
+            conn.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun makeBytes(size: Int, seed: Int): ByteArray {
+        val out = ByteArray(size)
+        for (i in out.indices) {
+            out[i] = ((i * 31 + seed * 17) and 0xFF).toByte()
+        }
+        return out
+    }
+
+    @Test
+    fun schemaInitializationCreates12TablesAndEnforcesWalFullFk() = withCoordinator { _, conn, store ->
+        store.openAndInitialize()
+        assertEquals(1, conn.userVersion())
+
+        val tables = mutableSetOf<String>()
+        conn.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { rs ->
+            while (rs.next()) tables.add(rs.row.getString(0))
+        }
+        assertTrue(tables.containsAll(UnifiedStorageSchema.Tables.ALL))
+        assertEquals(12, UnifiedStorageSchema.Tables.ALL.size)
+
+        val journal = conn.query("PRAGMA journal_mode").use { rs -> assertTrue(rs.next()); rs.row.getString(0) }
+        assertEquals("wal", journal.lowercase())
+        val sync = conn.query("PRAGMA synchronous").use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
+        assertEquals(2L, sync) // FULL
+        val fk = conn.query("PRAGMA foreign_keys").use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
+        assertEquals(1L, fk)
+    }
+
+    @Test
+    fun unsupportedSchemaVersionRefusesOpenWithoutWiping() = withCoordinator { _, conn, store ->
+        conn.exec("CREATE TABLE sentinel (k TEXT PRIMARY KEY)")
+        conn.exec("INSERT INTO sentinel VALUES ('keep')")
+        conn.setUserVersion(2)
+
+        val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
+        assertEquals(StorageFailure.UNSUPPORTED_SCHEMA, err.failure)
+        val count = conn.query("SELECT COUNT(*) FROM sentinel").use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
+        assertEquals(1L, count)
+    }
+
+    @Test
+    fun missingTableTriggersRepairRequired() = withCoordinator { _, conn, store ->
+        conn.configurePragmas()
+        for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
+            if (!ddl.contains("CREATE TABLE backup_segment")) conn.exec(ddl)
+        }
+        conn.setUserVersion(1)
+
+        val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
+        assertEquals(StorageFailure.REPAIR_REQUIRED, err.failure)
+    }
+
+    @Test
+    fun segmentedRoundTripCoversExactBoundariesAndMultiSegment() = withCoordinator { _, conn, store ->
+        store.openAndInitialize()
+        store.ensureWorkspace("local")
+
+        val sizes = listOf(1, UnifiedStorageSchema.CHUNK_BYTES, UnifiedStorageSchema.CHUNK_BYTES + 1, 600_000)
+        sizes.forEachIndexed { idx, size ->
+            val id = "doc-$size"
+            val payload = makeBytes(size, idx + 1)
+            val receipt = store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-$id",
+                    workspaceId = "local",
+                    documentId = id,
+                    title = "Size $size",
+                    expectedRevision = -1L,
+                    targetRevision = 0L,
+                    bodyBytes = payload
+                )
+            )
+            assertFalse(receipt.replayed)
+            assertEquals(StorageDurability.DURABLE_COMMITTED, receipt.durability)
+
+            val loaded = assertNotNull(store.loadDocument("local", id))
+            assertContentEquals(payload, loaded.bodyBytes)
+            assertEquals(size.toLong(), loaded.descriptor.bodySizeBytes)
+            assertEquals(sha256Hex(payload), loaded.descriptor.sha256Hex)
+
+            val segmentCount = conn.query(
+                "SELECT COUNT(*) FROM checkpoint_segment WHERE document_id = ?",
+                listOf(SqlValue.Text(id))
+            ).use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
+            assertEquals(loaded.descriptor.segmentCount().toLong(), segmentCount)
+        }
+    }
+
+    @Test
+    fun faultInjectionMidTransactionRollsBackCompletely() {
+        val phases = listOf(
+            SavePhase.FIRST_SEGMENT,
+            SavePhase.BEFORE_MANIFEST,
+            SavePhase.BEFORE_OPERATION,
+            SavePhase.BEFORE_COMMIT
+        )
+        for (targetPhase in phases) {
+            var armed = false
+            withCoordinator(faultHook = { phase ->
+                if (armed && phase == targetPhase) throw RuntimeException("injected:$phase")
+            }) { _, conn, store ->
+                store.openAndInitialize()
+                store.ensureWorkspace("local")
+
+                // Initial insert rollback leaves zero visible rows across all tables.
+                armed = true
+                assertFailsWith<RuntimeException> {
+                    store.saveDocument(
+                        SaveDocumentRequest(
+                            opId = "op-fail-init-$targetPhase",
+                            workspaceId = "local",
+                            documentId = "doc-init",
+                            title = "Fail Init",
+                            expectedRevision = -1L,
+                            targetRevision = 0L,
+                            bodyBytes = makeBytes(UnifiedStorageSchema.CHUNK_BYTES + 123, 1)
+                        )
+                    )
+                }
+                armed = false
+                assertNull(store.loadDocument("local", "doc-init"))
+                assertEquals(0L, scalar(conn, "SELECT COUNT(*) FROM checkpoint_segment"))
+                assertEquals(0L, scalar(conn, "SELECT COUNT(*) FROM operation"))
+
+                // Update rollback preserves the previously committed revision and backup absence.
+                val v0 = makeBytes(512, 2)
+                store.saveDocument(
+                    SaveDocumentRequest(
+                        opId = "op-v0",
+                        workspaceId = "local",
+                        documentId = "doc-upd",
+                        title = "V0",
+                        expectedRevision = -1L,
+                        targetRevision = 0L,
+                        bodyBytes = v0
+                    )
+                )
+                armed = true
+                assertFailsWith<RuntimeException> {
+                    store.saveDocument(
+                        SaveDocumentRequest(
+                            opId = "op-v1-fail",
+                            workspaceId = "local",
+                            documentId = "doc-upd",
+                            title = "V1",
+                            expectedRevision = 0L,
+                            targetRevision = 1L,
+                            bodyBytes = makeBytes(UnifiedStorageSchema.CHUNK_BYTES + 50, 3)
+                        )
+                    )
+                }
+                armed = false
+                val loaded = assertNotNull(store.loadDocument("local", "doc-upd"))
+                assertEquals(0L, loaded.summary.revision)
+                assertContentEquals(v0, loaded.bodyBytes)
+                assertNull(store.loadBackup("local", "doc-upd", BackupOrigin.APP))
+            }
+        }
+    }
+
+    @Test
+    fun operationIdempotencyConflictAndSegmentCorruptionDetection() = withCoordinator { _, conn, store ->
+        store.openAndInitialize()
+        store.ensureWorkspace("local")
+
+        val body1 = makeBytes(1024, 5)
+        val req1 = SaveDocumentRequest(
+            opId = "op-1",
+            workspaceId = "local",
+            documentId = "doc-1",
+            title = "One",
+            expectedRevision = -1L,
+            targetRevision = 0L,
+            bodyBytes = body1
+        )
+        val first = store.saveDocument(req1)
+        assertFalse(first.replayed)
+
+        val replay = store.saveDocument(req1)
+        assertTrue(replay.replayed)
+        assertEquals(first.bodyDigestHex, replay.bodyDigestHex)
+        assertEquals(1L, scalar(conn, "SELECT COUNT(*) FROM operation"))
+
+        val bodyConflict = assertFailsWith<UnifiedStorageException> {
+            store.saveDocument(req1.copy(bodyBytes = makeBytes(1024, 6)))
+        }
+        assertEquals(StorageFailure.OPERATION_CONFLICT, bodyConflict.failure)
+
+        val revConflict = assertFailsWith<UnifiedStorageException> {
+            store.saveDocument(req1.copy(expectedRevision = 0L, targetRevision = 1L))
+        }
+        assertEquals(StorageFailure.OPERATION_CONFLICT, revConflict.failure)
+
+        // Equal-length byte corruption triggers REPAIR_REQUIRED on both read and replay.
+        val corrupted = body1.copyOf().also { it[10] = (it[10].toInt() xor 0x01).toByte() }
+        conn.executeUpdate(
+            "UPDATE checkpoint_segment SET payload = ? WHERE document_id = 'doc-1' AND ordinal = 0",
+            listOf(SqlValue.Blob(corrupted))
+        )
+        assertEquals(
+            StorageFailure.REPAIR_REQUIRED,
+            assertFailsWith<UnifiedStorageException> { store.loadDocument("local", "doc-1") }.failure
+        )
+        assertEquals(
+            StorageFailure.REPAIR_REQUIRED,
+            assertFailsWith<UnifiedStorageException> { store.saveDocument(req1) }.failure
+        )
+
+        // Unexpected trailing segment triggers REPAIR_REQUIRED.
+        conn.executeUpdate(
+            "UPDATE checkpoint_segment SET payload = ? WHERE document_id = 'doc-1' AND ordinal = 0",
+            listOf(SqlValue.Blob(body1))
+        )
+        conn.executeUpdate(
+            "INSERT INTO checkpoint_segment (document_id, ordinal, payload) VALUES ('doc-1', 1, ?)",
+            listOf(SqlValue.Blob(byteArrayOf(1, 2, 3)))
+        )
+        assertEquals(
+            StorageFailure.REPAIR_REQUIRED,
+            assertFailsWith<UnifiedStorageException> { store.loadDocument("local", "doc-1") }.failure
+        )
+    }
+
+    @Test
+    fun backupRestoreSwapsAtomicallyWithAbaGuardAndTrashIsIdempotent() {
+        var now = 1_000L
+        withCoordinator(clock = { now }) { _, _, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+
+            val a = "generation-A".encodeToByteArray()
+            val b = "generation-B".encodeToByteArray()
+            val r0 = store.saveDocument(
+                SaveDocumentRequest("op-a", "local", "doc-r", title = "A", expectedRevision = -1L, targetRevision = 0L, bodyBytes = a)
+            )
+            val r1 = store.saveDocument(
+                SaveDocumentRequest("op-b", "local", "doc-r", title = "B", expectedRevision = 0L, targetRevision = 1L, bodyBytes = b)
+            )
+            assertTrue(r1.modifiedAt > r0.modifiedAt)
+
+            // Wrong expectedModifiedAt refuses restore (ABA guard).
+            val stale = assertFailsWith<UnifiedStorageException> {
+                store.restoreBackup("op-restore-stale", "local", "doc-r", expectedRevision = 1L, expectedModifiedAt = r0.modifiedAt)
+            }
+            assertEquals(StorageFailure.STALE_REVISION, stale.failure)
+
+            val restored = store.restoreBackup("op-restore", "local", "doc-r", expectedRevision = 1L, expectedModifiedAt = r1.modifiedAt)
+            assertTrue(restored.modifiedAt > r1.modifiedAt)
+            assertContentEquals(a, assertNotNull(store.loadDocument("local", "doc-r")).bodyBytes)
+            assertContentEquals(b, assertNotNull(store.loadBackup("local", "doc-r", BackupOrigin.APP)).bodyBytes)
+            assertTrue(store.restoreBackup("op-restore", "local", "doc-r").replayed)
+
+            // Trash & restore trash
+            store.setTrashed("op-trash", "local", "doc-r", trashed = true)
+            assertTrue(store.listDocuments("local", trashed = false).isEmpty())
+            assertEquals(1, store.listDocuments("local", trashed = true).size)
+            assertEquals(
+                StorageFailure.STALE_REVISION,
+                assertFailsWith<UnifiedStorageException> {
+                    store.saveDocument(SaveDocumentRequest("op-while-trash", "local", "doc-r", title = "C", expectedRevision = 0L, targetRevision = 2L, bodyBytes = b))
+                }.failure
+            )
+            assertTrue(store.setTrashed("op-trash", "local", "doc-r", trashed = true).replayed)
+            store.setTrashed("op-untrash", "local", "doc-r", trashed = false)
+            assertEquals(1, store.listDocuments("local", trashed = false).size)
+        }
+    }
+
+    @Test
+    fun resourceManifestPinsAndGcRulesFailClosed() {
+        var now = 100L
+        withCoordinator(clock = { now }) { _, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+
+            val resBytes = "pdf-bytes".encodeToByteArray()
+            val resSha = sha256Hex(resBytes)
+            store.registerResource("local", resSha, resBytes.size.toLong(), "application/pdf")
+
+            val entry = ManifestEntry(0, "local", resSha, resBytes.size.toLong(), ResourceRole.PDF_SOURCE)
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-pdf-1",
+                    workspaceId = "local",
+                    documentId = "doc-pdf",
+                    documentKind = DocumentKind.PDF,
+                    title = "Spec",
+                    expectedRevision = -1L,
+                    targetRevision = 0L,
+                    bodyBytes = "page-body".encodeToByteArray(),
+                    manifest = listOf(entry)
+                )
+            )
+
+            assertEquals(
+                ResourceGcDecision.REJECT_STILL_REFERENCED,
+                store.evaluateResourceGc("local", "local", resSha, retentionCutoffMillis = 200L, enumerationComplete = true)
+            )
+
+            // Unreferenced resource with pin & malformed task JSON
+            val orphanSha = sha256Hex("orphan".encodeToByteArray())
+            store.registerResource("local", orphanSha, 6L, "image/png")
+            assertEquals(
+                ResourceGcDecision.REJECT_INCOMPLETE_ENUMERATION,
+                store.evaluateResourceGc("local", "local", orphanSha, retentionCutoffMillis = 200L, enumerationComplete = false)
+            )
+            assertEquals(
+                ResourceGcDecision.REJECT_MISSING_RETENTION_POLICY,
+                store.evaluateResourceGc("local", "local", orphanSha, retentionCutoffMillis = null, enumerationComplete = true)
+            )
+            assertEquals(
+                ResourceGcDecision.ELIGIBLE_FOR_RETIRING,
+                store.evaluateResourceGc("local", "local", orphanSha, retentionCutoffMillis = 200L, enumerationComplete = true)
+            )
+
+            store.acquireReaderPin("pin-1", "local", orphanSha, ReaderOwnerKind.PDF_RENDERER, "owner-1", "domain-a")
+            assertFalse(store.releaseReaderPin("pin-1", "local", orphanSha, ReaderOwnerKind.PDF_RENDERER, "stale-owner"))
+            assertEquals(
+                ResourceGcDecision.REJECT_STILL_REFERENCED,
+                store.evaluateResourceGc("local", "local", orphanSha, retentionCutoffMillis = 200L, enumerationComplete = true)
+            )
+            assertTrue(store.releaseReaderPin("pin-1", "local", orphanSha, ReaderOwnerKind.PDF_RENDERER, "owner-1"))
+
+            // Malformed active storage_task.held_resources_json fails closed.
+            conn.executeUpdate(
+                """
+                INSERT INTO storage_task (task_id, workspace_id, kind, attempt_id, state, held_resources_json, created_at, updated_at)
+                VALUES ('task-bad', 'local', 'import_pdf', 'att-1', 'running', 'not-valid-json', 100, 100)
+                """.trimIndent()
+            )
+            assertEquals(
+                ResourceGcDecision.REJECT_STILL_REFERENCED,
+                store.evaluateResourceGc("local", "local", orphanSha, retentionCutoffMillis = 200L, enumerationComplete = true)
+            )
+
+            // Retiring resource rejects new reader pins and new document manifests.
+            conn.executeUpdate("UPDATE resource SET state = 'retiring' WHERE workspace_id = 'local' AND sha256 = ?", listOf(SqlValue.Text(orphanSha)))
+            assertEquals(
+                StorageFailure.RESOURCE_RETIRING,
+                assertFailsWith<UnifiedStorageException> {
+                    store.acquireReaderPin("pin-2", "local", orphanSha, ReaderOwnerKind.EXPORTER, "owner-2", "domain-a")
+                }.failure
+            )
+            assertEquals(
+                StorageFailure.RESOURCE_RETIRING,
+                assertFailsWith<UnifiedStorageException> {
+                    store.saveDocument(
+                        SaveDocumentRequest(
+                            opId = "op-bad-res",
+                            workspaceId = "local",
+                            documentId = "doc-bad-res",
+                            title = "Bad Res",
+                            expectedRevision = -1L,
+                            targetRevision = 0L,
+                            bodyBytes = "x".encodeToByteArray(),
+                            manifest = listOf(ManifestEntry(0, "local", orphanSha, 6L, ResourceRole.IMAGE))
+                        )
+                    )
+                }.failure
+            )
+        }
+    }
+
+    @Test
+    fun migratesPinnedAlphaV1FixtureAndLegacyNcpReadOnly() = withCoordinator { _, _, store ->
+        val root = repoRoot()
+        val alphaFile = File(root, "fixtures/storage/alpha-v1/alpha-v1.sqlite")
+        val ncpFile = File(root, "fixtures/storage/dev041-legacy-v1.ncp")
+        val alphaShaBefore = sha256Hex(alphaFile.readBytes())
+        val ncpBytes = ncpFile.readBytes()
+        val ncpShaBefore = sha256Hex(ncpBytes)
+
+        val (currents, backups) = readAlphaV1ReadOnlyViaPython(alphaFile)
+        assertEquals(5, currents.size)
+        assertEquals(5, backups.size)
+
+        store.openAndInitialize()
+        store.ensureWorkspace("local")
+
+        val report = store.migrateAlphaV1("local", currents, backups)
+        assertEquals(6, report.items.size)
+        assertEquals(5, report.migratedCurrentCount)
+        assertEquals(5, report.migratedBackupCount)
+        assertEquals(0, report.skippedExistingCount)
+
+        // Check every pinned generation case.
+        val trashed = assertNotNull(store.loadDocument("local", "synthetic-trashed", includeTrashed = true))
+        assertEquals(1700000250000L, trashed.summary.deletedAt)
+
+        val restoredCurr = assertNotNull(store.loadDocument("local", "synthetic-restored"))
+        val restoredBack = assertNotNull(store.loadBackup("local", "synthetic-restored", BackupOrigin.ALPHA_V1_BACKUP))
+        assertEquals(1L, restoredCurr.summary.revision)
+        assertEquals(8L, restoredBack.summary.revision)
+
+        val sameRevCurr = assertNotNull(store.loadDocument("local", "synthetic-same-revision"))
+        val sameRevBack = assertNotNull(store.loadBackup("local", "synthetic-same-revision", BackupOrigin.ALPHA_V1_BACKUP))
+        assertEquals(5L, sameRevCurr.summary.revision)
+        assertEquals(5L, sameRevBack.summary.revision)
+        assertTrue(sameRevCurr.descriptor.sha256Hex != sameRevBack.descriptor.sha256Hex)
+
+        // Backup-only orphan has NO document row, yet its backup row & bytes are preserved.
+        assertNull(store.loadDocument("local", "synthetic-backup-only-orphan", includeTrashed = true))
+        val orphanBack = assertNotNull(store.loadBackup("local", "synthetic-backup-only-orphan", BackupOrigin.ALPHA_V1_BACKUP))
+        assertEquals(9L, orphanBack.summary.revision)
+
+        // Re-running alpha-v1 migration is idempotent.
+        val replayReport = store.migrateAlphaV1("local", currents, backups)
+        assertEquals(0, replayReport.migratedCurrentCount)
+        assertEquals(0, replayReport.migratedBackupCount)
+
+        // Legacy NCP cannot overwrite existing alpha-v1 row.
+        val skipped = store.migrateLegacyNcp(
+            LegacyNcpMigrationRequest(
+                workspaceId = "local",
+                documentId = "synthetic-active",
+                title = "Old NCP",
+                revision = 99L,
+                modifiedAt = 1L,
+                sourceKind = LegacySourceKind.NCP_V1,
+                rawBytes = ncpBytes
+            )
+        )
+        assertEquals(LegacyArchiveStatus.SKIPPED_EXISTING, skipped.status)
+        assertEquals(7L, assertNotNull(store.loadDocument("local", "synthetic-active")).summary.revision)
+
+        // New legacy NCP migrates once, replays idempotently, rejects altered source bytes.
+        val migratedNcp = store.migrateLegacyNcp(
+            LegacyNcpMigrationRequest(
+                workspaceId = "local",
+                documentId = "legacy-fixture-doc",
+                title = "Legacy Fixture",
+                revision = 1L,
+                modifiedAt = 1700000000000L,
+                sourceKind = LegacySourceKind.NCP_V1,
+                rawBytes = ncpBytes
+            )
+        )
+        assertEquals(LegacyArchiveStatus.MIGRATED, migratedNcp.status)
+        assertFalse(migratedNcp.replayed)
+        assertContentEquals(ncpBytes, assertNotNull(store.loadDocument("local", "legacy-fixture-doc")).bodyBytes)
+
+        val replayedNcp = store.migrateLegacyNcp(
+            LegacyNcpMigrationRequest(
+                workspaceId = "local",
+                documentId = "legacy-fixture-doc",
+                title = "Legacy Fixture",
+                revision = 1L,
+                modifiedAt = 1700000000000L,
+                sourceKind = LegacySourceKind.NCP_V1,
+                rawBytes = ncpBytes
+            )
+        )
+        assertTrue(replayedNcp.replayed)
+        assertEquals(
+            StorageFailure.OPERATION_CONFLICT,
+            assertFailsWith<UnifiedStorageException> {
+                store.migrateLegacyNcp(
+                    LegacyNcpMigrationRequest(
+                        workspaceId = "local",
+                        documentId = "legacy-fixture-doc",
+                        title = "Legacy Fixture",
+                        revision = 1L,
+                        modifiedAt = 1700000000000L,
+                        sourceKind = LegacySourceKind.NCP_V1,
+                        rawBytes = ncpBytes + byteArrayOf(0x20)
+                    )
+                )
+            }.failure
+        )
+
+        // Verify pinned sources remain byte-identical with zero sidecars.
+        assertEquals(alphaShaBefore, sha256Hex(alphaFile.readBytes()))
+        assertEquals(ncpShaBefore, sha256Hex(ncpFile.readBytes()))
+        for (suffix in listOf("-wal", "-shm", "-journal")) {
+            assertFalse(File(alphaFile.path + suffix).exists(), "Unexpected sidecar $suffix")
+        }
+    }
+
+    private fun scalar(conn: PythonSqliteConnection, sql: String): Long =
+        conn.query(sql).use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
+
+    private fun readAlphaV1ReadOnlyViaPython(file: File): Pair<List<AlphaV1RawCurrentRow>, List<AlphaV1RawBackupRow>> {
+        val script = """
+            import base64, json, sqlite3, sys
+            from pathlib import Path
+            p = Path(sys.argv[1]).resolve()
+            conn = sqlite3.connect(p.as_uri() + '?mode=ro', uri=True)
+            conn.execute('PRAGMA query_only = ON')
+            currents = []
+            for r in conn.execute('SELECT id, title, revision, modified_at, checkpoint, deleted_at, origin FROM note_document ORDER BY id'):
+                currents.append({
+                    'id': r[0], 'title': r[1], 'revision': r[2], 'modified_at': r[3],
+                    'checkpoint_b64': base64.b64encode(r[4]).decode('ascii'),
+                    'deleted_at': r[5], 'origin': r[6]
+                })
+            backups = []
+            for r in conn.execute('SELECT id, title, revision, modified_at, checkpoint, backed_up_at FROM note_backup ORDER BY id'):
+                backups.append({
+                    'id': r[0], 'title': r[1], 'revision': r[2], 'modified_at': r[3],
+                    'checkpoint_b64': base64.b64encode(r[4]).decode('ascii'),
+                    'backed_up_at': r[5]
+                })
+            conn.close()
+            print(json.dumps({'currents': currents, 'backups': backups}))
+        """.trimIndent()
+        val proc = ProcessBuilder("python", "-c", script, file.absolutePath)
+            .redirectErrorStream(false)
+            .start()
+        val stdout = proc.inputStream.bufferedReader().readText()
+        val stderr = proc.errorStream.bufferedReader().readText()
+        assertEquals(0, proc.waitFor(), "Python alpha-v1 reader failed: $stderr")
+        val root = json.parseToJsonElement(stdout).jsonObject
+        val currents = root.getValue("currents").jsonArray.map { el ->
+            val o = el.jsonObject
+            AlphaV1RawCurrentRow(
+                id = o.getValue("id").jsonPrimitive.content,
+                title = o.getValue("title").jsonPrimitive.content,
+                revision = o.getValue("revision").jsonPrimitive.long,
+                modifiedAt = o.getValue("modified_at").jsonPrimitive.long,
+                checkpointBytes = Base64.getDecoder().decode(o.getValue("checkpoint_b64").jsonPrimitive.content),
+                deletedAt = o["deleted_at"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.long,
+                alphaOrigin = o.getValue("origin").jsonPrimitive.content
+            )
+        }
+        val backups = root.getValue("backups").jsonArray.map { el ->
+            val o = el.jsonObject
+            AlphaV1RawBackupRow(
+                id = o.getValue("id").jsonPrimitive.content,
+                title = o.getValue("title").jsonPrimitive.content,
+                revision = o.getValue("revision").jsonPrimitive.long,
+                modifiedAt = o.getValue("modified_at").jsonPrimitive.long,
+                checkpointBytes = Base64.getDecoder().decode(o.getValue("checkpoint_b64").jsonPrimitive.content),
+                backedUpAt = o.getValue("backed_up_at").jsonPrimitive.long
+            )
+        }
+        return currents to backups
+    }
+
+    /**
+     * Subprocess SQLite 3.x bridge for JVM tests so [UnifiedStoreCoordinator] runs against
+     * real SQLite DDL, CHECK constraints, foreign keys, WAL/FULL, and transaction rollback.
+     */
+    private class PythonSqliteConnection(dbFile: File, private val json: Json) : UnifiedSqlConnection {
+        private val workerScript = """
+            import base64, json, sqlite3, sys
+            conn = sqlite3.connect(sys.argv[1], isolation_level=None)
+            def decode_args(args):
+                out = []
+                for a in args:
+                    t = a['t']
+                    if t == 'null': out.append(None)
+                    elif t == 'int': out.append(int(a['v']))
+                    elif t == 'text': out.append(a['v'])
+                    elif t == 'blob': out.append(base64.b64decode(a['v']))
+                    else: raise ValueError('bad arg type ' + t)
+                return out
+            def encode_val(v):
+                if v is None: return {'t': 'null'}
+                if isinstance(v, int): return {'t': 'int', 'v': v}
+                if isinstance(v, str): return {'t': 'text', 'v': v}
+                if isinstance(v, (bytes, bytearray)): return {'t': 'blob', 'v': base64.b64encode(bytes(v)).decode('ascii')}
+                return {'t': 'text', 'v': str(v)}
+            for line in sys.stdin:
+                req = json.loads(line)
+                cmd = req['cmd']
+                try:
+                    if cmd == 'exec':
+                        conn.execute(req['sql'])
+                        resp = {'ok': True}
+                    elif cmd == 'update':
+                        cur = conn.execute(req['sql'], decode_args(req['args']))
+                        resp = {'ok': True, 'changes': cur.rowcount if cur.rowcount >= 0 else 0}
+                    elif cmd == 'query':
+                        cur = conn.execute(req['sql'], decode_args(req['args']))
+                        rows = [[encode_val(v) for v in row] for row in cur.fetchall()]
+                        resp = {'ok': True, 'rows': rows}
+                    elif cmd == 'close':
+                        conn.close()
+                        sys.stdout.write(json.dumps({'ok': True}) + '\n')
+                        sys.stdout.flush()
+                        break
+                    else:
+                        raise ValueError('unknown cmd ' + cmd)
+                except sqlite3.DatabaseError as e:
+                    resp = {'ok': False, 'error': str(e), 'corrupt': ('malformed' in str(e).lower() or 'not a database' in str(e).lower())}
+                except Exception as e:
+                    resp = {'ok': False, 'error': str(e), 'corrupt': False}
+                sys.stdout.write(json.dumps(resp) + '\n')
+                sys.stdout.flush()
+        """.trimIndent()
+
+        private val process = ProcessBuilder("python", "-u", "-c", workerScript, dbFile.absolutePath)
+            .redirectErrorStream(false)
+            .start()
+        private val writer = BufferedWriter(OutputStreamWriter(process.outputStream, Charsets.UTF_8))
+        private val reader = BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8))
+        private var closed = false
+        private var txDepth = 0
+
+        private fun send(payload: JsonObject): JsonObject {
+            writer.write(payload.toString())
+            writer.newLine()
+            writer.flush()
+            val line = reader.readLine() ?: error("SQLite worker exited unexpectedly")
+            val resp = json.parseToJsonElement(line).jsonObject
+            if (!resp.getValue("ok").jsonPrimitive.boolean) {
+                val msg = resp.getValue("error").jsonPrimitive.content
+                val corrupt = resp["corrupt"]?.jsonPrimitive?.boolean == true
+                if (corrupt) throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, msg)
+                throw RuntimeException("SQLite error: $msg")
+            }
+            return resp
+        }
+
+        private fun encodeArgs(args: List<SqlValue>): JsonArray = buildJsonArray {
+            for (arg in args) {
+                add(
+                    when (arg) {
+                        SqlValue.Null -> buildJsonObject { put("t", "null") }
+                        is SqlValue.Integer -> buildJsonObject { put("t", "int"); put("v", arg.value) }
+                        is SqlValue.Text -> buildJsonObject { put("t", "text"); put("v", arg.value) }
+                        is SqlValue.Blob -> buildJsonObject {
+                            put("t", "blob")
+                            put("v", Base64.getEncoder().encodeToString(arg.value))
+                        }
+                    }
+                )
+            }
+        }
+
+        override fun configurePragmas() {
+            query("PRAGMA busy_timeout = ${UnifiedStorageSchema.BUSY_TIMEOUT_MS}").close()
+            query("PRAGMA journal_mode = WAL").close()
+            exec("PRAGMA synchronous = FULL")
+            exec("PRAGMA foreign_keys = ON")
+        }
+
+        override fun userVersion(): Int =
+            query("PRAGMA user_version").use { rs -> assertTrue(rs.next()); rs.row.getLong(0).toInt() }
+
+        override fun setUserVersion(version: Int) {
+            exec("PRAGMA user_version = $version")
+        }
+
+        override fun exec(sql: String) {
+            send(buildJsonObject { put("cmd", "exec"); put("sql", sql) })
+        }
+
+        override fun executeUpdate(sql: String, args: List<SqlValue>): Int {
+            val resp = send(buildJsonObject {
+                put("cmd", "update")
+                put("sql", sql)
+                put("args", encodeArgs(args))
+            })
+            return resp.getValue("changes").jsonPrimitive.int
+        }
+
+        override fun query(sql: String, args: List<SqlValue>): SqlResultSet {
+            val resp = send(buildJsonObject {
+                put("cmd", "query")
+                put("sql", sql)
+                put("args", encodeArgs(args))
+            })
+            val rows = resp.getValue("rows").jsonArray.map { it.jsonArray }
+            return ListResultSet(rows)
+        }
+
+        override fun <T> inImmediateTransaction(block: () -> T): T {
+            if (txDepth > 0) return block()
+            txDepth++
+            exec("BEGIN IMMEDIATE")
+            return try {
+                val result = block()
+                exec("COMMIT")
+                result
+            } catch (error: Throwable) {
+                runCatching { exec("ROLLBACK") }.onFailure { error.addSuppressed(it) }
+                throw error
+            } finally {
+                txDepth--
+            }
+        }
+
+        override fun <T> inReadSnapshot(block: () -> T): T {
+            if (txDepth > 0) return block()
+            txDepth++
+            exec("BEGIN DEFERRED")
+            return try {
+                val result = block()
+                exec("COMMIT")
+                result
+            } catch (error: Throwable) {
+                runCatching { exec("ROLLBACK") }.onFailure { error.addSuppressed(it) }
+                throw error
+            } finally {
+                txDepth--
+            }
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            runCatching { send(buildJsonObject { put("cmd", "close") }) }
+            runCatching { writer.close() }
+            runCatching { reader.close() }
+            process.waitFor()
+        }
+
+        private class ListResultSet(private val rows: List<JsonArray>) : SqlResultSet {
+            private var index = -1
+            override fun next(): Boolean {
+                index++
+                return index < rows.size
+            }
+
+            override val row: SqlRow = object : SqlRow {
+                private fun cell(i: Int): JsonObject = rows[index][i].jsonObject
+                override fun isNull(index: Int): Boolean = cell(index).getValue("t").jsonPrimitive.content == "null"
+                override fun getLong(index: Int): Long = cell(index).getValue("v").jsonPrimitive.long
+                override fun getString(index: Int): String = cell(index).getValue("v").jsonPrimitive.content
+                override fun getBlob(index: Int): ByteArray =
+                    Base64.getDecoder().decode(cell(index).getValue("v").jsonPrimitive.content)
+            }
+
+            override fun close() = Unit
+        }
+    }
+}
