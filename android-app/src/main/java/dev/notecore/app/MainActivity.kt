@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -14,6 +15,15 @@ import android.view.WindowInsets
 import android.widget.*
 import dev.notecore.canvas.prototype.BrushKind
 import dev.notecore.document.*
+
+internal object PageJumpRules {
+    fun index(input: String?, pageCount: Int): Int? {
+        if (pageCount <= 0) return null
+        val pageNumber = input?.trim()?.toIntOrNull() ?: return null
+        if (pageNumber !in 1..pageCount) return null
+        return pageNumber - 1
+    }
+}
 
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
@@ -32,7 +42,7 @@ class MainActivity : Activity() {
     private var undoButton: Button? = null
     private var redoButton: Button? = null
     private var readOnlyButton: Button? = null
-    private var pageLabel: TextView? = null
+    private var pageLabel: Button? = null
     private var previousPage: Button? = null
     private var nextPage: Button? = null
     private var pageStrip: PageThumbnailStrip? = null
@@ -370,7 +380,10 @@ class MainActivity : Activity() {
         previousPage = button("上一页") { action(false) { note.edit(PreviewEdit.SelectPage(note.page(note.currentPageIndex - 1).id.value)) } }
         nextPage = button("下一页") { action(false) { note.edit(PreviewEdit.SelectPage(note.page(note.currentPageIndex + 1).id.value)) } }
         pages.addView(previousPage)
-        pageLabel = text("").apply { setPadding(dp(8), 0, dp(8), 0); contentDescription = "当前页码" }
+        pageLabel = button("") { showPageJump() }.apply {
+            setPadding(dp(8), 0, dp(8), 0)
+            contentDescription = "当前页码，点击输入跳转"
+        }
         pages.addView(pageLabel); pages.addView(nextPage)
         pages.addView(button("缩略图") {
             val show = pageStripScroll?.visibility != View.VISIBLE
@@ -435,6 +448,31 @@ class MainActivity : Activity() {
         }
         root.addView(pageStripScroll, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
+    private fun showPageJump() {
+        val note = notebook ?: return
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText((note.currentPageIndex + 1).toString())
+            setSelection(text.length)
+            hint = "1–${note.pageCount}"
+        }
+        AlertDialog.Builder(this).setTitle("跳转到页码").setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("跳转") { _, _ ->
+                val index = PageJumpRules.index(input.text?.toString(), note.pageCount)
+                if (index == null) {
+                    showError("请输入 1–${note.pageCount} 的有效页码")
+                } else {
+                    val pageId = note.page(index).id.value
+                    onEditAccepted(note.edit(PreviewEdit.SelectPage(pageId))) {
+                        canvas?.refreshPage()
+                        updateControls()
+                        store.presentationChanged(note)
+                    }
+                }
+            }.show()
+    }
+
     private fun updateControls() {
         val note = notebook ?: return
         undoButton?.isEnabled = note.canUndo; redoButton?.isEnabled = note.canRedo

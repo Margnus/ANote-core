@@ -1,0 +1,34 @@
+{
+  "status": "passed-jvm-robolectric",
+  "date": "2026-12-23",
+  "scope": "Android page-number input and direct page selection",
+  "implementation": {
+    "entry": "current page label is now an accessible button that opens a numeric page dialog",
+    "validation": "trims input, accepts only 1..pageCount and reports invalid values without navigation",
+    "navigation": "valid index resolves the stable pageId and uses PreviewEdit.SelectPage, then refreshes canvas and presentation state",
+    "unchanged": "bookmarks, large-document progressive loading and durable reading-position restore are not included"
+  },
+  "verification": {
+    "android_unit_tests": {
+      "suites": 20,
+      "tests": 92,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "new_page_jump_tests": 2,
+    "assemble_debug": "passed",
+    "lint_debug": "passed",
+    "architecture_check": "passed: 79 commonMain files and 94 imports, 0 errors"
+  },
+  "debug_apk": {
+    "sha256": "154ceabc6e9b36f4679ecfb60b500d86bc7a6c02a2d5ace70fe9815931610679",
+    "bytes": 1835056
+  },
+  "not_verified": [
+    "real numeric-dialog interaction and accessibility on hardware",
+    "durable last-reading-position restore and bookmark navigation",
+    "large-document loading states and iOS parity",
+    "PAGE-04 whole-requirement acceptance"
+  ]
+}
