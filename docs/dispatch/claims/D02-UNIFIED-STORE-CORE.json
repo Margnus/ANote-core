@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "D02-UNIFIED-STORE-CORE",
+  "parent": "DEV-041",
+  "title": "实现统一 SQLite 协调器与只读迁入核心",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "f874d3d6e7fd387594a6cd189f5615d084fa84fb",
+  "scope": [
+    "shared-core/**",
+    "android-app/src/main/java/dev/notecore/app/storage/**",
+    "ios-app/NoteCorePreview/Storage/**"
+  ],
+  "depends_on": [
+    "D01-SCHEMA-FREEZE"
+  ],
+  "created_at": "2026-12-23T07:00:33Z",
+  "updated_at": "2026-12-23T07:00:33Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "串行执行器 + 同事务分段/清单/operation + fixtures/storage/alpha-v1 回归。",
+  "history": [
+    {
+      "at": "2026-12-23T07:00:33Z",
+      "status": "open",
+      "note": "串行执行器 + 同事务分段/清单/operation + fixtures/storage/alpha-v1 回归。"
+    }
+  ]
+}
