@@ -3,11 +3,11 @@
   "id": "ADR-0025-APPLY",
   "parent": null,
   "title": "落盘 ADR-0025 C1 门禁拆分与下阶段执行计划",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "1d08f58f2dad87573ecc0c46c465dd56e68409b6",
+  "status": "running",
+  "owner": "antigravity/38613911",
+  "branch": "docs/adr-0025-gate-split",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "a56639f182a5943f3e732bdfd0d14ee3b91dc69e",
   "scope": [
     "docs/adr/**",
     "docs/C1未决事项.md",
@@ -16,15 +16,24 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T06:59:59Z",
-  "updated_at": "2026-12-23T06:59:59Z",
-  "revision": 1,
+  "updated_at": "2026-12-23T07:35:15Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "不改 129 条需求与验收标准；仅拆分 C1-Logic 与 C1-Perf。",
+  "last_note": "已推送 docs/adr-0025-gate-split (d77d7cd) 与 AI-Note (9b07062)",
   "history": [
     {
       "at": "2026-12-23T06:59:59Z",
       "status": "open",
       "note": "不改 129 条需求与验收标准；仅拆分 C1-Logic 与 C1-Perf。"
+    },
+    {
+      "at": "2026-12-23T07:35:15Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/38613911",
+      "branch": "docs/adr-0025-gate-split",
+      "base": "a56639f182a5943f3e732bdfd0d14ee3b91dc69e",
+      "note": "已推送 docs/adr-0025-gate-split (d77d7cd) 与 AI-Note (9b07062)"
     }
   ]
 }
