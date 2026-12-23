@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "F03-IMAGE-ZORDER-MVP",
+  "parent": "OBJ-03",
+  "title": "双端图片插入、EXIF 与对象层级首通",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "bdfbcbdb7b0ff1e382e8e0ebdf04e56b16c60eda",
+  "scope": [
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/Image*.kt",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ObjectOrderRules.kt",
+    "android-app/src/main/java/dev/notecore/app/**",
+    "ios-app/NoteCorePreview/**"
+  ],
+  "depends_on": [
+    "D02-UNIFIED-STORE-CORE"
+  ],
+  "created_at": "2026-12-23T07:01:58Z",
+  "updated_at": "2026-12-23T07:01:58Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "不可变原图引用、EXIF 只应用一次、移动/等比缩放/旋转/置顶置底。",
+  "history": [
+    {
+      "at": "2026-12-23T07:01:58Z",
+      "status": "open",
+      "note": "不可变原图引用、EXIF 只应用一次、移动/等比缩放/旋转/置顶置底。"
+    }
+  ]
+}
