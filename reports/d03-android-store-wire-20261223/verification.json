@@ -1,0 +1,18 @@
+{
+  "status": "d02-android-toolchain-verified-note-store-not-wired",
+  "date": "2026-12-23",
+  "base": "433170793ea38ee367417d1f95b9e6435639287f",
+  "completed": [
+    "Compiled D02 shared storage coordinator and Android SQLite factory/reader with JDK 17, Android SDK 36 and Gradle 8.14.",
+    "Built debug APK and debug androidTest sources successfully.",
+    "UnifiedStoreAndroidTest passed 2/2 under Robolectric.",
+    "Full Android app JVM suite passed: 21 suites, 94 tests, 0 failures/errors/skipped.",
+    "lintDebug passed."
+  ],
+  "not_completed": [
+    "NoteStore and PreviewFileIO still use AlphaNoteDatabase; no production read/write path was switched to UnifiedStoreCoordinator.",
+    "Save opId/idempotency, expected revision, catalog/open mapping, NCP and alpha-v1 migration, trash, rename and one-generation restore still need an atomic interface-level adapter.",
+    "No process-death, SQLITE_FULL, unknown-ACK, concurrent owner or real ART test was run against the unified coordinator."
+  ],
+  "decision": "Do not wire only save and leave list/open/trash on alpha-v1, because that would create two storage authorities. D03 remains blocked until D02 is merged/API-stable and the complete PreviewFileIO/AlphaNoteDatabase method surface is migrated together."
+}
