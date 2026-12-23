@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "PAGE01-ANDROID-SCREEN-RATIO",
+  "parent": "PAGE-01",
+  "title": "Android A4 方向与屏幕比例纸张尺寸",
+  "status": "running",
+  "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+  "branch": "feat/page01-screen-ratio",
+  "worktree": "H:/work/StudioProjects/ANote-core-lib10",
+  "base": "04663b55a9d28d6dcff3f92cfc4ec9ffb834ff73",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/PageSizePresets.kt",
+    "android-app/src/test/java/dev/notecore/app/PageSizePresetsTest.kt",
+    "reports/page01-android-screen-ratio-20261223/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-23T06:06:39Z",
+  "updated_at": "2026-12-23T06:06:39Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "在现有 SetPaper 命令上补 A4 纵横向与当前视口屏幕比例入口，尺寸公式与共享 PageTemplateRules 对齐并做本地回归；不改 schema、公开 SDK、iOS 或纸张格式，不关闭 PAGE01 整项。",
+  "history": [
+    {
+      "at": "2026-12-23T06:06:39Z",
+      "status": "open",
+      "note": "在现有 SetPaper 命令上补 A4 纵横向与当前视口屏幕比例入口，尺寸公式与共享 PageTemplateRules 对齐并做本地回归；不改 schema、公开 SDK、iOS 或纸张格式，不关闭 PAGE01 整项。"
+    },
+    {
+      "at": "2026-12-23T06:06:39Z",
+      "from": null,
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "branch": "feat/page01-screen-ratio",
+      "base": "04663b55a9d28d6dcff3f92cfc4ec9ffb834ff73",
+      "note": "在现有 SetPaper 命令上补 A4 纵横向与当前视口屏幕比例入口，尺寸公式与共享 PageTemplateRules 对齐并做本地回归；不改 schema、公开 SDK、iOS 或纸张格式，不关闭 PAGE01 整项。"
+    }
+  ]
+}
