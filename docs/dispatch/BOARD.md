@@ -8,7 +8,6 @@
 
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
-| A02-ELISH-PRECHECK | 执行中 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-s2 | 2026-12-23T05:23:00Z | Xiaomi elish 真机 S2 与 M-1 工具预检 | — |
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | B03-CORRUPTION-CI | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b03-storage-ci | 2026-12-22T15:19:26Z | 将损坏拒绝和 17 MiB 双代重开加入 API26 持续回归 | — |
 | D02-UNIFIED-STORE-CORE | 待复核 | antigravity/5616d7e1 | feat/d02-unified-store-core | 2026-12-23T08:01:24Z | 实现统一 SQLite 协调器与只读迁入核心 | https://github.com/Margnus/ANote-core/commit/4331707 |
@@ -32,6 +31,7 @@
 |---|---|---|---|---|---|---|
 | A01-FOLLOWUP-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-api32-current | 2026-12-22T12:00:20Z | 当前 alpha main 的 API32 最低版本契约复跑 | reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json<br>reports/a01-api32-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-115418-491668Z/report.json |
 | A01-FOLLOWUP-2 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | verify/android-matrix-current | 2026-12-22T12:15:36Z | 当前 alpha main 的同 APK Android 功能矩阵复跑 | reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json<br>reports/android-matrix-current-20261222/verification.json<br>reports/simulator-feature-acceptance/20261222-121034-340950Z/report.json |
+| A02-ELISH-PRECHECK | 已释放 | — | — | 2026-12-23T08:14:03Z | Xiaomi elish 真机 S2 与 M-1 工具预检 | — |
 | A06-APPLE-SEARCH | 已释放 | — | — | 2026-12-22T14:59:31Z | Apple Recents 仅 Search 按钮的选择器入口适配 | — |
 | A06-IOS17-OVERSIZE-TIMEOUT | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/a06-ios17-oversize-timeout | 2026-12-22T12:19:54Z | iOS17 storage-sdk oversize 步骤超时首因审计 | reports/a06-ios17-oversize-audit-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/50819701038/job/156838759735<br>https://github.com/Margnus/ANote-core/actions/runs/50821348117/job/156844443513 |
 | A06-IOS17-SAVE | 已核销 | opencode | fix/a06-ios17-save-panel | 2026-12-22T14:59:18Z | iOS17 PDF 导出位置面板等待与识别 | https://github.com/Margnus/ANote-core/actions/runs/50819701038/job/156838760683<br>reports/a06-ios17-independent-verification-20261222/verification.json |
