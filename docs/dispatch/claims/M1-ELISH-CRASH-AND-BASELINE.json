@@ -10,14 +10,18 @@
   "base": "4880ca2f110f361ad0f545dddd5205e2f39521c8",
   "scope": [
     "reports/m1-elish-*/**",
-    "docs/C1未决事项.md"
+    "docs/C1未决事项.md",
+    "docs/当前开发状态.md",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/RenderBackendPolicy.kt",
+    "android-app/src/test/java/dev/notecore/app/RenderBackendPolicyTest.kt"
   ],
   "depends_on": [],
   "created_at": "2026-12-23T07:02:28Z",
-  "updated_at": "2026-12-23T07:35:54Z",
-  "revision": 2,
+  "updated_at": "2026-12-23T07:38:07Z",
+  "revision": 3,
   "evidence": [],
-  "last_note": "沿用此前 elish 安装与 build/m1-elish 现场；先取上次 S2 崩溃日志/掉连原因，再决定可执行基线。只写 reports/m1-elish-* 与 C1 状态，不把 6GB 结果冒充4GB或完整M1。",
+  "last_note": "已取得两次 SIGSEGV 系统栈：hwuiTask0/BLASTBufferQueue.mergeWithNextTransaction；扩大范围为对 elish API33 禁用 InkSurfaceHost 并回退 Path，随后重跑设备验证。",
   "history": [
     {
       "at": "2026-12-23T07:02:28Z",
@@ -32,6 +36,25 @@
       "branch": "m1/elish-crash-baseline",
       "base": "4880ca2f110f361ad0f545dddd5205e2f39521c8",
       "note": "沿用此前 elish 安装与 build/m1-elish 现场；先取上次 S2 崩溃日志/掉连原因，再决定可执行基线。只写 reports/m1-elish-* 与 C1 状态，不把 6GB 结果冒充4GB或完整M1。"
+    },
+    {
+      "at": "2026-12-23T07:38:07Z",
+      "from": "running",
+      "status": "running",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": null,
+      "note": "已取得两次 SIGSEGV 系统栈：hwuiTask0/BLASTBufferQueue.mergeWithNextTransaction；扩大范围为对 elish API33 禁用 InkSurfaceHost 并回退 Path，随后重跑设备验证。",
+      "evidence": [],
+      "scope": [
+        "reports/m1-elish-*/**",
+        "docs/C1未决事项.md",
+        "docs/当前开发状态.md",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/RenderBackendPolicy.kt",
+        "android-app/src/test/java/dev/notecore/app/RenderBackendPolicyTest.kt"
+      ]
     }
   ]
 }
