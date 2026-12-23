@@ -375,6 +375,25 @@ class MainActivity : Activity() {
         pages.addView(button("后移") { if (note.currentPageIndex < note.pageCount - 1) action {
             note.edit(PreviewEdit.MovePage(if (note.currentPageIndex + 2 < note.pageCount) note.page(note.currentPageIndex + 2).id.value else null))
         } })
+        pages.addView(button("尺寸") {
+            AlertDialog.Builder(this).setTitle("页面尺寸").setItems(arrayOf("A4 纵向", "A4 横向", "当前屏幕比例")) { _, index ->
+                val paper = note.currentPage.paper
+                val size = when (index) {
+                    0 -> PageSizePresets.a4(false)
+                    1 -> PageSizePresets.a4(true)
+                    else -> {
+                        val width = canvas?.width?.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+                        val height = canvas?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+                        PageSizePresets.screen(width.toDouble(), height.toDouble())
+                    }
+                }
+                if (size == null) {
+                    status?.text = "当前视口比例无效，未修改页面尺寸"
+                } else {
+                    action { note.edit(PreviewEdit.SetPaper(size.first, size.second, paper)) }
+                }
+            }.show()
+        })
         pages.addView(button("纸张") {
             val kinds = listOf(PaperKind.BLANK, PaperKind.RULED, PaperKind.GRID, PaperKind.DOTS)
             AlertDialog.Builder(this).setTitle("纸张样式").setItems(arrayOf("空白", "横线", "方格", "点阵")) { _, index ->
