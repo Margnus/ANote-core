@@ -15,6 +15,7 @@
 | D01-SCHEMA-FREEZE | 可领取 | — | — | 2026-12-23T07:00:15Z | 冻结统一生产 SQLite schema v1 与迁移映射 | — |
 | D02-UNIFIED-STORE-CORE | 可领取 | — | — | 2026-12-23T07:00:33Z | 实现统一 SQLite 协调器与只读迁入核心 | — |
 | D03-ANDROID-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:00:50Z | Android NoteStore 接入统一 SQLite | — |
+| D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
 | LIB10-ANDROID-PDF-SHARE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-23T04:42:46Z | Android PDF 系统分享导入闭环 | reports/lib10-android-pdf-share-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9 |
 | PAGE01-ANDROID-SCREEN-RATIO | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page01-screen-ratio | 2026-12-23T06:42:05Z | Android A4 方向与屏幕比例纸张尺寸 | reports/page01-android-screen-ratio-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/052c57d0ca65a144132afeff17ee3f94dd345d94 |
 | PAGE03-ANDROID-THUMBNAILS | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page03-android-thumbnails | 2026-12-23T06:04:27Z | Android 页面缩略图与拖动排序 | reports/page03-android-thumbnails-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/debab68a219c9fd7aa9f0559d48f04c833d78e89 |
