@@ -157,6 +157,6 @@ class UnifiedStorageContractsTest {
         for (table in UnifiedStorageSchema.Tables.ALL) {
             assertTrue(sql.contains("CREATE TABLE $table ("), "Missing table DDL: $table")
         }
-        assertEquals(11, UnifiedStorageSchema.Tables.ALL.size)
+        assertEquals(12, UnifiedStorageSchema.Tables.ALL.size)
     }
 }

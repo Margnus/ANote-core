@@ -1,0 +1,1877 @@
+package dev.notecore.storage
+
+/**
+ * Serial single-process coordinator implementing ADR-0026 unified SQLite storage:
+ * - schema v1 initialization with strict `user_version` guard (never wipes/downgrades)
+ * - 256 KiB segmented checkpoint & backup writes/reads with 48-byte descriptor verification
+ * - single-transaction document + segment + manifest + operation commit & idempotent replay
+ * - fail-closed resource manifest, reader pin, and GC eligibility checks
+ * - read-only `alpha-v1` (UNION of current/backup incl. orphans) and legacy `.ncp` migration
+ */
+enum class DocumentKind(val sqlValue: String) {
+    PAGED("paged"),
+    PDF("pdf");
+
+    companion object {
+        fun fromSql(value: String): DocumentKind =
+            entries.firstOrNull { it.sqlValue == value }
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown document kind: $value")
+    }
+}
+
+enum class DocumentOrigin(val sqlValue: String) {
+    APP("app"),
+    LEGACY_NCP("legacy_ncp"),
+    ALPHA_V1("alpha_v1"),
+    PDF_IMPORT("pdf_import"),
+    BACKUP_IMPORT("backup_import");
+
+    companion object {
+        fun fromSql(value: String): DocumentOrigin =
+            entries.firstOrNull { it.sqlValue == value }
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown document origin: $value")
+    }
+}
+
+enum class BackupOrigin(val sqlValue: String) {
+    APP("app"),
+    ALPHA_V1_BACKUP("alpha_v1_backup");
+
+    companion object {
+        fun fromSql(value: String): BackupOrigin =
+            entries.firstOrNull { it.sqlValue == value }
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown backup origin: $value")
+    }
+}
+
+enum class LegacyArchiveStatus(val sqlValue: String) {
+    MIGRATED("migrated"),
+    SKIPPED_EXISTING("skipped_existing"),
+    REJECTED("rejected"),
+    REPAIR_REQUIRED("repair_required");
+
+    companion object {
+        fun fromSql(value: String): LegacyArchiveStatus =
+            entries.firstOrNull { it.sqlValue == value }
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown archive status: $value")
+    }
+}
+
+enum class SavePhase {
+    FIRST_SEGMENT,
+    BEFORE_MANIFEST,
+    BEFORE_OPERATION,
+    BEFORE_COMMIT
+}
+
+data class SaveDocumentRequest(
+    val opId: String,
+    val workspaceId: String,
+    val documentId: String,
+    val folderId: String? = null,
+    val documentKind: DocumentKind = DocumentKind.PAGED,
+    val title: String,
+    val expectedRevision: Long,
+    val targetRevision: Long,
+    val formatVersion: Int = 1,
+    val bodyBytes: ByteArray,
+    val manifest: List<ManifestEntry> = emptyList(),
+    val origin: DocumentOrigin = DocumentOrigin.APP,
+    val favorite: Boolean = false,
+    val backupPrevious: Boolean = true
+) {
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is SaveDocumentRequest &&
+            opId == other.opId && workspaceId == other.workspaceId && documentId == other.documentId &&
+            folderId == other.folderId && documentKind == other.documentKind && title == other.title &&
+            expectedRevision == other.expectedRevision && targetRevision == other.targetRevision &&
+            formatVersion == other.formatVersion && bodyBytes.contentEquals(other.bodyBytes) &&
+            manifest == other.manifest && origin == other.origin && favorite == other.favorite &&
+            backupPrevious == other.backupPrevious)
+
+    override fun hashCode(): Int {
+        var result = opId.hashCode()
+        result = 31 * result + workspaceId.hashCode()
+        result = 31 * result + documentId.hashCode()
+        result = 31 * result + targetRevision.hashCode()
+        result = 31 * result + bodyBytes.contentHashCode()
+        return result
+    }
+}
+
+data class SaveReceipt(
+    val opId: String,
+    val workspaceId: String,
+    val documentId: String,
+    val revision: Long,
+    val modifiedAt: Long,
+    val bodyDigestHex: String,
+    val manifestDigestHex: String,
+    val replayed: Boolean,
+    val durability: StorageDurability = StorageDurability.DURABLE_COMMITTED
+)
+
+data class DocumentRowSummary(
+    val id: String,
+    val workspaceId: String,
+    val folderId: String?,
+    val kind: DocumentKind,
+    val title: String,
+    val revision: Long,
+    val formatVersion: Int,
+    val manifestDigestHex: String,
+    val origin: DocumentOrigin,
+    val createdAt: Long,
+    val modifiedAt: Long,
+    val deletedAt: Long?,
+    val favorite: Boolean,
+    val hasAppBackup: Boolean,
+    val hasAlphaV1Backup: Boolean
+)
+
+data class BackupRowSummary(
+    val documentId: String,
+    val workspaceId: String,
+    val title: String,
+    val revision: Long,
+    val modifiedAt: Long,
+    val manifestDigestHex: String,
+    val backedUpAt: Long,
+    val origin: BackupOrigin
+)
+
+data class LoadedDocument(
+    val summary: DocumentRowSummary,
+    val descriptor: StorageDescriptor,
+    val bodyBytes: ByteArray,
+    val manifest: List<ManifestEntry>
+) {
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is LoadedDocument &&
+            summary == other.summary && descriptor == other.descriptor &&
+            bodyBytes.contentEquals(other.bodyBytes) && manifest == other.manifest)
+
+    override fun hashCode(): Int = 31 * summary.hashCode() + bodyBytes.contentHashCode()
+}
+
+data class LoadedBackup(
+    val summary: BackupRowSummary,
+    val descriptor: StorageDescriptor,
+    val bodyBytes: ByteArray
+) {
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is LoadedBackup &&
+            summary == other.summary && descriptor == other.descriptor &&
+            bodyBytes.contentEquals(other.bodyBytes))
+
+    override fun hashCode(): Int = 31 * summary.hashCode() + bodyBytes.contentHashCode()
+}
+
+data class AlphaV1RawCurrentRow(
+    val id: String,
+    val title: String,
+    val revision: Long,
+    val modifiedAt: Long,
+    val checkpointBytes: ByteArray,
+    val deletedAt: Long?,
+    val alphaOrigin: String
+)
+
+data class AlphaV1RawBackupRow(
+    val id: String,
+    val title: String,
+    val revision: Long,
+    val modifiedAt: Long,
+    val checkpointBytes: ByteArray,
+    val backedUpAt: Long
+)
+
+data class AlphaV1MigrationItemResult(
+    val documentId: String,
+    val currentStatus: LegacyArchiveStatus?,
+    val backupStatus: LegacyArchiveStatus?
+)
+
+data class AlphaV1MigrationReport(
+    val items: List<AlphaV1MigrationItemResult>,
+    val migratedCurrentCount: Int,
+    val migratedBackupCount: Int,
+    val skippedExistingCount: Int
+)
+
+data class LegacyNcpMigrationRequest(
+    val workspaceId: String,
+    val documentId: String,
+    val title: String,
+    val revision: Long,
+    val modifiedAt: Long,
+    val sourceKind: LegacySourceKind,
+    val rawBytes: ByteArray
+)
+
+data class LegacyNcpMigrationResult(
+    val documentId: String,
+    val status: LegacyArchiveStatus,
+    val sourceSha256Hex: String,
+    val replayed: Boolean
+)
+
+class UnifiedStoreCoordinator(
+    private val connection: UnifiedSqlConnection,
+    private val hasher: Sha256Digest,
+    private val clock: StorageClock,
+    private val faultHook: (SavePhase) -> Unit = {}
+) {
+    private var initialized = false
+
+    fun openAndInitialize() {
+        connection.configurePragmas()
+        val version = connection.userVersion()
+        when {
+            version == 0 -> {
+                connection.inImmediateTransaction {
+                    val innerVersion = connection.userVersion()
+                    if (innerVersion == 0) {
+                        for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
+                            connection.exec(ddl)
+                        }
+                        connection.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION)
+                    } else if (innerVersion != UnifiedStorageSchema.SCHEMA_VERSION) {
+                        throw UnifiedStorageException(
+                            StorageFailure.UNSUPPORTED_SCHEMA,
+                            "Unsupported unified schema version: $innerVersion"
+                        )
+                    }
+                }
+            }
+            version == UnifiedStorageSchema.SCHEMA_VERSION -> {
+                verifySchemaTablesPresent()
+            }
+            else -> {
+                throw UnifiedStorageException(
+                    StorageFailure.UNSUPPORTED_SCHEMA,
+                    "Unsupported unified schema version: $version (expected ${UnifiedStorageSchema.SCHEMA_VERSION})"
+                )
+            }
+        }
+        initialized = true
+    }
+
+    private fun verifySchemaTablesPresent() {
+        val found = mutableSetOf<String>()
+        connection.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { rs ->
+            while (rs.next()) {
+                found.add(rs.row.getString(0))
+            }
+        }
+        val missing = UnifiedStorageSchema.Tables.ALL - found
+        if (missing.isNotEmpty()) {
+            throw UnifiedStorageException(
+                StorageFailure.REPAIR_REQUIRED,
+                "Missing unified storage tables: ${missing.sorted().joinToString()}"
+            )
+        }
+    }
+
+    private fun requireInitialized() {
+        if (!initialized) {
+            throw IllegalStateException("UnifiedStoreCoordinator.openAndInitialize() must be called first")
+        }
+    }
+
+    fun ensureWorkspace(
+        workspaceId: String,
+        ownerKind: String = "local",
+        accountId: String? = null
+    ) {
+        requireInitialized()
+        require(workspaceId.isNotBlank()) { "workspaceId must not be blank" }
+        require(ownerKind == "local" || ownerKind == "account") { "Invalid ownerKind: $ownerKind" }
+        connection.inImmediateTransaction {
+            connection.executeUpdate(
+                "INSERT OR IGNORE INTO ${UnifiedStorageSchema.Tables.WORKSPACE} (id, owner_kind, account_id, created_at) VALUES (?, ?, ?, ?)",
+                listOf(
+                    SqlValue.Text(workspaceId),
+                    SqlValue.Text(ownerKind),
+                    accountId?.let(SqlValue::Text) ?: SqlValue.Null,
+                    SqlValue.Integer(nonNegativeNow())
+                )
+            )
+        }
+    }
+
+    fun registerResource(
+        workspaceId: String,
+        sha256Hex: String,
+        sizeBytes: Long,
+        mime: String,
+        state: ResourceState = ResourceState.PROMOTED
+    ) {
+        requireInitialized()
+        require(isValidSha256Hex(sha256Hex)) { "Invalid sha256Hex" }
+        require(sizeBytes > 0L) { "sizeBytes must be > 0" }
+        require(mime.isNotBlank()) { "mime must not be blank" }
+        val now = nonNegativeNow()
+        val promotedAt = if (state == ResourceState.PROMOTED) SqlValue.Integer(now) else SqlValue.Null
+        connection.inImmediateTransaction {
+            connection.executeUpdate(
+                """
+                INSERT INTO ${UnifiedStorageSchema.Tables.RESOURCE}
+                    (workspace_id, sha256, size_bytes, mime, state, promoted_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(workspace_id, sha256) DO UPDATE SET
+                    size_bytes = excluded.size_bytes,
+                    mime = excluded.mime,
+                    state = excluded.state,
+                    promoted_at = COALESCE(${UnifiedStorageSchema.Tables.RESOURCE}.promoted_at, excluded.promoted_at),
+                    updated_at = excluded.updated_at
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(workspaceId),
+                    SqlValue.Text(sha256Hex),
+                    SqlValue.Integer(sizeBytes),
+                    SqlValue.Text(mime),
+                    SqlValue.Text(state.sqlValue),
+                    promotedAt,
+                    SqlValue.Integer(now)
+                )
+            )
+        }
+    }
+
+    fun acquireReaderPin(
+        pinId: String,
+        workspaceId: String,
+        sha256Hex: String,
+        ownerKind: ReaderOwnerKind,
+        ownerId: String,
+        coordDomain: String,
+        lockInode: String? = null
+    ) {
+        requireInitialized()
+        require(pinId.isNotBlank() && ownerId.isNotBlank() && coordDomain.isNotBlank())
+        require(isValidSha256Hex(sha256Hex))
+        connection.inImmediateTransaction {
+            val state = queryResourceState(workspaceId, sha256Hex)
+                ?: throw UnifiedStorageException(StorageFailure.RESOURCE_MISSING, "Resource missing: $sha256Hex")
+            if (!state.acceptsNewReference()) {
+                throw UnifiedStorageException(
+                    StorageFailure.RESOURCE_RETIRING,
+                    "Resource state ${state.sqlValue} does not accept reader pins"
+                )
+            }
+            connection.executeUpdate(
+                """
+                INSERT INTO ${UnifiedStorageSchema.Tables.READER_PIN}
+                    (pin_id, workspace_id, sha256, owner_kind, owner_id, coord_domain, lock_inode, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(pinId),
+                    SqlValue.Text(workspaceId),
+                    SqlValue.Text(sha256Hex),
+                    SqlValue.Text(ownerKind.sqlValue),
+                    SqlValue.Text(ownerId),
+                    SqlValue.Text(coordDomain),
+                    lockInode?.let(SqlValue::Text) ?: SqlValue.Null,
+                    SqlValue.Integer(nonNegativeNow())
+                )
+            )
+        }
+    }
+
+    fun releaseReaderPin(
+        pinId: String,
+        workspaceId: String,
+        sha256Hex: String,
+        ownerKind: ReaderOwnerKind,
+        ownerId: String
+    ): Boolean {
+        requireInitialized()
+        return connection.inImmediateTransaction {
+            connection.executeUpdate(
+                """
+                DELETE FROM ${UnifiedStorageSchema.Tables.READER_PIN}
+                WHERE pin_id = ? AND workspace_id = ? AND sha256 = ? AND owner_kind = ? AND owner_id = ?
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(pinId),
+                    SqlValue.Text(workspaceId),
+                    SqlValue.Text(sha256Hex),
+                    SqlValue.Text(ownerKind.sqlValue),
+                    SqlValue.Text(ownerId)
+                )
+            ) == 1
+        }
+    }
+
+    fun evaluateResourceGc(
+        targetWorkspaceId: String,
+        resourceWorkspaceId: String,
+        sha256Hex: String,
+        retentionCutoffMillis: Long?,
+        enumerationComplete: Boolean,
+        catalogVersionSupported: Boolean = true
+    ): ResourceGcDecision {
+        requireInitialized()
+        require(isValidSha256Hex(sha256Hex))
+        return connection.inReadSnapshot {
+            val (state, promotedAt) = connection.query(
+                "SELECT state, promoted_at FROM ${UnifiedStorageSchema.Tables.RESOURCE} WHERE workspace_id = ? AND sha256 = ?",
+                listOf(SqlValue.Text(resourceWorkspaceId), SqlValue.Text(sha256Hex))
+            ).use { rs ->
+                if (!rs.next()) {
+                    throw UnifiedStorageException(StorageFailure.RESOURCE_MISSING, "Resource missing: $sha256Hex")
+                }
+                val s = ResourceState.entries.firstOrNull { it.sqlValue == rs.row.getString(0) }
+                    ?: return@inReadSnapshot ResourceGcDecision.REJECT_UNSUPPORTED_CATALOG
+                val p = if (rs.row.isNull(1)) null else rs.row.getLong(1)
+                s to p
+            }
+            val manifestRefs = countScalar(
+                "SELECT COUNT(*) FROM ${UnifiedStorageSchema.Tables.RESOURCE_MANIFEST} WHERE workspace_id = ? AND sha256 = ?",
+                listOf(SqlValue.Text(resourceWorkspaceId), SqlValue.Text(sha256Hex))
+            )
+            val pinRefs = countScalar(
+                "SELECT COUNT(*) FROM ${UnifiedStorageSchema.Tables.READER_PIN} WHERE workspace_id = ? AND sha256 = ?",
+                listOf(SqlValue.Text(resourceWorkspaceId), SqlValue.Text(sha256Hex))
+            )
+            val activeTaskRefs = countActiveTaskReferences(resourceWorkspaceId, sha256Hex)
+            ResourceGcRules.evaluate(
+                ResourceGcInput(
+                    targetWorkspaceId = targetWorkspaceId,
+                    resourceWorkspaceId = resourceWorkspaceId,
+                    state = state,
+                    promotedAtMillis = promotedAt,
+                    retentionCutoffMillis = retentionCutoffMillis,
+                    catalogVersionSupported = catalogVersionSupported,
+                    enumerationComplete = enumerationComplete,
+                    manifestRefCount = manifestRefs,
+                    activeTaskRefCount = activeTaskRefs,
+                    readerPinCount = pinRefs
+                )
+            )
+        }
+    }
+
+    fun saveDocument(request: SaveDocumentRequest): SaveReceipt {
+        requireInitialized()
+        require(request.targetRevision >= 0L) { "targetRevision must be >= 0" }
+        require(request.formatVersion >= 1) { "formatVersion must be >= 1" }
+        val bodyDigest = validateAndHashBody(request.bodyBytes)
+        val descriptor = StorageDescriptor(request.bodyBytes.size.toLong(), bodyDigest)
+        val manifestDigest = computeManifestDigest(request.workspaceId, request.manifest)
+        val incomingBinding = OperationBinding(
+            opId = request.opId,
+            workspaceId = request.workspaceId,
+            documentId = request.documentId,
+            expectedRevision = request.expectedRevision,
+            targetRevision = request.targetRevision,
+            bodyDigestHex = bodyDigest,
+            manifestDigestHex = manifestDigest,
+            kind = OperationKind.SAVE
+        )
+        return connection.inImmediateTransaction {
+            val replay = checkOperationReplay(incomingBinding)
+            if (replay != null) {
+                verifyCommittedDocumentIntegrity(request.workspaceId, request.documentId)
+                return@inImmediateTransaction replay
+            }
+
+            val current = queryDocumentMeta(request.documentId)
+            if (current != null && current.workspaceId != request.workspaceId) {
+                throw UnifiedStorageException(
+                    StorageFailure.OPERATION_CONFLICT,
+                    "Document ${request.documentId} belongs to another workspace"
+                )
+            }
+            if (current != null && current.deletedAt != null) {
+                throw UnifiedStorageException(
+                    StorageFailure.STALE_REVISION,
+                    "Restore ${request.documentId} from trash before saving"
+                )
+            }
+            if (request.expectedRevision == -1L) {
+                if (current != null) {
+                    throw UnifiedStorageException(
+                        StorageFailure.STALE_REVISION,
+                        "Document ${request.documentId} already exists at revision ${current.revision}"
+                    )
+                }
+            } else if (current == null || current.revision != request.expectedRevision) {
+                throw UnifiedStorageException(
+                    StorageFailure.STALE_REVISION,
+                    "Expected revision ${request.expectedRevision} but found ${current?.revision}"
+                )
+            }
+            if (current != null && request.targetRevision <= current.revision) {
+                throw UnifiedStorageException(
+                    StorageFailure.STALE_REVISION,
+                    "Target revision ${request.targetRevision} must exceed current revision ${current.revision}"
+                )
+            }
+
+            verifyManifestResourcesUsable(request.workspaceId, request.manifest)
+
+            val now = nonNegativeNow()
+            val modifiedAt = if (current == null) now else nextMonotonicTimestamp(current.modifiedAt, now)
+            val createdAt = current?.createdAt ?: now
+            val descriptorBytes = descriptor.encode()
+
+            if (current != null && request.backupPrevious) {
+                copyCurrentToAppBackup(current, now)
+            }
+
+            if (current == null) {
+                connection.executeUpdate(
+                    """
+                    INSERT INTO ${UnifiedStorageSchema.Tables.DOCUMENT}
+                        (id, workspace_id, folder_id, kind, title, revision, format_version,
+                         head_descriptor, manifest_digest, origin, created_at, modified_at, deleted_at, favorite)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Text(request.documentId),
+                        SqlValue.Text(request.workspaceId),
+                        request.folderId?.let(SqlValue::Text) ?: SqlValue.Null,
+                        SqlValue.Text(request.documentKind.sqlValue),
+                        SqlValue.Text(request.title),
+                        SqlValue.Integer(request.targetRevision),
+                        SqlValue.Integer(request.formatVersion.toLong()),
+                        SqlValue.Blob(descriptorBytes),
+                        SqlValue.Text(manifestDigest),
+                        SqlValue.Text(request.origin.sqlValue),
+                        SqlValue.Integer(createdAt),
+                        SqlValue.Integer(modifiedAt),
+                        SqlValue.Integer(if (request.favorite) 1L else 0L)
+                    )
+                )
+            } else {
+                val updated = connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
+                    SET folder_id = ?, kind = ?, title = ?, revision = ?, format_version = ?,
+                        head_descriptor = ?, manifest_digest = ?, modified_at = ?, favorite = ?
+                    WHERE id = ? AND workspace_id = ?
+                    """.trimIndent(),
+                    listOf(
+                        request.folderId?.let(SqlValue::Text) ?: SqlValue.Null,
+                        SqlValue.Text(request.documentKind.sqlValue),
+                        SqlValue.Text(request.title),
+                        SqlValue.Integer(request.targetRevision),
+                        SqlValue.Integer(request.formatVersion.toLong()),
+                        SqlValue.Blob(descriptorBytes),
+                        SqlValue.Text(manifestDigest),
+                        SqlValue.Integer(modifiedAt),
+                        SqlValue.Integer(if (request.favorite) 1L else 0L),
+                        SqlValue.Text(request.documentId),
+                        SqlValue.Text(request.workspaceId)
+                    )
+                )
+                if (updated != 1) {
+                    throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Document row vanished during update")
+                }
+            }
+
+            writeCheckpointSegments(request.documentId, request.bodyBytes, invokeFault = true)
+
+            faultHook(SavePhase.BEFORE_MANIFEST)
+            writeManifest(request.documentId, request.targetRevision, request.manifest)
+
+            val receipt = SaveReceipt(
+                opId = request.opId,
+                workspaceId = request.workspaceId,
+                documentId = request.documentId,
+                revision = request.targetRevision,
+                modifiedAt = modifiedAt,
+                bodyDigestHex = bodyDigest,
+                manifestDigestHex = manifestDigest,
+                replayed = false
+            )
+            faultHook(SavePhase.BEFORE_OPERATION)
+            insertOperation(incomingBinding, receipt, now)
+            faultHook(SavePhase.BEFORE_COMMIT)
+            receipt
+        }
+    }
+
+    fun loadDocument(
+        workspaceId: String,
+        documentId: String,
+        includeTrashed: Boolean = false
+    ): LoadedDocument? {
+        requireInitialized()
+        return connection.inReadSnapshot {
+            val meta = queryDocumentMeta(documentId) ?: return@inReadSnapshot null
+            if (meta.workspaceId != workspaceId) return@inReadSnapshot null
+            if (!includeTrashed && meta.deletedAt != null) return@inReadSnapshot null
+            val descriptor = decodeDescriptor(meta.headDescriptor)
+            val bodyBytes = readCheckpointSegments(documentId, descriptor)
+            val manifest = readManifest(documentId, meta.revision)
+            val actualManifestDigest = computeManifestDigest(workspaceId, manifest)
+            if (actualManifestDigest != meta.manifestDigest) {
+                throw UnifiedStorageException(
+                    StorageFailure.REPAIR_REQUIRED,
+                    "Manifest digest mismatch for $documentId rev ${meta.revision}"
+                )
+            }
+            val (hasAppBackup, hasAlphaBackup) = queryBackupPresence(documentId)
+            LoadedDocument(
+                summary = meta.toSummary(hasAppBackup, hasAlphaBackup),
+                descriptor = descriptor,
+                bodyBytes = bodyBytes,
+                manifest = manifest
+            )
+        }
+    }
+
+    fun loadBackup(
+        workspaceId: String,
+        documentId: String,
+        origin: BackupOrigin = BackupOrigin.APP
+    ): LoadedBackup? {
+        requireInitialized()
+        return connection.inReadSnapshot {
+            val meta = queryBackupMeta(documentId, origin) ?: return@inReadSnapshot null
+            if (meta.workspaceId != workspaceId) return@inReadSnapshot null
+            val descriptor = decodeDescriptor(meta.headDescriptor)
+            val bodyBytes = readBackupSegments(documentId, origin, descriptor)
+            LoadedBackup(
+                summary = BackupRowSummary(
+                    documentId = meta.documentId,
+                    workspaceId = meta.workspaceId,
+                    title = meta.title,
+                    revision = meta.revision,
+                    modifiedAt = meta.modifiedAt,
+                    manifestDigestHex = meta.manifestDigest,
+                    backedUpAt = meta.backedUpAt,
+                    origin = meta.origin
+                ),
+                descriptor = descriptor,
+                bodyBytes = bodyBytes
+            )
+        }
+    }
+
+    fun listDocuments(
+        workspaceId: String,
+        trashed: Boolean = false,
+        limit: Int = 200
+    ): List<DocumentRowSummary> {
+        requireInitialized()
+        require(limit > 0)
+        val filter = if (trashed) "d.deleted_at IS NOT NULL" else "d.deleted_at IS NULL"
+        val order = if (trashed) "d.deleted_at DESC" else "d.modified_at DESC"
+        return connection.inReadSnapshot {
+            connection.query(
+                """
+                SELECT d.id, d.workspace_id, d.folder_id, d.kind, d.title, d.revision, d.format_version,
+                       d.manifest_digest, d.origin, d.created_at, d.modified_at, d.deleted_at, d.favorite,
+                       EXISTS(SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} b WHERE b.document_id = d.id AND b.origin = 'app'),
+                       EXISTS(SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} b WHERE b.document_id = d.id AND b.origin = 'alpha_v1_backup')
+                FROM ${UnifiedStorageSchema.Tables.DOCUMENT} d
+                WHERE d.workspace_id = ? AND $filter
+                ORDER BY $order
+                LIMIT ?
+                """.trimIndent(),
+                listOf(SqlValue.Text(workspaceId), SqlValue.Integer(limit.toLong()))
+            ).use { rs ->
+                val out = ArrayList<DocumentRowSummary>()
+                while (rs.next()) {
+                    val r = rs.row
+                    out.add(
+                        DocumentRowSummary(
+                            id = r.getString(0),
+                            workspaceId = r.getString(1),
+                            folderId = if (r.isNull(2)) null else r.getString(2),
+                            kind = DocumentKind.fromSql(r.getString(3)),
+                            title = r.getString(4),
+                            revision = r.getLong(5),
+                            formatVersion = r.getLong(6).toInt(),
+                            manifestDigestHex = r.getString(7),
+                            origin = DocumentOrigin.fromSql(r.getString(8)),
+                            createdAt = r.getLong(9),
+                            modifiedAt = r.getLong(10),
+                            deletedAt = if (r.isNull(11)) null else r.getLong(11),
+                            favorite = r.getLong(12) != 0L,
+                            hasAppBackup = r.getLong(13) != 0L,
+                            hasAlphaV1Backup = r.getLong(14) != 0L
+                        )
+                    )
+                }
+                out
+            }
+        }
+    }
+
+    fun listBackups(
+        workspaceId: String,
+        origin: BackupOrigin? = null,
+        limit: Int = 200
+    ): List<BackupRowSummary> {
+        requireInitialized()
+        require(limit > 0)
+        val sql = if (origin == null) {
+            """
+            SELECT document_id, workspace_id, title, revision, modified_at, manifest_digest, backed_up_at, origin
+            FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP}
+            WHERE workspace_id = ?
+            ORDER BY document_id ASC, origin ASC
+            LIMIT ?
+            """.trimIndent()
+        } else {
+            """
+            SELECT document_id, workspace_id, title, revision, modified_at, manifest_digest, backed_up_at, origin
+            FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP}
+            WHERE workspace_id = ? AND origin = ?
+            ORDER BY document_id ASC
+            LIMIT ?
+            """.trimIndent()
+        }
+        val args = if (origin == null) {
+            listOf(SqlValue.Text(workspaceId), SqlValue.Integer(limit.toLong()))
+        } else {
+            listOf(SqlValue.Text(workspaceId), SqlValue.Text(origin.sqlValue), SqlValue.Integer(limit.toLong()))
+        }
+        return connection.inReadSnapshot {
+            connection.query(sql, args).use { rs ->
+                val out = ArrayList<BackupRowSummary>()
+                while (rs.next()) {
+                    val r = rs.row
+                    out.add(
+                        BackupRowSummary(
+                            documentId = r.getString(0),
+                            workspaceId = r.getString(1),
+                            title = r.getString(2),
+                            revision = r.getLong(3),
+                            modifiedAt = r.getLong(4),
+                            manifestDigestHex = r.getString(5),
+                            backedUpAt = r.getLong(6),
+                            origin = BackupOrigin.fromSql(r.getString(7))
+                        )
+                    )
+                }
+                out
+            }
+        }
+    }
+
+    fun setTrashed(
+        opId: String,
+        workspaceId: String,
+        documentId: String,
+        trashed: Boolean
+    ): SaveReceipt {
+        requireInitialized()
+        val opKind = if (trashed) OperationKind.TRASH else OperationKind.RESTORE_TRASH
+        return connection.inImmediateTransaction {
+            val existingOp = queryOperation(opId)
+            val current = queryDocumentMeta(documentId)
+            if (existingOp != null) {
+                if (existingOp.binding.workspaceId != workspaceId ||
+                    existingOp.binding.documentId != documentId ||
+                    existingOp.binding.kind != opKind
+                ) {
+                    throw UnifiedStorageException(
+                        StorageFailure.OPERATION_CONFLICT,
+                        "Operation $opId bound to a different target"
+                    )
+                }
+                return@inImmediateTransaction existingOp.toReplayedReceipt()
+            }
+            if (current == null || current.workspaceId != workspaceId) {
+                throw UnifiedStorageException(StorageFailure.STALE_REVISION, "Document not found: $documentId")
+            }
+            val now = nonNegativeNow()
+            val descriptor = decodeDescriptor(current.headDescriptor)
+            val binding = OperationBinding(
+                opId = opId,
+                workspaceId = workspaceId,
+                documentId = documentId,
+                expectedRevision = current.revision,
+                targetRevision = current.revision,
+                bodyDigestHex = descriptor.sha256Hex,
+                manifestDigestHex = current.manifestDigest,
+                kind = opKind
+            )
+            val deletedAt = if (trashed) SqlValue.Integer(now) else SqlValue.Null
+            val modifiedAt = nextMonotonicTimestamp(current.modifiedAt, now)
+            connection.executeUpdate(
+                "UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT} SET deleted_at = ?, modified_at = ? WHERE id = ? AND workspace_id = ?",
+                listOf(deletedAt, SqlValue.Integer(modifiedAt), SqlValue.Text(documentId), SqlValue.Text(workspaceId))
+            )
+            val receipt = SaveReceipt(
+                opId = opId,
+                workspaceId = workspaceId,
+                documentId = documentId,
+                revision = current.revision,
+                modifiedAt = modifiedAt,
+                bodyDigestHex = descriptor.sha256Hex,
+                manifestDigestHex = current.manifestDigest,
+                replayed = false
+            )
+            insertOperation(binding, receipt, now)
+            receipt
+        }
+    }
+
+    fun restoreBackup(
+        opId: String,
+        workspaceId: String,
+        documentId: String,
+        expectedRevision: Long? = null,
+        expectedModifiedAt: Long? = null,
+        backupOrigin: BackupOrigin = BackupOrigin.APP
+    ): SaveReceipt {
+        requireInitialized()
+        return connection.inImmediateTransaction {
+            val existingOp = queryOperation(opId)
+            if (existingOp != null) {
+                if (existingOp.binding.workspaceId != workspaceId ||
+                    existingOp.binding.documentId != documentId ||
+                    existingOp.binding.kind != OperationKind.RESTORE_BACKUP
+                ) {
+                    throw UnifiedStorageException(
+                        StorageFailure.OPERATION_CONFLICT,
+                        "Operation $opId bound to a different restore target"
+                    )
+                }
+                verifyCommittedDocumentIntegrity(workspaceId, documentId)
+                return@inImmediateTransaction existingOp.toReplayedReceipt()
+            }
+            val current = queryDocumentMeta(documentId)
+            if (current != null && current.workspaceId != workspaceId) {
+                throw UnifiedStorageException(StorageFailure.OPERATION_CONFLICT, "Workspace mismatch")
+            }
+            if (current != null && current.deletedAt != null) {
+                throw UnifiedStorageException(
+                    StorageFailure.STALE_REVISION,
+                    "Restore $documentId from trash before restoring backup"
+                )
+            }
+            if (current != null && expectedRevision != null && current.revision != expectedRevision) {
+                throw UnifiedStorageException(StorageFailure.STALE_REVISION, "Revision changed before restore")
+            }
+            if (current != null && expectedModifiedAt != null && current.modifiedAt != expectedModifiedAt) {
+                throw UnifiedStorageException(StorageFailure.STALE_REVISION, "Modified timestamp changed before restore")
+            }
+            val backup = queryBackupMeta(documentId, backupOrigin)
+                ?: throw UnifiedStorageException(StorageFailure.RESOURCE_MISSING, "Backup missing for $documentId ($backupOrigin)")
+            if (backup.workspaceId != workspaceId) {
+                throw UnifiedStorageException(StorageFailure.OPERATION_CONFLICT, "Backup workspace mismatch")
+            }
+            val backupDescriptor = decodeDescriptor(backup.headDescriptor)
+            val backupBytes = readBackupSegments(documentId, backupOrigin, backupDescriptor)
+            val now = nonNegativeNow()
+            val modifiedAt = if (current == null) now else nextMonotonicTimestamp(current.modifiedAt, now)
+
+            if (current != null) {
+                copyCurrentToAppBackup(current, now)
+            }
+
+            if (current == null) {
+                connection.executeUpdate(
+                    """
+                    INSERT INTO ${UnifiedStorageSchema.Tables.DOCUMENT}
+                        (id, workspace_id, folder_id, kind, title, revision, format_version,
+                         head_descriptor, manifest_digest, origin, created_at, modified_at, deleted_at, favorite)
+                    VALUES (?, ?, NULL, 'paged', ?, ?, 1, ?, ?, 'backup_import', ?, ?, NULL, 0)
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Text(documentId),
+                        SqlValue.Text(workspaceId),
+                        SqlValue.Text(backup.title),
+                        SqlValue.Integer(backup.revision),
+                        SqlValue.Blob(backup.headDescriptor),
+                        SqlValue.Text(backup.manifestDigest),
+                        SqlValue.Integer(now),
+                        SqlValue.Integer(modifiedAt)
+                    )
+                )
+            } else {
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
+                    SET title = ?, revision = ?, head_descriptor = ?, manifest_digest = ?, modified_at = ?
+                    WHERE id = ? AND workspace_id = ?
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Text(backup.title),
+                        SqlValue.Integer(backup.revision),
+                        SqlValue.Blob(backup.headDescriptor),
+                        SqlValue.Text(backup.manifestDigest),
+                        SqlValue.Integer(modifiedAt),
+                        SqlValue.Text(documentId),
+                        SqlValue.Text(workspaceId)
+                    )
+                )
+            }
+            writeCheckpointSegments(documentId, backupBytes, invokeFault = false)
+
+            val binding = OperationBinding(
+                opId = opId,
+                workspaceId = workspaceId,
+                documentId = documentId,
+                expectedRevision = current?.revision ?: -1L,
+                targetRevision = backup.revision,
+                bodyDigestHex = backupDescriptor.sha256Hex,
+                manifestDigestHex = backup.manifestDigest,
+                kind = OperationKind.RESTORE_BACKUP
+            )
+            val receipt = SaveReceipt(
+                opId = opId,
+                workspaceId = workspaceId,
+                documentId = documentId,
+                revision = backup.revision,
+                modifiedAt = modifiedAt,
+                bodyDigestHex = backupDescriptor.sha256Hex,
+                manifestDigestHex = backup.manifestDigest,
+                replayed = false
+            )
+            insertOperation(binding, receipt, now)
+            receipt
+        }
+    }
+
+    /**
+     * Read-only migration from `alpha-v1` snapshots. Takes the UNION of IDs across `note_document`
+     * and `note_backup` so backup-only orphan rows are preserved without fabricating `document` rows.
+     */
+    fun migrateAlphaV1(
+        workspaceId: String,
+        currents: List<AlphaV1RawCurrentRow>,
+        backups: List<AlphaV1RawBackupRow>
+    ): AlphaV1MigrationReport {
+        requireInitialized()
+        val currentMap = currents.associateBy { it.id }
+        val backupMap = backups.associateBy { it.id }
+        val plans = AlphaV1MigrationRules.plan(
+            currents = currents.map {
+                AlphaV1GenerationRow(
+                    id = it.id,
+                    title = it.title,
+                    revision = it.revision,
+                    modifiedAt = it.modifiedAt,
+                    checkpointSha256 = validateAndHashBody(it.checkpointBytes),
+                    deletedAt = it.deletedAt
+                )
+            },
+            backups = backups.map {
+                AlphaV1GenerationRow(
+                    id = it.id,
+                    title = it.title,
+                    revision = it.revision,
+                    modifiedAt = it.modifiedAt,
+                    checkpointSha256 = validateAndHashBody(it.checkpointBytes),
+                    backedUpAt = it.backedUpAt
+                )
+            }
+        )
+
+        var migratedCurrent = 0
+        var migratedBackup = 0
+        var skipped = 0
+        val results = ArrayList<AlphaV1MigrationItemResult>(plans.size)
+
+        for (plan in plans) {
+            val currentRow = currentMap[plan.documentId]
+            val backupRow = backupMap[plan.documentId]
+            val itemResult = connection.inImmediateTransaction {
+                val now = nonNegativeNow()
+                var curStatus: LegacyArchiveStatus? = null
+                var bakStatus: LegacyArchiveStatus? = null
+
+                if (currentRow != null) {
+                    val sourceId = "alpha-v1:current:$workspaceId:${currentRow.id}"
+                    val sha = validateAndHashBody(currentRow.checkpointBytes)
+                    val archived = queryArchive(sourceId)
+                    if (archived != null) {
+                        if (archived.sourceSha256 != sha) {
+                            throw UnifiedStorageException(
+                                StorageFailure.OPERATION_CONFLICT,
+                                "alpha-v1 current source changed for ${currentRow.id}"
+                            )
+                        }
+                        curStatus = archived.status
+                        if (archived.status == LegacyArchiveStatus.SKIPPED_EXISTING) skipped++
+                    } else {
+                        val existingDoc = queryDocumentMeta(currentRow.id)
+                        if (existingDoc != null) {
+                            insertArchive(
+                                sourceId = sourceId,
+                                workspaceId = workspaceId,
+                                documentId = currentRow.id,
+                                sourceKind = LegacySourceKind.ALPHA_V1_CURRENT,
+                                sourceSha256 = sha,
+                                sizeBytes = currentRow.checkpointBytes.size.toLong(),
+                                status = LegacyArchiveStatus.SKIPPED_EXISTING,
+                                detailJson = """{"reason":"document_already_exists","alpha_origin":"${escapeJson(currentRow.alphaOrigin)}"}""",
+                                recordedAt = now
+                            )
+                            curStatus = LegacyArchiveStatus.SKIPPED_EXISTING
+                            skipped++
+                        } else {
+                            val descriptor = StorageDescriptor(currentRow.checkpointBytes.size.toLong(), sha)
+                            val emptyManifest = UnifiedStorageSchema.EMPTY_SHA256_HEX
+                            connection.executeUpdate(
+                                """
+                                INSERT INTO ${UnifiedStorageSchema.Tables.DOCUMENT}
+                                    (id, workspace_id, folder_id, kind, title, revision, format_version,
+                                     head_descriptor, manifest_digest, origin, created_at, modified_at, deleted_at, favorite)
+                                VALUES (?, ?, NULL, 'paged', ?, ?, 1, ?, ?, 'alpha_v1', ?, ?, ?, 0)
+                                """.trimIndent(),
+                                listOf(
+                                    SqlValue.Text(currentRow.id),
+                                    SqlValue.Text(workspaceId),
+                                    SqlValue.Text(currentRow.title),
+                                    SqlValue.Integer(currentRow.revision),
+                                    SqlValue.Blob(descriptor.encode()),
+                                    SqlValue.Text(emptyManifest),
+                                    SqlValue.Integer(currentRow.modifiedAt),
+                                    SqlValue.Integer(currentRow.modifiedAt),
+                                    currentRow.deletedAt?.let(SqlValue::Integer) ?: SqlValue.Null
+                                )
+                            )
+                            writeCheckpointSegments(currentRow.id, currentRow.checkpointBytes, invokeFault = true)
+                            val binding = OperationBinding(
+                                opId = "migrate:$sourceId",
+                                workspaceId = workspaceId,
+                                documentId = currentRow.id,
+                                expectedRevision = -1L,
+                                targetRevision = currentRow.revision,
+                                bodyDigestHex = sha,
+                                manifestDigestHex = emptyManifest,
+                                kind = OperationKind.MIGRATE_LEGACY
+                            )
+                            val receipt = SaveReceipt(
+                                opId = binding.opId,
+                                workspaceId = workspaceId,
+                                documentId = currentRow.id,
+                                revision = currentRow.revision,
+                                modifiedAt = currentRow.modifiedAt,
+                                bodyDigestHex = sha,
+                                manifestDigestHex = emptyManifest,
+                                replayed = false
+                            )
+                            insertOperation(binding, receipt, now)
+                            insertArchive(
+                                sourceId = sourceId,
+                                workspaceId = workspaceId,
+                                documentId = currentRow.id,
+                                sourceKind = LegacySourceKind.ALPHA_V1_CURRENT,
+                                sourceSha256 = sha,
+                                sizeBytes = currentRow.checkpointBytes.size.toLong(),
+                                status = LegacyArchiveStatus.MIGRATED,
+                                detailJson = """{"alpha_origin":"${escapeJson(currentRow.alphaOrigin)}"}""",
+                                recordedAt = now
+                            )
+                            curStatus = LegacyArchiveStatus.MIGRATED
+                            migratedCurrent++
+                        }
+                    }
+                }
+
+                if (backupRow != null) {
+                    val sourceId = "alpha-v1:backup:$workspaceId:${backupRow.id}"
+                    val sha = validateAndHashBody(backupRow.checkpointBytes)
+                    val archived = queryArchive(sourceId)
+                    if (archived != null) {
+                        if (archived.sourceSha256 != sha) {
+                            throw UnifiedStorageException(
+                                StorageFailure.OPERATION_CONFLICT,
+                                "alpha-v1 backup source changed for ${backupRow.id}"
+                            )
+                        }
+                        bakStatus = archived.status
+                        if (archived.status == LegacyArchiveStatus.SKIPPED_EXISTING) skipped++
+                    } else {
+                        val existingBackup = queryBackupMeta(backupRow.id, BackupOrigin.ALPHA_V1_BACKUP)
+                        if (existingBackup != null) {
+                            insertArchive(
+                                sourceId = sourceId,
+                                workspaceId = workspaceId,
+                                documentId = backupRow.id,
+                                sourceKind = LegacySourceKind.ALPHA_V1_BACKUP,
+                                sourceSha256 = sha,
+                                sizeBytes = backupRow.checkpointBytes.size.toLong(),
+                                status = LegacyArchiveStatus.SKIPPED_EXISTING,
+                                detailJson = """{"reason":"backup_already_exists"}""",
+                                recordedAt = now
+                            )
+                            bakStatus = LegacyArchiveStatus.SKIPPED_EXISTING
+                            skipped++
+                        } else {
+                            val descriptor = StorageDescriptor(backupRow.checkpointBytes.size.toLong(), sha)
+                            val emptyManifest = UnifiedStorageSchema.EMPTY_SHA256_HEX
+                            connection.executeUpdate(
+                                """
+                                INSERT INTO ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP}
+                                    (document_id, workspace_id, title, revision, modified_at,
+                                     head_descriptor, manifest_digest, backed_up_at, origin)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'alpha_v1_backup')
+                                """.trimIndent(),
+                                listOf(
+                                    SqlValue.Text(backupRow.id),
+                                    SqlValue.Text(workspaceId),
+                                    SqlValue.Text(backupRow.title),
+                                    SqlValue.Integer(backupRow.revision),
+                                    SqlValue.Integer(backupRow.modifiedAt),
+                                    SqlValue.Blob(descriptor.encode()),
+                                    SqlValue.Text(emptyManifest),
+                                    SqlValue.Integer(backupRow.backedUpAt)
+                                )
+                            )
+                            writeBackupSegments(backupRow.id, BackupOrigin.ALPHA_V1_BACKUP, backupRow.checkpointBytes)
+                            insertArchive(
+                                sourceId = sourceId,
+                                workspaceId = workspaceId,
+                                documentId = backupRow.id,
+                                sourceKind = LegacySourceKind.ALPHA_V1_BACKUP,
+                                sourceSha256 = sha,
+                                sizeBytes = backupRow.checkpointBytes.size.toLong(),
+                                status = LegacyArchiveStatus.MIGRATED,
+                                detailJson = """{"orphan":${currentRow == null}}""",
+                                recordedAt = now
+                            )
+                            bakStatus = LegacyArchiveStatus.MIGRATED
+                            migratedBackup++
+                        }
+                    }
+                }
+
+                AlphaV1MigrationItemResult(plan.documentId, curStatus, bakStatus)
+            }
+            results.add(itemResult)
+        }
+
+        return AlphaV1MigrationReport(
+            items = results,
+            migratedCurrentCount = migratedCurrent,
+            migratedBackupCount = migratedBackup,
+            skippedExistingCount = skipped
+        )
+    }
+
+    /**
+     * Read-only migration for legacy `.ncp` files. Never overwrites an existing DB document
+     * (e.g., rows migrated from `alpha-v1` or newer app saves).
+     */
+    fun migrateLegacyNcp(request: LegacyNcpMigrationRequest): LegacyNcpMigrationResult {
+        requireInitialized()
+        require(request.sourceKind == LegacySourceKind.NCP_V1 || request.sourceKind == LegacySourceKind.NCP_V2) {
+            "Expected NCP_V1 or NCP_V2 sourceKind"
+        }
+        val sha = validateAndHashBody(request.rawBytes)
+        val sourceId = "${request.sourceKind.sqlValue}:${request.workspaceId}:${request.documentId}"
+        return connection.inImmediateTransaction {
+            val now = nonNegativeNow()
+            val archived = queryArchive(sourceId)
+            if (archived != null) {
+                if (archived.sourceSha256 != sha) {
+                    throw UnifiedStorageException(
+                        StorageFailure.OPERATION_CONFLICT,
+                        "Legacy NCP source bytes changed for ${request.documentId}"
+                    )
+                }
+                if (archived.status == LegacyArchiveStatus.MIGRATED) {
+                    verifyCommittedDocumentIntegrity(request.workspaceId, request.documentId)
+                }
+                return@inImmediateTransaction LegacyNcpMigrationResult(
+                    documentId = request.documentId,
+                    status = archived.status,
+                    sourceSha256Hex = sha,
+                    replayed = true
+                )
+            }
+            val existing = queryDocumentMeta(request.documentId)
+            if (existing != null) {
+                insertArchive(
+                    sourceId = sourceId,
+                    workspaceId = request.workspaceId,
+                    documentId = request.documentId,
+                    sourceKind = request.sourceKind,
+                    sourceSha256 = sha,
+                    sizeBytes = request.rawBytes.size.toLong(),
+                    status = LegacyArchiveStatus.SKIPPED_EXISTING,
+                    detailJson = """{"reason":"document_already_exists","existing_origin":"${escapeJson(existing.origin.sqlValue)}"}""",
+                    recordedAt = now
+                )
+                return@inImmediateTransaction LegacyNcpMigrationResult(
+                    documentId = request.documentId,
+                    status = LegacyArchiveStatus.SKIPPED_EXISTING,
+                    sourceSha256Hex = sha,
+                    replayed = false
+                )
+            }
+            val descriptor = StorageDescriptor(request.rawBytes.size.toLong(), sha)
+            val emptyManifest = UnifiedStorageSchema.EMPTY_SHA256_HEX
+            connection.executeUpdate(
+                """
+                INSERT INTO ${UnifiedStorageSchema.Tables.DOCUMENT}
+                    (id, workspace_id, folder_id, kind, title, revision, format_version,
+                     head_descriptor, manifest_digest, origin, created_at, modified_at, deleted_at, favorite)
+                VALUES (?, ?, NULL, 'paged', ?, ?, 1, ?, ?, 'legacy_ncp', ?, ?, NULL, 0)
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(request.documentId),
+                    SqlValue.Text(request.workspaceId),
+                    SqlValue.Text(request.title),
+                    SqlValue.Integer(request.revision),
+                    SqlValue.Blob(descriptor.encode()),
+                    SqlValue.Text(emptyManifest),
+                    SqlValue.Integer(request.modifiedAt),
+                    SqlValue.Integer(request.modifiedAt)
+                )
+            )
+            writeCheckpointSegments(request.documentId, request.rawBytes, invokeFault = true)
+            val binding = OperationBinding(
+                opId = "migrate:$sourceId",
+                workspaceId = request.workspaceId,
+                documentId = request.documentId,
+                expectedRevision = -1L,
+                targetRevision = request.revision,
+                bodyDigestHex = sha,
+                manifestDigestHex = emptyManifest,
+                kind = OperationKind.MIGRATE_LEGACY
+            )
+            val receipt = SaveReceipt(
+                opId = binding.opId,
+                workspaceId = request.workspaceId,
+                documentId = request.documentId,
+                revision = request.revision,
+                modifiedAt = request.modifiedAt,
+                bodyDigestHex = sha,
+                manifestDigestHex = emptyManifest,
+                replayed = false
+            )
+            insertOperation(binding, receipt, now)
+            insertArchive(
+                sourceId = sourceId,
+                workspaceId = request.workspaceId,
+                documentId = request.documentId,
+                sourceKind = request.sourceKind,
+                sourceSha256 = sha,
+                sizeBytes = request.rawBytes.size.toLong(),
+                status = LegacyArchiveStatus.MIGRATED,
+                detailJson = "{}",
+                recordedAt = now
+            )
+            LegacyNcpMigrationResult(
+                documentId = request.documentId,
+                status = LegacyArchiveStatus.MIGRATED,
+                sourceSha256Hex = sha,
+                replayed = false
+            )
+        }
+    }
+
+    fun readArchiveStatus(sourceId: String): LegacyArchiveStatus? {
+        requireInitialized()
+        return connection.inReadSnapshot { queryArchive(sourceId)?.status }
+    }
+
+    // ---- Internal helpers ----
+
+    private class DocumentMetaRow(
+        val id: String,
+        val workspaceId: String,
+        val folderId: String?,
+        val kind: DocumentKind,
+        val title: String,
+        val revision: Long,
+        val formatVersion: Int,
+        val headDescriptor: ByteArray,
+        val manifestDigest: String,
+        val origin: DocumentOrigin,
+        val createdAt: Long,
+        val modifiedAt: Long,
+        val deletedAt: Long?,
+        val favorite: Boolean
+    ) {
+        fun toSummary(hasAppBackup: Boolean, hasAlphaV1Backup: Boolean) = DocumentRowSummary(
+            id, workspaceId, folderId, kind, title, revision, formatVersion, manifestDigest,
+            origin, createdAt, modifiedAt, deletedAt, favorite, hasAppBackup, hasAlphaV1Backup
+        )
+    }
+
+    private class BackupMetaRow(
+        val documentId: String,
+        val workspaceId: String,
+        val title: String,
+        val revision: Long,
+        val modifiedAt: Long,
+        val headDescriptor: ByteArray,
+        val manifestDigest: String,
+        val backedUpAt: Long,
+        val origin: BackupOrigin
+    )
+
+    private class StoredOperationRow(
+        val binding: OperationBinding,
+        val committedAt: Long,
+        val status: String
+    ) {
+        fun toReplayedReceipt() = SaveReceipt(
+            opId = binding.opId,
+            workspaceId = binding.workspaceId,
+            documentId = binding.documentId,
+            revision = binding.targetRevision,
+            modifiedAt = committedAt,
+            bodyDigestHex = binding.bodyDigestHex,
+            manifestDigestHex = binding.manifestDigestHex,
+            replayed = true
+        )
+    }
+
+    private class ArchiveRow(val sourceSha256: String, val status: LegacyArchiveStatus)
+
+    private fun nonNegativeNow(): Long {
+        val now = clock.nowMillis()
+        require(now >= 0L) { "clock returned negative timestamp: $now" }
+        return now
+    }
+
+    private fun nextMonotonicTimestamp(previous: Long, now: Long): Long {
+        if (previous == Long.MAX_VALUE) {
+            throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Document modification clock exhausted")
+        }
+        return maxOf(now, previous + 1L)
+    }
+
+    private fun validateAndHashBody(body: ByteArray): String {
+        if (body.isEmpty() || body.size.toLong() > UnifiedStorageSchema.MAX_BODY_BYTES) {
+            throw UnifiedStorageException(
+                StorageFailure.SEGMENT_CAPACITY,
+                "Body size out of range: ${body.size}"
+            )
+        }
+        val hex = hasher.sha256Hex(body)
+        if (!isValidSha256Hex(hex)) {
+            throw IllegalStateException("Sha256Digest returned invalid hex: $hex")
+        }
+        return hex
+    }
+
+    private fun computeManifestDigest(workspaceId: String, entries: List<ManifestEntry>): String {
+        val payload = ManifestEncoding.canonicalPayload(workspaceId, entries)
+        if (payload.isEmpty()) return UnifiedStorageSchema.EMPTY_SHA256_HEX
+        return hasher.sha256Hex(payload.encodeToByteArray())
+    }
+
+    private fun decodeDescriptor(bytes: ByteArray): StorageDescriptor =
+        StorageDescriptor.decode(bytes).getOrElse {
+            throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Invalid head_descriptor: ${it.message}", it)
+        }
+
+    private fun queryResourceState(workspaceId: String, sha256Hex: String): ResourceState? =
+        connection.query(
+            "SELECT state FROM ${UnifiedStorageSchema.Tables.RESOURCE} WHERE workspace_id = ? AND sha256 = ?",
+            listOf(SqlValue.Text(workspaceId), SqlValue.Text(sha256Hex))
+        ).use { rs ->
+            if (!rs.next()) return null
+            val sql = rs.row.getString(0)
+            ResourceState.entries.firstOrNull { it.sqlValue == sql }
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown resource state: $sql")
+        }
+
+    private fun verifyManifestResourcesUsable(workspaceId: String, manifest: List<ManifestEntry>) {
+        for (entry in manifest) {
+            if (entry.workspaceId != workspaceId) {
+                throw UnifiedStorageException(StorageFailure.OPERATION_CONFLICT, "Manifest workspace mismatch")
+            }
+            connection.query(
+                "SELECT size_bytes, state FROM ${UnifiedStorageSchema.Tables.RESOURCE} WHERE workspace_id = ? AND sha256 = ?",
+                listOf(SqlValue.Text(workspaceId), SqlValue.Text(entry.sha256Hex))
+            ).use { rs ->
+                if (!rs.next()) {
+                    throw UnifiedStorageException(StorageFailure.RESOURCE_MISSING, "Missing resource ${entry.sha256Hex}")
+                }
+                val size = rs.row.getLong(0)
+                val stateSql = rs.row.getString(1)
+                val state = ResourceState.entries.firstOrNull { it.sqlValue == stateSql }
+                    ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown resource state: $stateSql")
+                if (!state.acceptsNewReference()) {
+                    throw UnifiedStorageException(
+                        StorageFailure.RESOURCE_RETIRING,
+                        "Resource ${entry.sha256Hex} in state $stateSql cannot be referenced"
+                    )
+                }
+                if (size != entry.sizeBytes) {
+                    throw UnifiedStorageException(
+                        StorageFailure.REPAIR_REQUIRED,
+                        "Resource size mismatch for ${entry.sha256Hex}: $size != ${entry.sizeBytes}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun queryDocumentMeta(documentId: String): DocumentMetaRow? =
+        connection.query(
+            """
+            SELECT id, workspace_id, folder_id, kind, title, revision, format_version,
+                   head_descriptor, manifest_digest, origin, created_at, modified_at, deleted_at, favorite
+            FROM ${UnifiedStorageSchema.Tables.DOCUMENT}
+            WHERE id = ?
+            """.trimIndent(),
+            listOf(SqlValue.Text(documentId))
+        ).use { rs ->
+            if (!rs.next()) return null
+            val r = rs.row
+            DocumentMetaRow(
+                id = r.getString(0),
+                workspaceId = r.getString(1),
+                folderId = if (r.isNull(2)) null else r.getString(2),
+                kind = DocumentKind.fromSql(r.getString(3)),
+                title = r.getString(4),
+                revision = r.getLong(5),
+                formatVersion = r.getLong(6).toInt(),
+                headDescriptor = r.getBlob(7),
+                manifestDigest = r.getString(8),
+                origin = DocumentOrigin.fromSql(r.getString(9)),
+                createdAt = r.getLong(10),
+                modifiedAt = r.getLong(11),
+                deletedAt = if (r.isNull(12)) null else r.getLong(12),
+                favorite = r.getLong(13) != 0L
+            )
+        }
+
+    private fun queryBackupMeta(documentId: String, origin: BackupOrigin): BackupMetaRow? =
+        connection.query(
+            """
+            SELECT document_id, workspace_id, title, revision, modified_at,
+                   head_descriptor, manifest_digest, backed_up_at, origin
+            FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP}
+            WHERE document_id = ? AND origin = ?
+            """.trimIndent(),
+            listOf(SqlValue.Text(documentId), SqlValue.Text(origin.sqlValue))
+        ).use { rs ->
+            if (!rs.next()) return null
+            val r = rs.row
+            BackupMetaRow(
+                documentId = r.getString(0),
+                workspaceId = r.getString(1),
+                title = r.getString(2),
+                revision = r.getLong(3),
+                modifiedAt = r.getLong(4),
+                headDescriptor = r.getBlob(5),
+                manifestDigest = r.getString(6),
+                backedUpAt = r.getLong(7),
+                origin = BackupOrigin.fromSql(r.getString(8))
+            )
+        }
+
+    private fun queryBackupPresence(documentId: String): Pair<Boolean, Boolean> {
+        var hasApp = false
+        var hasAlpha = false
+        connection.query(
+            "SELECT origin FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} WHERE document_id = ?",
+            listOf(SqlValue.Text(documentId))
+        ).use { rs ->
+            while (rs.next()) {
+                when (rs.row.getString(0)) {
+                    BackupOrigin.APP.sqlValue -> hasApp = true
+                    BackupOrigin.ALPHA_V1_BACKUP.sqlValue -> hasAlpha = true
+                }
+            }
+        }
+        return hasApp to hasAlpha
+    }
+
+    private fun queryOperation(opId: String): StoredOperationRow? =
+        connection.query(
+            """
+            SELECT op_id, workspace_id, document_id, expected_revision, target_revision,
+                   body_digest, manifest_digest, kind, status, committed_at
+            FROM ${UnifiedStorageSchema.Tables.OPERATION}
+            WHERE op_id = ?
+            """.trimIndent(),
+            listOf(SqlValue.Text(opId))
+        ).use { rs ->
+            if (!rs.next()) return null
+            val r = rs.row
+            val kindSql = r.getString(7)
+            val kind = OperationKind.entries.firstOrNull { it.sqlValue == kindSql }
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown operation kind: $kindSql")
+            StoredOperationRow(
+                binding = OperationBinding(
+                    opId = r.getString(0),
+                    workspaceId = r.getString(1),
+                    documentId = r.getString(2),
+                    expectedRevision = r.getLong(3),
+                    targetRevision = r.getLong(4),
+                    bodyDigestHex = r.getString(5),
+                    manifestDigestHex = r.getString(6),
+                    kind = kind
+                ),
+                status = r.getString(8),
+                committedAt = r.getLong(9)
+            )
+        }
+
+    private fun checkOperationReplay(incoming: OperationBinding): SaveReceipt? {
+        val existing = queryOperation(incoming.opId) ?: return null
+        if (OperationReplayRules.evaluate(existing.binding, incoming) == ReplayDecision.CONFLICT) {
+            throw UnifiedStorageException(
+                StorageFailure.OPERATION_CONFLICT,
+                "Operation ${incoming.opId} conflicts with existing binding"
+            )
+        }
+        if (existing.status != "committed") {
+            throw UnifiedStorageException(
+                StorageFailure.REPAIR_REQUIRED,
+                "Operation ${incoming.opId} is in non-committed state ${existing.status}"
+            )
+        }
+        return existing.toReplayedReceipt()
+    }
+
+    private fun insertOperation(binding: OperationBinding, receipt: SaveReceipt, committedAt: Long) {
+        val receiptJson = """{"op_id":"${escapeJson(receipt.opId)}","document_id":"${escapeJson(receipt.documentId)}","revision":${receipt.revision},"modified_at":${receipt.modifiedAt},"body_digest":"${receipt.bodyDigestHex}","manifest_digest":"${receipt.manifestDigestHex}"}"""
+        connection.executeUpdate(
+            """
+            INSERT INTO ${UnifiedStorageSchema.Tables.OPERATION}
+                (op_id, workspace_id, document_id, expected_revision, target_revision,
+                 body_digest, manifest_digest, kind, status, receipt_json, committed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'committed', ?, ?)
+            """.trimIndent(),
+            listOf(
+                SqlValue.Text(binding.opId),
+                SqlValue.Text(binding.workspaceId),
+                SqlValue.Text(binding.documentId),
+                SqlValue.Integer(binding.expectedRevision),
+                SqlValue.Integer(binding.targetRevision),
+                SqlValue.Text(binding.bodyDigestHex),
+                SqlValue.Text(binding.manifestDigestHex),
+                SqlValue.Text(binding.kind.sqlValue),
+                SqlValue.Text(receiptJson),
+                SqlValue.Integer(committedAt)
+            )
+        )
+    }
+
+    private fun queryArchive(sourceId: String): ArchiveRow? =
+        connection.query(
+            "SELECT source_sha256, status FROM ${UnifiedStorageSchema.Tables.LEGACY_SOURCE_ARCHIVE} WHERE source_id = ?",
+            listOf(SqlValue.Text(sourceId))
+        ).use { rs ->
+            if (!rs.next()) return null
+            ArchiveRow(rs.row.getString(0), LegacyArchiveStatus.fromSql(rs.row.getString(1)))
+        }
+
+    private fun insertArchive(
+        sourceId: String,
+        workspaceId: String,
+        documentId: String?,
+        sourceKind: LegacySourceKind,
+        sourceSha256: String,
+        sizeBytes: Long,
+        status: LegacyArchiveStatus,
+        detailJson: String,
+        recordedAt: Long
+    ) {
+        connection.executeUpdate(
+            """
+            INSERT INTO ${UnifiedStorageSchema.Tables.LEGACY_SOURCE_ARCHIVE}
+                (source_id, workspace_id, document_id, source_kind, source_sha256, size_bytes, status, detail_json, recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """.trimIndent(),
+            listOf(
+                SqlValue.Text(sourceId),
+                SqlValue.Text(workspaceId),
+                documentId?.let(SqlValue::Text) ?: SqlValue.Null,
+                SqlValue.Text(sourceKind.sqlValue),
+                SqlValue.Text(sourceSha256),
+                SqlValue.Integer(sizeBytes),
+                SqlValue.Text(status.sqlValue),
+                SqlValue.Text(detailJson),
+                SqlValue.Integer(recordedAt)
+            )
+        )
+    }
+
+    private fun copyCurrentToAppBackup(current: DocumentMetaRow, backedUpAt: Long) {
+        connection.executeUpdate(
+            "DELETE FROM ${UnifiedStorageSchema.Tables.BACKUP_SEGMENT} WHERE document_id = ? AND origin = 'app'",
+            listOf(SqlValue.Text(current.id))
+        )
+        connection.executeUpdate(
+            """
+            INSERT OR REPLACE INTO ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP}
+                (document_id, workspace_id, title, revision, modified_at,
+                 head_descriptor, manifest_digest, backed_up_at, origin)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'app')
+            """.trimIndent(),
+            listOf(
+                SqlValue.Text(current.id),
+                SqlValue.Text(current.workspaceId),
+                SqlValue.Text(current.title),
+                SqlValue.Integer(current.revision),
+                SqlValue.Integer(current.modifiedAt),
+                SqlValue.Blob(current.headDescriptor),
+                SqlValue.Text(current.manifestDigest),
+                SqlValue.Integer(backedUpAt)
+            )
+        )
+        connection.executeUpdate(
+            """
+            INSERT INTO ${UnifiedStorageSchema.Tables.BACKUP_SEGMENT} (document_id, origin, ordinal, payload)
+            SELECT document_id, 'app', ordinal, payload
+            FROM ${UnifiedStorageSchema.Tables.CHECKPOINT_SEGMENT}
+            WHERE document_id = ?
+            ORDER BY ordinal
+            """.trimIndent(),
+            listOf(SqlValue.Text(current.id))
+        )
+    }
+
+    private fun writeCheckpointSegments(documentId: String, body: ByteArray, invokeFault: Boolean) {
+        connection.executeUpdate(
+            "DELETE FROM ${UnifiedStorageSchema.Tables.CHECKPOINT_SEGMENT} WHERE document_id = ?",
+            listOf(SqlValue.Text(documentId))
+        )
+        var offset = 0
+        var ordinal = 0
+        while (offset < body.size) {
+            val end = minOf(offset + UnifiedStorageSchema.CHUNK_BYTES, body.size)
+            val chunk = body.copyOfRange(offset, end)
+            connection.executeUpdate(
+                "INSERT INTO ${UnifiedStorageSchema.Tables.CHECKPOINT_SEGMENT} (document_id, ordinal, payload) VALUES (?, ?, ?)",
+                listOf(SqlValue.Text(documentId), SqlValue.Integer(ordinal.toLong()), SqlValue.Blob(chunk))
+            )
+            if (invokeFault && ordinal == 0) {
+                faultHook(SavePhase.FIRST_SEGMENT)
+            }
+            offset = end
+            ordinal++
+        }
+    }
+
+    private fun writeBackupSegments(documentId: String, origin: BackupOrigin, body: ByteArray) {
+        connection.executeUpdate(
+            "DELETE FROM ${UnifiedStorageSchema.Tables.BACKUP_SEGMENT} WHERE document_id = ? AND origin = ?",
+            listOf(SqlValue.Text(documentId), SqlValue.Text(origin.sqlValue))
+        )
+        var offset = 0
+        var ordinal = 0
+        while (offset < body.size) {
+            val end = minOf(offset + UnifiedStorageSchema.CHUNK_BYTES, body.size)
+            val chunk = body.copyOfRange(offset, end)
+            connection.executeUpdate(
+                "INSERT INTO ${UnifiedStorageSchema.Tables.BACKUP_SEGMENT} (document_id, origin, ordinal, payload) VALUES (?, ?, ?, ?)",
+                listOf(
+                    SqlValue.Text(documentId),
+                    SqlValue.Text(origin.sqlValue),
+                    SqlValue.Integer(ordinal.toLong()),
+                    SqlValue.Blob(chunk)
+                )
+            )
+            offset = end
+            ordinal++
+        }
+    }
+
+    private fun readCheckpointSegments(documentId: String, descriptor: StorageDescriptor): ByteArray =
+        readSegments(
+            sql = """
+                SELECT ordinal, CASE WHEN typeof(payload) = 'blob' AND length(payload) <= ${UnifiedStorageSchema.CHUNK_BYTES}
+                                     THEN payload ELSE NULL END
+                FROM ${UnifiedStorageSchema.Tables.CHECKPOINT_SEGMENT}
+                WHERE document_id = ?
+                ORDER BY ordinal
+            """.trimIndent(),
+            args = listOf(SqlValue.Text(documentId)),
+            descriptor = descriptor,
+            label = "document:$documentId"
+        )
+
+    private fun readBackupSegments(documentId: String, origin: BackupOrigin, descriptor: StorageDescriptor): ByteArray =
+        readSegments(
+            sql = """
+                SELECT ordinal, CASE WHEN typeof(payload) = 'blob' AND length(payload) <= ${UnifiedStorageSchema.CHUNK_BYTES}
+                                     THEN payload ELSE NULL END
+                FROM ${UnifiedStorageSchema.Tables.BACKUP_SEGMENT}
+                WHERE document_id = ? AND origin = ?
+                ORDER BY ordinal
+            """.trimIndent(),
+            args = listOf(SqlValue.Text(documentId), SqlValue.Text(origin.sqlValue)),
+            descriptor = descriptor,
+            label = "backup:$documentId:${origin.sqlValue}"
+        )
+
+    private fun readSegments(
+        sql: String,
+        args: List<SqlValue>,
+        descriptor: StorageDescriptor,
+        label: String
+    ): ByteArray {
+        val totalSize = descriptor.bodySizeBytes.toInt()
+        val out = ByteArray(totalSize)
+        var offset = 0
+        val expectedSegments = descriptor.segmentCount()
+        connection.query(sql, args).use { rs ->
+            for (ordinal in 0 until expectedSegments) {
+                val expectedLen = minOf(UnifiedStorageSchema.CHUNK_BYTES, totalSize - offset)
+                if (!rs.next()) {
+                    throw UnifiedStorageException(
+                        StorageFailure.REPAIR_REQUIRED,
+                        "Missing segment $ordinal for $label"
+                    )
+                }
+                val r = rs.row
+                if (r.isNull(1) || r.getLong(0) != ordinal.toLong()) {
+                    throw UnifiedStorageException(
+                        StorageFailure.REPAIR_REQUIRED,
+                        "Invalid segment metadata/type at ordinal $ordinal for $label"
+                    )
+                }
+                val chunk = r.getBlob(1)
+                if (chunk.size != expectedLen) {
+                    throw UnifiedStorageException(
+                        StorageFailure.REPAIR_REQUIRED,
+                        "Segment length mismatch at ordinal $ordinal for $label: ${chunk.size} != $expectedLen"
+                    )
+                }
+                chunk.copyInto(out, destinationOffset = offset)
+                offset += chunk.size
+            }
+            if (rs.next()) {
+                throw UnifiedStorageException(
+                    StorageFailure.REPAIR_REQUIRED,
+                    "Unexpected trailing segment for $label"
+                )
+            }
+        }
+        val actualSha = hasher.sha256Hex(out)
+        if (actualSha != descriptor.sha256Hex) {
+            throw UnifiedStorageException(
+                StorageFailure.REPAIR_REQUIRED,
+                "Digest mismatch for $label: $actualSha != ${descriptor.sha256Hex}"
+            )
+        }
+        return out
+    }
+
+    private fun verifyCommittedDocumentIntegrity(workspaceId: String, documentId: String) {
+        val meta = queryDocumentMeta(documentId)
+            ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Missing document $documentId on replay")
+        if (meta.workspaceId != workspaceId) {
+            throw UnifiedStorageException(StorageFailure.OPERATION_CONFLICT, "Workspace mismatch on replay")
+        }
+        val descriptor = decodeDescriptor(meta.headDescriptor)
+        readCheckpointSegments(documentId, descriptor)
+        val manifest = readManifest(documentId, meta.revision)
+        if (computeManifestDigest(workspaceId, manifest) != meta.manifestDigest) {
+            throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Manifest corruption on replay for $documentId")
+        }
+    }
+
+    private fun writeManifest(documentId: String, revision: Long, entries: List<ManifestEntry>) {
+        if (entries.isEmpty()) return
+        for (entry in entries.sortedBy { it.ordinal }) {
+            connection.executeUpdate(
+                """
+                INSERT INTO ${UnifiedStorageSchema.Tables.RESOURCE_MANIFEST}
+                    (document_id, revision, ordinal, workspace_id, sha256, size_bytes, role)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(documentId),
+                    SqlValue.Integer(revision),
+                    SqlValue.Integer(entry.ordinal.toLong()),
+                    SqlValue.Text(entry.workspaceId),
+                    SqlValue.Text(entry.sha256Hex),
+                    SqlValue.Integer(entry.sizeBytes),
+                    SqlValue.Text(entry.role.sqlValue)
+                )
+            )
+        }
+    }
+
+    private fun readManifest(documentId: String, revision: Long): List<ManifestEntry> =
+        connection.query(
+            """
+            SELECT ordinal, workspace_id, sha256, size_bytes, role
+            FROM ${UnifiedStorageSchema.Tables.RESOURCE_MANIFEST}
+            WHERE document_id = ? AND revision = ?
+            ORDER BY ordinal
+            """.trimIndent(),
+            listOf(SqlValue.Text(documentId), SqlValue.Integer(revision))
+        ).use { rs ->
+            val out = ArrayList<ManifestEntry>()
+            while (rs.next()) {
+                val r = rs.row
+                val roleSql = r.getString(4)
+                val role = ResourceRole.entries.firstOrNull { it.sqlValue == roleSql }
+                    ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown resource role: $roleSql")
+                out.add(
+                    ManifestEntry(
+                        ordinal = r.getLong(0).toInt(),
+                        workspaceId = r.getString(1),
+                        sha256Hex = r.getString(2),
+                        sizeBytes = r.getLong(3),
+                        role = role
+                    )
+                )
+            }
+            out
+        }
+
+    private fun countScalar(sql: String, args: List<SqlValue>): Int =
+        connection.query(sql, args).use { rs -> if (rs.next()) rs.row.getLong(0).toInt() else 0 }
+
+    private fun countActiveTaskReferences(workspaceId: String, sha256Hex: String): Int {
+        var count = 0
+        connection.query(
+            """
+            SELECT state, held_resources_json
+            FROM ${UnifiedStorageSchema.Tables.STORAGE_TASK}
+            WHERE workspace_id = ? AND state IN ('running', 'cancel_requested')
+            """.trimIndent(),
+            listOf(SqlValue.Text(workspaceId))
+        ).use { rs ->
+            while (rs.next()) {
+                val json = rs.row.getString(1)
+                val parsed = parseSha256JsonArray(json)
+                if (parsed == null) {
+                    // Fail closed: malformed task ownership JSON keeps resources protected.
+                    count++
+                } else if (sha256Hex in parsed) {
+                    count++
+                }
+            }
+        }
+        return count
+    }
+
+    private fun parseSha256JsonArray(json: String): Set<String>? {
+        val trimmed = json.trim()
+        if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null
+        val inner = trimmed.substring(1, trimmed.length - 1).trim()
+        if (inner.isEmpty()) return emptySet()
+        val result = mutableSetOf<String>()
+        for (part in inner.split(',')) {
+            val token = part.trim()
+            if (token.length != UnifiedStorageSchema.SHA256_HEX_LENGTH + 2 ||
+                !token.startsWith('"') || !token.endsWith('"')
+            ) return null
+            val hex = token.substring(1, token.length - 1)
+            if (!isValidSha256Hex(hex)) return null
+            result.add(hex)
+        }
+        return result
+    }
+
+    private fun escapeJson(value: String): String = buildString(value.length) {
+        for (ch in value) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch.code < 0x20) append("\\u00").append(ch.code.toString(16).padStart(2, '0')) else append(ch)
+            }
+        }
+    }
+}

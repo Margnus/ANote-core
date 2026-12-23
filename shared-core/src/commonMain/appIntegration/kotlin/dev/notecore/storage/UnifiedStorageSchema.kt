@@ -36,6 +36,7 @@ object UnifiedStorageSchema {
         const val DOCUMENT = "document"
         const val CHECKPOINT_SEGMENT = "checkpoint_segment"
         const val DOCUMENT_BACKUP = "document_backup"
+        const val BACKUP_SEGMENT = "backup_segment"
         const val RESOURCE = "resource"
         const val RESOURCE_MANIFEST = "resource_manifest"
         const val OPERATION = "operation"
@@ -49,6 +50,7 @@ object UnifiedStorageSchema {
             DOCUMENT,
             CHECKPOINT_SEGMENT,
             DOCUMENT_BACKUP,
+            BACKUP_SEGMENT,
             RESOURCE,
             RESOURCE_MANIFEST,
             OPERATION,
@@ -120,6 +122,16 @@ object UnifiedStorageSchema {
             backed_up_at INTEGER NOT NULL CHECK(backed_up_at >= 0),
             origin TEXT NOT NULL CHECK(origin IN ('app', 'alpha_v1_backup')),
             PRIMARY KEY(document_id, origin)
+        );
+        """.trimIndent(),
+        """
+        CREATE TABLE backup_segment (
+            document_id TEXT NOT NULL,
+            origin TEXT NOT NULL CHECK(origin IN ('app', 'alpha_v1_backup')),
+            ordinal INTEGER NOT NULL CHECK(ordinal >= 0),
+            payload BLOB NOT NULL CHECK(typeof(payload) = 'blob' AND length(payload) <= $CHUNK_BYTES),
+            PRIMARY KEY(document_id, origin, ordinal),
+            FOREIGN KEY(document_id, origin) REFERENCES document_backup(document_id, origin)
         );
         """.trimIndent(),
         """
