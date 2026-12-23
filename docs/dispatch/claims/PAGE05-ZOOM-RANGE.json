@@ -3,7 +3,7 @@
   "id": "PAGE05-ZOOM-RANGE",
   "parent": "PAGE-05",
   "title": "视口 25%–400% 缩放边界",
-  "status": "running",
+  "status": "review",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "feat/page05-zoom-range",
   "worktree": "H:/work/StudioProjects/ANote-core-lib10",
@@ -16,10 +16,21 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T06:15:08Z",
-  "updated_at": "2026-12-23T06:15:08Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "把共享 zoom 相对 fit 的边界从1..6改为0.25..4，保留中心锚点、约束、resize/零尺寸恢复；不改文档坐标、保存格式或平台手势，不宣称物理旋转和 PAGE05 整项验收。",
+  "updated_at": "2026-12-23T06:42:22Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-23T06:42:22Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "reports/page05-zoom-range-20261223/verification.json"
+    },
+    {
+      "at": "2026-12-23T06:42:22Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "https://github.com/Margnus/AI-Note/commit/03d043c958e4b52ce4cacee1745944b3eaaf7ed4"
+    }
+  ],
+  "last_note": "缩放边界及 ReadingPositionRules 旧6倍断言同步更新，854项canvas/shared JVM通过，待复核和物理手势。",
   "history": [
     {
       "at": "2026-12-23T06:15:08Z",
@@ -34,6 +45,27 @@
       "branch": "feat/page05-zoom-range",
       "base": "c31ac25ac6caf1aea6a155a2fac66c46115ff57d",
       "note": "把共享 zoom 相对 fit 的边界从1..6改为0.25..4，保留中心锚点、约束、resize/零尺寸恢复；不改文档坐标、保存格式或平台手势，不宣称物理旋转和 PAGE05 整项验收。"
+    },
+    {
+      "at": "2026-12-23T06:42:22Z",
+      "from": "running",
+      "status": "review",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": "6b3c6094b06c9dcc4fffa7c80da4ffd386ac8970",
+      "note": "缩放边界及 ReadingPositionRules 旧6倍断言同步更新，854项canvas/shared JVM通过，待复核和物理手势。",
+      "evidence": [
+        "reports/page05-zoom-range-20261223/verification.json",
+        "https://github.com/Margnus/AI-Note/commit/03d043c958e4b52ce4cacee1745944b3eaaf7ed4"
+      ],
+      "scope": [
+        "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/preview/PreviewViewport.kt",
+        "canvas-core/src/commonTest/kotlin/dev/notecore/canvas/prototype/PreviewViewportContractTest.kt",
+        "reports/page05-zoom-range-20261223/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "6b3c6094b06c9dcc4fffa7c80da4ffd386ac8970"
 }
