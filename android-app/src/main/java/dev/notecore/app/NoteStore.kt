@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import dev.notecore.app.storage.UnifiedPreviewDatabase
 import dev.notecore.canvas.preview.*
 import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
@@ -23,7 +24,7 @@ internal data class StoreRetirementStatus(val phase: StoreOwnerPhase, val pendin
 internal enum class EditorDeparture { DETACHED, DOCUMENT_CLOSED, RETRY_REQUIRED, STALE }
 /** Advisory, read-only, synchronous owner notification. Never a save/content receiver. */
 internal fun interface EditorObserver { fun changed() }
-internal enum class EditorSavePhase { UNSAVED, SAVING, RETRY_REQUIRED, BACKEND_UNAVAILABLE, WORK_CAPACITY, SAVED, RECOVERY_SAVED, CLOSED }
+internal enum class EditorSavePhase { UNSAVED, SAVING, RETRY_REQUIRED, OUTCOME_UNKNOWN, BACKEND_UNAVAILABLE, WORK_CAPACITY, SAVED, RECOVERY_SAVED, CLOSED }
 /** Derived from the original preview file ACK/ledger; never a production DURABLE receipt. */
 internal data class EditorPresentation(val documentId: String, val revision: Long, val savedRevision: Long?,
     val pageId: String, val strokeCount: Int, val activeInput: Boolean, val phase: EditorSavePhase)
@@ -51,15 +52,19 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
     observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
     private val documentBudget: DocumentBudget? = null,
-    private val useSqlite: Boolean = false) {
+    private val useSqlite: Boolean = false,
+    private val useUnifiedSqlite: Boolean = false) {
     init {
         // The fixed main wake route requires this owner before allocating a worker or ledger.
         check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
         require(exportPickerByteLimit >= 0) { "Export picker byte limit must be nonnegative" }
         require(catalogResultByteLimit >= 0) { "Catalog result byte limit must be nonnegative" }
     }
+    private val sqliteEnabled: Boolean get() = useSqlite || useUnifiedSqlite
     private val io = PreviewFileIO(directory, context.applicationContext.contentResolver, beforeOpenRead, observeWriteBoundary,
-        if (useSqlite) AlphaNoteDatabase(File(directory, "alpha-library.sqlite")) else null)
+        sqlite = if (useSqlite && !useUnifiedSqlite) AlphaNoteDatabase(File(directory, "alpha-library.sqlite")) else null,
+        unifiedSqlite = if (useUnifiedSqlite) UnifiedPreviewDatabase(directory) else null)
+    private val outcomeUnknownIds = mutableSetOf<String>()
     private val main = Handler(Looper.getMainLooper())
     private val wakePending = AtomicBoolean()
     private val executor = BoundedOwnerExecutor(16, STORAGE_WORK_BYTES, "NoteCore-preview-storage", ::requestPump)
@@ -258,6 +263,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         val phase = when {
             activeNotebook !== note || ownerRetired -> EditorSavePhase.CLOSED
             retained != null && (latest == null || latest.root !== root || latest.pending !== pending) -> EditorSavePhase.UNSAVED
+            retained != null && note.documentId in outcomeUnknownIds -> EditorSavePhase.OUTCOME_UNKNOWN
             retained?.retryRequired == true -> EditorSavePhase.RETRY_REQUIRED
             retained != null && retained.snapshot.encodingWorkByteCharge > STORAGE_WORK_BYTES -> EditorSavePhase.WORK_CAPACITY
             retained != null && (!worker.accepting || worker.workerFailure != null) -> EditorSavePhase.BACKEND_UNAVAILABLE
@@ -636,7 +642,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         val active = activeNotebook
         // The alpha library can restore a different generation after editor release.
         // Only a previously admitted capture may be retried without its live owner.
-        if (useSqlite && active?.documentId != snapshot.documentId &&
+        if (sqliteEnabled && active?.documentId != snapshot.documentId &&
             ledger.latest(snapshot.documentId)?.sameContent(snapshot) != true) {
             if (callback != null) notifyUi { callback(snapshot.version, "保存会话已过期，请重新打开笔记") }
             return false
@@ -693,11 +699,14 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             }) { input, result ->
                 val original = input.first
                 val success = result is WorkResult.Succeeded
-                check(ledger.complete(original, success))
-                if (result is WorkResult.OutcomeUnknown) {
-                    Log.e("NoteCoreStorage", "Preview write outcome unknown: ${result.exceptionType}")
-                }
                 val id = original.snapshot.documentId
+                if (result is WorkResult.OutcomeUnknown) {
+                    outcomeUnknownIds.add(id)
+                    Log.e("NoteCoreStorage", "Preview write outcome unknown: ${result.exceptionType}")
+                } else {
+                    outcomeUnknownIds.remove(id)
+                }
+                check(ledger.complete(original, success))
                 if (success && activeNotebook?.documentId == id) {
                     val captured = original.snapshot as PagedPreviewSnapshot
                     activeSavedRoot = java.lang.ref.WeakReference(captured.root)
@@ -705,7 +714,12 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                 }
                 saveCallbacks[id]?.takeIf { it.snapshot.sameContent(original.snapshot) }?.let { receiver ->
                     saveCallbacks.remove(id)
-                    notifyUi { receiver.receive(original.snapshot.version, if (success) null else "保存失败，更改仍在本机会话中，请重试保存") }
+                    val failureMessage = when (result) {
+                        is WorkResult.Succeeded -> null
+                        is WorkResult.OutcomeUnknown -> "保存结果暂无法确认，更改仍在本机保留；请重试保存或刷新核对，切勿直接覆盖"
+                        is WorkResult.NotExecuted -> "保存失败，更改仍在本机会话中，请重试保存"
+                    }
+                    notifyUi { receiver.receive(original.snapshot.version, failureMessage) }
                 }
                 publishEditorState()
                 ResultDisposition.ACKNOWLEDGED // Failure content is retained in ledger before ACK.
@@ -842,6 +856,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                     is LocalRecoveryRead.Opened -> {
                         // A preceding write may ACK this exact retained snapshot before delivery.
                         val persisted = latest == null
+                        if (persisted) outcomeUnknownIds.remove(id)
                         callback(OpenedDocument(reading.snapshot.root, persisted, reading.snapshot),
                             if (persisted) null else "有更改尚未保存，请点击保存重试")
                     }
@@ -926,7 +941,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         fun get(context: Context): NoteStore {
             check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
             return instance ?: synchronized(this) {
-                instance ?: NoteStore(context.applicationContext, useSqlite = true).also { instance = it }
+                instance ?: NoteStore(context.applicationContext, useUnifiedSqlite = true).also { instance = it }
             }
         }
         internal fun isolated(context: Context, directory: File, beforeInkCompute: () -> Unit = {},
@@ -934,7 +949,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             maySettleInkRelease: () -> Boolean = { true }, exportPickerByteLimit: Long = 8L * 1024 * 1024, beforeOpenRead: () -> Unit = {},
             beforeCatalogRead: () -> Unit = {}, catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
             observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null, documentBudget: DocumentBudget? = null,
-            useSqlite: Boolean = false): NoteStore =
-            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,beforeCatalogRead,catalogResultByteLimit,observeWriteBoundary,documentBudget,useSqlite)
+            useSqlite: Boolean = false, useUnifiedSqlite: Boolean = false): NoteStore =
+            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,beforeCatalogRead,catalogResultByteLimit,observeWriteBoundary,documentBudget,useSqlite,useUnifiedSqlite)
     }
 }

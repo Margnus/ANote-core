@@ -613,6 +613,7 @@ class MainActivity : Activity() {
             EditorSavePhase.UNSAVED -> "有更改尚未保存，请保存重试"
             EditorSavePhase.SAVING -> getString(R.string.saving, presentation.strokeCount)
             EditorSavePhase.RETRY_REQUIRED -> "保存失败，更改仍在本机会话中，请重试保存"
+            EditorSavePhase.OUTCOME_UNKNOWN -> "保存结果暂无法确认，更改仍在本机保留；请重试保存或刷新核对，切勿直接覆盖"
             EditorSavePhase.BACKEND_UNAVAILABLE -> "保存后端暂不可用，更改仍保留，请重试"
             EditorSavePhase.WORK_CAPACITY -> getString(R.string.save_task_too_large)
             EditorSavePhase.SAVED -> getString(R.string.saved, presentation.strokeCount)
