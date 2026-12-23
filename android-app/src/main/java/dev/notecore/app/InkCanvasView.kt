@@ -281,6 +281,16 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         if (input.scale <= 0.0) return false
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) { navigating = false; suppressSequence = false; navIds = emptyList() }
+        if (notebook.isReadOnly) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                navIds = emptyList()
+                performClick()
+            } else {
+                navigate(event, if (action == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1)
+            }
+            invalidate()
+            return true
+        }
         if (suppressSequence) { if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) suppressSequence = false; return true }
         val fingers = (0 until event.pointerCount).count { event.getToolType(it) == MotionEvent.TOOL_TYPE_FINGER }
         // A pencil keeps a stable transform; secondary fingers never move paper under its nib.

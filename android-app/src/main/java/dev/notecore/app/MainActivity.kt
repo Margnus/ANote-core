@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var titleView: TextView? = null
     private var undoButton: Button? = null
     private var redoButton: Button? = null
+    private var readOnlyButton: Button? = null
     private var pageLabel: TextView? = null
     private var previousPage: Button? = null
     private var nextPage: Button? = null
@@ -299,6 +300,18 @@ class MainActivity : Activity() {
             onEditAccepted(note.edit(PreviewEdit.DeleteSelection)) { canvas?.refreshPage(); save(); updateControls() }
         })
         tools.addView(Switch(this).apply { text = "手指书写"; isChecked = true; setOnCheckedChangeListener { _, enabled -> canvas?.cancelInk(); canvas?.fingerDrawing = enabled } })
+        readOnlyButton = button("阅读模式") {
+            val target = !note.isReadOnly
+            if (note.setReadOnly(target)) {
+                canvas?.cancelInk()
+                canvas?.invalidate()
+                readOnlyButton?.text = if (target) "退出阅读" else "阅读模式"
+                status?.text = if (target) "阅读模式：单指拖动、双指缩放，不会修改笔迹" else "已返回编辑模式，当前工具保持不变"
+            } else {
+                showError(note.lastError)
+            }
+        }
+        tools.addView(readOnlyButton)
         root.addView(tools)
         val slots = row()
         repeat(PenSlotRules.SLOT_COUNT) { index ->

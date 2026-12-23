@@ -1,0 +1,33 @@
+{
+  "status": "passed-jvm-robolectric",
+  "date": "2026-12-23",
+  "scope": "Android read-only reading-mode toggle and finger navigation over the existing notebook authority",
+  "implementation": {
+    "toggle": "tools can enter and leave read-only through PagedPreviewNotebook.setReadOnly; failures show the existing session error",
+    "navigation": "read-only touch events use the existing finger centroid/span viewport gesture path and never enter ink, eraser or lasso edits",
+    "tool_preserved": "changing mode does not reset the selected tool or pen state",
+    "content": "navigation changes only presentation; no root revision, stroke, save or document mutation"
+  },
+  "verification": {
+    "android_unit_tests": {
+      "suites": 19,
+      "tests": 90,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "new_read_only_tests": 1,
+    "assemble_debug": "passed",
+    "lint_debug": "passed",
+    "architecture_check": "passed: 79 commonMain files and 94 imports, 0 errors"
+  },
+  "debug_apk": {
+    "sha256": "d27bc08fb81df0d790d59b6a24e8092b51cb12cd708b4bbba011a5d9a5cac0a8",
+    "bytes": 1834093
+  },
+  "not_verified": [
+    "real palm rejection, stylus and multi-touch behavior on physical hardware",
+    "bookmarks and durable last-reading-position restore",
+    "iOS reading-mode UI and PAGE-06 whole-requirement acceptance"
+  ]
+}
