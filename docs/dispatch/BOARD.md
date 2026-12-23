@@ -13,7 +13,6 @@
 | D03-ANDROID-STORE-WIRE | 执行中 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/d03-android-store-wire | 2026-12-23T08:54:24Z | Android NoteStore 接入统一 SQLite | reports/d03-android-store-wire-20261223/verification.json |
 | D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
 | D04-PDF-RESOURCE-UNIFY | 可领取 | — | — | 2026-12-23T07:01:23Z | PDF 资料库与批注并入统一资源事务 | — |
-| F03-IMAGE-ZORDER-MVP | 执行中 | antigravity/5616d7e1 | feat/f03-image-zorder-mvp | 2026-12-23T09:17:38Z | 双端图片插入、EXIF 与对象层级首通 | — |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
 | LIB10-ANDROID-PDF-SHARE | 待复核 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-23T04:42:46Z | Android PDF 系统分享导入闭环 | reports/lib10-android-pdf-share-20261223/verification.json<br>https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9 |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
@@ -58,6 +57,7 @@
 | D01-SCHEMA-FREEZE | 已核销 | antigravity/38613911 | feat/d01-unified-schema | 2026-12-23T07:53:59Z | 冻结统一生产 SQLite schema v1 与迁移映射 | https://github.com/Margnus/ANote-core/commit/e582ccd<br>https://github.com/Margnus/ANote-core/commit/e4262e1 |
 | D02-UNIFIED-STORE-CORE | 已核销 | antigravity/5616d7e1 | feat/d02-unified-store-core | 2026-12-23T08:25:54Z | 实现统一 SQLite 协调器与只读迁入核心 | https://github.com/Margnus/ANote-core/commit/4331707<br>https://github.com/Margnus/ANote-core/commit/389aa5f |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
+| F03-IMAGE-ZORDER-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-image-zorder-mvp | 2026-12-23T09:39:59Z | 双端图片插入、EXIF 与对象层级首通 | https://github.com/Margnus/ANote-core/commit/4e50b73 |
 | F03-TEXTBOX-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T09:17:17Z | 双端基础文本框与 IME 混排首通 | https://github.com/Margnus/ANote-core/commit/766872f<br>https://github.com/Margnus/ANote-core/commit/98756dc |
 | PHASE1-PLAN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/phase1-reliability | 2026-12-22T14:48:37Z | 首阶段收敛计划和派工规则，核对 A06–A08 | docs/开发执行计划.md |
 | PLAN-LEDGER | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/plan-ledger | 2026-12-22T14:58:04Z | 同步蓝图与 Core 入口及项目负责人交接 | https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02 |
