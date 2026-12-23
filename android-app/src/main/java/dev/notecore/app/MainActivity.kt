@@ -34,6 +34,8 @@ class MainActivity : Activity() {
     private var pageLabel: TextView? = null
     private var previousPage: Button? = null
     private var nextPage: Button? = null
+    private var pageStrip: PageThumbnailStrip? = null
+    private var pageStripScroll: HorizontalScrollView? = null
     private var viewGeneration = 0L
     private var libraryScope = NoteListScope.ACTIVE
     private var libraryQuery = ""
@@ -357,6 +359,11 @@ class MainActivity : Activity() {
         pages.addView(previousPage)
         pageLabel = text("").apply { setPadding(dp(8), 0, dp(8), 0); contentDescription = "当前页码" }
         pages.addView(pageLabel); pages.addView(nextPage)
+        pages.addView(button("缩略图") {
+            val show = pageStripScroll?.visibility != View.VISIBLE
+            pageStripScroll?.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) pageStrip?.render(note)
+        })
         pages.addView(button("加页") { action { note.edit(PreviewEdit.InsertPage) } })
         pages.addView(button("复制页") { action { note.edit(PreviewEdit.CopyPage) } })
         pages.addView(button("删页") {
@@ -375,6 +382,26 @@ class MainActivity : Activity() {
             }.show()
         })
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(pages) })
+        val stripContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val strip = PageThumbnailStrip(this, stripContainer,
+            onSelect = { pageId -> action(false) { note.edit(PreviewEdit.SelectPage(pageId)) } },
+            onReorder = { sourceId, targetId ->
+                val pageIds = note.snapshot().pages().map { it.id.value }
+                val move = PageDragReorder.plan(pageIds, sourceId, targetId)
+                if (move != null) {
+                    action {
+                        val selected = note.edit(PreviewEdit.SelectPage(sourceId))
+                        if (!selected.accepted) selected else note.edit(PreviewEdit.MovePage(move.beforePageId))
+                    }
+                }
+            })
+        pageStrip = strip
+        pageStripScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+            addView(stripContainer)
+        }
+        root.addView(pageStripScroll, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
     private fun updateControls() {
         val note = notebook ?: return
@@ -383,6 +410,7 @@ class MainActivity : Activity() {
         pageLabel?.text = "${note.currentPageIndex + 1}/${note.pageCount}"
         previousPage?.isEnabled = note.currentPageIndex > 0
         nextPage?.isEnabled = note.currentPageIndex < note.pageCount - 1
+        if (pageStripScroll?.visibility == View.VISIBLE) pageStrip?.render(note)
     }
     private fun refreshPresentation() {
         val note = notebook ?: return
