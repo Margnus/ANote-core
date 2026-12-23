@@ -3,11 +3,11 @@
   "id": "D02-UNIFIED-STORE-CORE",
   "parent": "DEV-041",
   "title": "实现统一 SQLite 协调器与只读迁入核心",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "f874d3d6e7fd387594a6cd189f5615d084fa84fb",
+  "status": "running",
+  "owner": "antigravity/5616d7e1",
+  "branch": "feat/d02-unified-store-core",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "874da17e1ed24506e83cdeae218c3164ad5f0562",
   "scope": [
     "shared-core/**",
     "android-app/src/main/java/dev/notecore/app/storage/**",
@@ -17,15 +17,24 @@
     "D01-SCHEMA-FREEZE"
   ],
   "created_at": "2026-12-23T07:00:33Z",
-  "updated_at": "2026-12-23T07:00:33Z",
-  "revision": 1,
+  "updated_at": "2026-12-23T07:54:40Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "串行执行器 + 同事务分段/清单/operation + fixtures/storage/alpha-v1 回归。",
+  "last_note": "实现 shared-core 统一 SQLite 存储协调器、256 KiB 分段/清单/operation 幂等重放、alpha-v1/ncp 只读迁入核心，以及 Android/iOS 存储适配器",
   "history": [
     {
       "at": "2026-12-23T07:00:33Z",
       "status": "open",
       "note": "串行执行器 + 同事务分段/清单/operation + fixtures/storage/alpha-v1 回归。"
+    },
+    {
+      "at": "2026-12-23T07:54:40Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/5616d7e1",
+      "branch": "feat/d02-unified-store-core",
+      "base": "874da17e1ed24506e83cdeae218c3164ad5f0562",
+      "note": "实现 shared-core 统一 SQLite 存储协调器、256 KiB 分段/清单/operation 幂等重放、alpha-v1/ncp 只读迁入核心，以及 Android/iOS 存储适配器"
     }
   ]
 }
