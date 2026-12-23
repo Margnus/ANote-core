@@ -87,10 +87,10 @@ class ReadingPositionRulesTest {
         val changed = DocumentRoot.compose(root.title, root.scene, listOf(a, b.copy(width = 1.0, height = 14400.0)))
         val note = PagedPreviewNotebook(changed, "changed-paper")
         val view = PreviewViewport().also { it.resize(1e7, 1e7) }
-        val saved = position.copy(centerX = 14400.0, centerY = 14400.0, zoom = 6.0)
+        val saved = position.copy(centerX = 14400.0, centerY = 14400.0, zoom = 4.0)
         assertNull(ReadingPositionRules.restore("local", note, view, saved))
         val center = view.toScene(5e6, 5e6)
-        assertEquals(.5, center.x, 1e-6); assertEquals(13200.0, center.y, 1e-6)
-        assertEquals(6.0, view.zoom); assertSame(changed, note.snapshot())
+        assertEquals(.5, center.x, 1e-6); assertEquals(12600.0, center.y, 1e-6)
+        assertEquals(4.0, view.zoom); assertSame(changed, note.snapshot())
     }
 }
