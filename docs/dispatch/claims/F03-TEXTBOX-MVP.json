@@ -3,7 +3,7 @@
   "id": "F03-TEXTBOX-MVP",
   "parent": "OBJ-01",
   "title": "双端基础文本框与 IME 混排首通",
-  "status": "review",
+  "status": "done",
   "owner": "antigravity/5616d7e1",
   "branch": "feat/f03-textbox-mvp",
   "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
@@ -20,16 +20,21 @@
     "D01-SCHEMA-FREEZE"
   ],
   "created_at": "2026-12-23T07:01:41Z",
-  "updated_at": "2026-12-23T09:03:09Z",
-  "revision": 3,
+  "updated_at": "2026-12-23T09:17:17Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-23T09:03:09Z",
       "owner": "antigravity/5616d7e1",
       "value": "https://github.com/Margnus/ANote-core/commit/766872f"
+    },
+    {
+      "at": "2026-12-23T09:17:17Z",
+      "owner": "antigravity/5616d7e1",
+      "value": "https://github.com/Margnus/ANote-core/commit/98756dc"
     }
   ],
-  "last_note": "shared-core 单一 authority 文本框命令/编解码 (T/TC/TR)/字体替代/撤销 + Android TextBoxOverlayView/InkCanvasView/MainActivity 中文 IME 与手势互斥 + iOS TextBoxOverlay.swift 源码。验证：check_architecture 通过 (85/100)、:shared-core:jvmTest 583/583 通过、:android-app:testDebugUnitTest 96/96 通过（含 TextBoxMvpAndroidTest 2/2）。待补：iOS TextBoxOverlay.swift 需 macOS/Xcode 编译并注册进 project.pbxproj，待审阅合入 main。",
+  "last_note": "已合入 main（shared-core 583/583、Android 96/96、check_architecture 85/100）；iOS TextBoxOverlay.swift 待 macOS/CI 注册进 project.pbxproj 并编译验证。",
   "history": [
     {
       "at": "2026-12-23T07:01:41Z",
@@ -65,7 +70,28 @@
         "android-app/src/test/java/dev/notecore/app/**",
         "ios-app/NoteCorePreview/TextBoxOverlay.swift"
       ]
+    },
+    {
+      "at": "2026-12-23T09:17:17Z",
+      "from": "review",
+      "status": "done",
+      "owner": "antigravity/5616d7e1",
+      "updated_by": "antigravity/5616d7e1",
+      "forced": false,
+      "commit": "98756dc",
+      "note": "已合入 main（shared-core 583/583、Android 96/96、check_architecture 85/100）；iOS TextBoxOverlay.swift 待 macOS/CI 注册进 project.pbxproj 并编译验证。",
+      "evidence": [
+        "https://github.com/Margnus/ANote-core/commit/98756dc"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/kotlin/dev/notecore/document/**",
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/document/**",
+        "shared-core/src/commonTest/kotlin/dev/notecore/document/**",
+        "android-app/src/main/java/dev/notecore/app/**",
+        "android-app/src/test/java/dev/notecore/app/**",
+        "ios-app/NoteCorePreview/TextBoxOverlay.swift"
+      ]
     }
   ],
-  "commit": "766872f"
+  "commit": "98756dc"
 }
