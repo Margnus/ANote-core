@@ -11,7 +11,6 @@
 | A02-ELISH-PRECHECK | 执行中 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-s2 | 2026-12-23T05:23:00Z | Xiaomi elish 真机 S2 与 M-1 工具预检 | — |
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | B03-CORRUPTION-CI | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/b03-storage-ci | 2026-12-22T15:19:26Z | 将损坏拒绝和 17 MiB 双代重开加入 API26 持续回归 | — |
-| D01-SCHEMA-FREEZE | 待复核 | antigravity/38613911 | feat/d01-unified-schema | 2026-12-23T07:39:25Z | 冻结统一生产 SQLite schema v1 与迁移映射 | https://github.com/Margnus/ANote-core/commit/e582ccd |
 | D02-UNIFIED-STORE-CORE | 可领取 | — | — | 2026-12-23T07:00:33Z | 实现统一 SQLite 协调器与只读迁入核心 | — |
 | D03-ANDROID-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:00:50Z | Android NoteStore 接入统一 SQLite | — |
 | D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
@@ -58,6 +57,7 @@
 | C05-FOLLOWUP-3 | 已核销 | ses_d7334b35dffd3A09JyWhfkv2tE | test/c05-alpha-v1-jvm | 2026-12-22T12:43:41Z | alpha-v1 DDL 防漂移检查接入 JVM 主验证触发面 | reports/c05-alpha-v1-jvm-20261222/verification.json |
 | C05-FOLLOWUP-4 | 已核销 | opencode/ses_d7334b35dffd3A09JyWhfkv2tE | fix/c05-fixture-bytecode | 2026-12-22T14:15:35Z | 阻止 C05 固定夹具测试字节码污染 SDK 干净工作树 | reports/c05-fixture-bytecode-20261222/verification.json<br>https://github.com/Margnus/ANote-core/actions/runs/51070361155<br>https://github.com/Margnus/ANote-core/actions/runs/51070360864 |
 | C1-3-DECISION-1 | 已核销 | opencode/ses_d6dacae33ffe2SdzQlykISXLqv | docs/c1-3-candidate-only-decision | 2026-12-22T14:41:59Z | 记录 C1-3 仅当前候选可复现的 owner 决定 | docs/C1未决事项.md<br>docs/SDK公开面与兼容边界.md<br>docs/C1未决事项.md |
+| D01-SCHEMA-FREEZE | 已核销 | antigravity/38613911 | feat/d01-unified-schema | 2026-12-23T07:53:59Z | 冻结统一生产 SQLite schema v1 与迁移映射 | https://github.com/Margnus/ANote-core/commit/e582ccd<br>https://github.com/Margnus/ANote-core/commit/e4262e1 |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 | PHASE1-PLAN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/phase1-reliability | 2026-12-22T14:48:37Z | 首阶段收敛计划和派工规则，核对 A06–A08 | docs/开发执行计划.md |
 | PLAN-LEDGER | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/plan-ledger | 2026-12-22T14:58:04Z | 同步蓝图与 Core 入口及项目负责人交接 | https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02 |
