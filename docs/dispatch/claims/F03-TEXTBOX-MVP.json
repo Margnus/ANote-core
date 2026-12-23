@@ -3,11 +3,11 @@
   "id": "F03-TEXTBOX-MVP",
   "parent": "OBJ-01",
   "title": "双端基础文本框与 IME 混排首通",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "d6103fd2adabb7dc9764eea75dd33d669d39ec2d",
+  "status": "running",
+  "owner": "antigravity/5616d7e1",
+  "branch": "feat/f03-textbox-mvp",
+  "worktree": "H:\\work\\StudioProjects\\notecore-adr0025",
+  "base": "b493d22e0fc89356cff15c92b3586124791f5cb6",
   "scope": [
     "shared-core/src/commonMain/kotlin/dev/notecore/document/Text*.kt",
     "android-app/src/main/java/dev/notecore/app/**",
@@ -17,15 +17,24 @@
     "D01-SCHEMA-FREEZE"
   ],
   "created_at": "2026-12-23T07:01:41Z",
-  "updated_at": "2026-12-23T07:01:41Z",
-  "revision": 1,
+  "updated_at": "2026-12-23T08:56:24Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "覆盖中文 IME、字号/颜色/加粗、手势互斥、字体替代、保存重开与一次撤销。",
+  "last_note": "推进 OBJ-01/02 混排破零：shared-core 单一 authority 文本框命令/编解码/字体替代/撤销 + Android 中文 IME 文本框叠加层与手势互斥 + iOS 叠加层源码。",
   "history": [
     {
       "at": "2026-12-23T07:01:41Z",
       "status": "open",
       "note": "覆盖中文 IME、字号/颜色/加粗、手势互斥、字体替代、保存重开与一次撤销。"
+    },
+    {
+      "at": "2026-12-23T08:56:24Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/5616d7e1",
+      "branch": "feat/f03-textbox-mvp",
+      "base": "b493d22e0fc89356cff15c92b3586124791f5cb6",
+      "note": "推进 OBJ-01/02 混排破零：shared-core 单一 authority 文本框命令/编解码/字体替代/撤销 + Android 中文 IME 文本框叠加层与手势互斥 + iOS 叠加层源码。"
     }
   ]
 }
