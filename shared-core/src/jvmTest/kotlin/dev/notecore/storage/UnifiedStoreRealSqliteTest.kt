@@ -32,6 +32,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private val sqliteTestPython = System.getenv("PYTHON_BIN")?.takeIf { it.isNotBlank() }
+    ?: if (File.separatorChar == '/') "python3" else "python"
+
 /**
  * End-to-end verification of [UnifiedStoreCoordinator] against a real SQLite 3.x engine
  * driven via Python's stdlib `sqlite3` module (zero extra Gradle dependencies, works offline),
@@ -576,7 +579,7 @@ class UnifiedStoreRealSqliteTest {
             conn.close()
             print(json.dumps({'currents': currents, 'backups': backups}))
         """.trimIndent()
-        val proc = ProcessBuilder("python", "-c", script, file.absolutePath)
+        val proc = ProcessBuilder(sqliteTestPython, "-c", script, file.absolutePath)
             .redirectErrorStream(false)
             .start()
         val stdout = proc.inputStream.bufferedReader().readText()
@@ -662,7 +665,7 @@ class UnifiedStoreRealSqliteTest {
                 sys.stdout.flush()
         """.trimIndent()
 
-        private val process = ProcessBuilder("python", "-u", "-c", workerScript, dbFile.absolutePath)
+        private val process = ProcessBuilder(sqliteTestPython, "-u", "-c", workerScript, dbFile.absolutePath)
             .redirectErrorStream(false)
             .start()
         private val writer = BufferedWriter(OutputStreamWriter(process.outputStream, Charsets.UTF_8))

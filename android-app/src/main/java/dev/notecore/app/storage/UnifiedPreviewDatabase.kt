@@ -31,7 +31,6 @@ internal class UnifiedPreviewDatabase(
 ) {
     private var connection: AndroidUnifiedSqlDatabase? = null
     private var coordinator: UnifiedStoreCoordinator? = null
-    private var alphaMigrationAttempted = false
 
     private fun ensureOpen(): UnifiedStoreCoordinator {
         coordinator?.let { return it }
@@ -41,13 +40,12 @@ internal class UnifiedPreviewDatabase(
         try {
             store.openAndInitialize()
             store.ensureWorkspace(WORKSPACE_ID)
-            if (!alphaMigrationAttempted) {
-                alphaMigrationAttempted = true
-                val alphaFile = File(directory, alphaFileName)
-                if (alphaFile.isFile) {
-                    val snapshot = AndroidAlphaV1Reader.readAll(alphaFile)
-                    store.migrateAlphaV1(WORKSPACE_ID, snapshot.currents, snapshot.backups)
-                }
+            // Only a published coordinator means migration succeeded. A failed open must
+            // retry before legacy NCP import or writes can claim an alpha document ID.
+            val alphaFile = File(directory, alphaFileName)
+            if (alphaFile.exists()) {
+                val snapshot = AndroidAlphaV1Reader.readAll(alphaFile)
+                store.migrateAlphaV1(WORKSPACE_ID, snapshot.currents, snapshot.backups)
             }
             connection = conn
             coordinator = store

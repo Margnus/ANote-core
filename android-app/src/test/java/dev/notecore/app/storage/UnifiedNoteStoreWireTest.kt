@@ -17,6 +17,8 @@ import dev.notecore.document.ImageFormatKind
 import dev.notecore.document.ImageOrderSessionFacade
 import dev.notecore.document.PagedPreviewNotebook
 import dev.notecore.document.TextBoxSessionFacade
+import dev.notecore.storage.StorageFailure
+import dev.notecore.storage.UnifiedStorageException
 import dev.notecore.storage.UnifiedStorageSchema
 import java.io.File
 import java.nio.file.Files
@@ -29,6 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -165,6 +168,46 @@ class UnifiedNoteStoreWireTest {
             assertTrue(store.releaseActive(note))
         } finally {
             closeCleanly(store)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedAlphaMigrationBlocksRetriesUntilSourceIsReady() {
+        val dir = Files.createTempDirectory("d03-retry-").toFile()
+        val source = File(dir, "alpha-library.sqlite")
+        val unified = UnifiedPreviewDatabase(dir)
+        val id = "retry-alpha"
+        val previous = PagedPreviewNotebook.create(id, "Previous", "s1").capture()
+        val current = PagedPreviewNotebook.create(id, "Current", "s2").capture()
+        val stale = PagedPreviewNotebook.create(id, "Stale", "s0").capture()
+        try {
+            val alpha = AlphaNoteDatabase(source)
+            try {
+                for (note in listOf(previous, current)) {
+                    alpha.save(id, note.title, note.version, note.encode().toByteArray())
+                }
+            } finally {
+                alpha.close()
+            }
+            val original = source.readBytes()
+            val journal = File(dir, "alpha-library.sqlite-journal")
+            journal.writeText("synthetic")
+            fun blocked(action: () -> Unit) {
+                val error = assertFailsWith<UnifiedStorageException> { action() }
+                assertEquals(StorageFailure.REPAIR_REQUIRED, error.failure)
+            }
+            blocked { unified.load(id) }
+            blocked { unified.insertLegacyIfAbsent(id, stale.title, stale.version, 1L, stale.encode().toByteArray()) }
+            blocked { unified.save(id, stale.title, stale.version, stale.encode().toByteArray()) }
+            blocked { unified.contains(id) }
+            assertEquals("synthetic", journal.readText())
+            assertTrue(journal.delete())
+            assertEquals(current.encode(), assertNotNull(unified.load(id)).checkpoint.decodeToString())
+            assertEquals(previous.encode(), assertNotNull(unified.loadPrevious(id)).checkpoint.decodeToString())
+            assertTrue(original.contentEquals(source.readBytes()))
+        } finally {
+            unified.close()
             dir.deleteRecursively()
         }
     }
