@@ -3,7 +3,7 @@
   "id": "M1-ELISH-CRASH-AND-BASELINE",
   "parent": "A02",
   "title": "定位 Xiaomi elish S2 崩溃并采首份真机基线",
-  "status": "running",
+  "status": "blocked",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "m1/elish-crash-baseline",
   "worktree": "H:/work/StudioProjects/ANote-core-lib10",
@@ -18,10 +18,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T07:02:28Z",
-  "updated_at": "2026-12-23T07:38:07Z",
-  "revision": 3,
-  "evidence": [],
-  "last_note": "已取得两次 SIGSEGV 系统栈：hwuiTask0/BLASTBufferQueue.mergeWithNextTransaction；扩大范围为对 elish API33 禁用 InkSurfaceHost 并回退 Path，随后重跑设备验证。",
+  "updated_at": "2026-12-23T08:13:33Z",
+  "revision": 4,
+  "evidence": [
+    {
+      "at": "2026-12-23T08:13:33Z",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "value": "reports/m1-elish-crash-20261223/verification.json"
+    }
+  ],
+  "last_note": "已取得四次 HWUI/BLAST SIGSEGV 栈；禁用 InkSurfaceHost 与清硬件加速标志均无效且已撤销。等待最小复现/系统更新/其他真机，不阻塞 Phase A。",
   "history": [
     {
       "at": "2026-12-23T07:02:28Z",
@@ -55,6 +61,28 @@
         "android-app/src/main/java/dev/notecore/app/RenderBackendPolicy.kt",
         "android-app/src/test/java/dev/notecore/app/RenderBackendPolicyTest.kt"
       ]
+    },
+    {
+      "at": "2026-12-23T08:13:33Z",
+      "from": "running",
+      "status": "blocked",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "forced": false,
+      "commit": "ec1a052",
+      "note": "已取得四次 HWUI/BLAST SIGSEGV 栈；禁用 InkSurfaceHost 与清硬件加速标志均无效且已撤销。等待最小复现/系统更新/其他真机，不阻塞 Phase A。",
+      "evidence": [
+        "reports/m1-elish-crash-20261223/verification.json"
+      ],
+      "scope": [
+        "reports/m1-elish-*/**",
+        "docs/C1未决事项.md",
+        "docs/当前开发状态.md",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/RenderBackendPolicy.kt",
+        "android-app/src/test/java/dev/notecore/app/RenderBackendPolicyTest.kt"
+      ]
     }
-  ]
+  ],
+  "commit": "ec1a052"
 }
