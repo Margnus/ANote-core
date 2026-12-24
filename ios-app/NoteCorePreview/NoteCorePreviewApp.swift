@@ -14,7 +14,7 @@ struct PreviewBackup: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-private enum PreparedCatalog { case complete([LocalNote], [LocalFolder]), capacity }
+private enum PreparedCatalog { case complete([LocalNote], [LocalFolder]), capacity, invalidQuery }
 
 private enum PreparedExport { case ready(PreviewBackup), capacity }
 
@@ -173,6 +173,8 @@ final class PreviewModel: ObservableObject {
     @Published var libraryFolderFilter: LibraryFolderFilter = .any
     @Published var libraryFavoritesOnly = false
     @Published var librarySort: LibrarySortOrder = .updatedDesc
+    @Published private(set) var librarySearchQuery = ""
+    @Published private(set) var searchError = false
     @Published var catalogError = false
     @Published private(set) var current: PagedPreviewNotebook?
     @Published var status = ""
@@ -712,46 +714,72 @@ final class PreviewModel: ObservableObject {
         save()
     }
     private var catalogFailureStatus: String?
+    private var searchErrorStatus: String?
     private func showCatalogFailure(_ message: String) {
         catalogError = true; catalogFailureStatus = message; status = message
+    }
+    private func showSearchFailure(_ message: String) {
+        searchError = true; searchErrorStatus = message; status = message
+    }
+    private func clearSearchFailure() {
+        if status == searchErrorStatus { status = "" }
+        searchError = false; searchErrorStatus = nil
+    }
+    var isSearchActive: Bool {
+        PreviewStore.normalizedSearchNeedle(librarySearchQuery) != nil
     }
     private func installCatalog(_ disk: [LocalNote], folders diskFolders: [LocalFolder]? = nil, failure: String? = nil) {
         precondition(Thread.isMainThread)
         if let diskFolders {
             folders = diskFolders
         }
+        let needle = PreviewStore.normalizedSearchNeedle(librarySearchQuery)
         var diskMetadata: [String: (folderId: String?, favorite: Bool)] = [:]
         for row in disk {
             diskMetadata[row.id] = (row.folderId, row.favorite)
             knownNoteMetadata[row.id] = (row.folderId, row.favorite)
         }
-        let retainedAll = ledger.states().map { entry -> LocalNote in
+        let retainedAll = ledger.states().map { entry -> (canonicalTitle: String, note: LocalNote) in
             let id = entry.snapshot.documentId
             let meta = diskMetadata[id] ?? knownNoteMetadata[id]
-            return LocalNote(
-                id: id,
-                title: entry.snapshot.title + "（未保存）",
-                date: Date(),
-                trashed: false,
-                version: nil,
-                deletedAt: nil,
-                folderId: meta?.folderId,
-                favorite: meta?.favorite ?? false
+            return (
+                canonicalTitle: entry.snapshot.title,
+                note: LocalNote(
+                    id: id,
+                    title: entry.snapshot.title + "（未保存）",
+                    date: Date(),
+                    trashed: false,
+                    version: nil,
+                    deletedAt: nil,
+                    folderId: meta?.folderId,
+                    favorite: meta?.favorite ?? false
+                )
             )
         }
-        let retained = retainedAll.filter { note in
-            if libraryFavoritesOnly && !note.favorite { return false }
+        // Always suppress stale disk rows for any document currently held in the unsaved ledger,
+        // even when its updated unsaved title no longer matches the active search query.
+        let retainedIds = Set(retainedAll.map { $0.note.id })
+        let retained = retainedAll.compactMap { pair -> LocalNote? in
+            let note = pair.note
+            if libraryFavoritesOnly && !note.favorite { return nil }
             switch libraryFolderFilter {
-            case .any: return true
-            case .rootOnly: return note.folderId == nil
-            case .inFolder(let target): return note.folderId == target
+            case .any: break
+            case .rootOnly: if note.folderId != nil { return nil }
+            case .inFolder(let target): if note.folderId != target { return nil }
             }
+            // Match search against canonical document title, never the "（未保存）" display suffix.
+            guard PreviewStore.matchesTitleQuery(pair.canonicalTitle, needle: needle) else { return nil }
+            return note
         }
-        let ids = Set(retained.map { $0.id })
         var rows = retained.count
         var text = retained.reduce(Int64(0)) { $0 + Int64($1.id.utf16.count + $1.title.utf16.count) }
         var valid = retained.allSatisfy { (1...128).contains($0.id.utf16.count) && $0.title.utf16.count <= 125 }
-        for row in disk where !ids.contains(row.id) {
+        let filteredDiskActive = disk.filter {
+            !$0.trashed && !retainedIds.contains($0.id) &&
+                (failure != nil || PreviewStore.matchesTitleQuery($0.title, needle: needle))
+        }
+        let filteredDiskTrashed = (failure != nil || needle == nil) ? disk.filter { $0.trashed } : []
+        for row in filteredDiskActive + filteredDiskTrashed {
             rows += 1; text += Int64(row.id.utf16.count + row.title.utf16.count)
             valid = valid && (1...128).contains(row.id.utf16.count) && row.title.utf16.count <= 125
         }
@@ -759,8 +787,6 @@ final class PreviewModel: ObservableObject {
               PreviewCatalogBudget.shared.resultByteCharge(rows: Int32(rows), textCodeUnits: text) <= catalogResultByteLimit else {
             showCatalogFailure("列表超过预览元数据容量，原列表与文件仍保留"); return
         }
-        let filteredDiskActive = disk.filter { !$0.trashed && !ids.contains($0.id) }
-        let filteredDiskTrashed = disk.filter { $0.trashed && !ids.contains($0.id) }
         let sortedActive = PreviewStore.sortNotes(filteredDiskActive + retained, trashed: false, sort: librarySort)
         let sortedTrashed = PreviewStore.sortNotes(filteredDiskTrashed, trashed: true, sort: librarySort)
         notes = sortedActive + sortedTrashed
@@ -768,7 +794,33 @@ final class PreviewModel: ObservableObject {
         else {
             if status == catalogFailureStatus { status = "" }
             catalogError = false; catalogFailureStatus = nil
+            clearSearchFailure()
         }
+    }
+
+    func setLibrarySearchQuery(_ query: String) {
+        precondition(Thread.isMainThread)
+        let changed = librarySearchQuery != query
+        if !PreviewStore.isValidSearchQuery(query) {
+            librarySearchQuery = query
+            libraryFilterEpoch += 1
+            notes = []
+            catalogError = false; catalogFailureStatus = nil
+            showSearchFailure(PreviewStore.invalidSearchQueryMessage)
+            return
+        }
+        let wasError = searchError || catalogError
+        librarySearchQuery = query
+        if changed || wasError {
+            clearSearchFailure()
+            libraryFilterEpoch += 1
+            refresh()
+        }
+    }
+
+    func clearLibrarySearch() {
+        precondition(Thread.isMainThread)
+        setLibrarySearchQuery("")
     }
 
     func setLibraryFolderFilter(_ filter: LibraryFolderFilter) {
@@ -800,6 +852,19 @@ final class PreviewModel: ObservableObject {
         let changed = libraryFolderFilter != .any || libraryFavoritesOnly
         libraryFolderFilter = .any
         libraryFavoritesOnly = false
+        if changed {
+            libraryFilterEpoch += 1
+            refresh()
+        }
+    }
+
+    func resetLibraryFiltersAndSearch() {
+        precondition(Thread.isMainThread)
+        let changed = libraryFolderFilter != .any || libraryFavoritesOnly || !librarySearchQuery.isEmpty || searchError
+        libraryFolderFilter = .any
+        libraryFavoritesOnly = false
+        librarySearchQuery = ""
+        clearSearchFailure()
         if changed {
             libraryFilterEpoch += 1
             refresh()
@@ -853,7 +918,9 @@ final class PreviewModel: ObservableObject {
     }
 
     var emptyLibraryMessage: String {
+        if searchError { return "搜索词无效或过长，请缩短至 120 个字符以内。" }
         if catalogError { return "暂时无法读取笔记，请稍后重试。" }
+        if isSearchActive { return "没有匹配标题的笔记。" }
         if libraryFavoritesOnly { return "当前范围内没有收藏的笔记。" }
         switch libraryFolderFilter {
         case .inFolder: return "此目录暂无笔记。"
@@ -1152,13 +1219,23 @@ final class PreviewModel: ObservableObject {
     }
     func refresh() {
         guard !ownerRetiring else { return }
+        guard PreviewStore.isValidSearchQuery(librarySearchQuery) else {
+            libraryFilterEpoch += 1
+            notes = []
+            catalogError = false; catalogFailureStatus = nil
+            showSearchFailure(PreviewStore.invalidSearchQueryMessage)
+            return
+        }
         let pathUnits = directory.path.utf16.count
+        let queryUnits = librarySearchQuery.utf16.count
         guard pathUnits <= Int32.max else { showCatalogFailure("列表路径超过预览容量，原列表仍保留"); return }
         let filterSnapshot = libraryFolderFilter
         let favoritesSnapshot = libraryFavoritesOnly
         let sortSnapshot = librarySort
+        let querySnapshot = librarySearchQuery
         let capturedFilterEpoch = libraryFilterEpoch
-        request(input: (directory, filterSnapshot, favoritesSnapshot, sortSnapshot), bytes: PreviewCatalogBudget.shared.workByteCharge(directoryPathCodeUnits: Int32(pathUnits)), compute: { input -> PreparedCatalog in
+        let workBytes = PreviewCatalogBudget.shared.workByteCharge(directoryPathCodeUnits: Int32(pathUnits)) + Int64(queryUnits * 2)
+        request(input: (directory, filterSnapshot, favoritesSnapshot, sortSnapshot, querySnapshot), bytes: workBytes, compute: { input -> PreparedCatalog in
             do {
                 let root = input.0
                 // Opening an empty library for a memory-only session must not create a database.
@@ -1172,11 +1249,12 @@ final class PreviewModel: ObservableObject {
                     return .complete([], [])
                 }
                 let store = try PreviewStore(root)
-                let diskNotes = try store.catalog(folderFilter: input.1, favoritesOnly: input.2, sort: input.3)
+                let diskNotes = try store.catalog(folderFilter: input.1, favoritesOnly: input.2, sort: input.3, query: input.4)
                 let diskFolders = try store.listFolders()
                 return .complete(diskNotes, diskFolders)
             }
             catch is CatalogCapacityRefusal { return .capacity }
+            catch is CatalogQueryRefusal { return .invalidQuery }
         }, rejected: { installCatalog(notes, failure: "后台队列繁忙，请重试读取笔记") }) { result in
             guard self.libraryFilterEpoch == capturedFilterEpoch else { return }
             switch result {
@@ -1193,6 +1271,10 @@ final class PreviewModel: ObservableObject {
                     }
                     self.installCatalog(disk, folders: diskFolders)
                 case .capacity: self.installCatalog(self.notes, failure: "列表超过预览记录容量，原列表与文件仍保留")
+                case .invalidQuery:
+                    self.notes = []
+                    self.catalogError = false; self.catalogFailureStatus = nil
+                    self.showSearchFailure(PreviewStore.invalidSearchQueryMessage)
                 }
             case .outcomeUnknown: self.installCatalog(self.notes, failure: "列表读取失败，原文件与未保存内容仍保留")
             }
@@ -2428,6 +2510,7 @@ struct PreviewRoot: View {
     @State private var deletingFolder: LocalFolder?
     @State private var movingFolder: LocalFolder?
     @State private var movingNote: LocalNote?
+    @State private var searchDraft = ""
     private let penStore = PenSlotStore()
     private let colorControls: [(raw: UInt32, id: String)] = [
         (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
@@ -2638,7 +2721,8 @@ struct PreviewRoot: View {
                     List {
                         Section {
                             Button("新建笔记") {
-                                model.resetLibraryFilters()
+                                searchDraft = ""
+                                model.resetLibraryFiltersAndSearch()
                                 window.create()
                             }
                             Button("导入备份") { importing = true }.disabled(model.transferBusy || model.exportDocument != nil)
@@ -2646,6 +2730,34 @@ struct PreviewRoot: View {
                                 .accessibilityIdentifier("pdf-library-entry")
                         }
                         Section("资料库组织") {
+                            HStack(spacing: 8) {
+                                TextField("搜索当前范围的标题", text: $searchDraft)
+                                    .textFieldStyle(.roundedBorder)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .submitLabel(.search)
+                                    .onSubmit { model.setLibrarySearchQuery(searchDraft) }
+                                    .accessibilityIdentifier("org-search-field")
+                                Button("搜索") {
+                                    model.setLibrarySearchQuery(searchDraft)
+                                }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("org-search-submit")
+                                if !searchDraft.isEmpty || !model.librarySearchQuery.isEmpty {
+                                    Button("清除") {
+                                        searchDraft = ""
+                                        model.clearLibrarySearch()
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-search-clear")
+                                }
+                            }
+                            if model.isSearchActive && !model.searchError {
+                                Text("已筛选标题：\(model.librarySearchQuery.trimmingCharacters(in: .whitespacesAndNewlines))（不含回收站）")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("org-search-active-hint")
+                            }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 10) {
                                     Button(model.libraryFolderFilter == .any && !model.libraryFavoritesOnly ? "全部✓" : "全部") {
@@ -2787,7 +2899,11 @@ struct PreviewRoot: View {
                                     }
                                 }
                             }
-                            if !model.notes.contains(where: { !$0.trashed }) { Text(model.emptyLibraryMessage).foregroundStyle(.secondary) }
+                            if !model.notes.contains(where: { !$0.trashed }) {
+                                Text(model.emptyLibraryMessage)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("library-empty-message")
+                            }
                         }
                         if model.notes.contains(where: { $0.trashed }) {
                             Section("回收站") {
@@ -2797,7 +2913,12 @@ struct PreviewRoot: View {
                             }
                         }
                         if !model.status.isEmpty { Text(model.status).font(.caption) }
-                    }.navigationTitle("NoteCore").refreshable { model.refresh() }
+                    }
+                    .navigationTitle("NoteCore")
+                    .refreshable { model.refresh() }
+                    .onChange(of: model.librarySearchQuery) { _, next in
+                        if searchDraft != next { searchDraft = next }
+                    }
                 }
             }
         }

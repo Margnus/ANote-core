@@ -4314,4 +4314,327 @@ extension PagedHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
     }
+
+    func testLibrarySearchMatchingWildcardsUnicodeLengthAndTrashIsolation() throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        func encodedBody(id: String, title: String) throws -> Data {
+            Data(try PagedPreviewNotebook.companion.createValidated(
+                documentId: id, title: title, sessionNonce: "s-\(id)",
+                width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+            ).notebook!.captureRecovery().encode().utf8)
+        }
+        func saveNote(id: String, title: String, folderId: String? = nil) throws {
+            try store.save(id, title: title, body: try encodedBody(id: id, title: title), folderId: folderId)
+        }
+
+        // Pure folding rules: ASCII case-insensitive, non-ASCII Unicode scalars untouched.
+        XCTAssertEqual(PreviewStore.foldAsciiLowercase("AbC 中文 ÉCOLE 50%_"), "abc 中文 École 50%_")
+        XCTAssertNil(PreviewStore.normalizedSearchNeedle("   \t\n  "))
+        XCTAssertEqual(PreviewStore.normalizedSearchNeedle("  A  B  "), "a  b")
+
+        guard case .committed = try store.createFolder(id: "f1", name: "数学", parentId: nil) else {
+            return XCTFail("expected folder f1")
+        }
+        try saveNote(id: "note-1", title: "2026 Math 笔记", folderId: "f1")
+        try saveNote(id: "note-2", title: "math 草稿")
+        try saveNote(id: "note-3", title: "Math 回收站", folderId: "f1")
+        try saveNote(id: "note-4", title: "Café 50%_Notes")
+        try saveNote(id: "note-5", title: "ÉCOLE α β")
+        try saveNote(id: "note-6", title: "école αβ")
+
+        // Trash note-3.
+        let note3Summary = try XCTUnwrap(try store.catalog().first(where: { $0.id == "note-3" }))
+        try store.perform(.trash, note: note3Summary)
+
+        // Legacy unmigrated .ncp matching "Math", plus a legacy .ncp whose ID is already trashed in SQLite.
+        let legacyActiveId = "legacy-math-active"
+        try encodedBody(id: legacyActiveId, title: "Math 旧版笔记")
+            .write(to: dir.appendingPathComponent(legacyActiveId + ".ncp"))
+        let legacyTrashedId = "legacy-math-trashed"
+        try saveNote(id: legacyTrashedId, title: "Math 已删旧稿")
+        let legacyTrashedSummary = try XCTUnwrap(try store.catalog().first(where: { $0.id == legacyTrashedId }))
+        try store.perform(.trash, note: legacyTrashedSummary)
+        try encodedBody(id: legacyTrashedId, title: "Math 已删旧稿")
+            .write(to: dir.appendingPathComponent(legacyTrashedId + ".ncp"))
+
+        // ASCII case-insensitive + trimmed search excludes trashed DB note AND legacy file for trashed DB ID.
+        let mathHits = try store.catalog(sort: .titleAsc, query: "  mAtH  ")
+        XCTAssertEqual(mathHits.map(\.id), ["note-1", legacyActiveId, "note-2"])
+        XCTAssertTrue(mathHits.allSatisfy { !$0.trashed })
+
+        // Chinese substring matches active + unmigrated legacy only.
+        XCTAssertEqual(try store.catalog(sort: .titleAsc, query: "笔记").map(\.id), ["note-1", legacyActiveId])
+
+        // SQL LIKE wildcards '%' and '_' match literally.
+        XCTAssertEqual(try store.catalog(query: "50%_").map(\.id), ["note-4"])
+        XCTAssertTrue(try store.catalog(query: "%").map(\.id) == ["note-4"])
+        XCTAssertTrue(try store.catalog(query: "_").map(\.id) == ["note-4"])
+
+        // Non-ASCII case remains exact (no locale folding); interior spaces are preserved.
+        XCTAssertEqual(try store.catalog(query: "école").map(\.id), ["note-6"])
+        XCTAssertEqual(try store.catalog(query: "ÉCOLE").map(\.id), ["note-5"])
+        XCTAssertEqual(try store.catalog(query: "α β").map(\.id), ["note-5"])
+        XCTAssertEqual(try store.catalog(query: "αβ").map(\.id), ["note-6"])
+
+        // Whitespace-only query behaves like empty query and keeps trashed rows visible.
+        let blankRows = try store.catalog(query: "   \t\n  ")
+        XCTAssertTrue(blankRows.contains(where: { $0.id == "note-3" && $0.trashed }))
+        XCTAssertTrue(blankRows.contains(where: { $0.id == legacyTrashedId && $0.trashed }))
+
+        // UTF-16 length boundary: 120 accepted (ASCII & 60 emoji), 121+ rejected BEFORE trimming.
+        XCTAssertTrue(try store.catalog(query: String(repeating: "a", count: 120)).isEmpty)
+        XCTAssertTrue(try store.catalog(query: String(repeating: "😀", count: 60)).isEmpty)
+        XCTAssertThrowsError(try store.catalog(query: String(repeating: "a", count: 121))) { error in
+            XCTAssertEqual(error as? CatalogQueryRefusal, .invalidQuery)
+        }
+        XCTAssertThrowsError(try store.catalog(query: String(repeating: " ", count: 121))) { error in
+            XCTAssertEqual(error as? CatalogQueryRefusal, .invalidQuery)
+        }
+        XCTAssertThrowsError(try store.catalog(query: String(repeating: "😀", count: 61))) { error in
+            XCTAssertEqual(error as? CatalogQueryRefusal, .invalidQuery)
+        }
+
+        // Narrow/zero-hit search query must never mask disk row capacity refusal.
+        let capDir = directory()
+        defer { try? FileManager.default.removeItem(at: capDir) }
+        let capStore = try PreviewStore(capDir)
+        let dummyDescriptor = Data(repeating: 0, count: 48)
+        let maxRows = Int(PreviewCatalogBudget.shared.maxDiskRows)
+        try capStore.db.inImmediateTransaction {
+            for index in 0...maxRows {
+                _ = try capStore.db.executeUpdate(
+                    """
+                    INSERT INTO document(id,workspace_id,folder_id,kind,title,revision,format_version,head_descriptor,manifest_digest,origin,created_at,modified_at)
+                    VALUES(?,'local',NULL,'paged',?,0,1,?,?,?,?,?)
+                    """,
+                    args: [
+                        .text("doc-\(index)"),
+                        .text("Note \(index)"),
+                        .blob(dummyDescriptor),
+                        .text(UnifiedStorageSchemaV1.emptySha256Hex),
+                        .text("app"),
+                        .integer(1),
+                        .integer(Int64(index))
+                    ]
+                )
+            }
+        }
+        XCTAssertThrowsError(try capStore.catalog(query: "no-match-anywhere")) { error in
+            XCTAssertTrue(error is CatalogCapacityRefusal)
+        }
+    }
+
+    @MainActor func testLibrarySearchCombinesWithFolderFavoritesSortAndClearsCleanly() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        func saveNote(id: String, title: String, folderId: String? = nil, favorite: Bool = false) throws {
+            let body = Data(try PagedPreviewNotebook.companion.createValidated(
+                documentId: id, title: title, sessionNonce: "s-\(id)",
+                width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+            ).notebook!.captureRecovery().encode().utf8)
+            try store.save(id, title: title, body: body, folderId: folderId)
+            if favorite {
+                guard case .committed = try store.setFavorite(id: id, favorite: true) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+            }
+        }
+        guard case .committed = try store.createFolder(id: "proj", name: "项目", parentId: nil),
+              case .committed = try store.createFolder(id: "empty", name: "空目录", parentId: "proj") else {
+            return XCTFail("expected folders")
+        }
+        try saveNote(id: "b-plan", title: "Plan Alpha", folderId: "proj", favorite: true)
+        try saveNote(id: "a-plan", title: "Plan Alpha", folderId: "proj", favorite: true)
+        try saveNote(id: "c-plan", title: "Plan Beta", folderId: "proj", favorite: false)
+        try saveNote(id: "d-root", title: "Plan Root", folderId: nil, favorite: true)
+        try saveNote(id: "e-trash", title: "Plan Trash", folderId: "proj", favorite: true)
+        let trashed = try XCTUnwrap(try store.catalog().first(where: { $0.id == "e-trash" }))
+        try store.perform(.trash, note: trashed)
+
+        let model = PreviewModel(directory: dir)
+        model.setLibrarySort(.titleAsc)
+        model.setLibraryFolderFilter(.inFolder("proj"))
+        model.setLibraryFavoritesOnly(true)
+        model.setLibrarySearchQuery("  pLaN  ")
+        try await eventually("combined search matches proj favorites sorted with id tie-break") {
+            model.notes.map(\.id) == ["a-plan", "b-plan"] && model.isSearchActive && !model.searchError
+        }
+
+        // Non-matching query displays search-specific empty message.
+        model.setLibrarySearchQuery("不存在关键词")
+        try await eventually("no matching search hits") {
+            model.notes.isEmpty && model.emptyLibraryMessage == "没有匹配标题的笔记。"
+        }
+
+        // Deleting active empty child folder falls back to parent while preserving search query.
+        model.setLibrarySearchQuery("plan")
+        model.setLibraryFolderFilter(.inFolder("empty"))
+        try await eventually("entered empty child folder") {
+            model.notes.isEmpty && model.libraryFolderFilter == .inFolder("empty")
+        }
+        model.deleteEmptyFolder(id: "empty")
+        try await eventually("deleted child folder falls back to parent keeping search") {
+            model.libraryFolderFilter == .inFolder("proj") && model.librarySearchQuery == "plan" &&
+                model.notes.map(\.id) == ["a-plan", "b-plan"]
+        }
+
+        // resetLibraryFilters() clears folder/favorites while keeping search query and sort.
+        model.resetLibraryFilters()
+        try await eventually("reset filters keeps search and sort") {
+            model.libraryFolderFilter == .any && !model.libraryFavoritesOnly &&
+                model.librarySearchQuery == "plan" && model.notes.map(\.id) == ["a-plan", "b-plan", "c-plan", "d-root"]
+        }
+
+        // clearLibrarySearch() restores trashed note while keeping folder/favorites/sort.
+        model.setLibraryFolderFilter(.rootOnly)
+        try await eventually("rootOnly with search") { model.notes.map(\.id) == ["d-root"] }
+        model.clearLibrarySearch()
+        try await eventually("clear search restores trash and keeps rootOnly") {
+            !model.isSearchActive && model.libraryFolderFilter == .rootOnly &&
+                model.notes.contains(where: { $0.id == "d-root" && !$0.trashed }) &&
+                model.notes.contains(where: { $0.id == "e-trash" && $0.trashed })
+        }
+
+        // resetLibraryFiltersAndSearch() clears folder/favorites/search while preserving sort.
+        model.setLibraryFavoritesOnly(true)
+        model.setLibrarySearchQuery("root")
+        try await eventually("filtered before full reset") { model.notes.map(\.id) == ["d-root"] }
+        model.resetLibraryFiltersAndSearch()
+        try await eventually("full reset keeps sort and shows all notes including trash") {
+            model.libraryFolderFilter == .any && !model.libraryFavoritesOnly &&
+                model.librarySearchQuery.isEmpty && model.librarySort == .titleAsc &&
+                model.notes.count == 5
+        }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testLibrarySearchInvalidQueryAndStaleEpochGuard() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        for (id, title) in [("alpha", "Alpha Note"), ("beta", "Beta Note")] {
+            let body = Data(try PagedPreviewNotebook.companion.createValidated(
+                documentId: id, title: title, sessionNonce: "s-\(id)",
+                width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+            ).notebook!.captureRecovery().encode().utf8)
+            try store.save(id, title: title, body: body)
+        }
+        let model = PreviewModel(directory: dir)
+        try await eventually("initial load") { model.notes.count == 2 }
+
+        // Fire valid query "Alpha" then immediately supersede with invalid >120 UTF-16 query.
+        // The stale "Alpha" completion must not overwrite searchError or empty notes.
+        model.setLibrarySearchQuery("Alpha")
+        model.setLibrarySearchQuery(String(repeating: " ", count: 121))
+        XCTAssertTrue(model.searchError)
+        XCTAssertFalse(model.catalogError)
+        XCTAssertTrue(model.notes.isEmpty)
+        XCTAssertEqual(model.status, PreviewStore.invalidSearchQueryMessage)
+        XCTAssertEqual(model.emptyLibraryMessage, "搜索词无效或过长，请缩短至 120 个字符以内。")
+
+        // Wait a turn so the queued "Alpha" worker job finishes and is dropped by libraryFilterEpoch.
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertTrue(model.searchError)
+        XCTAssertTrue(model.notes.isEmpty)
+        XCTAssertEqual(model.status, PreviewStore.invalidSearchQueryMessage)
+
+        // Overlong emoji query (61 emoji = 122 UTF-16 units) also rejected.
+        model.setLibrarySearchQuery(String(repeating: "😀", count: 61))
+        XCTAssertTrue(model.searchError)
+        XCTAssertTrue(model.notes.isEmpty)
+
+        // Valid query clears searchError; rapid "Alpha" -> "Beta" converges on "Beta" only.
+        model.setLibrarySearchQuery("Alpha")
+        model.setLibrarySearchQuery("Beta")
+        try await eventually("converges on latest Beta query") {
+            !model.searchError && model.notes.map(\.id) == ["beta"]
+        }
+        model.clearLibrarySearch()
+        try await eventually("clear restores both notes") { model.notes.count == 2 && !model.searchError }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testLibrarySearchRetainedLedgerUsesCanonicalTitleAndSuppressesStaleDiskRow() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        guard case .committed = try store.createFolder(id: "inbox", name: "收件箱", parentId: nil) else {
+            return XCTFail("expected folder")
+        }
+        let docId = "retained-search-note"
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        let body = Data(try PagedPreviewNotebook.companion.createValidated(
+            documentId: docId, title: "原稿", sessionNonce: "s1",
+            width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+        ).notebook!.captureRecovery().encode().utf8)
+        try store.save(docId, title: "原稿", body: body, folderId: "inbox")
+        guard case .committed = try store.setFavorite(id: docId, favorite: true) else {
+            return XCTFail("expected favorite")
+        }
+
+        let model = PreviewModel(directory: dir)
+        model.setLibraryFolderFilter(.inFolder("inbox"))
+        model.setLibraryFavoritesOnly(true)
+        try await eventually("cached metadata") {
+            model.notes.count == 1 && model.notes[0].folderId == "inbox" && model.notes[0].favorite
+        }
+
+        model.open(docId)
+        try await eventually("opened note") { model.current != nil }
+        try store.db.exec("CREATE TRIGGER fail_search_doc_update BEFORE UPDATE ON document BEGIN SELECT RAISE(ABORT, 'injected'); END;")
+        defer { try? store.db.exec("DROP TRIGGER IF EXISTS fail_search_doc_update;") }
+        model.applyEdit(PreviewEditRename(title: "会议纪要"))
+        try await eventually("rename retained in ledger") { model.ownerRetirementStatus.retryRequired == 1 }
+
+        // Searching canonical new title finds the retained row with preserved folder & favorite.
+        model.setLibrarySearchQuery("会议")
+        try await eventually("finds retained canonical title") {
+            model.notes.contains(where: {
+                $0.id == docId && $0.title == "会议纪要（未保存）" && $0.folderId == "inbox" && $0.favorite
+            })
+        }
+
+        // Searching the display-only suffix "未保存" must return empty.
+        model.setLibrarySearchQuery("未保存")
+        try await eventually("display suffix is not searchable") { model.notes.isEmpty }
+
+        // Searching the stale on-disk title "原稿" must NOT leak the superseded disk row.
+        model.setLibrarySearchQuery("原稿")
+        try await eventually("stale disk title suppressed by retained ledger") { model.notes.isEmpty }
+
+        try store.db.exec("DROP TRIGGER IF EXISTS fail_search_doc_update;")
+        XCTAssertTrue(model.retryRetainedWrites())
+        try await eventually("retried write drained") { model.ownerRetirementStatus.pendingWrites == 0 }
+        model.setLibrarySearchQuery("会议")
+        try await eventually("persisted title searchable after drain") {
+            model.notes.count == 1 && model.notes[0].id == docId && model.notes[0].title == "会议纪要"
+        }
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
 }

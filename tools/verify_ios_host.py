@@ -121,6 +121,10 @@ EXPECTED = {
     'testLibraryDocumentMoveFavoritePreservedAcrossSavesAndIsolatedFromGenerations()',
     'testLibraryOrgFiltersSortLegacyMigrationAndFreshModelReopen()',
     'testLibraryOrgRetainsFolderAndFavoriteDuringUnsavedLedgerWrite()',
+    'testLibrarySearchMatchingWildcardsUnicodeLengthAndTrashIsolation()',
+    'testLibrarySearchCombinesWithFolderFavoritesSortAndClearsCleanly()',
+    'testLibrarySearchInvalidQueryAndStaleEpochGuard()',
+    'testLibrarySearchRetainedLedgerUsesCanonicalTitleAndSuppressesStaleDiskRow()',
 }
 
 

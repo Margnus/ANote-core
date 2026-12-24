@@ -29,6 +29,8 @@ enum LocalRecoveryRead { case opened(PagedPreviewSnapshot), refused(LocalReadFai
 
 enum CatalogCapacityRefusal: Error { case tooManyRows }
 
+enum CatalogQueryRefusal: Error, Equatable { case invalidQuery }
+
 struct LocalFolder: Identifiable, Equatable {
     let id: String
     let workspaceId: String
@@ -307,7 +309,38 @@ final class PreviewStore {
     static let maxFolderDepth = 5
     static let maxFolders = 10_000
     static let maxFolderNameLength = 120
+    static let maxSearchQueryLength = 120
+    static let invalidSearchQueryMessage = "搜索词无效或过长（最多 120 个字符）"
     static let defaultWorkspaceId = "local"
+
+    static func isValidSearchQuery(_ raw: String) -> Bool {
+        raw.utf16.count <= maxSearchQueryLength
+    }
+
+    // Locale-independent ASCII case folding; Chinese and all other Unicode scalars stay exact.
+    static func foldAsciiLowercase(_ value: String) -> String {
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(value.utf8.count)
+        for byte in value.utf8 {
+            if byte >= 65 && byte <= 90 {
+                bytes.append(byte + 32)
+            } else {
+                bytes.append(byte)
+            }
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    static func normalizedSearchNeedle(_ rawQuery: String) -> String? {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return foldAsciiLowercase(trimmed)
+    }
+
+    static func matchesTitleQuery(_ title: String, needle: String?) -> Bool {
+        guard let needle else { return true }
+        return foldAsciiLowercase(title).contains(needle)
+    }
 
     private func text(_ row: OpaquePointer, _ column: Int32) throws -> String {
         guard let bytes = sqlite3_column_text(row, column),
@@ -456,8 +489,11 @@ final class PreviewStore {
     func catalog(
         folderFilter: LibraryFolderFilter = .any,
         favoritesOnly: Bool = false,
-        sort: LibrarySortOrder = .updatedDesc
+        sort: LibrarySortOrder = .updatedDesc,
+        query: String = ""
     ) throws -> [LocalNote] {
+        guard Self.isValidSearchQuery(query) else { throw CatalogQueryRefusal.invalidQuery }
+        let needle = Self.normalizedSearchNeedle(query)
         var activeRows: [LocalNote] = []
         var trashedRows: [LocalNote] = []
         var allStoredIds = Set<String>()
@@ -490,12 +526,14 @@ final class PreviewStore {
             WHERE workspace_id=? AND kind='paged' AND deleted_at IS NULL \(folderClause) \(favoriteClause)
             ORDER BY \(activeOrder) LIMIT ?
             """, activeArgs) { row in
-            guard activeRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
             let id = try text(row, 0)
             guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
+            let title = try text(row, 1)
+            guard Self.matchesTitleQuery(title, needle: needle) else { return }
+            guard activeRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
             activeRows.append(LocalNote(
                 id: id,
-                title: try text(row, 1),
+                title: title,
                 date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(row, 2)) / 1000),
                 trashed: false,
                 version: sqlite3_column_int64(row, 4),
@@ -505,26 +543,29 @@ final class PreviewStore {
             ))
         }
 
-        let trashOrder = sort == .titleAsc ? "title ASC, id ASC" : "deleted_at DESC, id ASC"
-        try db.query("""
-            SELECT id,title,modified_at,deleted_at,revision,folder_id,favorite FROM document
-            WHERE workspace_id=? AND kind='paged' AND deleted_at IS NOT NULL
-            ORDER BY \(trashOrder) LIMIT ?
-            """, [.text(Self.defaultWorkspaceId), .integer(Int64(limit + 1))]) { row in
-            guard activeRows.count + trashedRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
-            let id = try text(row, 0)
-            guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
-            let deletedMs = sqlite3_column_int64(row, 3)
-            trashedRows.append(LocalNote(
-                id: id,
-                title: try text(row, 1),
-                date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(row, 2)) / 1000),
-                trashed: true,
-                version: sqlite3_column_int64(row, 4),
-                deletedAt: Date(timeIntervalSince1970: Double(deletedMs) / 1000),
-                folderId: try optionalText(row, 5),
-                favorite: sqlite3_column_int64(row, 6) != 0
-            ))
+        // Active title search excludes trashed notes by default.
+        if needle == nil {
+            let trashOrder = sort == .titleAsc ? "title ASC, id ASC" : "deleted_at DESC, id ASC"
+            try db.query("""
+                SELECT id,title,modified_at,deleted_at,revision,folder_id,favorite FROM document
+                WHERE workspace_id=? AND kind='paged' AND deleted_at IS NOT NULL
+                ORDER BY \(trashOrder) LIMIT ?
+                """, [.text(Self.defaultWorkspaceId), .integer(Int64(limit + 1))]) { row in
+                guard activeRows.count + trashedRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+                let id = try text(row, 0)
+                guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
+                let deletedMs = sqlite3_column_int64(row, 3)
+                trashedRows.append(LocalNote(
+                    id: id,
+                    title: try text(row, 1),
+                    date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(row, 2)) / 1000),
+                    trashed: true,
+                    version: sqlite3_column_int64(row, 4),
+                    deletedAt: Date(timeIntervalSince1970: Double(deletedMs) / 1000),
+                    folderId: try optionalText(row, 5),
+                    favorite: sqlite3_column_int64(row, 6) != 0
+                ))
+            }
         }
 
         let includeLegacy: Bool
@@ -536,9 +577,10 @@ final class PreviewStore {
             for url in try PreviewFileIO.catalog(directory) {
                 let id = url.deletingPathExtension().lastPathComponent
                 guard !allStoredIds.contains(id) else { continue }
-                guard activeRows.count + trashedRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
                 let header = try? PreviewRecoveryCodec.shared.header(text: PreviewFileIO.readHeaderUTF8(url))
                 let title = header.flatMap { $0.documentId == id ? $0.title : nil } ?? "待恢复的笔记"
+                guard Self.matchesTitleQuery(title, needle: needle) else { continue }
+                guard activeRows.count + trashedRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
                 let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
                 activeRows.append(LocalNote(id: id, title: title, date: date ?? .distantPast))
             }
