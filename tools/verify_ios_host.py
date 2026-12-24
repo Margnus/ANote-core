@@ -127,6 +127,7 @@ EXPECTED = {
     'testLibrarySearchRetainedLedgerUsesCanonicalTitleAndSuppressesStaleDiskRow()',
     'testLibraryFolderTreeTrashRestoreFallbackDepthLimitAndGroupedNoteGuard()',
     'testLibraryFolderTreeTrashAndRestoreThroughPreviewModelAndSearchIsolation()',
+    'testLibrarySearchFolderHitsOrderingScopeAndNavigation()',
 }
 
 

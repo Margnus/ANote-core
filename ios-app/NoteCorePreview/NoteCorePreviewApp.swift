@@ -930,10 +930,64 @@ final class PreviewModel: ObservableObject {
         return folders.filter { !excluded.contains($0.id) }
     }
 
+    var matchingSearchFolders: [LocalFolder] {
+        guard !searchError, !libraryFavoritesOnly,
+              let needle = PreviewStore.normalizedSearchNeedle(librarySearchQuery) else {
+            return []
+        }
+        let candidates: [LocalFolder]
+        switch libraryFolderFilter {
+        case .any:
+            candidates = folders
+        case .rootOnly:
+            return []
+        case .inFolder(let activeId):
+            let childrenByParent = Dictionary(grouping: folders, by: \.parentId)
+            var descendants: [LocalFolder] = []
+            var visited: Set<String> = [activeId]
+            var queue = [activeId]
+            var head = 0
+            while head < queue.count {
+                let id = queue[head]; head += 1
+                for child in childrenByParent[id] ?? [] where visited.insert(child.id).inserted {
+                    descendants.append(child)
+                    queue.append(child.id)
+                }
+            }
+            candidates = descendants
+        }
+        return candidates
+            .filter { $0.deletedAt == nil && PreviewStore.matchesTitleQuery($0.name, needle: needle) }
+            .sorted { lhs, rhs in
+                if lhs.name != rhs.name { return lhs.name < rhs.name }
+                return lhs.id < rhs.id
+            }
+    }
+
+    @discardableResult
+    func openSearchFolderHit(_ folderId: String) -> Bool {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, folders.contains(where: { $0.id == folderId && $0.deletedAt == nil }) else {
+            status = "目标目录已变化，已刷新列表"
+            refresh()
+            return false
+        }
+        libraryFolderFilter = .inFolder(folderId)
+        libraryFavoritesOnly = false
+        librarySearchQuery = ""
+        clearSearchFailure()
+        libraryFilterEpoch += 1
+        refresh()
+        return true
+    }
+
     var emptyLibraryMessage: String {
         if searchError { return "搜索词无效或过长，请缩短至 120 个字符以内。" }
         if catalogError { return "暂时无法读取笔记，请稍后重试。" }
-        if isSearchActive { return "没有匹配标题的笔记。" }
+        if isSearchActive {
+            let folderCount = matchingSearchFolders.count
+            return folderCount > 0 ? "没有匹配标题的笔记（已命中 \(folderCount) 个目录）。" : "没有匹配标题的笔记。"
+        }
         if libraryFavoritesOnly { return "当前范围内没有收藏的笔记。" }
         switch libraryFolderFilter {
         case .inFolder: return "此目录暂无笔记。"
@@ -2986,6 +3040,26 @@ struct PreviewRoot: View {
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                        if !model.matchingSearchFolders.isEmpty {
+                            Section("匹配目录") {
+                                ForEach(model.matchingSearchFolders) { folder in
+                                    Button {
+                                        searchDraft = ""
+                                        _ = model.openSearchFolderHit(folder.id)
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("📁 \(folder.name)").font(.headline)
+                                            if folder.parentId != nil {
+                                                Text(model.folderPath(for: folder.id))
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    }
+                                    .accessibilityIdentifier("search-folder-hit-\(folder.id)")
                                 }
                             }
                         }

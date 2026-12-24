@@ -4803,4 +4803,68 @@ extension PagedHostTests {
         XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
         try await eventually("fresh retired") { fresh.ownerRetirementStatus.phase == .retired }
     }
+
+    @MainActor func testLibrarySearchFolderHitsOrderingScopeAndNavigation() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        guard case .committed = try store.createFolder(id: "f-b", name: "Math 课程", parentId: nil),
+              case .committed = try store.createFolder(id: "f-a", name: "Math 课程", parentId: nil),
+              case .committed = try store.createFolder(id: "f-sub", name: "math 习题", parentId: "f-a"),
+              case .committed = try store.createFolder(id: "f-trashed", name: "Math 已回收", parentId: nil) else {
+            return XCTFail("expected folders")
+        }
+        guard case .trashed = try store.trashFolderTree(id: "f-trashed") else {
+            return XCTFail("expected trashed folder")
+        }
+        let body = Data(try PagedPreviewNotebook.companion.createValidated(
+            documentId: "doc-inside-sub", title: "无关标题", sessionNonce: "s1",
+            width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+        ).notebook!.captureRecovery().encode().utf8)
+        try store.save("doc-inside-sub", title: "无关标题", body: body, folderId: "f-sub")
+
+        let model = PreviewModel(directory: dir)
+        try await eventually("loaded folders") { model.folders.count == 3 }
+
+        // ASCII case-insensitive search hits active folders ordered by (name ASC, id ASC), excludes trashed folder.
+        model.setLibrarySearchQuery("  mAtH  ")
+        try await eventually("folder search hits") {
+            model.matchingSearchFolders.map(\.id) == ["f-a", "f-b", "f-sub"] && model.notes.isEmpty
+        }
+        XCTAssertEqual(model.emptyLibraryMessage, "没有匹配标题的笔记（已命中 3 个目录）。")
+
+        // Inside f-a: only descendant f-sub matches (excludes f-a itself and sibling f-b).
+        model.setLibraryFolderFilter(.inFolder("f-a"))
+        try await eventually("scoped descendant folder hit") {
+            model.matchingSearchFolders.map(\.id) == ["f-sub"]
+        }
+
+        // rootOnly or favoritesOnly hides folder hits.
+        model.setLibraryFolderFilter(.rootOnly)
+        XCTAssertTrue(model.matchingSearchFolders.isEmpty)
+        model.setLibraryFolderFilter(.any)
+        model.setLibraryFavoritesOnly(true)
+        XCTAssertTrue(model.matchingSearchFolders.isEmpty)
+        model.setLibraryFavoritesOnly(false)
+
+        // Clicking a folder hit opens that folder and clears search so its child notes become visible (without auto-expanding other folders).
+        XCTAssertTrue(model.openSearchFolderHit("f-sub"))
+        try await eventually("opened matched folder") {
+            model.libraryFolderFilter == .inFolder("f-sub") &&
+                model.librarySearchQuery.isEmpty &&
+                model.notes.map(\.id) == ["doc-inside-sub"]
+        }
+
+        // Stale/trashed folder hit navigation returns false without changing filter.
+        XCTAssertFalse(model.openSearchFolderHit("f-trashed"))
+        XCTAssertEqual(model.libraryFolderFilter, .inFolder("f-sub"))
+
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
 }
