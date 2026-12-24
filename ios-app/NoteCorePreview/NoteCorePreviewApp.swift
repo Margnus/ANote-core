@@ -14,7 +14,7 @@ struct PreviewBackup: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-private enum PreparedCatalog { case complete([LocalNote], [LocalFolder]), capacity, invalidQuery }
+private enum PreparedCatalog { case complete([LocalNote], [LocalFolder], [LocalTrashedFolderGroup]), capacity, invalidQuery }
 
 private enum PreparedExport { case ready(PreviewBackup), capacity }
 
@@ -170,6 +170,7 @@ struct PreviewOwnerRetirementStatus {
 final class PreviewModel: ObservableObject {
     @Published private(set) var notes: [LocalNote] = []
     @Published private(set) var folders: [LocalFolder] = []
+    @Published private(set) var trashedFolderGroups: [LocalTrashedFolderGroup] = []
     @Published var libraryFolderFilter: LibraryFolderFilter = .any
     @Published var libraryFavoritesOnly = false
     @Published var librarySort: LibrarySortOrder = .updatedDesc
@@ -293,6 +294,7 @@ final class PreviewModel: ObservableObject {
         ownerRetired = true
         notes = []
         folders = []
+        trashedFolderGroups = []
         let observer = retirementObserver; retirementObserver = nil
         observer?(ownerRetirementStatus)
         ownerKeepAlive = nil
@@ -728,12 +730,22 @@ final class PreviewModel: ObservableObject {
     var isSearchActive: Bool {
         PreviewStore.normalizedSearchNeedle(librarySearchQuery) != nil
     }
-    private func installCatalog(_ disk: [LocalNote], folders diskFolders: [LocalFolder]? = nil, failure: String? = nil) {
+    private func installCatalog(
+        _ disk: [LocalNote],
+        folders diskFolders: [LocalFolder]? = nil,
+        trashedGroups: [LocalTrashedFolderGroup]? = nil,
+        failure: String? = nil
+    ) {
         precondition(Thread.isMainThread)
         if let diskFolders {
             folders = diskFolders
         }
         let needle = PreviewStore.normalizedSearchNeedle(librarySearchQuery)
+        if let trashedGroups {
+            trashedFolderGroups = needle == nil ? trashedGroups : []
+        } else if needle != nil {
+            trashedFolderGroups = []
+        }
         var diskMetadata: [String: (folderId: String?, favorite: Bool)] = [:]
         for row in disk {
             diskMetadata[row.id] = (row.folderId, row.favorite)
@@ -805,6 +817,7 @@ final class PreviewModel: ObservableObject {
             librarySearchQuery = query
             libraryFilterEpoch += 1
             notes = []
+            trashedFolderGroups = []
             catalogError = false; catalogFailureStatus = nil
             showSearchFailure(PreviewStore.invalidSearchQueryMessage)
             return
@@ -1202,18 +1215,118 @@ final class PreviewModel: ObservableObject {
         }
     }
 
+    func trashFolderTree(
+        id: String,
+        completion: ((LocalFolderTreeTrashResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy, ledger.states().isEmpty else {
+            status = "请先保存并关闭全部笔记，再将目录移入回收站"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        let parentBeforeTrash = folders.first(where: { $0.id == id })?.parentId
+        transferBusy = true
+        request(input: (directory, id), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalFolderTreeTrashResult in
+            try PreviewStore(input.0).trashFolderTree(id: input.1)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let outcome):
+                switch outcome {
+                case .trashed(let group):
+                    let trashedIds = Set(group.folders.map(\.id))
+                    if case .inFolder(let activeId) = self.libraryFolderFilter, trashedIds.contains(activeId) {
+                        self.libraryFolderFilter = parentBeforeTrash.map(LibraryFolderFilter.inFolder) ?? .any
+                        self.libraryFilterEpoch += 1
+                    }
+                    self.status = "已将目录「\(group.rootFolder.name)」移入回收站"
+                    self.refresh()
+                case .restored:
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(outcome)
+            case .outcomeUnknown:
+                self.status = "目录移入回收站结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func restoreFolderTree(
+        rootFolderId: String,
+        completion: ((LocalFolderTreeTrashResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, rootFolderId), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalFolderTreeTrashResult in
+            try PreviewStore(input.0).restoreFolderTree(rootFolderId: input.1)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let outcome):
+                switch outcome {
+                case .restored(let rootFolder, _, _, let fellBack):
+                    let suffix = fellBack ? "（原上级已不在，已恢复到根目录）" : ""
+                    self.status = "已整体恢复目录「\(rootFolder.name)」\(suffix)"
+                    self.refresh()
+                case .trashed:
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(outcome)
+            case .outcomeUnknown:
+                self.status = "目录恢复结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
     func changeLibrary(_ action: PreviewStore.Action, _ note: LocalNote) {
         guard !ownerRetiring, current == nil, !transferBusy, ledger.latest(documentId: note.id) == nil else {
             status = "请先完成保存并关闭笔记"; return
         }
         navigationEpoch += 1
         transferBusy = true
-        request(input: (directory, action, note), bytes: PagedPreviewCodec.shared.maximumDecodingWorkByteCharge(), compute: { input in
-            try PreviewStore(input.0).perform(input.1, note: input.2)
+        request(input: (directory, action, note), bytes: PagedPreviewCodec.shared.maximumDecodingWorkByteCharge(), compute: { input -> String? in
+            do {
+                try PreviewStore(input.0).perform(input.1, note: input.2)
+                return nil
+            } catch LocalTrashActionFailure.groupedNote {
+                return LocalLibraryOrgFailure.groupedNote.message
+            }
         }, rejected: { transferBusy = false; status = "后台队列繁忙，请重试" }) { result in
             self.transferBusy = false
-            if case .succeeded = result { self.status = "笔记列表已更新" }
-            else { self.status = "操作未确认，请刷新列表并检查备份" }
+            switch result {
+            case .succeeded(let refusal):
+                self.status = refusal ?? "笔记列表已更新"
+            case .outcomeUnknown:
+                self.status = "操作未确认，请刷新列表并检查备份"
+            }
             self.refresh()
         }
     }
@@ -1246,12 +1359,13 @@ final class PreviewModel: ObservableObject {
                 else { throw CocoaError(.fileReadUnknown) }
                 if entries.nextObject() == nil {
                     if let failure { throw failure }
-                    return .complete([], [])
+                    return .complete([], [], [])
                 }
                 let store = try PreviewStore(root)
                 let diskNotes = try store.catalog(folderFilter: input.1, favoritesOnly: input.2, sort: input.3, query: input.4)
                 let diskFolders = try store.listFolders()
-                return .complete(diskNotes, diskFolders)
+                let diskTrashedGroups = try store.listTrashedFolderGroups()
+                return .complete(diskNotes, diskFolders, diskTrashedGroups)
             }
             catch is CatalogCapacityRefusal { return .capacity }
             catch is CatalogQueryRefusal { return .invalidQuery }
@@ -1260,19 +1374,21 @@ final class PreviewModel: ObservableObject {
             switch result {
             case .succeeded(let prepared):
                 switch prepared {
-                case .complete(let disk, let diskFolders):
+                case .complete(let disk, let diskFolders, let diskTrashedGroups):
                     if case .inFolder(let folderId) = self.libraryFolderFilter,
                        !diskFolders.contains(where: { $0.id == folderId }) {
                         self.folders = diskFolders
+                        self.trashedFolderGroups = self.isSearchActive ? [] : diskTrashedGroups
                         self.libraryFolderFilter = .any
                         self.libraryFilterEpoch += 1
                         DispatchQueue.main.async { [weak self] in self?.refresh() }
                         return
                     }
-                    self.installCatalog(disk, folders: diskFolders)
+                    self.installCatalog(disk, folders: diskFolders, trashedGroups: diskTrashedGroups)
                 case .capacity: self.installCatalog(self.notes, failure: "列表超过预览记录容量，原列表与文件仍保留")
                 case .invalidQuery:
                     self.notes = []
+                    self.trashedFolderGroups = []
                     self.catalogError = false; self.catalogFailureStatus = nil
                     self.showSearchFailure(PreviewStore.invalidSearchQueryMessage)
                 }
@@ -2508,6 +2624,8 @@ struct PreviewRoot: View {
     @State private var folderNameDraft = ""
     @State private var renamingFolder: LocalFolder?
     @State private var deletingFolder: LocalFolder?
+    @State private var trashingFolder: LocalFolder?
+    @State private var restoringFolderGroup: LocalTrashedFolderGroup?
     @State private var movingFolder: LocalFolder?
     @State private var movingNote: LocalNote?
     @State private var searchDraft = ""
@@ -2817,6 +2935,9 @@ struct PreviewRoot: View {
                                         Button("移动目录") {
                                             movingFolder = currentFolder
                                         }
+                                        Button("移入回收站（含子目录与笔记）", role: .destructive) {
+                                            trashingFolder = currentFolder
+                                        }
                                         Button("删除空目录", role: .destructive) {
                                             deletingFolder = currentFolder
                                         }
@@ -2855,6 +2976,9 @@ struct PreviewRoot: View {
                                                 }
                                                 Button("移动目录") {
                                                     movingFolder = folder
+                                                }
+                                                Button("移入回收站（含子目录与笔记）", role: .destructive) {
+                                                    trashingFolder = folder
                                                 }
                                                 Button("删除空目录", role: .destructive) {
                                                     deletingFolder = folder
@@ -2905,8 +3029,14 @@ struct PreviewRoot: View {
                                     .accessibilityIdentifier("library-empty-message")
                             }
                         }
-                        if model.notes.contains(where: { $0.trashed }) {
+                        if !model.trashedFolderGroups.isEmpty || model.notes.contains(where: { $0.trashed }) {
                             Section("回收站") {
+                                ForEach(model.trashedFolderGroups) { group in
+                                    Button("恢复目录：\(group.rootFolder.name)（\(group.folders.count) 目录 · \(group.documentIds.count) 笔记）") {
+                                        restoringFolderGroup = group
+                                    }
+                                    .accessibilityIdentifier("trash-folder-group-\(group.id)")
+                                }
                                 ForEach(model.notes.filter { $0.trashed }) { note in
                                     Button("恢复 · " + note.title) { model.changeLibrary(.recover, note) }
                                 }
@@ -2976,6 +3106,38 @@ struct PreviewRoot: View {
         } message: {
             if let folder = deletingFolder {
                 Text("仅支持删除不含子目录和笔记（含回收站）的空目录「\(folder.name)」。")
+            }
+        }
+        .alert("移入回收站？", isPresented: Binding(
+            get: { trashingFolder != nil },
+            set: { if !$0 { trashingFolder = nil } }
+        )) {
+            Button("取消", role: .cancel) { trashingFolder = nil }
+            Button("移入回收站", role: .destructive) {
+                if let folder = trashingFolder {
+                    model.trashFolderTree(id: folder.id)
+                }
+                trashingFolder = nil
+            }
+        } message: {
+            if let folder = trashingFolder {
+                Text("将「\(folder.name)」及其全部子目录与活动笔记整树移入回收站，可在回收站整体恢复；正文与备份均保留。")
+            }
+        }
+        .alert("整体恢复目录？", isPresented: Binding(
+            get: { restoringFolderGroup != nil },
+            set: { if !$0 { restoringFolderGroup = nil } }
+        )) {
+            Button("取消", role: .cancel) { restoringFolderGroup = nil }
+            Button("整体恢复") {
+                if let group = restoringFolderGroup {
+                    model.restoreFolderTree(rootFolderId: group.rootFolder.id)
+                }
+                restoringFolderGroup = nil
+            }
+        } message: {
+            if let group = restoringFolderGroup {
+                Text("将恢复「\(group.rootFolder.name)」（共 \(group.folders.count) 个目录、\(group.documentIds.count) 篇笔记）；若原上级目录已不在，将恢复到根目录。")
             }
         }
         .sheet(item: $movingFolder) { folder in

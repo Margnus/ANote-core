@@ -69,6 +69,9 @@ enum LocalLibraryOrgFailure: Equatable, Error {
     case depthLimit
     case notEmpty
     case trashedTarget
+    case notTrashed
+    case notGroupRoot
+    case groupedNote
     case capacity
     case corruptGraph
 
@@ -84,10 +87,31 @@ enum LocalLibraryOrgFailure: Equatable, Error {
         case .depthLimit: return "目录层级最多支持 5 级"
         case .notEmpty: return "仅支持删除空目录（请先移出子目录与全部笔记，含回收站）"
         case .trashedTarget: return "目标已移入回收站，请先恢复后再操作"
+        case .notTrashed: return "目标目录不在回收站中"
+        case .notGroupRoot: return "请从最外层已回收目录整体恢复"
+        case .groupedNote: return "该笔记随所属目录一起在回收站中，请整体恢复目录"
         case .capacity: return "目录数量已达上限"
         case .corruptGraph: return "目录结构异常，已拒绝写入以保护数据"
         }
     }
+}
+
+struct LocalTrashedFolderGroup: Identifiable, Equatable {
+    var id: String { rootFolder.id }
+    let rootFolder: LocalFolder
+    let folders: [LocalFolder]
+    let documentIds: [String]
+    let deletedAt: Int64
+}
+
+enum LocalFolderTreeTrashResult: Equatable {
+    case trashed(LocalTrashedFolderGroup)
+    case restored(rootFolder: LocalFolder, restoredFolderIds: [String], restoredDocumentIds: [String], fellBackToRoot: Bool)
+    case rejected(LocalLibraryOrgFailure)
+}
+
+enum LocalTrashActionFailure: Error, Equatable {
+    case groupedNote
 }
 
 enum LocalFolderMutationResult: Equatable {
@@ -803,6 +827,254 @@ final class PreviewStore {
         }
     }
 
+    private func nextUniqueTrashTimestamp(workspaceId: String) throws -> Int64 {
+        var maxExisting: Int64 = 0
+        try db.query("""
+            SELECT MAX(ts) FROM (
+                SELECT MAX(deleted_at) AS ts FROM folder WHERE workspace_id=?
+                UNION ALL
+                SELECT MAX(deleted_at) AS ts FROM document WHERE workspace_id=?
+            )
+            """, [.text(workspaceId), .text(workspaceId)]) { row in
+            if sqlite3_column_type(row, 0) != SQLITE_NULL {
+                maxExisting = sqlite3_column_int64(row, 0)
+            }
+        }
+        let candidate = max(Int64(0), now)
+        if candidate > maxExisting { return candidate }
+        return maxExisting < Int64.max ? maxExisting + 1 : maxExisting
+    }
+
+    private func queryWorkspaceFoldersByDeletedAt(workspaceId: String, deletedAt: Int64) throws -> [String: LocalFolder] {
+        var out: [String: LocalFolder] = [:]
+        try db.query("""
+            SELECT id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at
+            FROM folder
+            WHERE workspace_id=? AND deleted_at=?
+            ORDER BY depth ASC, name ASC, id ASC
+            """, [.text(workspaceId), .integer(deletedAt)]) { row in
+            let folder = try readFolderRow(row)
+            out[folder.id] = folder
+        }
+        return out
+    }
+
+    func listTrashedFolderGroups(
+        workspaceId: String = defaultWorkspaceId,
+        limit: Int = 200
+    ) throws -> [LocalTrashedFolderGroup] {
+        precondition(limit > 0)
+        var allTrashed: [LocalFolder] = []
+        try db.query("""
+            SELECT id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at
+            FROM folder
+            WHERE workspace_id=? AND deleted_at IS NOT NULL
+            ORDER BY deleted_at DESC, depth ASC, name ASC, id ASC
+            """, [.text(workspaceId)]) { row in
+            allTrashed.append(try readFolderRow(row))
+        }
+        if allTrashed.isEmpty { return [] }
+        let byDeletedAt = Dictionary(grouping: allTrashed) { $0.deletedAt ?? 0 }
+        var groups: [LocalTrashedFolderGroup] = []
+        for (deletedAt, bucketList) in byDeletedAt {
+            let bucketMap = Dictionary(uniqueKeysWithValues: bucketList.map { ($0.id, $0) })
+            let childrenByParent = Dictionary(grouping: bucketList, by: \.parentId)
+            let roots = bucketList.filter { $0.parentId == nil || bucketMap[$0.parentId!] == nil }
+            for root in roots {
+                var subtree: [LocalFolder] = []
+                var visited: Set<String> = [root.id]
+                var queue: [LocalFolder] = [root]
+                var head = 0
+                while head < queue.count {
+                    let node = queue[head]; head += 1
+                    subtree.append(node)
+                    for child in childrenByParent[node.id] ?? [] where visited.insert(child.id).inserted {
+                        queue.append(child)
+                    }
+                }
+                subtree.sort { lhs, rhs in
+                    if lhs.depth != rhs.depth { return lhs.depth < rhs.depth }
+                    if lhs.name != rhs.name { return lhs.name < rhs.name }
+                    return lhs.id < rhs.id
+                }
+                let folderIds = Set(subtree.map(\.id))
+                var docIds: [String] = []
+                try db.query("""
+                    SELECT id,folder_id FROM document
+                    WHERE workspace_id=? AND deleted_at=? AND folder_id IS NOT NULL
+                    ORDER BY id ASC
+                    """, [.text(workspaceId), .integer(deletedAt)]) { row in
+                    let fid = try text(row, 1)
+                    if folderIds.contains(fid) {
+                        docIds.append(try text(row, 0))
+                    }
+                }
+                groups.append(LocalTrashedFolderGroup(rootFolder: root, folders: subtree, documentIds: docIds, deletedAt: deletedAt))
+            }
+        }
+        groups.sort { lhs, rhs in
+            if lhs.deletedAt != rhs.deletedAt { return lhs.deletedAt > rhs.deletedAt }
+            return lhs.rootFolder.id < rhs.rootFolder.id
+        }
+        return groups.count > limit ? Array(groups.prefix(limit)) : groups
+    }
+
+    func trashFolderTree(
+        id: String,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalFolderTreeTrashResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            guard let current = try queryFolderById(id) else { return .rejected(.notFound) }
+            if current.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            if current.deletedAt != nil { return .rejected(.trashedTarget) }
+            let active = try queryActiveWorkspaceFolders(workspaceId: workspaceId)
+            guard validateActiveFolderGraph(workspaceId: workspaceId, activeFolders: active) else {
+                return .rejected(.corruptGraph)
+            }
+            let childrenByParent = Dictionary(grouping: Array(active.values), by: \.parentId)
+            var subtree: [LocalFolder] = []
+            var queue: [LocalFolder] = [current]
+            var head = 0
+            while head < queue.count {
+                let node = queue[head]; head += 1
+                subtree.append(node)
+                for child in childrenByParent[node.id] ?? [] {
+                    queue.append(child)
+                }
+            }
+            subtree.sort { lhs, rhs in
+                if lhs.depth != rhs.depth { return lhs.depth < rhs.depth }
+                if lhs.name != rhs.name { return lhs.name < rhs.name }
+                return lhs.id < rhs.id
+            }
+            let subtreeIds = Set(subtree.map(\.id))
+            let trashTimestamp = try nextUniqueTrashTimestamp(workspaceId: workspaceId)
+            var activeDocIds: [String] = []
+            try db.query("""
+                SELECT id,folder_id FROM document
+                WHERE workspace_id=? AND deleted_at IS NULL AND folder_id IS NOT NULL
+                ORDER BY id ASC
+                """, [.text(workspaceId)]) { row in
+                if subtreeIds.contains(try text(row, 1)) {
+                    activeDocIds.append(try text(row, 0))
+                }
+            }
+            var updatedFolders: [LocalFolder] = []
+            for folder in subtree {
+                let modAt = nextMonotonicTimestamp(previous: max(folder.modifiedAt, trashTimestamp - 1))
+                _ = try db.executeUpdate(
+                    "UPDATE folder SET deleted_at=?, modified_at=? WHERE id=? AND workspace_id=?",
+                    args: [.integer(trashTimestamp), .integer(modAt), .text(folder.id), .text(workspaceId)]
+                )
+                updatedFolders.append(LocalFolder(
+                    id: folder.id, workspaceId: folder.workspaceId, parentId: folder.parentId, name: folder.name,
+                    depth: folder.depth, createdAt: folder.createdAt, modifiedAt: modAt, deletedAt: trashTimestamp
+                ))
+            }
+            for docId in activeDocIds {
+                _ = try db.executeUpdate(
+                    "UPDATE document SET deleted_at=? WHERE id=? AND workspace_id=? AND deleted_at IS NULL",
+                    args: [.integer(trashTimestamp), .text(docId), .text(workspaceId)]
+                )
+            }
+            try beforeCommit?()
+            let updatedRoot = updatedFolders.first { $0.id == id }!
+            return .trashed(LocalTrashedFolderGroup(
+                rootFolder: updatedRoot, folders: updatedFolders, documentIds: activeDocIds, deletedAt: trashTimestamp
+            ))
+        }
+    }
+
+    func restoreFolderTree(
+        rootFolderId: String,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalFolderTreeTrashResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(rootFolderId) else { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            guard let root = try queryFolderById(rootFolderId) else { return .rejected(.notFound) }
+            if root.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            guard let groupDeletedAt = root.deletedAt else { return .rejected(.notTrashed) }
+            let active = try queryActiveWorkspaceFolders(workspaceId: workspaceId)
+            guard validateActiveFolderGraph(workspaceId: workspaceId, activeFolders: active) else {
+                return .rejected(.corruptGraph)
+            }
+            let sameGroup = try queryWorkspaceFoldersByDeletedAt(workspaceId: workspaceId, deletedAt: groupDeletedAt)
+            if let pid = root.parentId, sameGroup[pid] != nil {
+                return .rejected(.notGroupRoot)
+            }
+            let childrenByParent = Dictionary(grouping: Array(sameGroup.values), by: \.parentId)
+            var subtree: [(LocalFolder, Int)] = []
+            var visited: Set<String> = [root.id]
+            var queue: [(LocalFolder, Int)] = [(root, 0)]
+            var head = 0
+            var maxRelDepth = 0
+            while head < queue.count {
+                let (node, relDepth) = queue[head]; head += 1
+                if relDepth > maxRelDepth { maxRelDepth = relDepth }
+                subtree.append((node, relDepth))
+                for child in childrenByParent[node.id] ?? [] {
+                    guard visited.insert(child.id).inserted else { return .rejected(.corruptGraph) }
+                    queue.append((child, relDepth + 1))
+                }
+            }
+            if active.count + subtree.count > Self.maxFolders { return .rejected(.capacity) }
+            let activeParent = root.parentId.flatMap { active[$0] }
+            let restoredParentId = activeParent?.id
+            let fellBackToRoot = root.parentId != nil && activeParent == nil
+            let newRootDepth = activeParent.map { $0.depth + 1 } ?? 1
+            if newRootDepth + maxRelDepth > Self.maxFolderDepth { return .rejected(.depthLimit) }
+            let subtreeIds = Set(subtree.map(\.0.id))
+            var groupedDocIds: [String] = []
+            try db.query("""
+                SELECT id,folder_id FROM document
+                WHERE workspace_id=? AND deleted_at=? AND folder_id IS NOT NULL
+                ORDER BY id ASC
+                """, [.text(workspaceId), .integer(groupDeletedAt)]) { row in
+                if subtreeIds.contains(try text(row, 1)) {
+                    groupedDocIds.append(try text(row, 0))
+                }
+            }
+            var restoredRoot: LocalFolder?
+            for (folder, relDepth) in subtree {
+                let modAt = nextMonotonicTimestamp(previous: folder.modifiedAt)
+                let targetParent = folder.id == root.id ? restoredParentId : folder.parentId
+                let targetDepth = newRootDepth + relDepth
+                _ = try db.executeUpdate(
+                    "UPDATE folder SET parent_id=?, depth=?, deleted_at=NULL, modified_at=? WHERE id=? AND workspace_id=?",
+                    args: [
+                        targetParent.map(UnifiedSqlValue.text) ?? .null,
+                        .integer(Int64(targetDepth)),
+                        .integer(modAt),
+                        .text(folder.id),
+                        .text(workspaceId)
+                    ]
+                )
+                if folder.id == root.id {
+                    restoredRoot = LocalFolder(
+                        id: folder.id, workspaceId: folder.workspaceId, parentId: targetParent, name: folder.name,
+                        depth: targetDepth, createdAt: folder.createdAt, modifiedAt: modAt, deletedAt: nil
+                    )
+                }
+            }
+            for docId in groupedDocIds {
+                _ = try db.executeUpdate(
+                    "UPDATE document SET deleted_at=NULL WHERE id=? AND workspace_id=? AND deleted_at=?",
+                    args: [.text(docId), .text(workspaceId), .integer(groupDeletedAt)]
+                )
+            }
+            try beforeCommit?()
+            return .restored(
+                rootFolder: restoredRoot!,
+                restoredFolderIds: subtree.map(\.0.id).sorted(),
+                restoredDocumentIds: groupedDocIds,
+                fellBackToRoot: fellBackToRoot
+            )
+        }
+    }
+
     private func ensureLocalDocumentPresentInTransaction(_ id: String, workspaceId: String) throws -> DocumentMetaRow? {
         if let existing = try queryDocumentMeta(id) {
             return existing
@@ -1050,8 +1322,21 @@ final class PreviewStore {
                       case .opened(let snapshot) = try decode(older.data, id: id) else { throw invalid }
                 try put(id, title: snapshot.title, body: older.data, old: current, origin: "app", kind: "restore_backup")
             } else {
-                _ = try db.executeUpdate("UPDATE document SET deleted_at=?,revision=revision+1,modified_at=? WHERE id=?",
-                    args: [action == .trash ? .integer(now) : .null, .integer(now), .text(id)])
+                var detachDeletedFolder = false
+                if action == .recover, let meta = try queryDocumentMeta(id), let fid = meta.folderId,
+                   let parentFolder = try queryFolderById(fid), let folderDeletedAt = parentFolder.deletedAt {
+                    if let docDeletedAt = meta.deletedAt, docDeletedAt == folderDeletedAt {
+                        throw LocalTrashActionFailure.groupedNote
+                    }
+                    detachDeletedFolder = true
+                }
+                if detachDeletedFolder {
+                    _ = try db.executeUpdate("UPDATE document SET deleted_at=NULL,folder_id=NULL,revision=revision+1,modified_at=? WHERE id=?",
+                        args: [.integer(now), .text(id)])
+                } else {
+                    _ = try db.executeUpdate("UPDATE document SET deleted_at=?,revision=revision+1,modified_at=? WHERE id=?",
+                        args: [action == .trash ? .integer(now) : .null, .integer(now), .text(id)])
+                }
                 try record(id, current.revision + 1, UnifiedSqliteDatabase.sha256Hex(current.data), action == .trash ? "trash" : "restore_trash")
             }
         }

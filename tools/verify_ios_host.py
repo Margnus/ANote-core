@@ -125,6 +125,8 @@ EXPECTED = {
     'testLibrarySearchCombinesWithFolderFavoritesSortAndClearsCleanly()',
     'testLibrarySearchInvalidQueryAndStaleEpochGuard()',
     'testLibrarySearchRetainedLedgerUsesCanonicalTitleAndSuppressesStaleDiskRow()',
+    'testLibraryFolderTreeTrashRestoreFallbackDepthLimitAndGroupedNoteGuard()',
+    'testLibraryFolderTreeTrashAndRestoreThroughPreviewModelAndSearchIsolation()',
 }
 
 

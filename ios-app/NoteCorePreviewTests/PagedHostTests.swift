@@ -4637,4 +4637,170 @@ extension PagedHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
     }
+
+    func testLibraryFolderTreeTrashRestoreFallbackDepthLimitAndGroupedNoteGuard() throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        func saveNote(id: String, title: String, folderId: String? = nil, favorite: Bool = false) throws {
+            let body = Data(try PagedPreviewNotebook.companion.createValidated(
+                documentId: id, title: title, sessionNonce: "s-\(id)",
+                width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+            ).notebook!.captureRecovery().encode().utf8)
+            try store.save(id, title: title, body: body, folderId: folderId)
+            if favorite {
+                guard case .committed = try store.setFavorite(id: id, favorite: true) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+            }
+        }
+        guard case .committed = try store.createFolder(id: "p1", name: "父目录", parentId: nil),
+              case .committed = try store.createFolder(id: "a1", name: "项目", parentId: "p1"),
+              case .committed = try store.createFolder(id: "a2", name: "子项", parentId: "a1"),
+              case .committed = try store.createFolder(id: "a3", name: "深层", parentId: "a2"),
+              case .committed = try store.createFolder(id: "e1", name: "空树", parentId: nil) else {
+            return XCTFail("expected seed folders")
+        }
+        try saveNote(id: "doc-a2", title: "A2 笔记", folderId: "a2", favorite: true)
+        try saveNote(id: "doc-a3", title: "A3 笔记", folderId: "a3")
+        try saveNote(id: "doc-solo", title: "单独回收", folderId: "a2")
+        try saveNote(id: "doc-out", title: "无关笔记", folderId: "p1")
+
+        let soloNote = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-solo" }))
+        try store.perform(.trash, note: soloNote)
+
+        // Rollback preserves everything active.
+        enum Boom: Error { case fail }
+        XCTAssertThrowsError(try store.trashFolderTree(id: "a1", beforeCommit: { throw Boom.fail }))
+        XCTAssertEqual(try store.listFolders().count, 5)
+        XCTAssertTrue(try store.listTrashedFolderGroups().isEmpty)
+
+        // Trash non-empty tree a1 and empty tree e1 -> distinct timestamps.
+        guard case .trashed(let g1) = try store.trashFolderTree(id: "a1"),
+              case .trashed(let g2) = try store.trashFolderTree(id: "e1") else {
+            return XCTFail("expected trashed groups")
+        }
+        XCTAssertEqual(g1.folders.map(\.id), ["a1", "a2", "a3"])
+        XCTAssertEqual(g1.documentIds, ["doc-a2", "doc-a3"])
+        XCTAssertTrue(g2.documentIds.isEmpty)
+        XCTAssertGreaterThan(g2.deletedAt, g1.deletedAt)
+
+        // Grouped note single restore throws .groupedNote; child folder restore returns .notGroupRoot.
+        let groupedNote = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-a2" && $0.trashed }))
+        XCTAssertThrowsError(try store.perform(.recover, note: groupedNote)) { error in
+            XCTAssertEqual(error as? LocalTrashActionFailure, .groupedNote)
+        }
+        XCTAssertEqual(try store.restoreFolderTree(rootFolderId: "a2"), .rejected(.notGroupRoot))
+
+        // Earlier individually trashed note can restore and detaches to root.
+        let soloTrashed = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-solo" && $0.trashed }))
+        try store.perform(.recover, note: soloTrashed)
+        let soloActive = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-solo" && !$0.trashed }))
+        XCTAssertNil(soloActive.folderId)
+
+        // Moving p1 to depth 4 makes restoring a1 exceed depth 5 -> rejected with .depthLimit.
+        guard case .committed = try store.createFolder(id: "d1", name: "D1", parentId: nil),
+              case .committed = try store.createFolder(id: "d2", name: "D2", parentId: "d1"),
+              case .committed = try store.createFolder(id: "d3", name: "D3", parentId: "d2"),
+              case .committed = try store.moveFolder(id: "p1", parentId: "d3") else {
+            return XCTFail("expected deep chain")
+        }
+        XCTAssertEqual(try store.restoreFolderTree(rootFolderId: "a1"), .rejected(.depthLimit))
+
+        // Trashing p1 causes a1 restore to fall back to root with depths 1..3.
+        guard case .trashed = try store.trashFolderTree(id: "p1") else { return XCTFail("expected p1 trashed") }
+        guard case .restored(let rootFolder, let folderIds, let docIds, let fellBack) = try store.restoreFolderTree(rootFolderId: "a1") else {
+            return XCTFail("expected a1 restored")
+        }
+        XCTAssertTrue(fellBack)
+        XCTAssertNil(rootFolder.parentId)
+        XCTAssertEqual(rootFolder.depth, 1)
+        XCTAssertEqual(folderIds, ["a1", "a2", "a3"])
+        XCTAssertEqual(docIds, ["doc-a2", "doc-a3"])
+        let restoredNote = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-a2" && !$0.trashed }))
+        XCTAssertEqual(restoredNote.folderId, "a2")
+        XCTAssertTrue(restoredNote.favorite)
+
+        // Corrupt active folder graph fails closed.
+        _ = try store.db.executeUpdate("UPDATE folder SET depth = 5 WHERE id = 'a1'")
+        XCTAssertEqual(try store.trashFolderTree(id: "a1"), .rejected(.corruptGraph))
+        XCTAssertEqual(try store.restoreFolderTree(rootFolderId: "p1"), .rejected(.corruptGraph))
+    }
+
+    @MainActor func testLibraryFolderTreeTrashAndRestoreThroughPreviewModelAndSearchIsolation() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+        guard case .committed = try store.createFolder(id: "work", name: "工作", parentId: nil),
+              case .committed = try store.createFolder(id: "sub", name: "周报", parentId: "work") else {
+            return XCTFail("expected folders")
+        }
+        let body = Data(try PagedPreviewNotebook.companion.createValidated(
+            documentId: "doc-weekly", title: "本周总结", sessionNonce: "s1",
+            width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+        ).notebook!.captureRecovery().encode().utf8)
+        try store.save("doc-weekly", title: "本周总结", body: body, folderId: "sub")
+        guard case .committed = try store.setFavorite(id: "doc-weekly", favorite: true) else {
+            return XCTFail("expected favorite")
+        }
+
+        let model = PreviewModel(directory: dir)
+        model.setLibraryFolderFilter(.inFolder("sub"))
+        try await eventually("loaded sub folder") { model.notes.map(\.id) == ["doc-weekly"] }
+
+        // Trash "work" tree while viewing child "sub" -> active filter falls back to .any, trashedFolderGroups populated.
+        model.trashFolderTree(id: "work")
+        try await eventually("work tree trashed") {
+            !model.transferBusy && model.libraryFolderFilter == .any &&
+                model.folders.isEmpty && model.trashedFolderGroups.count == 1 &&
+                model.trashedFolderGroups[0].rootFolder.id == "work" &&
+                model.trashedFolderGroups[0].documentIds == ["doc-weekly"]
+        }
+
+        // Single-note recovery of grouped note is blocked with clear message.
+        let grouped = try XCTUnwrap(model.notes.first(where: { $0.id == "doc-weekly" && $0.trashed }))
+        model.changeLibrary(.recover, grouped)
+        try await eventually("grouped note recover refused") {
+            !model.transferBusy && model.status == LocalLibraryOrgFailure.groupedNote.message
+        }
+
+        // Active search hides both trashed notes and trashedFolderGroups; clearing search restores them.
+        model.setLibrarySearchQuery("总结")
+        try await eventually("search hides trash groups") {
+            model.notes.isEmpty && model.trashedFolderGroups.isEmpty
+        }
+        model.clearLibrarySearch()
+        try await eventually("clear search restores trash groups") {
+            model.trashedFolderGroups.count == 1 && model.notes.contains(where: { $0.id == "doc-weekly" && $0.trashed })
+        }
+
+        // Whole-tree restore brings back folders & note with folderId & favorite intact.
+        model.restoreFolderTree(rootFolderId: "work")
+        try await eventually("work tree restored") {
+            !model.transferBusy && model.trashedFolderGroups.isEmpty &&
+                model.folders.count == 2 &&
+                model.notes.contains(where: { $0.id == "doc-weekly" && !$0.trashed && $0.folderId == "sub" && $0.favorite })
+        }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+
+        // Fresh model sees persisted restored folders & note.
+        let fresh = PreviewModel(directory: dir)
+        try await eventually("fresh reopened") {
+            fresh.folders.count == 2 && fresh.trashedFolderGroups.isEmpty &&
+                fresh.notes.contains(where: { $0.id == "doc-weekly" && $0.folderId == "sub" && $0.favorite })
+        }
+        XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
+        try await eventually("fresh retired") { fresh.ownerRetirementStatus.phase == .retired }
+    }
 }
