@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "ANDROID-PAGE-LIB-REVIEW",
+  "parent": "E02",
+  "title": "六项 Android 页面与 PDF 分享集成复核、返工及 D03 设备证据归档",
+  "status": "running",
+  "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+  "branch": "codex/android-page-review",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
+  "base": "3613c362712ba79d599d99f9a545b0896a7aebe0",
+  "scope": [
+    "docs/当前开发状态.md",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/PdfLibraryActivity.kt",
+    "android-app/src/main/java/dev/notecore/app/PageThumbnailStrip.kt",
+    "android-app/src/test/java/dev/notecore/app/PdfShareImportTest.kt",
+    "android-app/src/test/java/dev/notecore/app/LibraryActionGenerationTest.kt",
+    "android-app/src/test/java/dev/notecore/app/PageDragReorderTest.kt",
+    "shared-core/src/commonMain/kotlin/dev/notecore/document/ReadingPositionRules.kt",
+    "shared-core/src/commonTest/kotlin/dev/notecore/document/ReadingPositionRulesTest.kt",
+    "canvas-core/src/commonMain/kotlin/dev/notecore/canvas/preview/PreviewViewport.kt",
+    "reports/gradle-verification.sha256",
+    "ci/android_editor_review.py",
+    ".agents/skills/verify-notecore/features"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-24T00:45:51Z",
+  "updated_at": "2026-12-24T00:45:51Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "0.5/1/2 日，中置信。复核可达性、只读、缩放位置、分享类型与页面交互。",
+  "history": [
+    {
+      "at": "2026-12-24T00:45:51Z",
+      "status": "open",
+      "note": "0.5/1/2 日，中置信。复核可达性、只读、缩放位置、分享类型与页面交互。"
+    },
+    {
+      "at": "2026-12-24T00:45:51Z",
+      "from": null,
+      "status": "running",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "branch": "codex/android-page-review",
+      "base": "3613c362712ba79d599d99f9a545b0896a7aebe0",
+      "note": "0.5/1/2 日，中置信。复核可达性、只读、缩放位置、分享类型与页面交互。"
+    }
+  ]
+}
