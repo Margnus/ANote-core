@@ -38,6 +38,114 @@ private enum NotebookAdoptionFailure: Error {
 }
 
 struct LocalNote: Identifiable { let id: String; let title: String; let date: Date; var trashed = false; var version: Int64? = nil }
+enum ReadingPositionStatus: Equatable { case unloaded, loading, ready, corrupt }
+
+func sameReadingPositionCoordinates(_ first: String, _ second: String) -> Bool {
+    let a = first.split(separator: "|", maxSplits: 9, omittingEmptySubsequences: false)
+    let b = second.split(separator: "|", maxSplits: 9, omittingEmptySubsequences: false)
+    guard a.count == 9, b.count == 9, a[0] == "NCRP1", b[0] == "NCRP1" else { return false }
+    return a[2..<8].elementsEqual(b[2..<8])
+}
+
+private struct DeferredReadingPositionTarget {
+    let pageId: String
+    let layerId: String
+    let pageWidth: Double
+    let pageHeight: Double
+    let viewWidth: Double
+    let viewHeight: Double
+    let centerX: Double
+    let centerY: Double
+    let zoom: Double
+
+    func encode(space: String, documentId: String, previous: String?) -> String? {
+        guard (1.0...1e7).contains(viewWidth), (1.0...1e7).contains(viewHeight),
+              (1.0...14_400.0).contains(pageWidth), (1.0...14_400.0).contains(pageHeight),
+              centerX.isFinite, centerY.isFinite, zoom.isFinite else { return nil }
+        let page = PageDescriptor(id: PageId(value: pageId), layerId: LayerId(value: layerId),
+                                  width: pageWidth, height: pageHeight, paper: .blank, contentRevision: 0)
+        let tempRoot = DocumentRoot.companion.compose(
+            title: "tmp",
+            scene: SceneSnapshot.companion.empty(id: SceneId(value: documentId)),
+            pages: [page]
+        )
+        guard let snapshot = try? PagedPreviewSnapshot.companion.fromRoot(root: tempRoot),
+              let tempNote = PagedPreviewNotebook.companion.openRecovery(
+                snapshot: snapshot, sessionNonce: "position-deferred",
+                budget: DocumentBudget.companion.validated(
+                    maxPages: 16, maxObjects: 64, liveBytes: 1024 * 1024,
+                    journalEntries: 64, journalBytes: 1024 * 1024, identityBytes: 1024 * 1024,
+                    historyEntries: 16, historyBytes: 1024 * 1024, inputBytes: 64 * 1024).budget!,
+                ownerCheck: { precondition(Thread.isMainThread) }
+              ).notebook else { return nil }
+        defer { _ = tempNote.retire() }
+        let tempViewport = PreviewViewport()
+        tempViewport.configurePage(width: pageWidth, height: pageHeight)
+        tempViewport.resize(width: viewWidth, height: viewHeight)
+        tempViewport.reset()
+        let x = viewWidth / 2.0, y = viewHeight / 2.0
+        tempViewport.gesture(oldX: x, oldY: y, newX: x, newY: y, ratio: zoom)
+        let saved = tempViewport.toView(x: min(pageWidth, max(0.0, centerX)), y: min(pageHeight, max(0.0, centerY)))
+        tempViewport.gesture(oldX: saved.x, oldY: saved.y, newX: x, newY: y, ratio: 1.0)
+        return PreviewReadingPosition.shared.capture(space: space, note: tempNote, viewport: tempViewport, previous: previous)
+    }
+
+    static func capture(from note: PagedPreviewNotebook, viewport: PreviewViewport) -> DeferredReadingPositionTarget? {
+        guard !note.hasActiveStroke, !note.hasPendingStroke,
+              (1.0...1e7).contains(viewport.width), (1.0...1e7).contains(viewport.height),
+              viewport.scale > 0 else { return nil }
+        let page = note.currentPage
+        guard viewport.pageWidth == page.width, viewport.pageHeight == page.height else { return nil }
+        let center = viewport.toScene(x: viewport.width / 2.0, y: viewport.height / 2.0)
+        guard center.x.isFinite, center.y.isFinite, viewport.zoom.isFinite else { return nil }
+        return DeferredReadingPositionTarget(
+            pageId: page.id.value, layerId: page.layerId.value,
+            pageWidth: page.width, pageHeight: page.height,
+            viewWidth: viewport.width, viewHeight: viewport.height,
+            centerX: center.x, centerY: center.y, zoom: viewport.zoom
+        )
+    }
+}
+
+private final class ReadingPositionSlot {
+    var status: ReadingPositionStatus = .unloaded
+    var confirmedRecord: String?
+    var inFlightWrite: String?
+    var lastAttemptedRecord: String?
+    var dirtyAfterInFlight = false
+    var pendingRestoreRecord: String?
+    var restoreSettled = false
+    var needsReload = false
+    var pendingRetry = false
+    var deferredTarget: DeferredReadingPositionTarget?
+}
+
+private final class ReadingPositionBinding {
+    let identity: UUID
+    let documentId: String
+    weak var note: PagedPreviewNotebook?
+    weak var viewport: PreviewViewport?
+    let onLoaded: (() -> Void)?
+
+    init(identity: UUID, documentId: String, note: PagedPreviewNotebook, viewport: PreviewViewport, onLoaded: (() -> Void)?) {
+        self.identity = identity
+        self.documentId = documentId
+        self.note = note
+        self.viewport = viewport
+        self.onLoaded = onLoaded
+    }
+}
+
+private enum ReadingPositionIoRead {
+    case result(PreviewStore.ReadingPositionReadResult)
+    case failed
+}
+
+private struct OpenedDocumentPayload {
+    let reading: LocalRecoveryRead
+    let position: ReadingPositionIoRead?
+}
+
 enum PreviewOwnerRetirementRequest { case started, alreadyRetiring, retired, inputPending, transferPending, saveRejected, windowPending }
 enum PreviewEditorDeparture { case detached, documentClosed, retryRequired, stale }
 enum PreviewOwnerPhase { case active, retiring, retired }
@@ -113,6 +221,13 @@ final class PreviewModel: ObservableObject {
     // The caller must retain a route to this owner and explicitly retire it.
     private var ownerKeepAlive: PreviewModel?
     private var retirementObserver: ((PreviewOwnerRetirementStatus) -> Void)?
+    private var positionSlots: [String: ReadingPositionSlot] = [:]
+    private var positionBinding: ReadingPositionBinding?
+    private var positionDebounceWorkItem: DispatchWorkItem?
+    private let beforeReadingPositionCommit: (() throws -> Void)?
+    private let readingPositionDebounceInterval: TimeInterval
+    private static let readingPositionWorkBytes: Int64 = 16 * 1024
+    private static let readingPositionWorkspaceId = "local"
     var ownerRetirementStatus: PreviewOwnerRetirementStatus {
         precondition(Thread.isMainThread)
         let saves = ledger.states()
@@ -131,6 +246,8 @@ final class PreviewModel: ObservableObject {
         if current?.hasActiveStroke == true || current?.hasPendingStroke == true { return .inputPending }
         if transferBusy || exportDocument != nil { return .transferPending }
         guard current?.isMixedMemoryPreview != true, save() else { return .saveRejected }
+        cancelScheduledReadingPositionCapture()
+        flushReadingPositionNow()
         // No more document/transfer admission; accepted IO still uses the same worker and ledger.
         ownerRetiring = true; retirementObserver = onRetired
         precondition(current?.retire() ?? true)
@@ -439,7 +556,8 @@ final class PreviewModel: ObservableObject {
     private let beforeOpenRead: () throws -> Void
     init(directory: URL? = nil, beforeInkCompute: @escaping () throws -> Void = {},
          inkReleaseBoundary: @escaping (Bool) throws -> Void = { _ in }, documentBudget: DocumentBudget? = nil,
-         storageWorkBytes: Int64 = 256 * 1024 * 1024, exportResultByteLimit: Int = 32 * 1024 * 1024, catalogResultByteLimit: Int64 = 2 * 1024 * 1024, beforeOpenRead: @escaping () throws -> Void = {}, observeWriteBoundary: @escaping (PreviewWriteBoundary) -> Void = { _ in }) {
+         storageWorkBytes: Int64 = 256 * 1024 * 1024, exportResultByteLimit: Int = 32 * 1024 * 1024, catalogResultByteLimit: Int64 = 2 * 1024 * 1024, beforeOpenRead: @escaping () throws -> Void = {}, observeWriteBoundary: @escaping (PreviewWriteBoundary) -> Void = { _ in },
+         beforeReadingPositionCommit: (() throws -> Void)? = nil, readingPositionDebounceInterval: TimeInterval = 0.35) {
         precondition(Thread.isMainThread)
         precondition(storageWorkBytes > 0)
         self.storageWorkBytes = storageWorkBytes
@@ -449,6 +567,8 @@ final class PreviewModel: ObservableObject {
         self.exportResultByteLimit = exportResultByteLimit
         self.beforeOpenRead = beforeOpenRead
         self.observeWriteBoundary = observeWriteBoundary
+        self.beforeReadingPositionCommit = beforeReadingPositionCommit
+        self.readingPositionDebounceInterval = max(0, readingPositionDebounceInterval)
         self.documentBudget = documentBudget
         self.beforeInkCompute = beforeInkCompute; self.inkReleaseBoundary = inkReleaseBoundary
         self.directory = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("PreviewNotes", isDirectory: true)
@@ -538,6 +658,7 @@ final class PreviewModel: ObservableObject {
     func leaveEditor(_ identity: UUID, documentId: String) -> PreviewEditorDeparture {
         precondition(Thread.isMainThread)
         guard current?.documentId == documentId, editors.contains(identity) else { return .stale }
+        flushReadingPositionNow()
         if editors.count > 1 {
             guard save() else { return .retryRequired }
             editors.remove(identity); return .detached
@@ -567,6 +688,10 @@ final class PreviewModel: ObservableObject {
         guard let note = opening.notebook else { status = "新建失败，已有笔记仍保留"; return }
         navigationEpoch += 1
         current = note; savedRoot = nil; savedPending = nil; revision = note.changeVersion
+        let slot = ReadingPositionSlot()
+        slot.status = .ready
+        slot.restoreSettled = true
+        positionSlots[note.documentId] = slot
         save()
     }
     private var catalogFailureStatus: String?
@@ -663,14 +788,41 @@ final class PreviewModel: ObservableObject {
         let retained = ledger.latest(documentId: id)
         let workBytes = ApplePreviewEditorAdmission.shared.openWorkByteCharge(retained: retained)
         status = "正在打开…"
-        request(input: (Self.file(id, directory: directory), id, retained, beforeOpenRead), bytes: workBytes, compute: { input in
-            if let retained = input.2 as? PagedPreviewSnapshot { return PreviewFileIO.acceptRecovery(retained, documentId: input.1) }
+        request(input: (Self.file(id, directory: directory), id, retained, beforeOpenRead), bytes: workBytes, compute: { input -> OpenedDocumentPayload in
+            let rootDir = input.0.deletingLastPathComponent()
+            if let retained = input.2 as? PagedPreviewSnapshot {
+                let reading = PreviewFileIO.acceptRecovery(retained, documentId: input.1)
+                let dbURL = rootDir.appendingPathComponent(UnifiedStorageSchemaV1.databaseFileName)
+                let position: ReadingPositionIoRead?
+                if case .opened = reading, FileManager.default.fileExists(atPath: dbURL.path) {
+                    do {
+                        position = .result(try PreviewStore(rootDir).loadReadingPosition(input.1))
+                    } catch {
+                        position = .failed
+                    }
+                } else {
+                    position = nil
+                }
+                return OpenedDocumentPayload(reading: reading, position: position)
+            }
             guard input.2 == nil else { throw CocoaError(.fileReadCorruptFile) }
             do {
                 try input.3()
-                return try PreviewStore(input.0.deletingLastPathComponent()).open(input.1)
+                let store = try PreviewStore(rootDir)
+                let reading = try store.open(input.1)
+                let position: ReadingPositionIoRead?
+                if case .opened = reading {
+                    do {
+                        position = .result(try store.loadReadingPosition(input.1))
+                    } catch {
+                        position = .failed
+                    }
+                } else {
+                    position = nil
+                }
+                return OpenedDocumentPayload(reading: reading, position: position)
             } catch let error as NSError where error.domain == NSCocoaErrorDomain || error.domain == NSPOSIXErrorDomain {
-                return .refused(.ioFailure)
+                return OpenedDocumentPayload(reading: .refused(.ioFailure), position: nil)
             }
         }, rejected: { status = "后台队列繁忙，请重新打开笔记" }) { result in
             guard self.navigationEpoch == navigation, self.current === previous, isRequested() else { return }
@@ -685,9 +837,9 @@ final class PreviewModel: ObservableObject {
                 return
             }
             switch result {
-            case .succeeded(let reading):
+            case .succeeded(let payload):
                 let captured: PagedPreviewSnapshot
-                switch reading {
+                switch payload.reading {
                 case .opened(let snapshot): captured = snapshot
                 case .refused(let failure): self.status = failure.message; return
                 }
@@ -709,6 +861,9 @@ final class PreviewModel: ObservableObject {
                     let notebook = try self.prepareNotebook(captured.root, recovery: captured)
                     if self.current != nil { self.retireCurrent() }
                     self.installNotebook(notebook, root: captured.root, persisted: persisted, recovery: captured)
+                    if let position = payload.position {
+                        self.applyReadingPositionRead(id, read: position)
+                    }
                 }
                 catch let failure as NotebookAdoptionFailure { self.status = failure.message; return }
                 catch { self.status = "打开失败，原文件仍保留"; return }
@@ -884,17 +1039,28 @@ final class PreviewModel: ObservableObject {
     private func retireCurrent() {
         guard let note = current else { return }
         precondition(editors.isEmpty && !note.hasActiveStroke)
+        flushReadingPositionNow()
+        cancelScheduledReadingPositionCapture()
         precondition(note.hasPendingStroke ? note.retireAfterRecovery(snapshot: note.captureRecovery()) : note.retire())
         retireInk()
         navigationEpoch += 1; current = nil; savedRoot = nil; savedPending = nil
         finishExport(); refresh()
     }
-    func flushForBackground() { current?.cancelStroke(); save(); retireInk() }
+    func flushForBackground() {
+        current?.cancelStroke()
+        flushReadingPositionNow()
+        save()
+        retireInk()
+    }
     func applyEdit(_ request: PreviewEdit, content: Bool = true) {
         guard let note = current else { return }
         let result = note.edit(request: request)
         guard result.accepted else { status = previewFailureMessage(result.failure); return }
         revision = result.rootRevision // Published even when only the selected PageId changes.
+        if !content || request is PreviewEditInsertPage || request is PreviewEditCopyPage ||
+           request is PreviewEditDeletePage || request is PreviewEditMovePage || request is PreviewEditSetPaper {
+            scheduleReadingPositionCaptureForActiveBinding()
+        }
         if content { save() }
     }
     @discardableResult
@@ -922,6 +1088,7 @@ final class PreviewModel: ObservableObject {
         let result = note.edit(request: PreviewEditSelectPage(pageId: page.id.value))
         guard result.accepted else { status = previewFailureMessage(result.failure); return false }
         revision = result.rootRevision
+        scheduleReadingPositionCaptureForActiveBinding()
         return true
     }
     @discardableResult
@@ -960,6 +1127,478 @@ final class PreviewModel: ObservableObject {
         revision = result.rootRevision
         save()
         return true
+    }
+
+    // MARK: - Reading Position (ADR-0026 Schema v2)
+
+    private func positionSlot(for documentId: String) -> ReadingPositionSlot {
+        if let existing = positionSlots[documentId] { return existing }
+        let created = ReadingPositionSlot()
+        positionSlots[documentId] = created
+        return created
+    }
+
+    func bindReadingPositionProvider(
+        identity: UUID,
+        note: PagedPreviewNotebook,
+        viewport: PreviewViewport,
+        onLoaded: (() -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !note.isMixedMemoryPreview else { return }
+        positionBinding = ReadingPositionBinding(
+            identity: identity, documentId: note.documentId, note: note, viewport: viewport, onLoaded: onLoaded
+        )
+    }
+
+    func unbindReadingPositionProvider(identity: UUID, note: PagedPreviewNotebook, captureDeferred: Bool = true) {
+        precondition(Thread.isMainThread)
+        guard let binding = positionBinding, binding.identity == identity, binding.documentId == note.documentId else { return }
+        if captureDeferred, let slot = positionSlots[note.documentId], let viewport = binding.viewport,
+           slot.status != .corrupt,
+           (slot.inFlightWrite != nil && slot.dirtyAfterInFlight) || (slot.needsReload && slot.pendingRetry) {
+            if let deferred = DeferredReadingPositionTarget.capture(from: note, viewport: viewport) {
+                slot.deferredTarget = deferred
+            }
+        }
+        positionBinding = nil
+    }
+
+    func prepareReadingPositionRestoreForNewView(_ documentId: String) {
+        precondition(Thread.isMainThread)
+        guard let slot = positionSlots[documentId] else { return }
+        if slot.status == .ready,
+           slot.pendingRestoreRecord == nil,
+           slot.confirmedRecord != nil,
+           slot.inFlightWrite == nil,
+           !slot.dirtyAfterInFlight,
+           !slot.needsReload {
+            slot.pendingRestoreRecord = slot.confirmedRecord
+            slot.restoreSettled = false
+        }
+    }
+
+    func readingPositionStatus(_ documentId: String) -> ReadingPositionStatus {
+        precondition(Thread.isMainThread)
+        return positionSlots[documentId]?.status ?? .unloaded
+    }
+
+    func confirmedReadingPosition(_ documentId: String) -> String? {
+        precondition(Thread.isMainThread)
+        return positionSlots[documentId]?.confirmedRecord
+    }
+
+    func isReadingPositionRestoreSettled(_ documentId: String) -> Bool {
+        precondition(Thread.isMainThread)
+        return positionSlots[documentId]?.restoreSettled == true
+    }
+
+    func hasInFlightReadingPositionWork(_ documentId: String) -> Bool {
+        precondition(Thread.isMainThread)
+        guard let slot = positionSlots[documentId] else { return false }
+        return slot.status == .loading || slot.inFlightWrite != nil
+    }
+
+    func hasPendingReadingPositionRetry(_ documentId: String) -> Bool {
+        precondition(Thread.isMainThread)
+        guard let slot = positionSlots[documentId] else { return false }
+        return slot.pendingRetry || slot.needsReload || slot.dirtyAfterInFlight
+    }
+
+    func tryRestoreReadingPosition(note: PagedPreviewNotebook, viewport: PreviewViewport) -> Bool? {
+        precondition(Thread.isMainThread)
+        guard !note.isMixedMemoryPreview else { return nil }
+        let slot = positionSlot(for: note.documentId)
+        switch slot.status {
+        case .unloaded:
+            _ = requestReadingPositionLoad(note.documentId, retryAfterLoad: false)
+            return nil
+        case .loading:
+            return nil
+        case .corrupt:
+            slot.pendingRestoreRecord = nil
+            slot.restoreSettled = true
+            return false
+        case .ready:
+            if slot.restoreSettled && slot.pendingRestoreRecord == nil { return nil }
+            guard (1.0...1e7).contains(viewport.width), (1.0...1e7).contains(viewport.height),
+                  viewport.scale > 0 else { return nil }
+            guard let saved = slot.pendingRestoreRecord else {
+                slot.restoreSettled = true
+                return nil
+            }
+            if note.hasActiveStroke || note.hasPendingStroke {
+                slot.confirmedRecord = saved
+                slot.pendingRestoreRecord = nil
+                slot.restoreSettled = true
+                return false
+            }
+            let restored = PreviewReadingPosition.shared.restore(
+                space: Self.readingPositionWorkspaceId, note: note, viewport: viewport, saved: saved
+            )
+            // Always keep the valid saved record as previous for subsequent captures even if restore returns false.
+            slot.confirmedRecord = saved
+            slot.pendingRestoreRecord = nil
+            slot.restoreSettled = true
+            return restored
+        }
+    }
+
+    func cancelScheduledReadingPositionCapture() {
+        precondition(Thread.isMainThread)
+        positionDebounceWorkItem?.cancel()
+        positionDebounceWorkItem = nil
+    }
+
+    func scheduleReadingPositionCaptureForActiveBinding() {
+        precondition(Thread.isMainThread)
+        guard let binding = positionBinding,
+              let note = binding.note,
+              let viewport = binding.viewport,
+              current === note else { return }
+        scheduleReadingPositionCapture(note: note, viewport: viewport)
+    }
+
+    func scheduleReadingPositionCapture(note: PagedPreviewNotebook, viewport: PreviewViewport) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, !note.isMixedMemoryPreview, current === note else { return }
+        cancelScheduledReadingPositionCapture()
+        let work = DispatchWorkItem { [weak self, weak note, weak viewport] in
+            guard let self, let note, let viewport, self.current === note else { return }
+            self.positionDebounceWorkItem = nil
+            _ = self.captureAndSaveReadingPosition(note: note, viewport: viewport)
+        }
+        positionDebounceWorkItem = work
+        if readingPositionDebounceInterval <= 0 {
+            work.perform()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + readingPositionDebounceInterval, execute: work)
+        }
+    }
+
+    func flushReadingPositionNow() {
+        precondition(Thread.isMainThread)
+        cancelScheduledReadingPositionCapture()
+        guard let binding = positionBinding,
+              let note = binding.note,
+              let viewport = binding.viewport,
+              current === note else { return }
+        _ = captureAndSaveReadingPosition(note: note, viewport: viewport)
+    }
+
+    @discardableResult
+    func captureAndSaveReadingPosition(
+        note: PagedPreviewNotebook,
+        viewport: PreviewViewport,
+        allowStaleRebase: Bool = true
+    ) -> Bool {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, !note.isMixedMemoryPreview else { return false }
+        let slot = positionSlot(for: note.documentId)
+        switch slot.status {
+        case .corrupt:
+            return false
+        case .unloaded:
+            let shouldRetry = slot.needsReload || slot.pendingRetry
+            if shouldRetry {
+                if let deferred = DeferredReadingPositionTarget.capture(from: note, viewport: viewport) {
+                    slot.deferredTarget = deferred
+                }
+                slot.dirtyAfterInFlight = true
+            }
+            _ = requestReadingPositionLoad(note.documentId, retryAfterLoad: shouldRetry)
+            return false
+        case .loading:
+            if slot.needsReload || slot.pendingRetry {
+                slot.dirtyAfterInFlight = true
+                if let deferred = DeferredReadingPositionTarget.capture(from: note, viewport: viewport) {
+                    slot.deferredTarget = deferred
+                }
+            }
+            return false
+        case .ready:
+            guard slot.restoreSettled else { return false }
+            if slot.needsReload {
+                slot.dirtyAfterInFlight = true
+                if let deferred = DeferredReadingPositionTarget.capture(from: note, viewport: viewport) {
+                    slot.deferredTarget = deferred
+                }
+                return requestReadingPositionLoad(note.documentId, retryAfterLoad: true)
+            }
+            if slot.inFlightWrite != nil {
+                slot.dirtyAfterInFlight = true
+                if let deferred = DeferredReadingPositionTarget.capture(from: note, viewport: viewport) {
+                    slot.deferredTarget = deferred
+                }
+                return true
+            }
+            guard let proposed = PreviewReadingPosition.shared.capture(
+                space: Self.readingPositionWorkspaceId, note: note, viewport: viewport, previous: slot.confirmedRecord
+            ) else { return false }
+            if !slot.pendingRetry, let confirmed = slot.confirmedRecord,
+               sameReadingPositionCoordinates(confirmed, proposed) {
+                slot.dirtyAfterInFlight = false
+                slot.deferredTarget = nullTarget()
+                return false
+            }
+            return submitReadingPositionWrite(documentId: note.documentId, slot: slot, proposed: proposed, allowStaleRebase: allowStaleRebase)
+        }
+    }
+
+    private func nullTarget() -> DeferredReadingPositionTarget? { nil }
+
+    @discardableResult
+    func retryReadingPosition(_ documentId: String) -> Bool {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, let slot = positionSlots[documentId] else { return false }
+        if slot.status == .corrupt || slot.status == .loading || slot.inFlightWrite != nil { return false }
+        if slot.needsReload {
+            return requestReadingPositionLoad(documentId, retryAfterLoad: true)
+        }
+        guard slot.pendingRetry || slot.dirtyAfterInFlight else { return false }
+        return flushCoalescedReadingPosition(documentId: documentId, slot: slot, allowStaleRebase: true)
+    }
+
+    private func applyReadingPositionRead(_ documentId: String, read: ReadingPositionIoRead) {
+        let slot = positionSlot(for: documentId)
+        if slot.inFlightWrite != nil || slot.status == .loading || slot.status == .corrupt { return }
+        switch read {
+        case .result(let value):
+            switch value {
+            case .missing:
+                slot.status = .ready
+                slot.confirmedRecord = nil
+                slot.pendingRestoreRecord = nil
+                slot.restoreSettled = true
+                slot.needsReload = false
+            case .valid(let recordText):
+                slot.status = .ready
+                slot.confirmedRecord = recordText
+                slot.pendingRestoreRecord = recordText
+                slot.restoreSettled = false
+                slot.needsReload = false
+            case .corrupt:
+                slot.status = .corrupt
+                slot.pendingRestoreRecord = nil
+                slot.restoreSettled = true
+                slot.needsReload = false
+                slot.dirtyAfterInFlight = false
+                slot.deferredTarget = nil
+                slot.pendingRetry = false
+                slot.lastAttemptedRecord = nil
+            }
+        case .failed:
+            slot.status = .unloaded
+            slot.needsReload = true
+            slot.pendingRestoreRecord = nil
+            slot.restoreSettled = true
+        }
+    }
+
+    @discardableResult
+    private func requestReadingPositionLoad(_ documentId: String, retryAfterLoad: Bool) -> Bool {
+        guard !ownerRetiring else { return false }
+        let slot = positionSlot(for: documentId)
+        if slot.status == .corrupt || slot.status == .loading || slot.inFlightWrite != nil { return false }
+        slot.status = .loading
+        request(input: (directory, documentId), bytes: Self.readingPositionWorkBytes, compute: { input -> ReadingPositionIoRead in
+            let dbURL = input.0.appendingPathComponent(UnifiedStorageSchemaV1.databaseFileName)
+            guard FileManager.default.fileExists(atPath: dbURL.path) else {
+                return .result(.missing)
+            }
+            do {
+                return .result(try PreviewStore(input.0).loadReadingPosition(input.1))
+            } catch {
+                return .failed
+            }
+        }, rejected: {
+            slot.status = .unloaded
+            slot.needsReload = true
+        }) { result in
+            switch result {
+            case .succeeded(let read):
+                switch read {
+                case .result(let value):
+                    switch value {
+                    case .missing:
+                        slot.status = .ready
+                        slot.confirmedRecord = nil
+                        slot.needsReload = false
+                        slot.lastAttemptedRecord = nil
+                        if retryAfterLoad {
+                            slot.restoreSettled = true
+                            slot.pendingRestoreRecord = nil
+                            if slot.dirtyAfterInFlight || slot.pendingRetry {
+                                slot.dirtyAfterInFlight = false
+                                _ = self.flushCoalescedReadingPosition(documentId: documentId, slot: slot, allowStaleRebase: true)
+                            }
+                        } else {
+                            slot.pendingRestoreRecord = nil
+                            slot.restoreSettled = true
+                        }
+                    case .valid(let recordText):
+                        slot.status = .ready
+                        slot.confirmedRecord = recordText
+                        slot.needsReload = false
+                        if retryAfterLoad {
+                            slot.restoreSettled = true
+                            slot.pendingRestoreRecord = nil
+                            let matchedLastAttempt = slot.lastAttemptedRecord.map {
+                                sameReadingPositionCoordinates(recordText, $0)
+                            } ?? false
+                            if matchedLastAttempt && !slot.dirtyAfterInFlight {
+                                slot.lastAttemptedRecord = nil
+                                slot.pendingRetry = false
+                                slot.deferredTarget = nil
+                            } else if slot.dirtyAfterInFlight || slot.pendingRetry {
+                                slot.lastAttemptedRecord = nil
+                                slot.dirtyAfterInFlight = false
+                                _ = self.flushCoalescedReadingPosition(documentId: documentId, slot: slot, allowStaleRebase: true)
+                            }
+                        } else {
+                            slot.pendingRestoreRecord = recordText
+                            slot.restoreSettled = false
+                            if self.positionBinding?.documentId == documentId {
+                                self.positionBinding?.onLoaded?()
+                            }
+                        }
+                    case .corrupt:
+                        slot.status = .corrupt
+                        slot.needsReload = false
+                        slot.dirtyAfterInFlight = false
+                        slot.deferredTarget = nil
+                        slot.pendingRetry = false
+                        slot.lastAttemptedRecord = nil
+                        slot.pendingRestoreRecord = nil
+                        slot.restoreSettled = true
+                    }
+                case .failed:
+                    slot.status = .unloaded
+                    slot.needsReload = true
+                    slot.restoreSettled = true
+                }
+            case .outcomeUnknown:
+                slot.status = .unloaded
+                slot.needsReload = true
+                slot.restoreSettled = true
+            }
+        }
+        return true
+    }
+
+    @discardableResult
+    private func submitReadingPositionWrite(
+        documentId: String,
+        slot: ReadingPositionSlot,
+        proposed: String,
+        allowStaleRebase: Bool
+    ) -> Bool {
+        let previousDeferred = slot.deferredTarget
+        slot.inFlightWrite = proposed
+        slot.lastAttemptedRecord = proposed
+        slot.dirtyAfterInFlight = false
+        slot.pendingRetry = false
+        slot.deferredTarget = nil
+        request(input: (directory, documentId, proposed, beforeReadingPositionCommit), bytes: Self.readingPositionWorkBytes, compute: { input in
+            try FileManager.default.createDirectory(at: input.0, withIntermediateDirectories: true)
+            return try PreviewStore(input.0).saveReadingPosition(
+                input.1, proposedRecord: input.2, workspaceId: Self.readingPositionWorkspaceId, beforeCommit: input.3
+            )
+        }, rejected: {
+            slot.inFlightWrite = nil
+            slot.pendingRetry = true
+            slot.dirtyAfterInFlight = true
+            if slot.deferredTarget == nil { slot.deferredTarget = previousDeferred }
+        }) { result in
+            switch result {
+            case .succeeded(let writeResult):
+                switch writeResult.outcome {
+                case .saved, .replayed:
+                    slot.confirmedRecord = writeResult.storedRecord ?? proposed
+                    slot.inFlightWrite = nil
+                    slot.lastAttemptedRecord = nil
+                    slot.needsReload = false
+                    slot.pendingRetry = false
+                    if slot.dirtyAfterInFlight {
+                        slot.dirtyAfterInFlight = false
+                        _ = self.flushCoalescedReadingPosition(documentId: documentId, slot: slot, allowStaleRebase: true)
+                    } else {
+                        slot.deferredTarget = nil
+                    }
+                case .rejectedCorruptExisting:
+                    slot.status = .corrupt
+                    slot.inFlightWrite = nil
+                    slot.lastAttemptedRecord = nil
+                    slot.dirtyAfterInFlight = false
+                    slot.deferredTarget = nil
+                    slot.pendingRetry = false
+                    slot.needsReload = false
+                case .rejectedInvalidOrStale:
+                    let previousConfirmed = slot.confirmedRecord
+                    let remoteStored = writeResult.storedRecord
+                    slot.inFlightWrite = nil
+                    slot.lastAttemptedRecord = nil
+                    slot.pendingRetry = false
+                    if let remoteStored,
+                       PreviewReadingPosition.shared.accepts(
+                        space: Self.readingPositionWorkspaceId, document: documentId,
+                        current: remoteStored, proposed: remoteStored
+                       ) {
+                        slot.confirmedRecord = remoteStored
+                        if allowStaleRebase && slot.dirtyAfterInFlight && remoteStored != previousConfirmed {
+                            slot.dirtyAfterInFlight = false
+                            _ = self.flushCoalescedReadingPosition(documentId: documentId, slot: slot, allowStaleRebase: false)
+                        } else {
+                            slot.dirtyAfterInFlight = false
+                            slot.deferredTarget = nil
+                        }
+                    } else {
+                        slot.dirtyAfterInFlight = false
+                        slot.deferredTarget = nil
+                    }
+                }
+            case .outcomeUnknown:
+                slot.inFlightWrite = nil
+                slot.needsReload = true
+                slot.pendingRetry = true
+                if slot.deferredTarget == nil { slot.deferredTarget = previousDeferred }
+            }
+        }
+        return true
+    }
+
+    @discardableResult
+    private func flushCoalescedReadingPosition(
+        documentId: String,
+        slot: ReadingPositionSlot,
+        allowStaleRebase: Bool
+    ) -> Bool {
+        guard !ownerRetiring, slot.status == .ready, slot.inFlightWrite == nil, !slot.needsReload else {
+            return false
+        }
+        let proposed: String?
+        if let binding = positionBinding, binding.documentId == documentId,
+           let liveNote = binding.note, let liveViewport = binding.viewport,
+           current === liveNote {
+            proposed = PreviewReadingPosition.shared.capture(
+                space: Self.readingPositionWorkspaceId, note: liveNote, viewport: liveViewport, previous: slot.confirmedRecord
+            )
+        } else {
+            proposed = slot.deferredTarget?.encode(
+                space: Self.readingPositionWorkspaceId, documentId: documentId, previous: slot.confirmedRecord
+            )
+        }
+        guard let proposed else {
+            slot.pendingRetry = false
+            slot.deferredTarget = nil
+            return false
+        }
+        if let confirmed = slot.confirmedRecord, sameReadingPositionCoordinates(confirmed, proposed) {
+            slot.pendingRetry = false
+            slot.deferredTarget = nil
+            return false
+        }
+        return submitReadingPositionWrite(documentId: documentId, slot: slot, proposed: proposed, allowStaleRebase: allowStaleRebase)
     }
 }
 
@@ -1545,6 +2184,9 @@ struct PreviewRoot: View {
                         },
                         onBoundsChanged: { size in
                             if canvasBounds != size { canvasBounds = size }
+                        },
+                        onViewportSettled: {
+                            model.scheduleReadingPositionCaptureForActiveBinding()
                         },
                         inputOwner: window)
                         .id(note.documentId)

@@ -3629,4 +3629,385 @@ extension PagedHostTests {
         XCTAssertTrue(supportsPDF, "App Info.plist must declare com.adobe.pdf in CFBundleDocumentTypes")
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "LSSupportsOpeningDocumentsInPlace") as? Bool, true)
     }
+
+    @MainActor func testSwiftSchemaV2UpgradeUnknownVersionRejectAndReadingPositionTransactions() async throws {
+        func userVersion(_ db: UnifiedSqliteDatabase) throws -> Int64 {
+            var version: Int64 = -1
+            try db.query("PRAGMA user_version") { row in
+                version = sqlite3_column_int64(row, 0)
+            }
+            return version
+        }
+        func tableNames(_ db: UnifiedSqliteDatabase) throws -> Set<String> {
+            var names = Set<String>()
+            try db.query("SELECT name FROM sqlite_master WHERE type='table'") { row in
+                if let ptr = sqlite3_column_text(row, 0) { names.insert(String(cString: ptr)) }
+            }
+            return names
+        }
+
+        // 1. Fresh DB initializes at Schema v2 with reading_position table.
+        let freshDir = directory()
+        defer { try? FileManager.default.removeItem(at: freshDir) }
+        try FileManager.default.createDirectory(at: freshDir, withIntermediateDirectories: true)
+        let freshStore = try PreviewStore(freshDir)
+        XCTAssertEqual(try userVersion(freshStore.db), 2)
+        XCTAssertTrue(try tableNames(freshStore.db).contains("reading_position"))
+
+        // 2. Unknown future schema version (v3) fails closed with zero mutation.
+        let v3Dir = directory()
+        defer { try? FileManager.default.removeItem(at: v3Dir) }
+        try FileManager.default.createDirectory(at: v3Dir, withIntermediateDirectories: true)
+        let v3URL = v3Dir.appendingPathComponent(UnifiedStorageSchemaV1.databaseFileName)
+        var rawDB: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(v3URL.path, &rawDB), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(rawDB, "PRAGMA user_version = 3;", nil, nil, nil), SQLITE_OK)
+        sqlite3_close_v2(rawDB)
+        let v3Before = try Data(contentsOf: v3URL)
+        XCTAssertThrowsError(try PreviewStore(v3Dir))
+        XCTAssertEqual(try Data(contentsOf: v3URL), v3Before)
+
+        // 3. v1 DB (12 tables, user_version=1) atomically upgrades to v2 and preserves existing document.
+        let v1Dir = directory()
+        defer { try? FileManager.default.removeItem(at: v1Dir) }
+        try FileManager.default.createDirectory(at: v1Dir, withIntermediateDirectories: true)
+        let model = PreviewModel(directory: v1Dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+        try await eventually("initial v1 seed saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("seed owner retired") { model.ownerRetirementStatus.phase == .retired }
+
+        let v1URL = v1Dir.appendingPathComponent(UnifiedStorageSchemaV1.databaseFileName)
+        var v1DB: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(v1URL.path, &v1DB), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(v1DB, "DROP TABLE reading_position; PRAGMA user_version = 1;", nil, nil, nil), SQLITE_OK)
+        sqlite3_close_v2(v1DB)
+
+        let upgraded = try PreviewStore(v1Dir)
+        XCTAssertEqual(try userVersion(upgraded.db), 2)
+        XCTAssertTrue(try tableNames(upgraded.db).contains("reading_position"))
+        let beforeGen = try XCTUnwrap(upgraded.generation(docId))
+        var beforeOps: Int64 = 0
+        try upgraded.db.query("SELECT COUNT(*) FROM operation WHERE document_id = ?", [.text(docId)]) { row in
+            beforeOps = sqlite3_column_int64(row, 0)
+        }
+
+        // 4. Monotonic sequence, idempotent replay, stale rejection, and zero content mutation.
+        let vp = PreviewViewport()
+        vp.configurePage(width: 595, height: 842)
+        vp.resize(width: 400, height: 600)
+        vp.reset()
+        guard case .opened(let snap) = try upgraded.open(docId) else { return XCTFail("expected opened doc") }
+        let tempNote = try XCTUnwrap(PagedPreviewNotebook.companion.openRecovery(
+            snapshot: snap, sessionNonce: "v2-test",
+            budget: DocumentBudget.companion.validated(
+                maxPages: 16, maxObjects: 64, liveBytes: 1024 * 1024,
+                journalEntries: 64, journalBytes: 1024 * 1024, identityBytes: 1024 * 1024,
+                historyEntries: 16, historyBytes: 1024 * 1024, inputBytes: 64 * 1024).budget!,
+            ownerCheck: { precondition(Thread.isMainThread) }
+        ).notebook)
+        defer { _ = tempNote.retire() }
+
+        XCTAssertEqual(try upgraded.loadReadingPosition(docId), .missing)
+        let rec1 = try XCTUnwrap(PreviewReadingPosition.shared.capture(space: "local", note: tempNote, viewport: vp, previous: nil))
+        let w1 = try upgraded.saveReadingPosition(docId, proposedRecord: rec1)
+        XCTAssertEqual(w1, .init(outcome: .saved, storedRecord: rec1))
+        XCTAssertEqual(try upgraded.loadReadingPosition(docId), .valid(rec1))
+        let replay = try upgraded.saveReadingPosition(docId, proposedRecord: rec1)
+        XCTAssertEqual(replay, .init(outcome: .replayed, storedRecord: rec1))
+
+        vp.gesture(oldX: 200, oldY: 300, newX: 200, newY: 300, ratio: 2.0)
+        let rec2 = try XCTUnwrap(PreviewReadingPosition.shared.capture(space: "local", note: tempNote, viewport: vp, previous: rec1))
+        let w2 = try upgraded.saveReadingPosition(docId, proposedRecord: rec2)
+        XCTAssertEqual(w2, .init(outcome: .saved, storedRecord: rec2))
+        let stale = try upgraded.saveReadingPosition(docId, proposedRecord: rec1)
+        XCTAssertEqual(stale, .init(outcome: .rejectedInvalidOrStale, storedRecord: rec2))
+
+        let afterGen = try XCTUnwrap(upgraded.generation(docId))
+        var afterOps: Int64 = 0
+        try upgraded.db.query("SELECT COUNT(*) FROM operation WHERE document_id = ?", [.text(docId)]) { row in
+            afterOps = sqlite3_column_int64(row, 0)
+        }
+        XCTAssertEqual(afterGen.revision, beforeGen.revision)
+        XCTAssertEqual(afterGen.data, beforeGen.data)
+        XCTAssertEqual(afterOps, beforeOps)
+    }
+
+    @MainActor func testReadingPositionPersistsAcrossFreshModelReopenAndBackgroundFlush() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir, readingPositionDebounceInterval: 0.35)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+        model.applyEdit(PreviewEditInsertPage.shared)
+        model.applyEdit(PreviewEditInsertPage.shared)
+        let targetPageId = note.currentPageId.value
+        try await eventually("3-page doc saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+
+        let view = InkUIView(note: note)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        model.bindReadingPositionProvider(identity: view.surfaceIdentity, note: note, viewport: view.viewport)
+        view.viewport.gesture(oldX: 200, oldY: 300, newX: 160, newY: 220, ratio: 2.0)
+        let expectedCenter = view.viewport.toScene(x: 200, y: 300)
+
+        // Immediate flush on background without waiting for 350ms debounce.
+        model.flushForBackground()
+        try await eventually("reading position saved on background flush") {
+            model.confirmedReadingPosition(docId) != nil && !model.hasInFlightReadingPositionWork(docId)
+        }
+        model.unbindReadingPositionProvider(identity: view.surfaceIdentity, note: note)
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("first model retired") { model.ownerRetirementStatus.phase == .retired }
+
+        // Reopen in a fresh PreviewModel and verify restore.
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(docId)
+        try await eventually("fresh model opened") { fresh.current != nil }
+        let reopened = try XCTUnwrap(fresh.current)
+        XCTAssertEqual(reopened.currentPageIndex, 0)
+        let reopenedView = InkUIView(note: reopened)
+        reopenedView.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        reopenedView.layoutSubviews()
+        XCTAssertEqual(fresh.tryRestoreReadingPosition(note: reopened, viewport: reopenedView.viewport), true)
+        reopenedView.syncAfterReadingPositionRestore()
+        XCTAssertEqual(reopened.currentPageId.value, targetPageId)
+        XCTAssertEqual(reopenedView.viewport.zoom, 2.0, accuracy: 0.01)
+        let restoredCenter = reopenedView.viewport.toScene(x: 200, y: 300)
+        XCTAssertEqual(restoredCenter.x, expectedCenter.x, accuracy: 1.0)
+        XCTAssertEqual(restoredCenter.y, expectedCenter.y, accuracy: 1.0)
+
+        // Subsequent resize does not re-run restore over user's new position.
+        XCTAssertNil(fresh.tryRestoreReadingPosition(note: reopened, viewport: reopenedView.viewport))
+
+        fresh.close()
+        XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
+        try await eventually("fresh model retired") { fresh.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testReadingPositionSingleInFlightCoalescingAndDeferredLeave() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let firstEntered = DispatchSemaphore(value: 0)
+        let releaseFirst = DispatchSemaphore(value: 0)
+        defer { releaseFirst.signal() }
+        let lock = NSLock()
+        var writeAttempts = 0
+
+        let model = PreviewModel(directory: dir, beforeReadingPositionCommit: {
+            lock.lock()
+            writeAttempts += 1
+            let attempt = writeAttempts
+            lock.unlock()
+            if attempt == 1 {
+                firstEntered.signal()
+                releaseFirst.wait()
+            }
+        })
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+        let p1 = note.currentPageId.value
+        model.applyEdit(PreviewEditInsertPage.shared)
+        let p2 = note.currentPageId.value
+        model.applyEdit(PreviewEditInsertPage.shared)
+        let p3 = note.currentPageId.value
+        try await eventually("doc saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+
+        let view = InkUIView(note: note)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        model.bindReadingPositionProvider(identity: view.surfaceIdentity, note: note, viewport: view.viewport)
+
+        // Start write #1 on p1.
+        model.applyEdit(PreviewEditSelectPage(pageId: p1), content: false)
+        view.refreshPage()
+        XCTAssertTrue(model.captureAndSaveReadingPosition(note: note, viewport: view.viewport))
+        var entered = false
+        try await eventually("first position write enters commit") {
+            if !entered { entered = firstEntered.wait(timeout: .now()) == .success }
+            return entered
+        }
+
+        // While write #1 is in flight, move to p2 then p3 and leave editor.
+        model.applyEdit(PreviewEditSelectPage(pageId: p2), content: false)
+        view.refreshPage()
+        XCTAssertTrue(model.captureAndSaveReadingPosition(note: note, viewport: view.viewport))
+        model.applyEdit(PreviewEditSelectPage(pageId: p3), content: false)
+        view.refreshPage()
+        view.viewport.gesture(oldX: 200, oldY: 300, newX: 200, newY: 300, ratio: 1.5)
+        XCTAssertTrue(model.captureAndSaveReadingPosition(note: note, viewport: view.viewport))
+        model.unbindReadingPositionProvider(identity: view.surfaceIdentity, note: note, captureDeferred: true)
+        model.close()
+
+        // Release write #1; coalesced deferred write #2 should persist p3 at 1.5x.
+        releaseFirst.signal()
+        try await eventually("coalesced deferred write settles") {
+            !model.hasInFlightReadingPositionWork(docId) && !model.hasPendingReadingPositionRetry(docId)
+        }
+        lock.lock()
+        let totalAttempts = writeAttempts
+        lock.unlock()
+        XCTAssertEqual(totalAttempts, 2)
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(docId)
+        try await eventually("fresh opened") { fresh.current != nil }
+        let reopened = try XCTUnwrap(fresh.current)
+        let reopenedView = InkUIView(note: reopened)
+        reopenedView.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        reopenedView.layoutSubviews()
+        XCTAssertEqual(fresh.tryRestoreReadingPosition(note: reopened, viewport: reopenedView.viewport), true)
+        XCTAssertEqual(reopened.currentPageId.value, p3)
+        XCTAssertEqual(reopenedView.viewport.zoom, 1.5, accuracy: 0.01)
+        fresh.close()
+        XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
+        try await eventually("fresh retired") { fresh.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testReadingPositionWriteFailureReloadsAndRetriesWithoutLosingTarget() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let lock = NSLock()
+        var failNext = true
+
+        let model = PreviewModel(directory: dir, beforeReadingPositionCommit: {
+            lock.lock()
+            let shouldFail = failNext
+            lock.unlock()
+            if shouldFail { throw CocoaError(.fileWriteOutOfSpace) }
+        })
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+        model.applyEdit(PreviewEditInsertPage.shared)
+        let p2 = note.currentPageId.value
+        try await eventually("doc saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+
+        let view = InkUIView(note: note)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        model.bindReadingPositionProvider(identity: view.surfaceIdentity, note: note, viewport: view.viewport)
+
+        XCTAssertTrue(model.captureAndSaveReadingPosition(note: note, viewport: view.viewport))
+        try await eventually("failed write marks retry") {
+            !model.hasInFlightReadingPositionWork(docId) && model.hasPendingReadingPositionRetry(docId)
+        }
+        XCTAssertNil(model.confirmedReadingPosition(docId))
+
+        lock.lock()
+        failNext = false
+        lock.unlock()
+        XCTAssertTrue(model.retryReadingPosition(docId))
+        try await eventually("reloaded and retried write succeeds") {
+            model.confirmedReadingPosition(docId) != nil && !model.hasInFlightReadingPositionWork(docId) && !model.hasPendingReadingPositionRetry(docId)
+        }
+        let store = try PreviewStore(dir)
+        guard case .valid(let stored) = try store.loadReadingPosition(docId) else {
+            return XCTFail("expected valid reading position after retry")
+        }
+        XCTAssertEqual(stored, model.confirmedReadingPosition(docId))
+        XCTAssertEqual(note.currentPageId.value, p2)
+
+        model.unbindReadingPositionProvider(identity: view.surfaceIdentity, note: note)
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testReadingPositionCorruptRowFailClosedAndDeletedPagePreservesBaseline() async throws {
+        // Part 1: Corrupt reading_position row fails closed without blocking document open/edit/save.
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let seed = PreviewModel(directory: dir)
+        seed.create()
+        let seedNote = try XCTUnwrap(seed.current)
+        let corruptDocId = seedNote.documentId
+        try await eventually("seed saved") { seed.ownerRetirementStatus.pendingWrites == 0 }
+        seed.close()
+        XCTAssertEqual(seed.beginOwnerRetirement(), .started)
+        try await eventually("seed retired") { seed.ownerRetirementStatus.phase == .retired }
+
+        let store = try PreviewStore(dir)
+        let badPayload = "CORRUPT_NOT_NCRP1"
+        _ = try store.db.executeUpdate(
+            "INSERT INTO reading_position (workspace_id, document_id, record_text, updated_at) VALUES ('local', ?, ?, 1)",
+            args: [.text(corruptDocId), .text(badPayload)]
+        )
+        XCTAssertEqual(try store.loadReadingPosition(corruptDocId), .corrupt)
+
+        let reader = PreviewModel(directory: dir)
+        reader.open(corruptDocId)
+        try await eventually("corrupt-position doc still opens") { reader.current != nil }
+        let opened = try XCTUnwrap(reader.current)
+        XCTAssertEqual(reader.readingPositionStatus(corruptDocId), .corrupt)
+        let view = InkUIView(note: opened)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        XCTAssertEqual(reader.tryRestoreReadingPosition(note: opened, viewport: view.viewport), false)
+        XCTAssertFalse(reader.captureAndSaveReadingPosition(note: opened, viewport: view.viewport))
+        // Editing and saving document still works; corrupt reading_position row is never silently overwritten.
+        reader.applyEdit(PreviewEditInsertPage.shared)
+        try await eventually("doc edit saved despite corrupt reading_position") { reader.ownerRetirementStatus.pendingWrites == 0 }
+        var rawRow: String?
+        try store.db.query("SELECT record_text FROM reading_position WHERE workspace_id='local' AND document_id=?", [.text(corruptDocId)]) { row in
+            if let ptr = sqlite3_column_text(row, 0) { rawRow = String(cString: ptr) }
+        }
+        XCTAssertEqual(rawRow, badPayload)
+        reader.close()
+        XCTAssertEqual(reader.beginOwnerRetirement(), .started)
+        try await eventually("reader retired") { reader.ownerRetirementStatus.phase == .retired }
+
+        // Part 2: Deleted target page makes restore return false while preserving valid baseline for next capture.
+        let dir2 = directory()
+        defer { try? FileManager.default.removeItem(at: dir2) }
+        let m1 = PreviewModel(directory: dir2)
+        m1.create()
+        let n1 = try XCTUnwrap(m1.current)
+        let doc2Id = n1.documentId
+        m1.applyEdit(PreviewEditInsertPage.shared)
+        try await eventually("2-page doc saved") { m1.ownerRetirementStatus.pendingWrites == 0 }
+        let v1 = InkUIView(note: n1)
+        v1.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        v1.layoutSubviews()
+        XCTAssertTrue(m1.captureAndSaveReadingPosition(note: n1, viewport: v1.viewport))
+        try await eventually("page 2 position saved") {
+            m1.confirmedReadingPosition(doc2Id) != nil && !m1.hasInFlightReadingPositionWork(doc2Id)
+        }
+        let firstRecord = try XCTUnwrap(m1.confirmedReadingPosition(doc2Id))
+        // Delete page 2 and save document.
+        m1.applyEdit(PreviewEditDeletePage.shared)
+        XCTAssertEqual(n1.pageCount, 1)
+        try await eventually("deleted page saved") { m1.ownerRetirementStatus.pendingWrites == 0 }
+        m1.close()
+        XCTAssertEqual(m1.beginOwnerRetirement(), .started)
+        try await eventually("m1 retired") { m1.ownerRetirementStatus.phase == .retired }
+
+        let m2 = PreviewModel(directory: dir2)
+        m2.open(doc2Id)
+        try await eventually("m2 opened") { m2.current != nil }
+        let n2 = try XCTUnwrap(m2.current)
+        let v2 = InkUIView(note: n2)
+        v2.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        v2.layoutSubviews()
+        XCTAssertEqual(m2.tryRestoreReadingPosition(note: n2, viewport: v2.viewport), false)
+        XCTAssertEqual(m2.confirmedReadingPosition(doc2Id), firstRecord)
+        // Next capture advances sequence cleanly from the preserved baseline.
+        v2.viewport.gesture(oldX: 200, oldY: 300, newX: 200, newY: 300, ratio: 1.5)
+        XCTAssertTrue(m2.captureAndSaveReadingPosition(note: n2, viewport: v2.viewport))
+        try await eventually("advanced position saved after missing-page restore") {
+            m2.confirmedReadingPosition(doc2Id) != firstRecord && !m2.hasInFlightReadingPositionWork(doc2Id)
+        }
+        XCTAssertNotEqual(m2.confirmedReadingPosition(doc2Id), firstRecord)
+        m2.close()
+        XCTAssertEqual(m2.beginOwnerRetirement(), .started)
+        try await eventually("m2 retired") { m2.ownerRetirementStatus.phase == .retired }
+    }
 }

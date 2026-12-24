@@ -112,6 +112,11 @@ EXPECTED = {
     'testPageJumpRulesAndNavigation()',
     'testPageDragReorderPreservesReadingPageAndPersists()',
     'testPDFShareImportValidationAndEndToEndImport()',
+    'testSwiftSchemaV2UpgradeUnknownVersionRejectAndReadingPositionTransactions()',
+    'testReadingPositionPersistsAcrossFreshModelReopenAndBackgroundFlush()',
+    'testReadingPositionSingleInFlightCoalescingAndDeferredLeave()',
+    'testReadingPositionWriteFailureReloadsAndRetriesWithoutLosingTarget()',
+    'testReadingPositionCorruptRowFailClosedAndDeletedPagePreservesBaseline()',
 }
 
 

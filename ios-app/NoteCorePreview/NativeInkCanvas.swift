@@ -45,12 +45,36 @@ struct NativeInkCanvas: UIViewRepresentable {
     let failed: (String) -> Void
     var onZoomChanged: ((Double) -> Void)? = nil
     var onBoundsChanged: ((CGSize) -> Void)? = nil
+    var onViewportSettled: (() -> Void)? = nil
     var inputOwner: PreviewWindowState? = nil
     func makeUIView(context: Context) -> InkUIView {
         let view = InkUIView(note: note); view.renderModel = renderModel
         view.inputWindow = inputOwner
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
+        view.onViewportGestureSettled = onViewportSettled
+        view.onViewportReady = { [weak renderModel, weak view] newSize, oldSize in
+            guard let renderModel, let view, renderModel.current === view.note,
+                  newSize.width > 0, newSize.height > 0 else { return }
+            if let restored = renderModel.tryRestoreReadingPosition(note: view.note, viewport: view.viewport) {
+                if restored {
+                    view.syncAfterReadingPositionRestore()
+                    renderModel.revision = view.note.changeVersion
+                }
+            } else if oldSize.width > 0, oldSize.height > 0,
+                      renderModel.isReadingPositionRestoreSettled(view.note.documentId) {
+                renderModel.scheduleReadingPositionCapture(note: view.note, viewport: view.viewport)
+            }
+        }
+        renderModel.prepareReadingPositionRestoreForNewView(note.documentId)
+        renderModel.bindReadingPositionProvider(identity: view.surfaceIdentity, note: note, viewport: view.viewport) { [weak renderModel, weak view] in
+            guard let renderModel, let view, renderModel.current === view.note,
+                  view.bounds.width > 0, view.bounds.height > 0 else { return }
+            if renderModel.tryRestoreReadingPosition(note: view.note, viewport: view.viewport) == true {
+                view.syncAfterReadingPositionRestore()
+                renderModel.revision = view.note.changeVersion
+            }
+        }
         inputOwner?.bindInput(view)
         view.lastViewportRequest = viewportRequest; return view
     }
@@ -58,6 +82,7 @@ struct NativeInkCanvas: UIViewRepresentable {
         view.inputWindow = inputOwner
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
+        view.onViewportGestureSettled = onViewportSettled
         inputOwner?.bindInput(view)
         if (!note.hasActiveStroke && view.hasInk) || readOnly || view.fingerDrawing != finger || view.penColor != color || view.penWidth != width || view.penKind != kind || view.tool != tool { view.cancelInk() }
         view.refreshPage()
@@ -67,11 +92,14 @@ struct NativeInkCanvas: UIViewRepresentable {
             if viewportRatio == 0 { view.viewport.reset() }
             else { view.viewport.gesture(oldX: view.bounds.midX, oldY: view.bounds.midY, newX: view.bounds.midX, newY: view.bounds.midY, ratio: viewportRatio) }
             view.notifyViewportZoom()
+            onViewportSettled?()
         }
         view.changed = changed; view.failed = failed; view.setNeedsDisplay()
     }
     static func dismantleUIView(_ view: InkUIView, coordinator: ()) {
-        view.cancelInk(); view.renderModel?.detachInk(surface: view.surfaceIdentity)
+        view.cancelInk()
+        view.renderModel?.unbindReadingPositionProvider(identity: view.surfaceIdentity, note: view.note, captureDeferred: true)
+        view.renderModel?.detachInk(surface: view.surfaceIdentity)
     }
 }
 
@@ -162,6 +190,8 @@ final class InkUIView: UIView {
     var failed: (String) -> Void = { _ in }
     var onZoomChanged: ((Double) -> Void)?
     var onBoundsChanged: ((CGSize) -> Void)?
+    var onViewportReady: ((CGSize, CGSize) -> Void)?
+    var onViewportGestureSettled: (() -> Void)?
     var penColor: Int32 = Int32(bitPattern: 0xff253247)
     var penWidth: Double = 2.5
     var penKind: BrushKind = .monoline
@@ -212,6 +242,7 @@ final class InkUIView: UIView {
     private var offsetX: CGFloat { viewport.offsetX }
     private var offsetY: CGFloat { viewport.offsetY }
     private var navigating = false
+    private var viewportGestureMoved = false
     private var navTouches = Set<UITouch>()
     private var navCenter = CGPoint.zero
     private var navSpan: CGFloat = 0
@@ -233,6 +264,7 @@ final class InkUIView: UIView {
         let ids = Set(fingers)
         if moving && ids == navTouches {
             viewport.gesture(oldX: navCenter.x, oldY: navCenter.y, newX: center.x, newY: center.y, ratio: span > 1 && navSpan > 1 ? span / navSpan : 1)
+            viewportGestureMoved = true
             notifyViewportZoom()
         }
         navTouches = ids; navCenter = center; navSpan = span; setNeedsDisplay()
@@ -251,12 +283,25 @@ final class InkUIView: UIView {
         }
         accessibilityValue = "\(note.strokeCount)笔"
     }
+    func syncAfterReadingPositionRestore() {
+        let page = note.currentPage
+        configuredPage = page.id.value
+        accessibilityValue = "\(note.strokeCount)笔"
+        notifyViewportZoom()
+        setNeedsDisplay()
+    }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override func layoutSubviews() {
         super.layoutSubviews()
+        let previousBounds = oldBounds
         if oldBounds != .zero && oldBounds != bounds { cancelInk() }
         oldBounds = bounds; refreshPage(); viewport.resize(width: bounds.width, height: bounds.height)
-        if bounds.width > 0 && bounds.height > 0 { onBoundsChanged?(bounds.size) }
+        if bounds.width > 0 && bounds.height > 0 {
+            onBoundsChanged?(bounds.size)
+            if previousBounds.size != bounds.size {
+                onViewportReady?(bounds.size, previousBounds.size)
+            }
+        }
         notifyViewportZoom()
     }
     override func didMoveToWindow() {
@@ -514,12 +559,20 @@ final class InkUIView: UIView {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         if note.isReadOnly {
             let remaining = readOnlyTouches(event, excluding: touches)
-            if remaining.isEmpty { navigating = false; navTouches = [] } else { navigate(remaining, moving: false) }
+            if remaining.isEmpty {
+                let settled = viewportGestureMoved
+                navigating = false; navTouches = []; viewportGestureMoved = false
+                if settled { onViewportGestureSettled?() }
+            } else { navigate(remaining, moving: false) }
             return
         }
         let remaining = fingers(event, excluding: touches)
         if navigating {
-            if remaining.isEmpty { navigating = false; navTouches = [] } else { navigate(remaining, moving: false) }
+            if remaining.isEmpty {
+                let settled = viewportGestureMoved
+                navigating = false; navTouches = []; viewportGestureMoved = false
+                if settled { onViewportGestureSettled?() }
+            } else { navigate(remaining, moving: false) }
             return
         }
         if tool != .pen {
@@ -642,6 +695,6 @@ final class InkUIView: UIView {
         clearPressurePreview()
         if ownsInput { note.cancelStroke() }
         clearToolGesture()
-        active = nil; inputOperation = nil; path = nil; navigating = false; navTouches = []; suppressSequence = false; setNeedsDisplay()
+        active = nil; inputOperation = nil; path = nil; navigating = false; viewportGestureMoved = false; navTouches = []; suppressSequence = false; setNeedsDisplay()
     }
 }
