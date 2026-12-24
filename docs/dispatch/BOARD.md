@@ -9,7 +9,7 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
-| D03-ANDROID-E2E | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/d03-e2e | 2026-12-24T00:39:15Z | 统一库分段正文和双代 API26 重开验收 | — |
+| D03-ANDROID-E2E | 执行中 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/d03-e2e | 2026-12-24T00:43:12Z | 统一库分段正文和双代 API26 重开验收 | — |
 | D03-IOS-STORE-WIRE | 可领取 | — | — | 2026-12-23T07:01:07Z | iOS PreviewModel 接入统一 SQLite | — |
 | D04-PDF-RESOURCE-UNIFY | 可领取 | — | — | 2026-12-23T07:01:23Z | PDF 资料库与批注并入统一资源事务 | — |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
