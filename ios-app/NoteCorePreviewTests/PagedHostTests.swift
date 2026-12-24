@@ -2654,9 +2654,8 @@ final class PagedHostTests: XCTestCase {
         let directory = directory()
         defer { try? FileManager.default.removeItem(at: directory) }
         var failAnnotationWrite = false
-        let store = PDFLibraryStore(directory: directory, writeAnnotationData: { data, destination in
+        let store = PDFLibraryStore(directory: directory, beforeCommit: {
             if failAnnotationWrite { throw CocoaError(.fileWriteOutOfSpace) }
-            try data.write(to: destination, options: .atomic)
         })
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "crop-rotations", withExtension: "pdf"))
         let original = try Data(contentsOf: source)
@@ -2768,15 +2767,15 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(reader.pageStrokes.count, 1)
         XCTAssertFalse(reader.beginExport(), "Unsaved ink must not be silently omitted from export")
 
-        try store.saveAnnotations(for: record,
-                                  pages: Array(repeating: [], count: record.pageCount))
-        let previousAnnotation = try Data(contentsOf: store.annotationsURL(record.id))
+        let zero = Array(repeating: [PDFInkStroke](), count: record.pageCount)
+        XCTAssertEqual(try store.saveAnnotations(for: record, pages: zero, expected: 0), 0)
+        let previousAnnotation = try store.snapshot(for: record).ink
         failAnnotationWrite = true
         XCTAssertFalse(reader.saveAnnotations())
         XCTAssertEqual(reader.annotationStatus, "批注保存失败，当前笔迹仍保留，请重试")
         XCTAssertTrue(reader.hasUnsavedChanges)
         XCTAssertEqual(reader.pageStrokes.count, 1)
-        XCTAssertEqual(try Data(contentsOf: store.annotationsURL(record.id)), previousAnnotation,
+        XCTAssertEqual(try store.snapshot(for: record).ink, previousAnnotation,
                        "A failed save damaged the previous annotation file")
         failAnnotationWrite = false
         XCTAssertTrue(reader.saveAnnotations())
@@ -2789,7 +2788,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(reader.annotationStatus, "批注已保存 · 共 3 笔")
         XCTAssertTrue(reader.saveAnnotations(), "Repeated save must remain a replacement, not an append")
 
-        let annotationData = try Data(contentsOf: store.annotationsURL(record.id))
+        let annotationData = try store.snapshot(for: record).ink
         let rawObject = try XCTUnwrap(JSONSerialization.jsonObject(with: annotationData) as? [String: Any])
         XCTAssertEqual(rawObject["schema"] as? Int, 1)
         XCTAssertEqual(rawObject["id"] as? String, record.id)
@@ -2853,7 +2852,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertTrue(cancellationRejected, "Cancelled export did not stop before rendering")
         XCTAssertEqual(try Data(contentsOf: store.fileURL(record.id)), original,
                        "Composite export changed the private PDF copy")
-        XCTAssertEqual(try Data(contentsOf: store.annotationsURL(record.id)), annotationData,
+        XCTAssertEqual(try store.snapshot(for: record).ink, annotationData,
                        "Composite export changed saved annotations")
 
         let changedSourceRecord = try store.importPDF(from: source)
@@ -2948,15 +2947,31 @@ final class PagedHostTests: XCTestCase {
             trailingJSON,
             Data("{not json".utf8),
         ]
-        let annotationURL = store.annotationsURL(record.id)
+        let cold = PDFLibraryStore(directory: directory)
+        XCTAssertEqual(try cold.snapshot(for: record).revision, 2)
+        XCTAssertEqual(try cold.loadAnnotations(for: record), persisted)
+        XCTAssertEqual(try cold.saveAnnotations(for: record, pages: persisted, expected: 1), 2)
+        XCTAssertThrowsError(try cold.saveAnnotations(for: record, pages: zero, expected: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.annotationsURL(record.id).path))
+
+        let legacyDirectory = directory.appendingPathComponent("legacy", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)
+        let legacy = PDFLibraryStore(directory: legacyDirectory, beforeCommit: {
+            if failAnnotationWrite { throw CocoaError(.fileWriteOutOfSpace) }
+        })
+        let metadataURL = legacyDirectory.appendingPathComponent(record.id + ".json")
+        let raw = try JSONEncoder().encode(record)
+        try raw.write(to: metadataURL)
+        try original.write(to: legacy.fileURL(record.id))
+        let annotationURL = legacy.annotationsURL(record.id)
         for invalidData in invalidAnnotations {
             try invalidData.write(to: annotationURL, options: .atomic)
-            XCTAssertThrowsError(try store.loadAnnotations(for: record),
+            XCTAssertThrowsError(try legacy.loadAnnotations(for: record),
                                   "Invalid annotation data must be rejected")
         }
         let corrupt = Data("{corrupt annotation".utf8)
         try corrupt.write(to: annotationURL, options: .atomic)
-        let guarded = PDFReaderModel(record: record, store: store)
+        let guarded = PDFReaderModel(record: record, store: legacy)
         guarded.start()
         try await eventually("Corrupt annotations block editing") {
             guarded.renderStatus == "第 1 页已渲染"
@@ -2969,6 +2984,17 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: annotationURL), corrupt,
                        "Failed annotation loading must not be silently overwritten")
         guarded.close()
+        try annotationData.write(to: annotationURL)
+        failAnnotationWrite = true
+        XCTAssertThrowsError(try legacy.snapshot(for: record))
+        failAnnotationWrite = false
+        XCTAssertEqual(try legacy.snapshot(for: record).revision, 0)
+        XCTAssertEqual(try legacy.loadAnnotations(for: record), persisted)
+        XCTAssertEqual(try legacy.saveAnnotations(for: record, pages: zero, expected: 0), 1)
+        XCTAssertEqual(try PDFLibraryStore(directory: legacyDirectory).loadAnnotations(for: record), zero)
+        XCTAssertEqual(try Data(contentsOf: annotationURL), annotationData)
+        XCTAssertEqual(try Data(contentsOf: metadataURL), raw)
+        XCTAssertEqual(try Data(contentsOf: legacy.fileURL(record.id)), original)
     }
 
     private func verifyPDFExportQualityRules() throws {

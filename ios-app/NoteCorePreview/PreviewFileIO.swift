@@ -276,14 +276,15 @@ final class PreviewStore {
     }
 
     // Caller holds a transaction covering the descriptor and all segments.
-    func generation(_ id: String, backup: Bool = false) throws -> Generation? {
+    func generation(_ id: String, backup: Bool = false, pdfManifest: String? = nil) throws -> Generation? {
+        let kind = pdfManifest == nil ? "paged" : "pdf"
         let head = backup
             ? "SELECT head_descriptor,revision,NULL,manifest_digest FROM document_backup WHERE document_id=? AND origin='app'"
-            : "SELECT head_descriptor,revision,deleted_at,manifest_digest FROM document WHERE id=? AND kind='paged' AND format_version=1"
+            : "SELECT head_descriptor,revision,deleted_at,manifest_digest FROM document WHERE id=? AND kind='\(kind)' AND format_version=1"
         var result: Generation?
         try db.query(head + " AND workspace_id='local'", [.text(id)]) { row in
             guard sqlite3_column_bytes(row, 0) == 48, let pointer = sqlite3_column_blob(row, 0),
-                  try text(row, 3) == Schema.emptySha256Hex else { throw invalid }
+                  try text(row, 3) == (pdfManifest ?? Schema.emptySha256Hex) else { throw invalid }
             let descriptor = Data(bytes: pointer, count: 48)
             var data = Data()
             let table = backup ? "backup_segment WHERE origin='app' AND" : "checkpoint_segment WHERE"
@@ -308,21 +309,24 @@ final class PreviewStore {
         return PreviewFileIO.acceptRecovery(snapshot, documentId: id)
     }
 
-    private func record(_ id: String, _ revision: Int64, _ digest: String, _ kind: String) throws {
+    private func record(_ id: String, _ revision: Int64, _ digest: String, _ kind: String,
+                        manifest: String = Schema.emptySha256Hex, opID: String = UUID().uuidString) throws {
         _ = try db.executeUpdate("""
             INSERT INTO operation VALUES(?,'local',?,?,?,?,?,?,'committed','{}',?)
-            """, args: [.text(UUID().uuidString), .text(id), .integer(revision - 1), .integer(revision),
-                        .text(digest), .text(Schema.emptySha256Hex), .text(kind), .integer(now)])
+            """, args: [.text(opID), .text(id), .integer(revision - 1), .integer(revision),
+                        .text(digest), .text(manifest), .text(kind), .integer(now)])
     }
 
-    private func put(_ id: String, title: String, body: Data, old: Generation?, origin: String, kind: String) throws {
+    func put(_ id: String, title: String, body: Data, old: Generation?, origin: String, kind: String,
+             pdfManifest: String? = nil, opID: String = UUID().uuidString) throws {
+        let manifest = pdfManifest ?? Schema.emptySha256Hex
         let encoded = try UnifiedSqliteDatabase.encodeDescriptor(body: body)
         let key = [UnifiedSqlValue.text(id)]
         let revision: Int64
         if let old {
             guard !old.deleted, old.revision < Int64.max else { throw invalid }
             // Never rotate a damaged previous generation out of the repair window.
-            if kind == "save" { _ = try generation(id, backup: true) }
+            if kind == "save" { _ = try generation(id, backup: true, pdfManifest: pdfManifest) }
             if old.data == body && kind == "save" { return }
             revision = old.revision + 1
             _ = try db.executeUpdate("DELETE FROM backup_segment WHERE document_id=? AND origin='app'", args: key)
@@ -340,15 +344,15 @@ final class PreviewStore {
             revision = 0
             _ = try db.executeUpdate("""
                 INSERT INTO document(id,workspace_id,kind,title,revision,format_version,head_descriptor,manifest_digest,origin,created_at,modified_at)
-                VALUES(?,'local','paged',?,0,1,?,?,?,?,?)
-                """, args: [.text(id), .text(title), .blob(encoded.descriptor), .text(Schema.emptySha256Hex), .text(origin), .integer(now), .integer(now)])
+                VALUES(?,'local',?,?,0,1,?,?,?,?,?)
+                """, args: [.text(id), .text(pdfManifest == nil ? "paged" : "pdf"), .text(title), .blob(encoded.descriptor), .text(manifest), .text(origin), .integer(now), .integer(now)])
         }
         for offset in stride(from: 0, to: body.count, by: Schema.chunkBytes) {
             let chunk = body.subdata(in: offset..<min(body.count, offset + Schema.chunkBytes))
             _ = try db.executeUpdate("INSERT INTO checkpoint_segment VALUES(?,?,?)",
                 args: [.text(id), .integer(Int64(offset / Schema.chunkBytes)), .blob(chunk)])
         }
-        try record(id, revision, encoded.sha256Hex, kind)
+        try record(id, revision, encoded.sha256Hex, kind, manifest: manifest, opID: opID)
     }
 
     // fileExists also returns false for access failures. Only ENOENT means absent.

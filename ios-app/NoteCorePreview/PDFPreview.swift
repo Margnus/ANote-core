@@ -1,3 +1,4 @@
+import SQLite3
 import CryptoKit
 import Foundation
 import PDFKit
@@ -224,47 +225,170 @@ final class PDFLibraryStore {
     static let maxImportBytes: Int64 = 256 * 1024 * 1024
     let directory: URL
     private let copyItem: (URL, URL) throws -> Void
-    private let writeAnnotationData: (Data, URL) throws -> Void
+    private let notes: URL
+    private let beforeCommit: () throws -> Void
+    private let invalid = CocoaError(.fileReadCorruptFile)
 
     init(directory: URL? = nil,
          copyItem: @escaping (URL, URL) throws -> Void = { source, destination in
              try FileManager.default.copyItem(at: source, to: destination)
-         },
-         writeAnnotationData: @escaping (Data, URL) throws -> Void = { data, destination in
-             try data.write(to: destination, options: .atomic)
-         }) {
-        self.directory = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PDFlibrary", isDirectory: true)
+         }, beforeCommit: @escaping () throws -> Void = {}) {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        self.directory = directory ?? documents.appendingPathComponent("PDFlibrary", isDirectory: true)
+        notes = (directory ?? documents).appendingPathComponent("PreviewNotes", isDirectory: true)
         self.copyItem = copyItem
-        self.writeAnnotationData = writeAnnotationData
+        self.beforeCommit = beforeCommit
+    }
+
+    private func validate(_ record: PDFDocumentRecord) throws {
+        guard Self.isLocalID(record.id), !record.title.isEmpty, record.title.count <= 120,
+              record.sha256.utf8.count == 64, record.sha256.allSatisfy({ "0123456789abcdef".contains($0) }),
+              record.pageCount > 0, record.pageCount <= Int(Int32.max),
+              (1...Self.maxImportBytes).contains(record.byteCount), record.importedAt.isFinite,
+              record.importedAt >= 0, record.importedAt * 1000 < Double(Int64.max),
+              FileManager.default.fileExists(atPath: fileURL(record.id).path) else { throw invalid }
+    }
+
+    private func inspect(_ record: PDFDocumentRecord) throws {
+        try validate(record)
+        let url = fileURL(record.id)
+        guard try sha256(url, expectedSize: record.byteCount) == record.sha256,
+              try inspectFirstPage(url) == record.pageCount else { throw invalid }
+    }
+
+    private func manifest(_ record: PDFDocumentRecord) -> String {
+        UnifiedSqliteDatabase.sha256Hex(Data("0|pdf_source|\(record.byteCount)|\(record.sha256)\n".utf8))
+    }
+
+    // Same NCPDF1 framing as UnifiedPdf.kt. Use milliseconds on disk on both platforms.
+    private func header(_ record: PDFDocumentRecord) -> Data {
+        let millis = Int64((record.importedAt * 1000).rounded())
+        let title = Data(record.title.utf8).base64EncodedString()
+        return Data("NCPDF1\n\(record.id)\n\(record.sha256)\n\(record.byteCount)\n\(record.pageCount)\n\(millis)\n\(title)\n".utf8)
+    }
+
+    private struct Head {
+        let record: PDFDocumentRecord
+        let generation: PreviewStore.Generation
+        let ink: Data
+    }
+
+    // Caller holds the transaction. Never fall back to sidecars for a damaged SQL head.
+    private func read(_ store: PreviewStore, id: String) throws -> Head? {
+        var result: Head?
+        try store.db.query("SELECT title,manifest_digest FROM document WHERE id=?", [.text(id)]) { row in
+            guard let hash = sqlite3_column_text(row, 1), let title = sqlite3_column_text(row, 0) else { throw invalid }
+            let digest = String(cString: hash)
+            guard let generation = try store.generation(id, pdfManifest: digest), !generation.deleted else { throw invalid }
+            let fields = generation.data.split(separator: 10, maxSplits: 7, omittingEmptySubsequences: false)
+            guard fields.count == 8, let bytes = Int64(String(decoding: fields[3], as: UTF8.self)),
+                  let pages = Int(String(decoding: fields[4], as: UTF8.self)),
+                  let millis = Int64(String(decoding: fields[5], as: UTF8.self)) else { throw invalid }
+            let record = PDFDocumentRecord(id: id, title: String(cString: title),
+                sha256: String(decoding: fields[2], as: UTF8.self), pageCount: pages, byteCount: bytes,
+                importedAt: Double(millis) / 1000)
+            try validate(record)
+            guard digest == manifest(record), generation.data.starts(with: header(record)) else { throw invalid }
+            try verifyReference(store, record, generation.revision)
+            result = Head(record: record, generation: generation, ink: Data(fields[7]))
+        }
+        return result
+    }
+
+    private func verifyReference(_ store: PreviewStore, _ record: PDFDocumentRecord, _ revision: Int64) throws {
+        var found = false
+        try store.db.query("""
+            SELECT m.ordinal, m.workspace_id='local' AND m.role='pdf_source' AND m.sha256=? AND m.size_bytes=?
+              AND r.size_bytes=m.size_bytes AND r.state='promoted' AND r.mime='application/pdf'
+            FROM resource_manifest m LEFT JOIN resource r ON r.sha256=m.sha256 AND r.workspace_id=m.workspace_id
+            WHERE m.document_id=? AND m.revision=?
+            """, [.text(record.sha256), .integer(record.byteCount), .text(record.id), .integer(revision)]) { row in
+            guard !found, sqlite3_column_int64(row, 0) == 0, sqlite3_column_int64(row, 1) == 1 else { throw invalid }
+            found = true
+        }
+        guard found else { throw invalid }
+    }
+
+    private func commit(_ store: PreviewStore, record: PDFDocumentRecord, ink: Data,
+                        old: PreviewStore.Generation?, legacy: Data? = nil) throws -> Int64 {
+        _ = try decode(ink, for: record)
+        let digest = manifest(record)
+        let body = header(record) + ink
+        let previous = old?.revision ?? -1
+        guard previous < Int64.max else { throw invalid }
+        let revision = previous + 1
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        if old == nil {
+            _ = try store.db.executeUpdate("""
+                INSERT OR IGNORE INTO resource VALUES('local',?,?,'application/pdf','promoted',?,?)
+                """, args: [.text(record.sha256), .integer(record.byteCount), .integer(now), .integer(now)])
+        }
+        let archive = legacy.map(UnifiedSqliteDatabase.sha256Hex) ?? ""
+        let op = "pdf:local:\(record.id):\(previous):\(UnifiedSqliteDatabase.sha256Hex(body)):\(archive)"
+        try store.put(record.id, title: record.title, body: body, old: old, origin: "pdf_import",
+                      kind: old == nil ? "import_pdf" : "save", pdfManifest: digest, opID: op)
+        _ = try store.db.executeUpdate("""
+            INSERT INTO resource_manifest VALUES(?,?,0,'local',?,?,'pdf_source')
+            """, args: [.text(record.id), .integer(revision), .text(record.sha256), .integer(record.byteCount)])
+        try verifyReference(store, record, revision)
+        if let legacy {
+            _ = try store.db.executeUpdate("""
+                INSERT INTO legacy_source_archive VALUES(?,'local',?,'pdf_json',?,?,'migrated','{}',?)
+                """, args: [.text("pdf:local:\(record.id)"), .text(record.id), .text(archive),
+                            .integer(Int64(legacy.count)), .integer(now)])
+        }
+        try beforeCommit()
+        return revision
     }
 
     func list() throws -> [PDFDocumentRecord] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "json" && Self.isLocalID($0.deletingPathExtension().lastPathComponent) }
-        let decoder = JSONDecoder()
-        return try urls.map { url in
-            let record = try decoder.decode(PDFDocumentRecord.self, from: Data(contentsOf: url))
-            guard Self.isLocalID(record.id), url == metadataURL(record.id),
-                  record.title.count <= 120, !record.title.isEmpty,
-                  record.sha256.count == 64, record.sha256.allSatisfy({ $0.isHexDigit }),
-                  record.pageCount > 0, record.byteCount > 0,
-                  FileManager.default.fileExists(atPath: fileURL(record.id).path) else {
-                throw CocoaError(.fileReadCorruptFile)
+        let store = try PreviewStore(notes)
+        var records: [String: PDFDocumentRecord] = [:]
+        try store.db.inImmediateTransaction {
+            try store.db.query("SELECT id FROM document WHERE workspace_id='local' AND kind='pdf' AND deleted_at IS NULL") { row in
+                guard let raw = sqlite3_column_text(row, 0) else { throw invalid }
+                let id = String(cString: raw)
+                guard let head = try read(store, id: id) else { throw invalid }
+                records[id] = head.record
             }
-            return record
-        }.sorted { $0.importedAt > $1.importedAt }
+        }
+        for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            let id = url.deletingPathExtension().lastPathComponent
+            guard url.pathExtension == "json", Self.isLocalID(id), records[id] == nil else { continue }
+            let record = try JSONDecoder().decode(PDFDocumentRecord.self, from: Data(contentsOf: url))
+            try validate(record)
+            guard record.id == id else { throw invalid }
+            records[id] = record
+        }
+        return records.values.sorted { $0.importedAt > $1.importedAt }
     }
 
-    func record(id: String) throws -> PDFDocumentRecord {
-        guard Self.isLocalID(id) else { throw CocoaError(.fileReadInvalidFileName) }
-        let data = try Data(contentsOf: metadataURL(id))
-        let record = try JSONDecoder().decode(PDFDocumentRecord.self, from: data)
-        guard record.id == id, FileManager.default.fileExists(atPath: fileURL(id).path) else {
-            throw CocoaError(.fileReadCorruptFile)
+    func snapshot(for record: PDFDocumentRecord) throws -> (ink: Data, revision: Int64) {
+        try inspect(record)
+        let store = try PreviewStore(notes)
+        return try store.db.inImmediateTransaction {
+            if let head = try read(store, id: record.id) {
+                guard header(record) == header(head.record) else { throw invalid }
+                return (head.ink, head.generation.revision)
+            }
+            let raw = try Data(contentsOf: metadataURL(record.id))
+            guard try JSONDecoder().decode(PDFDocumentRecord.self, from: raw) == record else { throw invalid }
+            let ink: Data
+            do {
+                ink = try Data(contentsOf: annotationsURL(record.id))
+            } catch CocoaError.fileReadNoSuchFile {
+                ink = try emptyAnnotations(record)
+            }
+            return (ink, try commit(store, record: record, ink: ink, old: nil, legacy: raw))
         }
-        return record
+    }
+
+    private func emptyAnnotations(_ record: PDFDocumentRecord) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(PDFAnnotationFile(schema: 1, id: record.id, sourceSHA256: record.sha256,
+                                                    pageCount: record.pageCount, pages: []))
     }
 
     func fileURL(_ id: String) -> URL {
@@ -278,10 +402,11 @@ final class PDFLibraryStore {
     }
 
     func loadAnnotations(for record: PDFDocumentRecord) throws -> [[PDFInkStroke]] {
+        try decode(snapshot(for: record).ink, for: record)
+    }
+
+    func decode(_ data: Data, for record: PDFDocumentRecord) throws -> [[PDFInkStroke]] {
         var pages = Array(repeating: [PDFInkStroke](), count: record.pageCount)
-        let target = annotationsURL(record.id)
-        guard FileManager.default.fileExists(atPath: target.path) else { return pages }
-        let data = try Data(contentsOf: target)
         let decoded = try JSONDecoder().decode(PDFAnnotationFile.self, from: data)
         guard decoded.schema == 1, decoded.id == record.id,
               decoded.sourceSHA256 == record.sha256, decoded.pageCount == record.pageCount else {
@@ -311,7 +436,7 @@ final class PDFLibraryStore {
         return pages
     }
 
-    func saveAnnotations(for record: PDFDocumentRecord, pages: [[PDFInkStroke]]) throws {
+    func saveAnnotations(for record: PDFDocumentRecord, pages: [[PDFInkStroke]], expected: Int64) throws -> Int64 {
         guard pages.count == record.pageCount else { throw CocoaError(.fileReadInvalidFileName) }
         for page in pages {
             for stroke in page {
@@ -334,14 +459,14 @@ final class PDFLibraryStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(encoded)
-        let target = annotationsURL(record.id)
-        let staging = target.appendingPathExtension("tmp")
-        defer { try? FileManager.default.removeItem(at: staging) }
-        try writeAnnotationData(data, staging)
-        if FileManager.default.fileExists(atPath: target.path) {
-            _ = try FileManager.default.replaceItemAt(target, withItemAt: staging)
-        } else {
-            try FileManager.default.moveItem(at: staging, to: target)
+        try inspect(record)
+        let store = try PreviewStore(notes)
+        return try store.db.inImmediateTransaction {
+            guard let current = try read(store, id: record.id), header(current.record) == header(record) else { throw invalid }
+            let revision = current.generation.revision
+            if current.ink == data && (expected == revision || expected == revision - 1) { return revision }
+            guard expected == revision else { throw invalid }
+            return try commit(store, record: record, ink: data, old: current.generation)
         }
     }
 
@@ -364,6 +489,7 @@ final class PDFLibraryStore {
               document.pageCount == record.pageCount else {
             throw PDFCompositeExportFailure.invalidDocument
         }
+        guard try loadAnnotations(for: record) == pages else { throw PDFCompositeExportFailure.invalidDocument }
         var renderingFailure: Error?
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 300))
         let data = renderer.pdfData { context in
@@ -478,15 +604,11 @@ final class PDFLibraryStore {
             try FileManager.default.moveItem(at: staging, to: target)
             let record = PDFDocumentRecord(id: id, title: Self.title(displayName ?? source.lastPathComponent),
                 sha256: hash, pageCount: pageCount, byteCount: size,
-                importedAt: Date().timeIntervalSince1970)
-            do {
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.sortedKeys]
-                try encoder.encode(record).write(to: metadataURL(id), options: .atomic)
-            } catch {
-                // Best-effort compensation before the row becomes visible. No crash-safe GC claim.
-                try? FileManager.default.removeItem(at: target)
-                throw PDFImportFailure.io
+                importedAt: (Date().timeIntervalSince1970 * 1000).rounded() / 1000)
+            try inspect(record)
+            let store = try PreviewStore(notes)
+            try store.db.inImmediateTransaction {
+                _ = try commit(store, record: record, ink: emptyAnnotations(record), old: nil)
             }
             return record
         } catch let failure as PDFImportFailure {
@@ -691,6 +813,7 @@ final class PDFReaderModel: ObservableObject {
     private var strokesByPage: [[PDFInkStroke]] = []
     private var annotationsLoaded = false
     private var dirty = false
+    private var revision: Int64 = -1
     private var activeStrokeIndex: Int?
     private let queue: OperationQueue = {
         let queue = OperationQueue()
@@ -712,7 +835,9 @@ final class PDFReaderModel: ObservableObject {
         self.document = PDFDocument(url: store.fileURL(record.id))
         strokesByPage = Array(repeating: [], count: record.pageCount)
         do {
-            strokesByPage = try store.loadAnnotations(for: record)
+            let snapshot = try store.snapshot(for: record)
+            strokesByPage = try store.decode(snapshot.ink, for: record)
+            revision = snapshot.revision
             annotationsLoaded = true
         } catch {
             annotationStatus = "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
@@ -860,7 +985,7 @@ final class PDFReaderModel: ObservableObject {
             return false
         }
         do {
-            try store.saveAnnotations(for: record, pages: strokesByPage)
+            revision = try store.saveAnnotations(for: record, pages: strokesByPage, expected: revision)
             dirty = false
             saveEnabled = false
             annotationStatus = "批注已保存 · 共 \(strokesByPage.reduce(0) { $0 + $1.count }) 笔"
