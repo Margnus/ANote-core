@@ -1142,6 +1142,123 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
+    fun folderTreeTrashAndRestorePreservesIdentityHandlesDepthLimitFallbackAndGroupedNoteGuard() {
+        var now = 5_000L
+        var failCommit = false
+        withCoordinator(clock = { now }, faultHook = { phase ->
+            if (failCommit && phase == SavePhase.BEFORE_COMMIT) {
+                throw IllegalStateException("injected folder trash rollback")
+            }
+        }) { _, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+
+            // Tree: p1 -> a1 -> a2 -> a3 (height 2 below a1), plus sibling empty tree e1.
+            assertTrue(store.createFolder("local", "p1", "父目录") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "a1", "项目", parentId = "p1") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "a2", "子项", parentId = "a1") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "a3", "深层", parentId = "a2") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "e1", "空树") is FolderMutationResult.Committed)
+
+            val b1 = makeBytes(512, 11)
+            val b2 = makeBytes(512, 22)
+            store.saveDocument(SaveDocumentRequest("op-1", "local", "doc-in-a2", folderId = "a2", title = "A2 笔记", expectedRevision = -1, targetRevision = 0, bodyBytes = b1, favorite = true))
+            store.saveDocument(SaveDocumentRequest("op-2", "local", "doc-in-a3", folderId = "a3", title = "A3 笔记", expectedRevision = -1, targetRevision = 0, bodyBytes = b2))
+            store.saveDocument(SaveDocumentRequest("op-3", "local", "doc-solo-trashed", folderId = "a2", title = "单独回收", expectedRevision = -1, targetRevision = 0, bodyBytes = b1))
+            store.saveDocument(SaveDocumentRequest("op-4", "local", "doc-outside", folderId = "p1", title = "无关笔记", expectedRevision = -1, targetRevision = 0, bodyBytes = b1))
+
+            // Trash doc-solo-trashed individually BEFORE trashing folder a1.
+            store.setTrashed("op-solo-trash", "local", "doc-solo-trashed", trashed = true)
+            val soloDeletedAt = assertNotNull(store.loadDocument("local", "doc-solo-trashed", includeTrashed = true)?.summary?.deletedAt)
+
+            // Atomic rollback on trashFolderTree leaves all folders and docs active.
+            failCommit = true
+            assertFailsWith<IllegalStateException> { store.trashFolderTree("local", "a1") }
+            failCommit = false
+            assertEquals(5, store.listFolders("local").size)
+            assertTrue(store.listTrashedFolderGroups("local").isEmpty())
+
+            // Trash non-empty tree a1 (a1, a2, a3 + doc-in-a2, doc-in-a3); doc-solo-trashed stays separate!
+            val trashed = store.trashFolderTree("local", "a1") as FolderTreeTrashResult.Trashed
+            assertEquals("a1", trashed.group.rootFolder.id)
+            assertEquals(listOf("a1", "a2", "a3"), trashed.group.folders.map { it.id })
+            assertEquals(listOf("doc-in-a2", "doc-in-a3"), trashed.group.documentIds)
+            assertTrue(trashed.group.deletedAt > soloDeletedAt)
+            assertEquals(listOf("e1", "p1"), store.listFolders("local").map { it.id }.sorted())
+            assertEquals(listOf("doc-outside"), store.listDocuments("local", trashed = false).map { it.id })
+
+            // Empty folder tree also forms a trash group with 0 documents at a distinct timestamp (same clock!).
+            val trashedEmpty = store.trashFolderTree("local", "e1") as FolderTreeTrashResult.Trashed
+            assertEquals("e1", trashedEmpty.group.rootFolder.id)
+            assertTrue(trashedEmpty.group.documentIds.isEmpty())
+            assertTrue(trashedEmpty.group.deletedAt > trashed.group.deletedAt)
+            assertEquals(listOf("e1", "a1"), store.listTrashedFolderGroups("local").map { it.rootFolder.id })
+
+            // Grouped note cannot be restored individually (GROUPED_NOTE).
+            val groupedErr = assertFailsWith<UnifiedStorageException> {
+                store.setTrashed("op-bad-single", "local", "doc-in-a2", trashed = false)
+            }
+            assertEquals(StorageFailure.OPERATION_CONFLICT, groupedErr.failure)
+            assertTrue(groupedErr.message!!.contains("GROUPED_NOTE"))
+
+            // Non-root child inside a trashed group cannot be restored alone (NOT_GROUP_ROOT).
+            assertEquals(
+                FolderTreeTrashResult.Rejected(LibraryOrgFailure.NOT_GROUP_ROOT),
+                store.restoreFolderTree("local", "a2")
+            )
+
+            // Individually trashed note from before folder trash CAN be restored and detaches to root.
+            store.setTrashed("op-solo-restore", "local", "doc-solo-trashed", trashed = false)
+            val soloRestored = assertNotNull(store.loadDocument("local", "doc-solo-trashed"))
+            assertNull(soloRestored.summary.folderId)
+            assertNull(soloRestored.summary.deletedAt)
+
+            // Move p1 to depth 4 (d1 -> d2 -> d3 -> p1), so restoring a1 (height 2: a1->a2->a3) under p1 would reach depth 7 -> DEPTH_LIMIT!
+            assertTrue(store.createFolder("local", "d1", "D1") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "d2", "D2", parentId = "d1") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "d3", "D3", parentId = "d2") is FolderMutationResult.Committed)
+            assertTrue(store.moveFolder("local", "p1", "d3") is FolderMutationResult.Committed)
+            assertEquals(
+                FolderTreeTrashResult.Rejected(LibraryOrgFailure.DEPTH_LIMIT),
+                store.restoreFolderTree("local", "a1")
+            )
+            // Whole group remains intact in trash after DEPTH_LIMIT rejection.
+            assertEquals(listOf("e1", "a1"), store.listTrashedFolderGroups("local").map { it.rootFolder.id })
+
+            // Trash p1 as well -> original parent of a1 is no longer active -> restoring a1 falls back to root (depth 1..3)!
+            assertTrue(store.trashFolderTree("local", "p1") is FolderTreeTrashResult.Trashed)
+            val restoredA1 = store.restoreFolderTree("local", "a1") as FolderTreeTrashResult.Restored
+            assertTrue(restoredA1.fellBackToRoot)
+            assertNull(restoredA1.rootFolder.parentId)
+            assertEquals(1, restoredA1.rootFolder.depth)
+            assertEquals(listOf("a1", "a2", "a3"), restoredA1.restoredFolderIds)
+            assertEquals(listOf("doc-in-a2", "doc-in-a3"), restoredA1.restoredDocumentIds)
+
+            val restoredFolders = store.listFolders("local").associateBy { it.id }
+            assertEquals(1, restoredFolders["a1"]?.depth)
+            assertEquals(2, restoredFolders["a2"]?.depth)
+            assertEquals(3, restoredFolders["a3"]?.depth)
+            assertEquals("a1", restoredFolders["a2"]?.parentId)
+            assertEquals("a2", restoredFolders["a3"]?.parentId)
+
+            val restoredDoc = assertNotNull(store.loadDocument("local", "doc-in-a2"))
+            assertEquals("a2", restoredDoc.summary.folderId)
+            assertTrue(restoredDoc.summary.favorite)
+            assertContentEquals(b1, restoredDoc.bodyBytes)
+
+            // Restore empty tree e1 succeeds cleanly.
+            val restoredE1 = store.restoreFolderTree("local", "e1") as FolderTreeTrashResult.Restored
+            assertFalse(restoredE1.fellBackToRoot)
+            assertTrue(restoredE1.restoredDocumentIds.isEmpty())
+
+            // Corrupt active folder graph fails closed on both trashFolderTree and restoreFolderTree.
+            conn.executeUpdate("UPDATE folder SET depth = 5 WHERE id = 'a1'", emptyList())
+            assertEquals(FolderTreeTrashResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH), store.trashFolderTree("local", "a1"))
+            assertEquals(FolderTreeTrashResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH), store.restoreFolderTree("local", "p1"))
+        }
+    }
+
+    @Test
     fun auditRejectsMissingCurrentBackupAndHistoricalPdfReferencesWithoutMutatingRows() {
         withCoordinator(clock = { 100L }) { _, conn, store ->
             store.openAndInitialize()

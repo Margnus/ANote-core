@@ -236,6 +236,15 @@ internal class UnifiedPreviewDatabase(
     fun deleteEmptyFolder(id: String): FolderMutationResult =
         ensureOpen().deleteEmptyFolder(WORKSPACE_ID, id)
 
+    fun trashFolderTree(id: String): dev.notecore.storage.FolderTreeTrashResult =
+        ensureOpen().trashFolderTree(WORKSPACE_ID, id)
+
+    fun restoreFolderTree(rootFolderId: String): dev.notecore.storage.FolderTreeTrashResult =
+        ensureOpen().restoreFolderTree(WORKSPACE_ID, rootFolderId)
+
+    fun listTrashedFolderGroups(limit: Int = 200): List<dev.notecore.storage.TrashedFolderGroupSummary> =
+        ensureOpen().listTrashedFolderGroups(WORKSPACE_ID, limit)
+
     fun moveDocumentToFolder(id: String, folderId: String?): DocumentMetadataMutationResult =
         ensureOpen().moveDocumentToFolder(WORKSPACE_ID, id, folderId)
 

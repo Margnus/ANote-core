@@ -122,8 +122,29 @@ enum class LibraryOrgFailure {
     DEPTH_LIMIT,
     NOT_EMPTY,
     TRASHED_TARGET,
+    NOT_TRASHED,
+    NOT_GROUP_ROOT,
+    GROUPED_NOTE,
     CAPACITY,
     CORRUPT_GRAPH
+}
+
+data class TrashedFolderGroupSummary(
+    val rootFolder: FolderRowSummary,
+    val folders: List<FolderRowSummary>,
+    val documentIds: List<String>,
+    val deletedAt: Long
+)
+
+sealed interface FolderTreeTrashResult {
+    data class Trashed(val group: TrashedFolderGroupSummary) : FolderTreeTrashResult
+    data class Restored(
+        val rootFolder: FolderRowSummary,
+        val restoredFolderIds: List<String>,
+        val restoredDocumentIds: List<String>,
+        val fellBackToRoot: Boolean
+    ) : FolderTreeTrashResult
+    data class Rejected(val reason: LibraryOrgFailure) : FolderTreeTrashResult
 }
 
 sealed interface FolderMutationResult {
@@ -1312,6 +1333,358 @@ class UnifiedStoreCoordinator(
         }
     }
 
+    private fun nextUniqueTrashTimestamp(workspaceId: String): Long {
+        var maxExisting = 0L
+        connection.query(
+            """
+            SELECT MAX(ts) FROM (
+                SELECT MAX(deleted_at) AS ts FROM ${UnifiedStorageSchema.Tables.FOLDER} WHERE workspace_id = ?
+                UNION ALL
+                SELECT MAX(deleted_at) AS ts FROM ${UnifiedStorageSchema.Tables.DOCUMENT} WHERE workspace_id = ?
+            )
+            """.trimIndent(),
+            listOf(SqlValue.Text(workspaceId), SqlValue.Text(workspaceId))
+        ).use { rs ->
+            if (rs.next() && !rs.row.isNull(0)) {
+                maxExisting = rs.row.getLong(0)
+            }
+        }
+        val candidate = nonNegativeNow()
+        return if (candidate > maxExisting) candidate else if (maxExisting < Long.MAX_VALUE) maxExisting + 1L else maxExisting
+    }
+
+    private fun queryWorkspaceFoldersByDeletedAt(workspaceId: String, deletedAt: Long): Map<String, FolderRowSummary> {
+        val out = LinkedHashMap<String, FolderRowSummary>()
+        connection.query(
+            """
+            SELECT id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at
+            FROM ${UnifiedStorageSchema.Tables.FOLDER}
+            WHERE workspace_id = ? AND deleted_at = ?
+            ORDER BY depth ASC, name ASC, id ASC
+            """.trimIndent(),
+            listOf(SqlValue.Text(workspaceId), SqlValue.Integer(deletedAt))
+        ).use { rs ->
+            while (rs.next()) {
+                val r = rs.row
+                val row = FolderRowSummary(
+                    id = r.getString(0),
+                    workspaceId = r.getString(1),
+                    parentId = if (r.isNull(2)) null else r.getString(2),
+                    name = r.getString(3),
+                    depth = r.getLong(4).toInt(),
+                    createdAt = r.getLong(5),
+                    modifiedAt = r.getLong(6),
+                    deletedAt = if (r.isNull(7)) null else r.getLong(7)
+                )
+                out[row.id] = row
+            }
+        }
+        return out
+    }
+
+    fun listTrashedFolderGroups(
+        workspaceId: String,
+        limit: Int = 200
+    ): List<TrashedFolderGroupSummary> {
+        requireInitialized()
+        require(limit > 0)
+        return connection.inReadSnapshot {
+            val allTrashed = ArrayList<FolderRowSummary>()
+            connection.query(
+                """
+                SELECT id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at
+                FROM ${UnifiedStorageSchema.Tables.FOLDER}
+                WHERE workspace_id = ? AND deleted_at IS NOT NULL
+                ORDER BY deleted_at DESC, depth ASC, name ASC, id ASC
+                """.trimIndent(),
+                listOf(SqlValue.Text(workspaceId))
+            ).use { rs ->
+                while (rs.next()) {
+                    val r = rs.row
+                    allTrashed.add(
+                        FolderRowSummary(
+                            id = r.getString(0),
+                            workspaceId = r.getString(1),
+                            parentId = if (r.isNull(2)) null else r.getString(2),
+                            name = r.getString(3),
+                            depth = r.getLong(4).toInt(),
+                            createdAt = r.getLong(5),
+                            modifiedAt = r.getLong(6),
+                            deletedAt = r.getLong(7)
+                        )
+                    )
+                }
+            }
+            if (allTrashed.isEmpty()) return@inReadSnapshot emptyList()
+            val byDeletedAt = allTrashed.groupBy { it.deletedAt!! }
+            val groups = ArrayList<TrashedFolderGroupSummary>()
+            for ((deletedAt, bucketList) in byDeletedAt) {
+                val bucketMap = bucketList.associateBy { it.id }
+                val childrenByParent = bucketList.groupBy { it.parentId }
+                val roots = bucketList.filter { it.parentId == null || !bucketMap.containsKey(it.parentId) }
+                for (root in roots) {
+                    val subtree = ArrayList<FolderRowSummary>()
+                    val visited = HashSet<String>()
+                    val queue = ArrayDeque<FolderRowSummary>()
+                    queue.addLast(root)
+                    visited.add(root.id)
+                    while (queue.isNotEmpty()) {
+                        val node = queue.removeFirst()
+                        subtree.add(node)
+                        for (child in childrenByParent[node.id].orEmpty()) {
+                            if (visited.add(child.id)) queue.addLast(child)
+                        }
+                    }
+                    subtree.sortWith(compareBy<FolderRowSummary>({ it.depth }, { it.name }, { it.id }))
+                    val folderIds = subtree.map { it.id }.toSet()
+                    val docIds = ArrayList<String>()
+                    connection.query(
+                        """
+                        SELECT id, folder_id FROM ${UnifiedStorageSchema.Tables.DOCUMENT}
+                        WHERE workspace_id = ? AND deleted_at = ? AND folder_id IS NOT NULL
+                        ORDER BY id ASC
+                        """.trimIndent(),
+                        listOf(SqlValue.Text(workspaceId), SqlValue.Integer(deletedAt))
+                    ).use { rs ->
+                        while (rs.next()) {
+                            val fid = rs.row.getString(1)
+                            if (fid in folderIds) docIds.add(rs.row.getString(0))
+                        }
+                    }
+                    groups.add(TrashedFolderGroupSummary(root, subtree, docIds, deletedAt))
+                }
+            }
+            groups.sortWith(compareByDescending<TrashedFolderGroupSummary> { it.deletedAt }.thenBy { it.rootFolder.id })
+            if (groups.size > limit) groups.subList(0, limit) else groups
+        }
+    }
+
+    /**
+     * Atomically moves [folderId], all active descendant folders, and all active documents inside
+     * them into trash under one shared unique [deleted_at] timestamp (zero DDL changes).
+     * Previously individually-trashed documents retain their own deleted_at and are not regrouped.
+     */
+    fun trashFolderTree(
+        workspaceId: String,
+        folderId: String
+    ): FolderTreeTrashResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(folderId)) {
+            return FolderTreeTrashResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val current = queryFolderById(folderId)
+                ?: return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (current.workspaceId != workspaceId) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            if (current.deletedAt != null) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+            }
+            val active = queryActiveWorkspaceFolders(workspaceId)
+            if (!validateActiveFolderGraph(workspaceId, active)) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+            }
+            val childrenByParent = active.values.groupBy { it.parentId }
+            val subtree = ArrayList<FolderRowSummary>()
+            val queue = ArrayDeque<FolderRowSummary>()
+            queue.addLast(current)
+            while (queue.isNotEmpty()) {
+                val node = queue.removeFirst()
+                subtree.add(node)
+                for (child in childrenByParent[node.id].orEmpty()) {
+                    queue.addLast(child)
+                }
+            }
+            subtree.sortWith(compareBy<FolderRowSummary>({ it.depth }, { it.name }, { it.id }))
+            val subtreeIds = subtree.map { it.id }.toSet()
+            val trashTimestamp = nextUniqueTrashTimestamp(workspaceId)
+            val activeDocIds = ArrayList<String>()
+            connection.query(
+                """
+                SELECT id, folder_id FROM ${UnifiedStorageSchema.Tables.DOCUMENT}
+                WHERE workspace_id = ? AND deleted_at IS NULL AND folder_id IS NOT NULL
+                ORDER BY id ASC
+                """.trimIndent(),
+                listOf(SqlValue.Text(workspaceId))
+            ).use { rs ->
+                while (rs.next()) {
+                    if (rs.row.getString(1) in subtreeIds) {
+                        activeDocIds.add(rs.row.getString(0))
+                    }
+                }
+            }
+            val updatedFolders = ArrayList<FolderRowSummary>(subtree.size)
+            for (folder in subtree) {
+                val modAt = nextMonotonicTimestamp(folder.modifiedAt, trashTimestamp)
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.FOLDER}
+                    SET deleted_at = ?, modified_at = ?
+                    WHERE id = ? AND workspace_id = ?
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Integer(trashTimestamp),
+                        SqlValue.Integer(modAt),
+                        SqlValue.Text(folder.id),
+                        SqlValue.Text(workspaceId)
+                    )
+                )
+                updatedFolders.add(folder.copy(modifiedAt = modAt, deletedAt = trashTimestamp))
+            }
+            for (docId in activeDocIds) {
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
+                    SET deleted_at = ?
+                    WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Integer(trashTimestamp),
+                        SqlValue.Text(docId),
+                        SqlValue.Text(workspaceId)
+                    )
+                )
+            }
+            faultHook(SavePhase.BEFORE_COMMIT)
+            val updatedRoot = updatedFolders.first { it.id == folderId }
+            FolderTreeTrashResult.Trashed(
+                TrashedFolderGroupSummary(
+                    rootFolder = updatedRoot,
+                    folders = updatedFolders,
+                    documentIds = activeDocIds,
+                    deletedAt = trashTimestamp
+                )
+            )
+        }
+    }
+
+    /**
+     * Atomically restores a trashed folder group (root folder + all descendants + grouped documents).
+     * Falls back to root when the original parent is missing or trashed; rejects the whole group on
+     * 5-level depth overflow or capacity overflow without partial restoration.
+     */
+    fun restoreFolderTree(
+        workspaceId: String,
+        rootFolderId: String
+    ): FolderTreeTrashResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(rootFolderId)) {
+            return FolderTreeTrashResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val root = queryFolderById(rootFolderId)
+                ?: return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (root.workspaceId != workspaceId) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            val groupDeletedAt = root.deletedAt
+                ?: return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.NOT_TRASHED)
+            val active = queryActiveWorkspaceFolders(workspaceId)
+            if (!validateActiveFolderGraph(workspaceId, active)) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+            }
+            val sameGroup = queryWorkspaceFoldersByDeletedAt(workspaceId, groupDeletedAt)
+            if (root.parentId != null && sameGroup.containsKey(root.parentId)) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.NOT_GROUP_ROOT)
+            }
+            val childrenByParent = sameGroup.values.groupBy { it.parentId }
+            val subtree = ArrayList<Pair<FolderRowSummary, Int>>()
+            val visited = HashSet<String>()
+            val queue = ArrayDeque<Pair<FolderRowSummary, Int>>()
+            queue.addLast(root to 0)
+            visited.add(root.id)
+            var maxRelDepth = 0
+            while (queue.isNotEmpty()) {
+                val (node, relDepth) = queue.removeFirst()
+                if (relDepth > maxRelDepth) maxRelDepth = relDepth
+                subtree.add(node to relDepth)
+                for (child in childrenByParent[node.id].orEmpty()) {
+                    if (!visited.add(child.id)) {
+                        return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+                    }
+                    queue.addLast(child to (relDepth + 1))
+                }
+            }
+            if (active.size + subtree.size > LibraryFolderRules.MAX_FOLDERS) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.CAPACITY)
+            }
+            val activeParent = root.parentId?.let { active[it] }
+            val restoredParentId = activeParent?.id
+            val fellBackToRoot = root.parentId != null && activeParent == null
+            val newRootDepth = if (activeParent != null) activeParent.depth + 1 else 1
+            if (newRootDepth + maxRelDepth > UnifiedStorageSchema.MAX_FOLDER_DEPTH) {
+                return@inImmediateTransaction FolderTreeTrashResult.Rejected(LibraryOrgFailure.DEPTH_LIMIT)
+            }
+            val subtreeIds = subtree.map { it.first.id }.toSet()
+            val groupedDocIds = ArrayList<String>()
+            connection.query(
+                """
+                SELECT id, folder_id FROM ${UnifiedStorageSchema.Tables.DOCUMENT}
+                WHERE workspace_id = ? AND deleted_at = ? AND folder_id IS NOT NULL
+                ORDER BY id ASC
+                """.trimIndent(),
+                listOf(SqlValue.Text(workspaceId), SqlValue.Integer(groupDeletedAt))
+            ).use { rs ->
+                while (rs.next()) {
+                    if (rs.row.getString(1) in subtreeIds) {
+                        groupedDocIds.add(rs.row.getString(0))
+                    }
+                }
+            }
+            val now = nonNegativeNow()
+            var restoredRoot: FolderRowSummary? = null
+            for ((folder, relDepth) in subtree) {
+                val modAt = nextMonotonicTimestamp(folder.modifiedAt, now)
+                val targetParent = if (folder.id == root.id) restoredParentId else folder.parentId
+                val targetDepth = newRootDepth + relDepth
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.FOLDER}
+                    SET parent_id = ?, depth = ?, deleted_at = NULL, modified_at = ?
+                    WHERE id = ? AND workspace_id = ?
+                    """.trimIndent(),
+                    listOf(
+                        targetParent?.let(SqlValue::Text) ?: SqlValue.Null,
+                        SqlValue.Integer(targetDepth.toLong()),
+                        SqlValue.Integer(modAt),
+                        SqlValue.Text(folder.id),
+                        SqlValue.Text(workspaceId)
+                    )
+                )
+                if (folder.id == root.id) {
+                    restoredRoot = folder.copy(
+                        parentId = targetParent,
+                        depth = targetDepth,
+                        modifiedAt = modAt,
+                        deletedAt = null
+                    )
+                }
+            }
+            for (docId in groupedDocIds) {
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
+                    SET deleted_at = NULL
+                    WHERE id = ? AND workspace_id = ? AND deleted_at = ?
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Text(docId),
+                        SqlValue.Text(workspaceId),
+                        SqlValue.Integer(groupDeletedAt)
+                    )
+                )
+            }
+            faultHook(SavePhase.BEFORE_COMMIT)
+            FolderTreeTrashResult.Restored(
+                rootFolder = restoredRoot!!,
+                restoredFolderIds = subtree.map { it.first.id }.sorted(),
+                restoredDocumentIds = groupedDocIds,
+                fellBackToRoot = fellBackToRoot
+            )
+        }
+    }
+
     fun moveDocumentToFolder(
         workspaceId: String,
         documentId: String,
@@ -1562,6 +1935,20 @@ class UnifiedStoreCoordinator(
             if (current == null || current.workspaceId != workspaceId) {
                 throw UnifiedStorageException(StorageFailure.STALE_REVISION, "Document not found: $documentId")
             }
+            var detachDeletedFolder = false
+            if (!trashed && current.folderId != null) {
+                val parentFolder = queryFolderById(current.folderId)
+                if (parentFolder != null && parentFolder.deletedAt != null) {
+                    if (current.deletedAt != null && current.deletedAt == parentFolder.deletedAt) {
+                        throw UnifiedStorageException(
+                            StorageFailure.OPERATION_CONFLICT,
+                            "GROUPED_NOTE: document $documentId belongs to trashed folder ${parentFolder.id}"
+                        )
+                    }
+                    // Individually trashed earlier before its folder was trashed: restore to root.
+                    detachDeletedFolder = true
+                }
+            }
             val now = nonNegativeNow()
             val descriptor = decodeDescriptor(current.headDescriptor)
             val binding = OperationBinding(
@@ -1576,10 +1963,17 @@ class UnifiedStoreCoordinator(
             )
             val deletedAt = if (trashed) SqlValue.Integer(now) else SqlValue.Null
             val modifiedAt = nextMonotonicTimestamp(current.modifiedAt, now)
-            connection.executeUpdate(
-                "UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT} SET deleted_at = ?, modified_at = ? WHERE id = ? AND workspace_id = ?",
-                listOf(deletedAt, SqlValue.Integer(modifiedAt), SqlValue.Text(documentId), SqlValue.Text(workspaceId))
-            )
+            if (detachDeletedFolder) {
+                connection.executeUpdate(
+                    "UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT} SET deleted_at = NULL, folder_id = NULL, modified_at = ? WHERE id = ? AND workspace_id = ?",
+                    listOf(SqlValue.Integer(modifiedAt), SqlValue.Text(documentId), SqlValue.Text(workspaceId))
+                )
+            } else {
+                connection.executeUpdate(
+                    "UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT} SET deleted_at = ?, modified_at = ? WHERE id = ? AND workspace_id = ?",
+                    listOf(deletedAt, SqlValue.Integer(modifiedAt), SqlValue.Text(documentId), SqlValue.Text(workspaceId))
+                )
+            }
             val receipt = SaveReceipt(
                 opId = opId,
                 workspaceId = workspaceId,

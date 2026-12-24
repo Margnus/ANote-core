@@ -293,4 +293,47 @@ class UnifiedStoreAndroidTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun androidFolderTreeTrashAndRestorePersistsAcrossReopen() {
+        val dir = Files.createTempDirectory("android-unified-folder-trash-").toFile()
+        val body = ByteArray(1024) { ((it * 11 + 2) and 0xFF).toByte() }
+        val preview = UnifiedPreviewDatabase(dir)
+        try {
+            assertTrue(preview.createFolder("f-top", "工作") is dev.notecore.storage.FolderMutationResult.Committed)
+            assertTrue(preview.createFolder("f-child", "合同", "f-top") is dev.notecore.storage.FolderMutationResult.Committed)
+            assertTrue(preview.save("doc-contract", "合同草案", 0L, body))
+            assertTrue(preview.moveDocumentToFolder("doc-contract", "f-child") is dev.notecore.storage.DocumentMetadataMutationResult.Committed)
+            assertTrue(preview.setFavorite("doc-contract", true) is dev.notecore.storage.DocumentMetadataMutationResult.Committed)
+
+            val trashed = preview.trashFolderTree("f-top") as dev.notecore.storage.FolderTreeTrashResult.Trashed
+            assertEquals(listOf("f-top", "f-child"), trashed.group.folders.map { it.id })
+            assertEquals(listOf("doc-contract"), trashed.group.documentIds)
+            assertTrue(preview.listFolders().isEmpty())
+            assertTrue(preview.listDocuments(dev.notecore.app.NoteListScope.ACTIVE).isEmpty())
+        } finally {
+            preview.close()
+        }
+
+        val reopened = UnifiedPreviewDatabase(dir)
+        try {
+            val groups = reopened.listTrashedFolderGroups()
+            assertEquals(1, groups.size)
+            assertEquals("f-top", groups.single().rootFolder.id)
+            assertEquals(listOf("doc-contract"), groups.single().documentIds)
+
+            val restored = reopened.restoreFolderTree("f-top") as dev.notecore.storage.FolderTreeTrashResult.Restored
+            assertEquals(listOf("f-child", "f-top"), restored.restoredFolderIds)
+            assertEquals(listOf("doc-contract"), restored.restoredDocumentIds)
+            assertTrue(reopened.listTrashedFolderGroups().isEmpty())
+            val activeDocs = reopened.listDocuments(dev.notecore.app.NoteListScope.ACTIVE)
+            assertEquals(1, activeDocs.size)
+            assertEquals("f-child", activeDocs.single().folderId)
+            assertTrue(activeDocs.single().favorite)
+            assertContentEquals(body, assertNotNull(reopened.load("doc-contract")).checkpoint)
+        } finally {
+            reopened.close()
+            dir.deleteRecursively()
+        }
+    }
 }

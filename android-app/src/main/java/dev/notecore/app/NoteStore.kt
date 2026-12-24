@@ -1061,6 +1061,9 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         LibraryOrgFailure.DEPTH_LIMIT -> "目录层级不能超过 5 级"
         LibraryOrgFailure.NOT_EMPTY -> "目录非空（仍含子目录或笔记，含回收站），无法删除"
         LibraryOrgFailure.TRASHED_TARGET -> "目标已在回收站中，请先恢复后再操作"
+        LibraryOrgFailure.NOT_TRASHED -> "目标目录不在回收站中"
+        LibraryOrgFailure.NOT_GROUP_ROOT -> "请从最外层已回收目录整体恢复"
+        LibraryOrgFailure.GROUPED_NOTE -> "该笔记随所属目录一起在回收站中，请整体恢复目录"
         LibraryOrgFailure.CAPACITY -> "目录数量已达上限"
         LibraryOrgFailure.CORRUPT_GRAPH -> "目录结构异常，已拒绝修改，请保留资料库并检查"
     }
