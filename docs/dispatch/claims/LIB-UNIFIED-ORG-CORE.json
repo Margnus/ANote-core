@@ -3,7 +3,7 @@
   "id": "LIB-UNIFIED-ORG-CORE",
   "parent": "LIB-03",
   "title": "统一库资料库组织契约与协调器（文件夹/移动/收藏/排序）",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/bd1aa8e0",
   "branch": "main",
   "worktree": "H:\\work\\StudioProjects\\ANote-core",
@@ -17,10 +17,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T08:48:53Z",
-  "updated_at": "2026-12-24T08:48:53Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "Phase B 资料库闭环共享存储层：基于既有 Schema v2（零 DDL 变更）实现文件夹 CRUD、笔记移动、收藏、过滤排序及保存时保留目录/收藏元数据，真实 SQLite + Android SQLite 回归验证。",
+  "updated_at": "2026-12-24T08:56:28Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T08:56:28Z",
+      "owner": "antigravity/bd1aa8e0",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "零 Schema/DDL 变更完成统一库文件夹 CRUD、笔记移动、收藏、过滤排序及保存保留目录/收藏元数据修复。canvas-core 292/292、shared-core 600/600、android-app 112/112、lintDebug 0 errors/54 warnings、assembleDebug (APK SHA-256 38074640b2a2c3f4d161ee0b5be2949f69eb1c5e26a178ded5f611a79b1c4f93)、verify --suite core、dispatch 7/7 + validate (61) 与 git diff --check 均退出 0。未验专用 Android 模拟器冒烟、macOS/Swift v2 复验、iOS 阅读位置接线、普通应用目录/收藏 UI 与非空目录整树回收。",
   "history": [
     {
       "at": "2026-12-24T08:48:53Z",
@@ -35,6 +41,27 @@
       "branch": "main",
       "base": "d948b370580eaf71a54d61a871a7362fee968d18",
       "note": "Phase B 资料库闭环共享存储层：基于既有 Schema v2（零 DDL 变更）实现文件夹 CRUD、笔记移动、收藏、过滤排序及保存时保留目录/收藏元数据，真实 SQLite + Android SQLite 回归验证。"
+    },
+    {
+      "at": "2026-12-24T08:56:28Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/bd1aa8e0",
+      "updated_by": "antigravity/bd1aa8e0",
+      "forced": false,
+      "commit": "1a6f8e2ab34232a1a05ddf7bc3f4a354d4f7660a",
+      "note": "零 Schema/DDL 变更完成统一库文件夹 CRUD、笔记移动、收藏、过滤排序及保存保留目录/收藏元数据修复。canvas-core 292/292、shared-core 600/600、android-app 112/112、lintDebug 0 errors/54 warnings、assembleDebug (APK SHA-256 38074640b2a2c3f4d161ee0b5be2949f69eb1c5e26a178ded5f611a79b1c4f93)、verify --suite core、dispatch 7/7 + validate (61) 与 git diff --check 均退出 0。未验专用 Android 模拟器冒烟、macOS/Swift v2 复验、iOS 阅读位置接线、普通应用目录/收藏 UI 与非空目录整树回收。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStoreCoordinator.kt",
+        "shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt",
+        "android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/UnifiedStoreAndroidTest.kt",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "1a6f8e2ab34232a1a05ddf7bc3f4a354d4f7660a"
 }
