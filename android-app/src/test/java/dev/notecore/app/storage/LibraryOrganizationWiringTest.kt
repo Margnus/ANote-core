@@ -915,4 +915,74 @@ class LibraryOrganizationWiringTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun folderSearchHitsOrderScopeTrashExclusionAndOpenNavigation() {
+        val dir = Files.createTempDirectory("org-folder-search-ui-").toFile()
+        val store = NoteStore.isolated(context, dir, useUnifiedSqlite = true)
+        try {
+            val docId = createSavedNote(store, "无关标题")
+            var faId: String? = null
+            var subId: String? = null
+            var trashedId: String? = null
+            var done = false
+            store.createFolder("Math 课程") { f, e -> assertNull(e); faId = f?.id; done = true }
+            await { done }; done = false
+            store.createFolder("math 习题", faId) { f, e -> assertNull(e); subId = f?.id; done = true }
+            await { done }; done = false
+            store.createFolder("Math 已回收") { f, e -> assertNull(e); trashedId = f?.id; done = true }
+            await { done }; done = false
+            store.trashFolderTree(trashedId!!) { _, e -> assertNull(e); done = true }
+            await { done }; done = false
+            store.moveDocumentToFolder(docId, subId) { e -> assertNull(e); done = true }
+            await { done }
+
+            setSingleton(store)
+            val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            val activity = controller.get()
+            awaitIdle(store)
+
+            // Search "  mAtH  ": hits active folders, excludes trashed folder, shows empty-note hint with folder count.
+            fun findSearchEditText(): EditText {
+                fun search(view: View): EditText? {
+                    if (view is EditText) return view
+                    if (view is ViewGroup) {
+                        for (i in 0 until view.childCount) search(view.getChildAt(i))?.let { return it }
+                    }
+                    return null
+                }
+                return assertNotNull(search(rootView(activity)), "Search EditText not found")
+            }
+            findSearchEditText().setText("  mAtH  ")
+            findButton(activity, "搜索").performClick()
+            awaitIdle(store)
+
+            assertNotNull(findButton(activity, "目录命中：Math 课程"))
+            val subHit = findButton(activity, "目录命中：Math 课程 / math 习题")
+            assertNull(findButtonOrNull(rootView(activity), "目录命中：Math 已回收"))
+            assertNotNull(findTextContaining(activity, "已命中 2 个目录"))
+
+            // RootOnly hides folder hits.
+            findButton(activity, "未归档").performClick()
+            awaitIdle(store)
+            assertNull(findButtonOrNull(rootView(activity), "目录命中：Math 课程"))
+
+            // Back to 全部 keeps search and restores folder hits; tapping nested folder hit opens it and clears search!
+            findButton(activity, "全部").performClick()
+            awaitIdle(store)
+            findButton(activity, "目录命中：Math 课程 / math 习题").performClick()
+            awaitIdle(store)
+            assertNotNull(findTextContaining(activity, "目录：Math 课程 / math 习题"))
+            assertEquals(listOf(docId), adapterNotes(activity).map { it.id })
+            assertEquals("", findSearchEditText().text.toString())
+            assertNotNull(subHit)
+
+            controller.pause().stop().destroy()
+            closeCleanly(store)
+        } finally {
+            setSingleton(null)
+            cleanupStore(store)
+            dir.deleteRecursively()
+        }
+    }
 }

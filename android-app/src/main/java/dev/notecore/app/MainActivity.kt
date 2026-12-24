@@ -222,7 +222,11 @@ class MainActivity : Activity() {
         val trashedFoldersContainer = if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.TRASH) {
             LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { root.addView(it) }
         } else null
+        val searchFoldersContainer = if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.ACTIVE) {
+            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { root.addView(it) }
+        } else null
         var trashedFolderGroups: List<TrashedFolderGroupSummary> = emptyList()
+        var matchedSearchFolders: List<FolderRowSummary> = emptyList()
         var lastListFailure: String? = null
         val frame = FrameLayout(this)
         val list = ListView(this).apply {
@@ -248,12 +252,26 @@ class MainActivity : Activity() {
                 libraryScope == NoteListScope.TRASH && trashedFolderGroups.isNotEmpty() ->
                     "回收站中仅有已回收目录，请点击上方目录整体恢复。"
                 libraryScope == NoteListScope.TRASH -> "回收站是空的。"
+                libraryQuery.trim().isNotEmpty() && matchedSearchFolders.isNotEmpty() ->
+                    "没有匹配标题的笔记（已命中 ${matchedSearchFolders.size} 个目录）。"
                 libraryQuery.trim().isNotEmpty() -> "没有匹配标题的笔记。"
                 libraryFavoritesOnly -> "当前范围内没有收藏的笔记。"
                 libraryFolderFilter is FolderFilter.InFolder -> "此目录暂无笔记。"
                 libraryFolderFilter == FolderFilter.RootOnly -> "没有未归档的笔记。"
                 else -> "还没有笔记，写下第一个想法。"
             }
+        }
+        fun refreshSearchFolderHits() {
+            val container = searchFoldersContainer ?: return
+            matchedSearchFolders = matchingSearchFolders(
+                query = libraryQuery,
+                scope = libraryScope,
+                folderFilter = libraryFolderFilter,
+                favoritesOnly = libraryFavoritesOnly,
+                folders = libraryFolders,
+            )
+            renderSearchFolderHits(container, matchedSearchFolders, generation)
+            updateEmptyText()
         }
         if (trashedFoldersContainer != null) {
             store.listTrashedFolderGroups { groups, groupFailure ->
@@ -269,6 +287,7 @@ class MainActivity : Activity() {
         }
         if (orgNavContainer != null) {
             renderFolderNavigation(orgNavContainer, generation)
+            refreshSearchFolderHits()
             store.listFolders(FolderFilter.Any) { folders, folderFailure ->
                 if (!isCurrentLibraryView(generation)) return@listFolders
                 if (folderFailure != null) {
@@ -283,6 +302,7 @@ class MainActivity : Activity() {
                     return@listFolders
                 }
                 renderFolderNavigation(orgNavContainer, generation)
+                refreshSearchFolderHits()
                 adapter.notifyDataSetChanged()
             }
         }
@@ -510,6 +530,72 @@ class MainActivity : Activity() {
                 if (!isCurrentLibraryView(generation)) return@setItems
                 actions.getOrNull(index)?.second?.invoke()
             }.show()
+    }
+
+    private fun foldAsciiLowercase(value: String): String = buildString(value.length) {
+        for (ch in value) {
+            append(if (ch in 'A'..'Z') (ch.code + 32).toChar() else ch)
+        }
+    }
+
+    private fun matchingSearchFolders(
+        query: String,
+        scope: NoteListScope,
+        folderFilter: FolderFilter,
+        favoritesOnly: Boolean,
+        folders: List<FolderRowSummary>,
+    ): List<FolderRowSummary> {
+        if (scope == NoteListScope.TRASH || favoritesOnly || query.length > 120) return emptyList()
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val needle = foldAsciiLowercase(trimmed)
+        val candidates = when (folderFilter) {
+            FolderFilter.Any -> folders
+            FolderFilter.RootOnly -> return emptyList()
+            is FolderFilter.InFolder -> {
+                val childrenByParent = folders.groupBy { it.parentId }
+                val descendants = ArrayList<FolderRowSummary>()
+                val visited = HashSet<String>()
+                val queue = ArrayDeque<String>()
+                visited.add(folderFilter.folderId)
+                queue.addLast(folderFilter.folderId)
+                while (queue.isNotEmpty()) {
+                    val id = queue.removeFirst()
+                    for (child in childrenByParent[id].orEmpty()) {
+                        if (visited.add(child.id)) {
+                            descendants.add(child)
+                            queue.addLast(child.id)
+                        }
+                    }
+                }
+                descendants
+            }
+        }
+        return candidates
+            .filter { it.deletedAt == null && foldAsciiLowercase(it.name).contains(needle) }
+            .sortedWith(compareBy<FolderRowSummary>({ it.name }, { it.id }))
+    }
+
+    private fun renderSearchFolderHits(
+        container: LinearLayout,
+        hits: List<FolderRowSummary>,
+        generation: Long,
+    ) {
+        container.removeAllViews()
+        if (hits.isEmpty()) return
+        container.addView(text("匹配目录（点击打开）", 13f).apply {
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        })
+        for (folder in hits) {
+            val label = if (folder.parentId == null) "目录命中：${folder.name}" else "目录命中：${folderPath(folder.id)}"
+            container.addView(button(label) {
+                if (!isCurrentLibraryView(generation)) return@button
+                libraryFolderFilter = FolderFilter.InFolder(folder.id)
+                libraryFavoritesOnly = false
+                libraryQuery = ""
+                library()
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(6)) })
+        }
     }
 
     private fun renderTrashedFolderGroups(
