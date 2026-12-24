@@ -343,6 +343,74 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
+    fun auditRejectsMissingCurrentBackupAndHistoricalPdfReferencesWithoutMutatingRows() {
+        withCoordinator(clock = { 100L }) { _, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+            val hashes = (0..3).map { sha256Hex("pdf-$it".encodeToByteArray()) }
+            for (hash in hashes) store.registerResource("local", hash, 5, "application/pdf")
+            fun audit(i: Int) = store.auditResourceReferences("local", "local", hashes[i], 200, true, true)
+            for (revision in 0L..2L) {
+                val hash = hashes[revision.toInt()]
+                store.saveDocument(SaveDocumentRequest(
+                    opId = "save-$revision", workspaceId = "local", documentId = "pdf",
+                    documentKind = DocumentKind.PDF, title = "PDF", expectedRevision = revision - 1,
+                    targetRevision = revision, bodyBytes = "annotation-$revision".encodeToByteArray(),
+                    manifest = listOf(ManifestEntry(0, "local", hash, 5, ResourceRole.PDF_SOURCE))
+                ))
+            }
+            store.setTrashed("trash", "local", "pdf", true)
+            for (i in 0..2) {
+                val report = audit(i)
+                assertEquals(1, report.manifestRows)
+                assertTrue(report.manifestsVerified)
+                assertEquals(ResourceGcDecision.REJECT_STILL_REFERENCED, report.decision)
+                conn.executeUpdate("DELETE FROM resource_manifest WHERE revision=$i")
+                val missing = audit(i)
+                assertEquals(0, missing.manifestRows)
+                assertFalse(missing.manifestsVerified)
+                assertEquals(ResourceGcDecision.REJECT_INCOMPLETE_ENUMERATION, missing.decision)
+                assertEquals(ResourceGcDecision.REJECT_INCOMPLETE_ENUMERATION, audit(3).decision)
+                conn.executeUpdate("INSERT INTO resource_manifest VALUES('pdf',$i,0,'local',?,5,'pdf_source')",
+                    listOf(SqlValue.Text(hashes[i])))
+            }
+            assertEquals(ResourceGcDecision.ELIGIBLE_FOR_RETIRING, audit(3).decision)
+            conn.query("SELECT COUNT(*) FROM resource WHERE state='promoted'").use { rows ->
+                assertTrue(rows.next())
+                assertEquals(4L, rows.row.getLong(0))
+            }
+            conn.executeUpdate("UPDATE resource_manifest SET size_bytes=6 WHERE revision=1")
+            assertFalse(audit(3).manifestsVerified)
+        }
+    }
+
+    @Test
+    fun auditRequiresExternalCoverageAndReadsLiveTaskPinAndVersion() {
+        withCoordinator(clock = { 100L }) { _, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+            val hash = sha256Hex("pdf".encodeToByteArray())
+            store.registerResource("local", hash, 3, "application/pdf")
+            fun audit(pdf: Boolean, outbox: Boolean) =
+                store.auditResourceReferences("local", "local", hash, 100, pdf, outbox)
+            assertEquals(ResourceGcDecision.REJECT_INCOMPLETE_ENUMERATION, audit(false, true).decision)
+            assertEquals(ResourceGcDecision.REJECT_INCOMPLETE_ENUMERATION, audit(true, false).decision)
+            assertEquals(ResourceGcDecision.ELIGIBLE_FOR_RETIRING, audit(true, true).decision)
+            store.acquireReaderPin("reader", "local", hash, ReaderOwnerKind.UNKNOWN_FUTURE, "owner", "domain")
+            conn.executeUpdate(
+                "INSERT INTO storage_task VALUES('task','local','import_pdf','attempt','cancel_requested',?,100,100)",
+                listOf(SqlValue.Text("""["$hash"]"""))
+            )
+            val report = audit(true, true)
+            assertEquals(1, report.activeTasks)
+            assertEquals(1, report.readerPins)
+            assertEquals(ResourceGcDecision.REJECT_STILL_REFERENCED, report.decision)
+            conn.setUserVersion(2)
+            assertEquals(ResourceGcDecision.REJECT_UNSUPPORTED_CATALOG, audit(true, true).decision)
+        }
+    }
+
+    @Test
     fun resourceManifestPinsAndGcRulesFailClosed() {
         var now = 100L
         withCoordinator(clock = { now }) { _, conn, store ->

@@ -216,6 +216,16 @@ data class LegacyNcpMigrationResult(
     val replayed: Boolean
 )
 
+/** Snapshot evidence only. Never authorizes retiring or unlinking a resource. */
+data class ResourceReferenceAudit(
+    val decision: ResourceGcDecision,
+    val manifestRows: Int,
+    val activeTasks: Int,
+    val readerPins: Int,
+    val manifestsVerified: Boolean,
+    val externalSourcesComplete: Boolean
+)
+
 class UnifiedStoreCoordinator(
     private val connection: UnifiedSqlConnection,
     private val hasher: Sha256Digest,
@@ -412,10 +422,31 @@ class UnifiedStoreCoordinator(
         retentionCutoffMillis: Long?,
         enumerationComplete: Boolean,
         catalogVersionSupported: Boolean = true
-    ): ResourceGcDecision {
+    ): ResourceGcDecision = auditResourceReferences(
+        targetWorkspaceId, resourceWorkspaceId, sha256Hex, retentionCutoffMillis,
+        pdfStoreMigrated = enumerationComplete, outboxScanned = enumerationComplete,
+        catalogVersionSupported = catalogVersionSupported
+    ).decision
+
+    fun auditResourceReferences(
+        targetWorkspaceId: String,
+        resourceWorkspaceId: String,
+        sha256Hex: String,
+        retentionCutoffMillis: Long?,
+        pdfStoreMigrated: Boolean = false,
+        outboxScanned: Boolean = false,
+        catalogVersionSupported: Boolean = true
+    ): ResourceReferenceAudit {
         requireInitialized()
         require(isValidSha256Hex(sha256Hex))
         return connection.inReadSnapshot {
+            val externalComplete = pdfStoreMigrated && outboxScanned
+            val unsupported = ResourceReferenceAudit(
+                ResourceGcDecision.REJECT_UNSUPPORTED_CATALOG, 0, 0, 0, false, externalComplete
+            )
+            if (!catalogVersionSupported || connection.userVersion() != UnifiedStorageSchema.SCHEMA_VERSION) {
+                return@inReadSnapshot unsupported
+            }
             val (state, promotedAt) = connection.query(
                 "SELECT state, promoted_at FROM ${UnifiedStorageSchema.Tables.RESOURCE} WHERE workspace_id = ? AND sha256 = ?",
                 listOf(SqlValue.Text(resourceWorkspaceId), SqlValue.Text(sha256Hex))
@@ -424,7 +455,7 @@ class UnifiedStoreCoordinator(
                     throw UnifiedStorageException(StorageFailure.RESOURCE_MISSING, "Resource missing: $sha256Hex")
                 }
                 val s = ResourceState.entries.firstOrNull { it.sqlValue == rs.row.getString(0) }
-                    ?: return@inReadSnapshot ResourceGcDecision.REJECT_UNSUPPORTED_CATALOG
+                    ?: return@inReadSnapshot unsupported
                 val p = if (rs.row.isNull(1)) null else rs.row.getLong(1)
                 s to p
             }
@@ -437,7 +468,8 @@ class UnifiedStoreCoordinator(
                 listOf(SqlValue.Text(resourceWorkspaceId), SqlValue.Text(sha256Hex))
             )
             val activeTaskRefs = countActiveTaskReferences(resourceWorkspaceId, sha256Hex)
-            ResourceGcRules.evaluate(
+            val verified = manifestsIntact(resourceWorkspaceId)
+            val decision = ResourceGcRules.evaluate(
                 ResourceGcInput(
                     targetWorkspaceId = targetWorkspaceId,
                     resourceWorkspaceId = resourceWorkspaceId,
@@ -445,12 +477,13 @@ class UnifiedStoreCoordinator(
                     promotedAtMillis = promotedAt,
                     retentionCutoffMillis = retentionCutoffMillis,
                     catalogVersionSupported = catalogVersionSupported,
-                    enumerationComplete = enumerationComplete,
+                    enumerationComplete = externalComplete && verified,
                     manifestRefCount = manifestRefs,
                     activeTaskRefCount = activeTaskRefs,
                     readerPinCount = pinRefs
                 )
             )
+            ResourceReferenceAudit(decision, manifestRefs, activeTaskRefs, pinRefs, verified, externalComplete)
         }
     }
 
@@ -1806,7 +1839,7 @@ class UnifiedStoreCoordinator(
                     ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Unknown resource role: $roleSql")
                 out.add(
                     ManifestEntry(
-                        ordinal = r.getLong(0).toInt(),
+                        ordinal = r.getLong(0).also { require(it in 0L..Int.MAX_VALUE.toLong()) }.toInt(),
                         workspaceId = r.getString(1),
                         sha256Hex = r.getString(2),
                         sizeBytes = r.getLong(3),
@@ -1817,8 +1850,50 @@ class UnifiedStoreCoordinator(
             out
         }
 
+    // Counting surviving rows alone would treat a missing manifest as proof of no references.
+    // Historical receipts also bind revisions that have rotated out of both generations.
+    private fun manifestsIntact(workspaceId: String): Boolean {
+        val args = List(3) { SqlValue.Text(workspaceId) } + SqlValue.Text(UnifiedStorageSchema.EMPTY_SHA256_HEX)
+        return try {
+            connection.query(
+                """
+                WITH owners AS (
+                    SELECT id, revision, manifest_digest, kind FROM document WHERE workspace_id=?
+                    UNION
+                    SELECT document_id, revision, manifest_digest, NULL FROM document_backup WHERE workspace_id=?
+                    UNION
+                    SELECT document_id, target_revision, manifest_digest, NULL FROM operation
+                    WHERE workspace_id=? AND status='committed'
+                )
+                SELECT id, revision, manifest_digest, kind FROM owners o
+                WHERE kind='pdf' OR manifest_digest<>? OR EXISTS (
+                    SELECT 1 FROM resource_manifest m WHERE m.document_id=o.id AND m.revision=o.revision
+                )
+                """.trimIndent(), args
+            ).use { rows ->
+                while (rows.next()) {
+                    val row = rows.row
+                    val digest = row.getString(2)
+                    val pdf = !row.isNull(3) && row.getString(3) == DocumentKind.PDF.sqlValue
+                    val entries = readManifest(row.getString(0), row.getLong(1))
+                    if (pdf && entries.count { it.role == ResourceRole.PDF_SOURCE } != 1) return@use false
+                    if (computeManifestDigest(workspaceId, entries) != digest) return@use false
+                    verifyManifestResourcesUsable(workspaceId, entries)
+                }
+                true
+            }
+        } catch (_: IllegalArgumentException) {
+            false // Invalid ordinal, hash, size or workspace.
+        } catch (_: UnifiedStorageException) {
+            false // Unavailable resource or unsupported role.
+        }
+    }
+
     private fun countScalar(sql: String, args: List<SqlValue>): Int =
-        connection.query(sql, args).use { rs -> if (rs.next()) rs.row.getLong(0).toInt() else 0 }
+        connection.query(sql, args).use { rs ->
+            if (!rs.next()) throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Missing count")
+            rs.row.getLong(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        }
 
     private fun countActiveTaskReferences(workspaceId: String, sha256Hex: String): Int {
         var count = 0
@@ -1826,17 +1901,16 @@ class UnifiedStoreCoordinator(
             """
             SELECT state, held_resources_json
             FROM ${UnifiedStorageSchema.Tables.STORAGE_TASK}
-            WHERE workspace_id = ? AND state IN ('running', 'cancel_requested')
+            WHERE workspace_id = ? AND state NOT IN ('completed', 'cancelled')
             """.trimIndent(),
             listOf(SqlValue.Text(workspaceId))
         ).use { rs ->
             while (rs.next()) {
-                val json = rs.row.getString(1)
-                val parsed = parseSha256JsonArray(json)
-                if (parsed == null) {
-                    // Fail closed: malformed task ownership JSON keeps resources protected.
-                    count++
-                } else if (sha256Hex in parsed) {
+                val state = rs.row.getString(0)
+                val parsed = parseSha256JsonArray(rs.row.getString(1))
+                // Unknown ownership protects all resources until the catalog is understood.
+                if ((state != "running" && state != "cancel_requested") || parsed == null || sha256Hex in parsed) {
+                    if (count == Int.MAX_VALUE) return@use
                     count++
                 }
             }
