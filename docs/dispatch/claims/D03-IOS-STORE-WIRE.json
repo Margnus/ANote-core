@@ -11,16 +11,19 @@
   "scope": [
     "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
     "ios-app/NoteCorePreview/PreviewFileIO.swift",
-    "ios-app/NoteCorePreviewTests/**"
+    "ios-app/NoteCorePreviewTests/**",
+    "ios-app/NoteCorePreview/Storage/UnifiedSqliteDatabase.swift",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+    "docs/当前开发状态.md"
   ],
   "depends_on": [
     "D02-UNIFIED-STORE-CORE"
   ],
   "created_at": "2026-12-23T07:01:07Z",
-  "updated_at": "2026-12-24T02:55:29Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T02:56:02Z",
+  "revision": 3,
   "evidence": [],
-  "last_note": "验证旧 NCP 双代只读迁移、失败阻断重试、模拟器保存重开和恢复。",
+  "last_note": "集成复核确认 D02 Swift 适配器遗漏于 Xcode Sources，纳入同卡编译和查询接线，不改 schema、公共契约或依赖。",
   "history": [
     {
       "at": "2026-12-23T07:01:07Z",
@@ -35,6 +38,25 @@
       "branch": "codex/d03-ios-sqlite",
       "base": "174f1a7edd1fa4afe124fd1cf2d6a72bd26619c1",
       "note": "验证旧 NCP 双代只读迁移、失败阻断重试、模拟器保存重开和恢复。"
+    },
+    {
+      "at": "2026-12-24T02:56:02Z",
+      "from": "running",
+      "status": "running",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "updated_by": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "forced": false,
+      "commit": null,
+      "note": "集成复核确认 D02 Swift 适配器遗漏于 Xcode Sources，纳入同卡编译和查询接线，不改 schema、公共契约或依赖。",
+      "evidence": [],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/PreviewFileIO.swift",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreview/Storage/UnifiedSqliteDatabase.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "docs/当前开发状态.md"
+      ]
     }
   ]
 }
