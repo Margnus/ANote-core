@@ -3,7 +3,7 @@
   "id": "PAGE06-ANDROID-READING-MODE",
   "parent": "PAGE-06",
   "title": "Android 只读阅读模式与手指导航",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "feat/page06-reading-mode",
   "worktree": "H:/work/StudioProjects/ANote-core-lib10",
@@ -17,8 +17,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T06:23:21Z",
-  "updated_at": "2026-12-23T06:42:41Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T00:52:57Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-23T06:42:41Z",
@@ -29,9 +29,19 @@
       "at": "2026-12-23T06:42:41Z",
       "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
       "value": "https://github.com/Margnus/AI-Note/commit/a22c89eb7b0a9a7a8136a1302029e7d6a162ea64"
+    },
+    {
+      "at": "2026-12-24T00:52:57Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T00:52:57Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
     }
   ],
-  "last_note": "Android阅读模式子范围完成，90项App测试、lint和assemble通过，待复核；书签/耐久位置/真机/iOS未验。",
+  "last_note": "独立复核仅核销 Android 子卡。已返工，手机可横滑进入，平移和尝试加页不改正文，书签另验。",
   "history": [
     {
       "at": "2026-12-23T06:23:21Z",
@@ -67,7 +77,28 @@
         "reports/page06-android-reading-mode-20261223/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-24T00:52:57Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": true,
+      "commit": "acc00aa3",
+      "note": "独立复核仅核销 Android 子卡。已返工，手机可横滑进入，平移和尝试加页不改正文，书签另验。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/ReadOnlyNavigationTest.kt",
+        "reports/page06-android-reading-mode-20261223/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "a887fa8af6ae0b92eb23c878ff457448980b871f"
+  "commit": "acc00aa3"
 }
