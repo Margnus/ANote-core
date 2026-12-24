@@ -3,7 +3,7 @@
   "id": "LIB-ANDROID-VIEW-MODE-PREF",
   "parent": "LIB-05",
   "title": "Android 资料库列表/网格视图切换与偏好持久化（LIB-05）",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/34a607ac",
   "branch": "feat/lib-android-view-mode-pref",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-android-view-mode",
@@ -17,10 +17,21 @@
     "LIB-ANDROID-ORG-UI"
   ],
   "created_at": "2026-12-24T14:42:04Z",
-  "updated_at": "2026-12-24T14:42:04Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "按 LIB-05 要求在 Android MainActivity 资料库新增列表/网格视图切换（ListView / 2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，重开恢复偏好，非法存储值安全回退列表视图），补齐 Robolectric 回归测试。",
+  "updated_at": "2026-12-24T14:45:10Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T14:45:10Z",
+      "owner": "antigravity/34a607ac",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T14:45:10Z",
+      "owner": "antigravity/34a607ac",
+      "value": "https://github.com/Margnus/ANote-core/commit/f420e01bc4ccded536d28f70dde11cef14361629"
+    }
+  ],
+  "last_note": "完成 Android 资料库列表/网格视图切换（ListView/2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，非法值回退列表视图）。android-app 120/120、lintDebug、assembleDebug (APK SHA-256 b92d13e10038310b8c4713611b53a87c44a7e89b610b98cc70d2a17b2095f467)、verify --suite core、docs/dispatch 7/7 + validate (72)、ci 131/131 与 git diff --check 均退出 0。",
   "history": [
     {
       "at": "2026-12-24T14:42:04Z",
@@ -35,6 +46,26 @@
       "branch": "feat/lib-android-view-mode-pref",
       "base": "9562372529b4a5aa9b60388762bda0be17692c0a",
       "note": "按 LIB-05 要求在 Android MainActivity 资料库新增列表/网格视图切换（ListView / 2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，重开恢复偏好，非法存储值安全回退列表视图），补齐 Robolectric 回归测试。"
+    },
+    {
+      "at": "2026-12-24T14:45:10Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/34a607ac",
+      "updated_by": "antigravity/34a607ac",
+      "forced": false,
+      "commit": "f420e01bc4ccded536d28f70dde11cef14361629",
+      "note": "完成 Android 资料库列表/网格视图切换（ListView/2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，非法值回退列表视图）。android-app 120/120、lintDebug、assembleDebug (APK SHA-256 b92d13e10038310b8c4713611b53a87c44a7e89b610b98cc70d2a17b2095f467)、verify --suite core、docs/dispatch 7/7 + validate (72)、ci 131/131 与 git diff --check 均退出 0。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/f420e01bc4ccded536d28f70dde11cef14361629"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/LibraryOrganizationWiringTest.kt",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "f420e01bc4ccded536d28f70dde11cef14361629"
 }
