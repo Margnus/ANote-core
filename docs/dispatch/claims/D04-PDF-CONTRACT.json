@@ -3,9 +3,9 @@
   "id": "D04-PDF-CONTRACT",
   "parent": "D04-PDF-RESOURCE-UNIFY",
   "title": "PDF 来源与批注原子提交契约",
-  "status": "done",
+  "status": "running",
   "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
-  "branch": "codex/d04-pdf-contract",
+  "branch": "codex/d04-pdf-android",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
   "base": "6c595e1a182a7d6f104ba0150b75f4997ef7d213",
   "scope": [
@@ -13,8 +13,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T03:41:59Z",
-  "updated_at": "2026-12-24T03:45:50Z",
-  "revision": 3,
+  "updated_at": "2026-12-24T06:26:43Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-24T03:45:44Z",
@@ -27,7 +27,7 @@
       "value": "docs/当前开发状态.md"
     }
   ],
-  "last_note": "重查回滚、操作重放与资源类型，883 项 JVM 与 Native 链接通过。平台分卡。",
+  "last_note": "API26 实机模拟器 pdf_import_reader 在 INSERT ... ON CONFLICT DO NOTHING 报 near ON，改成旧 SQLite 支持的语法并复验。",
   "history": [
     {
       "at": "2026-12-24T03:41:59Z",
@@ -74,6 +74,14 @@
       "scope": [
         "shared-core/**"
       ]
+    },
+    {
+      "at": "2026-12-24T06:26:43Z",
+      "from": "done",
+      "status": "running",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "forced": false,
+      "note": "API26 实机模拟器 pdf_import_reader 在 INSERT ... ON CONFLICT DO NOTHING 报 near ON，改成旧 SQLite 支持的语法并复验。"
     }
   ],
   "commit": "e44f421f"
