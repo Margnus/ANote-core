@@ -104,4 +104,41 @@ class ReadingPositionRulesTest {
         assertEquals(.5, center.x, 1e-6); assertEquals(12600.0, center.y, 1e-6)
         assertEquals(4.0, view.zoom); assertSame(changed, note.snapshot())
     }
+
+    @Test fun portableRecordRestoresFixedBytesAcrossWindows() {
+        val fixture = "NCRP1|42|bG9jYWw=|ZG9j|Yg==|4648488871632306176|4650248090236747776|4613937818241073152|41431909"
+        assertEquals(fixture, PositionRecord(42, position).encode())
+        val decoded = assertNotNull(PositionRecord.forDocument("local", "doc", fixture))
+        val fresh = note()
+        val window = viewport().apply { resize(1400.0, 1000.0) }
+        assertNull(ReadingPositionRules.restore("local", fresh, window, decoded.position))
+        assertEquals("b", fresh.currentPageId.value)
+        assertEquals(position, ReadingPositionRules.capture("local", fresh, window).position)
+        assertSame(root, fresh.snapshot())
+        val unicode = PositionRecord(5, position.copy(spaceId = "空间|甲", pageId = "页😀"))
+        assertEquals(unicode, PositionRecord.decode(unicode.encode()))
+        for (index in fixture.indices) {
+            val damaged = fixture.replaceRange(index, index + 1, if (fixture[index] == '0') "1" else "0")
+            assertNull(PositionRecord.decode(damaged))
+        }
+        assertNull(PositionRecord.decode("x".repeat(2049)))
+    }
+
+    @Test fun monotonicReplacementRejectsLateForeignAndCorruptRecords() {
+        val first = PositionRecord(1, position).encode()
+        val second = PositionRecord(2, position.copy(pageId = "a")).encode()
+        fun accepts(old: String?, next: String) = PositionRecord.accepts("local", "doc", old, next)
+        assertTrue(accepts(null, first))
+        assertFalse(accepts(null, second))
+        assertTrue(accepts(first, first))
+        assertTrue(accepts(first, second))
+        assertFalse(accepts(second, first))
+        assertFalse(accepts(second, PositionRecord(2, position).encode()))
+        assertFalse(accepts(first, PositionRecord(3, position).encode()))
+        assertFalse(accepts(first, PositionRecord(2, position.copy(documentId = "other")).encode()))
+        assertFalse(PositionRecord.accepts("other", "doc", first, second))
+        assertFalse(accepts(first.dropLast(1), first))
+        assertFalse(accepts(first, second.dropLast(1)))
+        assertFalse(accepts(PositionRecord(Long.MAX_VALUE, position).encode(), first))
+    }
 }
