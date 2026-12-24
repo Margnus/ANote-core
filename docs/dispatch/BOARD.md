@@ -9,7 +9,6 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
-| LIB-IOS-ORG-UI | 执行中 | antigravity/aa16a788 | feat/lib-ios-org-ui | 2026-12-24T14:00:28Z | iOS 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
 
 ## 已完成或释放
@@ -64,6 +63,7 @@
 | F03-TEXTBOX-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T09:17:17Z | 双端基础文本框与 IME 混排首通 | https://github.com/Margnus/ANote-core/commit/766872f<br>https://github.com/Margnus/ANote-core/commit/98756dc |
 | IOS-PARITY-PAGE-PDF | 已核销 | antigravity/75255c1e | feat/ios-parity-page-pdf | 2026-12-24T12:09:14Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/62b02d6dcab557c011a7eb81e44fc61fd3028e80 |
 | LIB-ANDROID-ORG-UI | 已核销 | antigravity/235d06ab | main | 2026-12-24T09:35:21Z | Android 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25 |
+| LIB-IOS-ORG-UI | 已核销 | antigravity/aa16a788 | feat/lib-ios-org-ui | 2026-12-24T14:08:53Z | iOS 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/5b4976c6c4799f90ce8663e02892127e2c4ca5c7 |
 | LIB-UNIFIED-ORG-CORE | 已核销 | antigravity/bd1aa8e0 | main | 2026-12-24T08:56:28Z | 统一库资料库组织契约与协调器（文件夹/移动/收藏/排序） | docs/当前开发状态.md |
 | LIB10-ANDROID-PDF-SHARE | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-24T00:53:02Z | Android PDF 系统分享导入闭环 | https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
 | PAGE01-ANDROID-SCREEN-RATIO | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page01-screen-ratio | 2026-12-24T00:52:37Z | Android A4 方向与屏幕比例纸张尺寸 | https://github.com/Margnus/AI-Note/commit/052c57d0ca65a144132afeff17ee3f94dd345d94<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
