@@ -10,7 +10,6 @@
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
-| SEARCH-01-ANDROID-FOLDER-SEARCH | 执行中 | antigravity/34a607ac | feat/search01-android-folder-search | 2026-12-24T14:36:26Z | Android 资料库搜索支持文件夹名称命中与点击打开目录导航 | — |
 
 ## 已完成或释放
 
@@ -81,6 +80,7 @@
 | PAGE06-ANDROID-READING-MODE | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page06-reading-mode | 2026-12-24T00:52:57Z | Android 只读阅读模式与手指导航 | https://github.com/Margnus/AI-Note/commit/a22c89eb7b0a9a7a8136a1302029e7d6a162ea64<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
 | PHASE1-PLAN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/phase1-reliability | 2026-12-22T14:48:37Z | 首阶段收敛计划和派工规则，核对 A06–A08 | docs/开发执行计划.md |
 | PLAN-LEDGER | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/plan-ledger | 2026-12-22T14:58:04Z | 同步蓝图与 Core 入口及项目负责人交接 | https://github.com/Margnus/AI-Note/commit/9a5afe1bef0b441aeac7d0f4c780090d1112db02 |
+| SEARCH-01-ANDROID-FOLDER-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-android-folder-search | 2026-12-24T14:39:02Z | Android 资料库搜索支持文件夹名称命中与点击打开目录导航 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/e85aead27dd17b72dc2d8b2c5ce464df638fae7c |
 | SEARCH-01-IOS-FOLDER-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-ios-folder-search | 2026-12-24T14:36:12Z | iOS 资料库搜索支持文件夹名称命中与点击打开目录导航 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/10bb3079f40c1a53165bb9d0f218c43cc861ea67 |
 | SEARCH-01-IOS-TITLE-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-ios-title-search | 2026-12-24T14:18:01Z | iOS 普通应用资料库标题搜索与目录/收藏/排序筛选联动 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/8d880a69bacf6454dd548fe7bc2752de642229d8 |
 

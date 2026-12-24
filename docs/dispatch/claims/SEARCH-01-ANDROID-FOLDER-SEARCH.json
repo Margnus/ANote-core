@@ -3,7 +3,7 @@
   "id": "SEARCH-01-ANDROID-FOLDER-SEARCH",
   "parent": "SEARCH-01",
   "title": "Android 资料库搜索支持文件夹名称命中与点击打开目录导航",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/34a607ac",
   "branch": "feat/search01-android-folder-search",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-search01-android-folder",
@@ -17,10 +17,21 @@
     "LIB-ANDROID-ORG-UI"
   ],
   "created_at": "2026-12-24T14:36:26Z",
-  "updated_at": "2026-12-24T14:36:26Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "拉齐 SEARCH-01-IOS-FOLDER-SEARCH 与 docs/标题与文件夹搜索规则.md，在 Android MainActivity 资料库搜索中展示活动文件夹名称命中（locale 无关 ASCII 折叠与精确 Unicode 子串、name ASC/id ASC、排除回收站与非法超长查询、展示在笔记上方），点击命中目录进入该目录并清空搜索词，补齐 Robolectric 回归测试。",
+  "updated_at": "2026-12-24T14:39:02Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T14:39:02Z",
+      "owner": "antigravity/34a607ac",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T14:39:02Z",
+      "owner": "antigravity/34a607ac",
+      "value": "https://github.com/Margnus/ANote-core/commit/e85aead27dd17b72dc2d8b2c5ce464df638fae7c"
+    }
+  ],
+  "last_note": "完成 Android 资料库搜索文件夹名称命中与点击打开目录导航。android-app 119/119、lintDebug、assembleDebug (APK SHA-256 ad4ab871dbffc24505cfd2fbe674b86bc4ae994b941786aeac188760ad19253f)、verify --suite core、docs/dispatch 7/7 + validate (70)、ci 131/131 与 git diff --check 均退出 0。不关闭 SEARCH-01 整项需求。",
   "history": [
     {
       "at": "2026-12-24T14:36:26Z",
@@ -35,6 +46,26 @@
       "branch": "feat/search01-android-folder-search",
       "base": "88f353fa56b27b59ae2aa65c5dc6436b1a0aac02",
       "note": "拉齐 SEARCH-01-IOS-FOLDER-SEARCH 与 docs/标题与文件夹搜索规则.md，在 Android MainActivity 资料库搜索中展示活动文件夹名称命中（locale 无关 ASCII 折叠与精确 Unicode 子串、name ASC/id ASC、排除回收站与非法超长查询、展示在笔记上方），点击命中目录进入该目录并清空搜索词，补齐 Robolectric 回归测试。"
+    },
+    {
+      "at": "2026-12-24T14:39:02Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/34a607ac",
+      "updated_by": "antigravity/34a607ac",
+      "forced": false,
+      "commit": "e85aead27dd17b72dc2d8b2c5ce464df638fae7c",
+      "note": "完成 Android 资料库搜索文件夹名称命中与点击打开目录导航。android-app 119/119、lintDebug、assembleDebug (APK SHA-256 ad4ab871dbffc24505cfd2fbe674b86bc4ae994b941786aeac188760ad19253f)、verify --suite core、docs/dispatch 7/7 + validate (70)、ci 131/131 与 git diff --check 均退出 0。不关闭 SEARCH-01 整项需求。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/e85aead27dd17b72dc2d8b2c5ce464df638fae7c"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/LibraryOrganizationWiringTest.kt",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "e85aead27dd17b72dc2d8b2c5ce464df638fae7c"
 }
