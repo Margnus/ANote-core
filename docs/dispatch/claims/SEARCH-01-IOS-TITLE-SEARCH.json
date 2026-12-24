@@ -3,7 +3,7 @@
   "id": "SEARCH-01-IOS-TITLE-SEARCH",
   "parent": "SEARCH-01",
   "title": "iOS 普通应用资料库标题搜索与目录/收藏/排序筛选联动",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/34a607ac",
   "branch": "feat/search01-ios-title-search",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-search01-ios",
@@ -18,10 +18,21 @@
     "LIB-IOS-ORG-UI"
   ],
   "created_at": "2026-12-24T14:13:56Z",
-  "updated_at": "2026-12-24T14:13:56Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "零 Schema/DDL 变更，在 macOS 上拉齐 Android 资料库标题搜索语义（120 UTF-16 上限、locale 无关 ASCII 大小写折叠 + Unicode 原字符子串、回收站隔离、与目录/收藏/排序联动、未落盘账本覆盖与过期回调守卫），并补齐宿主回归测试。",
+  "updated_at": "2026-12-24T14:18:01Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T14:18:01Z",
+      "owner": "antigravity/34a607ac",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T14:18:01Z",
+      "owner": "antigravity/34a607ac",
+      "value": "https://github.com/Margnus/ANote-core/commit/8d880a69bacf6454dd548fe7bc2752de642229d8"
+    }
+  ],
+  "last_note": "零 Schema/DDL 变更完成 iOS 普通应用资料库标题搜索（120 UTF-16 trim 前校验、locale 无关 ASCII 大小写折叠与 Unicode 精确匹配、字面 %/_、默认隔离回收站及已删旧 .ncp、窄搜索不掩盖容量拒绝、与目录/收藏/排序联动、未落盘账本规范标题筛选并屏蔽旧磁盘标题、libraryFilterEpoch 过期回调守卫）。全量 NoteCorePreviewTests 114/114（新增 4 项宿主回归）、verify --suite core、docs/dispatch 7/7 + validate (65)、ci 131/131 与 git diff --check 均退出 0。不关闭 SEARCH-01 整项需求。",
   "history": [
     {
       "at": "2026-12-24T14:13:56Z",
@@ -36,6 +47,27 @@
       "branch": "feat/search01-ios-title-search",
       "base": "f501fd75d2c22b8b05a7f1e0022dda4530ff569c",
       "note": "零 Schema/DDL 变更，在 macOS 上拉齐 Android 资料库标题搜索语义（120 UTF-16 上限、locale 无关 ASCII 大小写折叠 + Unicode 原字符子串、回收站隔离、与目录/收藏/排序联动、未落盘账本覆盖与过期回调守卫），并补齐宿主回归测试。"
+    },
+    {
+      "at": "2026-12-24T14:18:01Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/34a607ac",
+      "updated_by": "antigravity/34a607ac",
+      "forced": false,
+      "commit": "8d880a69bacf6454dd548fe7bc2752de642229d8",
+      "note": "零 Schema/DDL 变更完成 iOS 普通应用资料库标题搜索（120 UTF-16 trim 前校验、locale 无关 ASCII 大小写折叠与 Unicode 精确匹配、字面 %/_、默认隔离回收站及已删旧 .ncp、窄搜索不掩盖容量拒绝、与目录/收藏/排序联动、未落盘账本规范标题筛选并屏蔽旧磁盘标题、libraryFilterEpoch 过期回调守卫）。全量 NoteCorePreviewTests 114/114（新增 4 项宿主回归）、verify --suite core、docs/dispatch 7/7 + validate (65)、ci 131/131 与 git diff --check 均退出 0。不关闭 SEARCH-01 整项需求。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/8d880a69bacf6454dd548fe7bc2752de642229d8"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/**",
+        "ios-app/NoteCorePreviewTests/**",
+        "tools/verify_ios_host.py",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "8d880a69bacf6454dd548fe7bc2752de642229d8"
 }
