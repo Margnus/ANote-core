@@ -3,7 +3,7 @@
   "id": "LIB-ANDROID-ORG-UI",
   "parent": "LIB-03",
   "title": "Android 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序）",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/235d06ab",
   "branch": "main",
   "worktree": "H:\\work\\StudioProjects\\ANote-core",
@@ -20,10 +20,21 @@
     "LIB-UNIFIED-ORG-CORE"
   ],
   "created_at": "2026-12-24T09:23:39Z",
-  "updated_at": "2026-12-24T09:23:39Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "将统一库文件夹 CRUD、笔记移动、收藏切换及目录/收藏/排序筛选接入 Android 普通应用 PreviewFileIO/NoteStore/NoteListAdapter/MainActivity，零 Schema/DDL 变更，保持既有正文/备份/阅读位置与 viewGeneration 语义。",
+  "updated_at": "2026-12-24T09:35:21Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T09:35:21Z",
+      "owner": "antigravity/235d06ab",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T09:35:21Z",
+      "owner": "antigravity/235d06ab",
+      "value": "https://github.com/Margnus/ANote-core/commit/d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25"
+    }
+  ],
+  "last_note": "零 Schema/DDL/tools 变更完成 Android 普通应用 PreviewFileIO、NoteStore、NoteListAdapter 与 MainActivity 资料库组织接线（目录浏览/新建/重命名/移动/删空目录、笔记移动至目录、收藏切换、目录/收藏/排序筛选及 viewGeneration 守卫）。testDebugUnitTest 26 套件 116/116（新增 LibraryOrganizationWiringTest 4 项）、lintDebug 0 errors/54 warnings、assembleDebug (APK SHA-256 a8e1d0b5b07470b8c2e5c02d66682452a3f4783967d6aa1709abfe201da7ecf6)、verify --suite core、dispatch 7/7 + validate (62) 与 git diff --check 均退出 0。未验专用 Android 模拟器冒烟、macOS/Swift v2 复验、iOS 阅读位置与资料库组织 UI、非空目录整树回收与 C1-Perf。",
   "history": [
     {
       "at": "2026-12-24T09:23:39Z",
@@ -38,6 +49,29 @@
       "branch": "main",
       "base": "31f879bb481762cd047293ad5b7d890947dfa194",
       "note": "将统一库文件夹 CRUD、笔记移动、收藏切换及目录/收藏/排序筛选接入 Android 普通应用 PreviewFileIO/NoteStore/NoteListAdapter/MainActivity，零 Schema/DDL 变更，保持既有正文/备份/阅读位置与 viewGeneration 语义。"
+    },
+    {
+      "at": "2026-12-24T09:35:21Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/235d06ab",
+      "updated_by": "antigravity/235d06ab",
+      "forced": false,
+      "commit": "d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25",
+      "note": "零 Schema/DDL/tools 变更完成 Android 普通应用 PreviewFileIO、NoteStore、NoteListAdapter 与 MainActivity 资料库组织接线（目录浏览/新建/重命名/移动/删空目录、笔记移动至目录、收藏切换、目录/收藏/排序筛选及 viewGeneration 守卫）。testDebugUnitTest 26 套件 116/116（新增 LibraryOrganizationWiringTest 4 项）、lintDebug 0 errors/54 warnings、assembleDebug (APK SHA-256 a8e1d0b5b07470b8c2e5c02d66682452a3f4783967d6aa1709abfe201da7ecf6)、verify --suite core、dispatch 7/7 + validate (62) 与 git diff --check 均退出 0。未验专用 Android 模拟器冒烟、macOS/Swift v2 复验、iOS 阅读位置与资料库组织 UI、非空目录整树回收与 C1-Perf。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteListAdapter.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/LibraryOrganizationWiringTest.kt",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25"
 }
