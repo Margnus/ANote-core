@@ -3,23 +3,37 @@
   "id": "IOS-PARITY-PAGE-PDF",
   "parent": "PAGE-04",
   "title": "iOS 拉齐 Android 6 项页面与 PDF 分享导入",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/75255c1e",
   "branch": "feat/ios-parity-page-pdf",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-ios-parity-page-pdf",
   "base": "af9c0e728f021ec5be68bf69addcb64b67c94ffd",
   "scope": [
     "ios-app/NoteCorePreview/**",
-    "ios-app/NoteCorePreviewTests/**"
+    "ios-app/NoteCorePreviewTests/**",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+    "tools/verify_ios_host.py",
+    "docs/当前开发状态.md"
   ],
   "depends_on": [
     "D03-IOS-STORE-WIRE"
   ],
   "created_at": "2026-12-23T07:02:13Z",
-  "updated_at": "2026-12-24T11:58:16Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "在 macOS 上领取 IOS-PARITY-PAGE-PDF，拉齐 Android 6 项页面（A4/屏幕比例、缩略图拖动排序、输入跳页、25%-400% 缩放 UI、只读阅读模式）与 PDF 系统打开/分享导入闭环。",
+  "updated_at": "2026-12-24T12:09:14Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-24T12:09:14Z",
+      "owner": "antigravity/75255c1e",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T12:09:14Z",
+      "owner": "antigravity/75255c1e",
+      "value": "https://github.com/Margnus/ANote-core/commit/62b02d6dcab557c011a7eb81e44fc61fd3028e80"
+    }
+  ],
+  "last_note": "iOS 拉齐 6 项页面能力（A4/屏幕比例、25%-400% 缩放 UI、只读阅读模式与手指导航、输入跳页、缩略图拖动排序）与 PDF 系统打开/分享导入闭环；扩大 scope 涵盖 Info.plist 的 pbxproj 接入、verify_ios_host 宿主测试目录同步与当前开发状态记录。全量 NoteCorePreviewTests 101/101、ci 单测 131/131、verify --suite core、dispatch validate 全部通过。",
   "history": [
     {
       "at": "2026-12-23T07:02:13Z",
@@ -34,6 +48,28 @@
       "branch": "feat/ios-parity-page-pdf",
       "base": "af9c0e728f021ec5be68bf69addcb64b67c94ffd",
       "note": "在 macOS 上领取 IOS-PARITY-PAGE-PDF，拉齐 Android 6 项页面（A4/屏幕比例、缩略图拖动排序、输入跳页、25%-400% 缩放 UI、只读阅读模式）与 PDF 系统打开/分享导入闭环。"
+    },
+    {
+      "at": "2026-12-24T12:09:14Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/75255c1e",
+      "updated_by": "antigravity/75255c1e",
+      "forced": false,
+      "commit": "62b02d6dcab557c011a7eb81e44fc61fd3028e80",
+      "note": "iOS 拉齐 6 项页面能力（A4/屏幕比例、25%-400% 缩放 UI、只读阅读模式与手指导航、输入跳页、缩略图拖动排序）与 PDF 系统打开/分享导入闭环；扩大 scope 涵盖 Info.plist 的 pbxproj 接入、verify_ios_host 宿主测试目录同步与当前开发状态记录。全量 NoteCorePreviewTests 101/101、ci 单测 131/131、verify --suite core、dispatch validate 全部通过。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/62b02d6dcab557c011a7eb81e44fc61fd3028e80"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/**",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "tools/verify_ios_host.py",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "62b02d6dcab557c011a7eb81e44fc61fd3028e80"
 }
