@@ -3,11 +3,11 @@
   "id": "D04-PDF-RESOURCE-UNIFY",
   "parent": "DEV-041",
   "title": "PDF 资料库与批注并入统一资源事务",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "bcd0eec88b6db1d822a7d1e923b099640706a73c",
+  "status": "running",
+  "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+  "branch": "codex/d04-pdf-unify",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
+  "base": "d6e22df49257265308df4d80d5f07dc2b85e160a",
   "scope": [
     "android-app/src/main/java/dev/notecore/app/Pdf*.kt",
     "ios-app/NoteCorePreview/PDFPreview.swift",
@@ -18,15 +18,24 @@
     "D03-IOS-STORE-WIRE"
   ],
   "created_at": "2026-12-23T07:01:23Z",
-  "updated_at": "2026-12-23T07:01:23Z",
-  "revision": 1,
+  "updated_at": "2026-12-24T03:41:36Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "先完成 fail-closed 引用枚举与只审计报告，全引用确认后再启删。",
+  "last_note": "先共享事务契约，再分 Android、iOS 和集成验收，保留旧件，禁止启删。",
   "history": [
     {
       "at": "2026-12-23T07:01:23Z",
       "status": "open",
       "note": "先完成 fail-closed 引用枚举与只审计报告，全引用确认后再启删。"
+    },
+    {
+      "at": "2026-12-24T03:41:36Z",
+      "from": "open",
+      "status": "running",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "branch": "codex/d04-pdf-unify",
+      "base": "d6e22df49257265308df4d80d5f07dc2b85e160a",
+      "note": "先共享事务契约，再分 Android、iOS 和集成验收，保留旧件，禁止启删。"
     }
   ]
 }
