@@ -9,7 +9,6 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
-| LIB-IOS-FOLDER-TRASH-UI | 执行中 | antigravity/34a607ac | feat/lib-ios-folder-trash-ui | 2026-12-24T14:30:36Z | iOS 普通应用接入非空目录整树移入回收站与整体恢复 UI | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
 
 ## 已完成或释放
@@ -66,6 +65,7 @@
 | LIB-ANDROID-FOLDER-TRASH-UI | 已核销 | antigravity/34a607ac | feat/lib-android-folder-trash-ui | 2026-12-24T14:30:24Z | Android 普通应用接入非空目录整树移入回收站与整体恢复 UI | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/4f7735899ef2d1f11ca8b97a0b8e1da76cf5b6aa |
 | LIB-ANDROID-ORG-UI | 已核销 | antigravity/235d06ab | main | 2026-12-24T09:35:21Z | Android 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25 |
 | LIB-FOLDER-TRASH-CORE | 已核销 | antigravity/34a607ac | feat/lib-folder-trash-core | 2026-12-24T14:25:37Z | 统一库非空目录整树移入回收站与整体恢复（零 Schema 变更） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/1fd0d3b2790cfefe32d77ab67a7db100159922ec |
+| LIB-IOS-FOLDER-TRASH-UI | 已核销 | antigravity/34a607ac | feat/lib-ios-folder-trash-ui | 2026-12-24T14:33:39Z | iOS 普通应用接入非空目录整树移入回收站与整体恢复 UI | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/dac14ce1b7fc4889f8c24a750a69ef53b247d7c9 |
 | LIB-IOS-ORG-UI | 已核销 | antigravity/aa16a788 | feat/lib-ios-org-ui | 2026-12-24T14:08:53Z | iOS 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/5b4976c6c4799f90ce8663e02892127e2c4ca5c7 |
 | LIB-UNIFIED-ORG-CORE | 已核销 | antigravity/bd1aa8e0 | main | 2026-12-24T08:56:28Z | 统一库资料库组织契约与协调器（文件夹/移动/收藏/排序） | docs/当前开发状态.md |
 | LIB10-ANDROID-PDF-SHARE | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/lib10-android-pdf-share | 2026-12-24T00:53:02Z | Android PDF 系统分享导入闭环 | https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
