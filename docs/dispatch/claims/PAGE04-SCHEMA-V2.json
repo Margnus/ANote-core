@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "PAGE04-SCHEMA-V2",
+  "parent": null,
+  "title": "ADR-0026 Schema v2 本机阅读位置元数据表、原子升级与事务持久化",
+  "status": "running",
+  "owner": "antigravity/7c1e6b83",
+  "branch": "main",
+  "worktree": "H:\\work\\StudioProjects\\ANote-core",
+  "base": "ef51297eba0542cb327f86d5cd59f60498c8baec",
+  "scope": [
+    "docs/adr/0026-unified-storage-schema.md",
+    "docs/最后阅读位置规则.md",
+    "docs/当前开发状态.md",
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/storage/**",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/storage/**",
+    "android-app/src/main/java/dev/notecore/app/storage/**",
+    "android-app/src/test/java/dev/notecore/app/storage/**",
+    "ios-app/NoteCorePreview/Storage/**",
+    "ios-app/NoteCorePreview/PreviewFileIO.swift",
+    "ci/verify_apple_candidate.py",
+    "ci/test_apple_candidate_results.py"
+  ],
+  "depends_on": [
+    "PAGE04-POSITION-CONTRACT"
+  ],
+  "created_at": "2026-12-24T07:08:32Z",
+  "updated_at": "2026-12-24T07:08:32Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "实施已批准的 ADR-0026 Schema v2（reading_position 表、v1→v2 原子升级、单调写回事务与严格 fail-closed 损坏保护）",
+  "history": [
+    {
+      "at": "2026-12-24T07:08:32Z",
+      "status": "open",
+      "note": "实施已批准的 ADR-0026 Schema v2（reading_position 表、v1→v2 原子升级、单调写回事务与严格 fail-closed 损坏保护）"
+    },
+    {
+      "at": "2026-12-24T07:08:32Z",
+      "from": null,
+      "status": "running",
+      "owner": "antigravity/7c1e6b83",
+      "branch": "main",
+      "base": "ef51297eba0542cb327f86d5cd59f60498c8baec",
+      "note": "实施已批准的 ADR-0026 Schema v2（reading_position 表、v1→v2 原子升级、单调写回事务与严格 fail-closed 损坏保护）"
+    }
+  ]
+}
