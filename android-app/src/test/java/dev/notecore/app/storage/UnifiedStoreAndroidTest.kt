@@ -1,6 +1,18 @@
 package dev.notecore.app.storage
 
+import dev.notecore.canvas.preview.PreviewViewport
+import dev.notecore.canvas.prototype.LayerId
+import dev.notecore.canvas.prototype.SceneId
+import dev.notecore.canvas.prototype.SceneSnapshot
+import dev.notecore.document.DocumentRoot
+import dev.notecore.document.PageDescriptor
+import dev.notecore.document.PageId
+import dev.notecore.document.PagedPreviewNotebook
+import dev.notecore.document.PreviewReadingPosition
 import dev.notecore.storage.BackupOrigin
+import dev.notecore.storage.ReadingPositionReadResult
+import dev.notecore.storage.ReadingPositionWriteOutcome
+import dev.notecore.storage.ReadingPositionWriteResult
 import dev.notecore.storage.SaveDocumentRequest
 import dev.notecore.storage.StorageFailure
 import dev.notecore.storage.UnifiedStorageException
@@ -103,6 +115,109 @@ class UnifiedStoreAndroidTest {
                 conn.close()
             }
         } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun androidUpgradesV1DatabaseToV2AndPersistsReadingPositionWithoutTouchingDocumentGenerations() {
+        val dir = Files.createTempDirectory("android-unified-v2-pos-").toFile()
+        val dbFile = File(dir, UnifiedStorageSchema.DATABASE_FILE_NAME)
+        val rawV0 = ByteArray(1024) { (it and 0xFF).toByte() }
+        val rawV1 = ByteArray(1024) { ((it + 37) and 0xFF).toByte() }
+        val v0Sha = MessageDigest.getInstance("SHA-256").digest(rawV0).joinToString("") { "%02x".format(it) }
+        val v1Sha = MessageDigest.getInstance("SHA-256").digest(rawV1).joinToString("") { "%02x".format(it) }
+        val v0Desc = dev.notecore.storage.StorageDescriptor(rawV0.size.toLong(), v0Sha).encode()
+        val v1Desc = dev.notecore.storage.StorageDescriptor(rawV1.size.toLong(), v1Sha).encode()
+        val emptyManifest = UnifiedStorageSchema.EMPTY_SHA256_HEX
+
+        val seedConn = AndroidUnifiedSqlDatabase(dbFile)
+        try {
+            seedConn.configurePragmas()
+            for (ddl in UnifiedStorageSchema.V1_DDL_STATEMENTS) {
+                seedConn.exec(ddl)
+            }
+            seedConn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION_V1)
+            seedConn.exec("INSERT INTO workspace VALUES ('local', 'local', NULL, 100)")
+            seedConn.executeUpdate(
+                "INSERT INTO document VALUES ('doc-a', 'local', NULL, 'paged', 'Doc A', 1, 1, ?, ?, 'app', 100, 120, NULL, 0)",
+                listOf(dev.notecore.storage.SqlValue.Blob(v1Desc), dev.notecore.storage.SqlValue.Text(emptyManifest))
+            )
+            seedConn.executeUpdate(
+                "INSERT INTO checkpoint_segment VALUES ('doc-a', 0, ?)",
+                listOf(dev.notecore.storage.SqlValue.Blob(rawV1))
+            )
+            seedConn.executeUpdate(
+                "INSERT INTO document_backup VALUES ('doc-a', 'local', 'Doc A', 0, 100, ?, ?, 120, 'app')",
+                listOf(dev.notecore.storage.SqlValue.Blob(v0Desc), dev.notecore.storage.SqlValue.Text(emptyManifest))
+            )
+            seedConn.executeUpdate(
+                "INSERT INTO backup_segment VALUES ('doc-a', 'app', 0, ?)",
+                listOf(dev.notecore.storage.SqlValue.Blob(rawV0))
+            )
+        } finally {
+            seedConn.close()
+        }
+
+        val preview = UnifiedPreviewDatabase(dir)
+        try {
+            assertEquals(ReadingPositionReadResult.Missing, preview.loadReadingPosition("doc-a"))
+
+            val page = PageDescriptor(PageId("p1"), LayerId("l1"), 1000.0, 1400.0)
+            val note = PagedPreviewNotebook(DocumentRoot.compose("Doc A", SceneSnapshot.empty(SceneId("doc-a")), listOf(page)), "s-android")
+            val view = PreviewViewport().apply { resize(1000.0, 1400.0) }
+            val r1 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = null))
+            view.gesture(500.0, 700.0, 250.0, 350.0, 2.0)
+            val r2 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = r1))
+
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.SAVED, r1),
+                preview.saveReadingPosition("doc-a", r1)
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REPLAYED, r1),
+                preview.saveReadingPosition("doc-a", r1)
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.SAVED, r2),
+                preview.saveReadingPosition("doc-a", r2)
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, r2),
+                preview.saveReadingPosition("doc-a", r1)
+            )
+            assertEquals(ReadingPositionReadResult.Valid(r2), preview.loadReadingPosition("doc-a"))
+
+            val loaded = assertNotNull(preview.load("doc-a"))
+            assertEquals(1L, loaded.revision)
+            assertEquals(120L, loaded.modifiedAt)
+            assertContentEquals(rawV1, loaded.checkpoint)
+            assertContentEquals(rawV0, assertNotNull(preview.loadPrevious("doc-a")).checkpoint)
+        } finally {
+            preview.close()
+        }
+
+        val checkConn = AndroidUnifiedSqlDatabase(dbFile)
+        try {
+            assertEquals(UnifiedStorageSchema.SCHEMA_VERSION, checkConn.userVersion())
+            checkConn.executeUpdate(
+                "UPDATE reading_position SET record_text = 'broken' WHERE workspace_id = 'local' AND document_id = 'doc-a'",
+                emptyList()
+            )
+        } finally {
+            checkConn.close()
+        }
+
+        val reopened = UnifiedPreviewDatabase(dir)
+        try {
+            assertEquals(ReadingPositionReadResult.Corrupt, reopened.loadReadingPosition("doc-a"))
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_CORRUPT_EXISTING, null),
+                reopened.saveReadingPosition("doc-a", "invalid")
+            )
+            assertContentEquals(rawV1, assertNotNull(reopened.load("doc-a")).checkpoint)
+        } finally {
+            reopened.close()
             dir.deleteRecursively()
         }
     }

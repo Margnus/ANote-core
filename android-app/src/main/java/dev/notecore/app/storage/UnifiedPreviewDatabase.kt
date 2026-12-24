@@ -9,6 +9,8 @@ import dev.notecore.storage.BackupOrigin
 import dev.notecore.storage.LegacyArchiveStatus
 import dev.notecore.storage.LegacyNcpMigrationRequest
 import dev.notecore.storage.LegacySourceKind
+import dev.notecore.storage.ReadingPositionReadResult
+import dev.notecore.storage.ReadingPositionWriteResult
 import dev.notecore.storage.SaveDocumentRequest
 import dev.notecore.storage.SqlValue
 import dev.notecore.storage.StorageClock
@@ -202,6 +204,12 @@ internal class UnifiedPreviewDatabase(
         )
         return true
     }
+
+    fun loadReadingPosition(id: String): ReadingPositionReadResult =
+        ensureOpen().loadReadingPosition(WORKSPACE_ID, id)
+
+    fun saveReadingPosition(id: String, recordText: String): ReadingPositionWriteResult =
+        ensureOpen().saveReadingPosition(WORKSPACE_ID, id, recordText)
 
     fun close() {
         connection?.close()

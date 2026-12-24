@@ -226,3 +226,46 @@ staging -> promoted -> retiring -> delete_pending -> retired
 - 平台无关规范契约：[UnifiedStorageSchema.kt](../../shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStorageSchema.kt)、[UnifiedStorageContracts.kt](../../shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStorageContracts.kt)
 - 契约单测：[UnifiedStorageContractsTest.kt](../../shared-core/src/commonTest/kotlin/dev/notecore/storage/UnifiedStorageContractsTest.kt)
 - 下一任务：`D02-UNIFIED-STORE-CORE`（基于本契约实现串行 SQLite 协调器与只读迁入器）与 `F03-TEXTBOX-MVP`（可并行推进）。
+
+## 8. Schema v2 修订：本机阅读位置元数据表（已冻结，`PAGE04-SCHEMA-V2`）
+
+2026-12-24 经方案评审拍板，在统一库 `notecore.sqlite` 上原地增补升级 `v1 → v2`（`PRAGMA user_version = 2`），新增第 13 张表 `reading_position`，用于持久化 [最后阅读位置规则](../最后阅读位置规则.md) 定义的本机展示状态记录（`NCRP1`）。前 7 节冻结的 Schema v1 12 张表结构与约束保持不变。
+
+### 8.1 新增表结构（第 13 张表）
+
+```sql
+CREATE TABLE reading_position (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    document_id TEXT NOT NULL CHECK(length(document_id) BETWEEN 1 AND 128),
+    record_text TEXT NOT NULL CHECK(typeof(record_text) = 'text' AND length(record_text) BETWEEN 1 AND 2048),
+    updated_at INTEGER NOT NULL CHECK(updated_at >= 0),
+    PRIMARY KEY(workspace_id, document_id)
+);
+```
+
+- **设计约束**：
+  - 沿用 `operation`、`document_backup` 与 `legacy_source_archive` 既有约定，仅对 `workspace_id` 建外键 `REFERENCES workspace(id)`；空间与文档匹配由协调器及 `PreviewReadingPosition` 契约校验。
+  - 不冗余拆分 `sequence` 列，以 `record_text`（`NCRP1` 规范串）作为唯一真相，避免双源漂移及跨端重复解析。
+  - 不在 DDL 硬编码 `'NCRP1|%'` 前缀，保留 `length BETWEEN 1 AND 2048` 上限以便未来格式演进。
+  - 位置读写**严禁**触碰或修改 `document`、`checkpoint_segment`、`document_backup`、`backup_segment`、`resource`、`resource_manifest`、`operation`、`storage_task`、`reader_pin` 与 `legacy_source_archive`；两代正文摘要、`revision` 与 `modified_at` 保持不变。
+
+### 8.2 单调写回事务与损坏行策略
+
+- 写回必须在单写者串行 worker 的 `BEGIN IMMEDIATE` 写事务内完成：
+  1. 读取当前 `record_text`（无行则为 `null`）；
+  2. 若已有行且 `PreviewReadingPosition.accepts(workspaceId, documentId, current, current)` 为 `false`，立即返回 `REJECTED_CORRUPT_EXISTING`，**不修改原行**；
+  3. 调用 `PreviewReadingPosition.accepts(workspaceId, documentId, current, proposed)`，为 `false` 则返回 `REJECTED_INVALID_OR_STALE`，**不修改原行**；
+  4. 若 `current == proposed`，作为同字节幂等重试直接返回 `REPLAYED`，不执行 `UPDATE`、不刷新 `updated_at`；
+  5. 否则按 `current == null` 分支执行 `INSERT` 或 `UPDATE`，提交后才向调用方确认。禁用 `ON CONFLICT DO UPDATE`（UPSERT），以兼容 Android API 26（SQLite 3.19）。
+- **损坏行严格 fail-closed**：读取损坏 `reading_position` 行返回 `Corrupt`，写入返回 `REJECTED_CORRUPT_EXISTING`，永不静默覆盖或删除损坏行；同时该异常仅降级阅读位置恢复与写入，**绝不阻断文档正文的打开、编辑、保存或恢复**。
+
+### 8.3 升级路径与回退边界
+
+- **打开前版本闸门**：在切换 `journal_mode = WAL` 之前先读取 `PRAGMA user_version`；若版本不属于 `{0, 1, 2}`，立即抛出 `UNSUPPORTED_SCHEMA` 并保持零写入（不修改文件头或 WAL 状态）。
+- **`0 → 2`**：在 `BEGIN IMMEDIATE` 事务内重读版本仍为 `0` 后，依次创建全部 13 张表及索引并设置 `PRAGMA user_version = 2`。
+- **`1 → 2`**：在 `BEGIN IMMEDIATE` 事务内重读版本仍为 `1` 后，先校验 v1 全部 12 张表齐备且不存在同名 `reading_position` 表（缺表或残留同名表均抛 `REPAIR_REQUIRED` 拒升，禁止用 `IF NOT EXISTS` 掩盖异常），再执行 `CREATE TABLE reading_position (...)` 与 `PRAGMA user_version = 2`。
+- **`2`**：校验全部 13 张表齐备，缺表抛 `REPAIR_REQUIRED`。
+- **回退边界**：
+  - `COMMIT` 前失败、写满或进程强杀由 SQLite WAL 事务自动原子回滚至 `user_version = 1`（原 12 张表与两代正文/备份逐字节不变），下次打开可干净重试。
+  - 已升至 `user_version = 2` 的数据库**不支持直接回退给既有 v1 二进制打开**：v1 实现均严格校验 `user_version == 1`，会返回 `UNSUPPORTED_SCHEMA` 且不损坏、不清空原库。严禁应用代码自动降级 `user_version`。
+  - v2 代码内如需临时停用阅读位置功能，仅关闭读写入口即可；空表或存量行均不影响 12 张核心表、备份、PDF 与资源 GC 审计。

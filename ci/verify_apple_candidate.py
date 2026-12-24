@@ -271,7 +271,7 @@ def pdf_sql_evidence(database, retained, expected_sha):
     db = sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)
     try:
         db.execute('BEGIN')
-        if db.execute('PRAGMA user_version').fetchone() != (1,):
+        if db.execute('PRAGMA user_version').fetchone() not in ((1,), (2,)):
             raise ValueError('Unsupported PDF database version')
         for identity, title, revision, head, manifest in db.execute(
                 "SELECT id,title,revision,head_descriptor,manifest_digest FROM document "

@@ -1,11 +1,14 @@
 package dev.notecore.storage
 
+import dev.notecore.document.PreviewReadingPosition
+
 /**
  * Serial single-process coordinator implementing ADR-0026 unified SQLite storage:
- * - schema v1 initialization with strict `user_version` guard (never wipes/downgrades)
+ * - schema v2 initialization & atomic v1->v2 upgrade with strict `user_version` guard (never wipes/downgrades)
  * - 256 KiB segmented checkpoint & backup writes/reads with 48-byte descriptor verification
  * - single-transaction document + segment + manifest + operation commit & idempotent replay
  * - fail-closed resource manifest, reader pin, and GC eligibility checks
+ * - monotonic device-local reading position persistence (`reading_position`, fail-closed on corrupt rows)
  * - read-only `alpha-v1` (UNION of current/backup incl. orphans) and legacy `.ncp` migration
  */
 enum class DocumentKind(val sqlValue: String) {
@@ -61,8 +64,28 @@ enum class SavePhase {
     FIRST_SEGMENT,
     BEFORE_MANIFEST,
     BEFORE_OPERATION,
-    BEFORE_COMMIT
+    BEFORE_COMMIT,
+    BEFORE_UPGRADE_COMMIT,
+    BEFORE_POSITION_COMMIT
 }
+
+sealed interface ReadingPositionReadResult {
+    data object Missing : ReadingPositionReadResult
+    data class Valid(val recordText: String) : ReadingPositionReadResult
+    data object Corrupt : ReadingPositionReadResult
+}
+
+enum class ReadingPositionWriteOutcome {
+    SAVED,
+    REPLAYED,
+    REJECTED_INVALID_OR_STALE,
+    REJECTED_CORRUPT_EXISTING
+}
+
+data class ReadingPositionWriteResult(
+    val outcome: ReadingPositionWriteOutcome,
+    val storedRecord: String?
+)
 
 data class SaveDocumentRequest(
     val opId: String,
@@ -235,27 +258,63 @@ class UnifiedStoreCoordinator(
     private var initialized = false
 
     fun openAndInitialize() {
+        val initial = connection.userVersion()
+        if (initial != 0 &&
+            initial != UnifiedStorageSchema.SCHEMA_VERSION_V1 &&
+            initial != UnifiedStorageSchema.SCHEMA_VERSION
+        ) {
+            throw UnifiedStorageException(
+                StorageFailure.UNSUPPORTED_SCHEMA,
+                "Unsupported unified schema version: $initial (expected ${UnifiedStorageSchema.SCHEMA_VERSION_V1} or ${UnifiedStorageSchema.SCHEMA_VERSION})"
+            )
+        }
         connection.configurePragmas()
         val version = connection.userVersion()
-        when {
-            version == 0 -> {
+        when (version) {
+            0 -> {
                 connection.inImmediateTransaction {
-                    val innerVersion = connection.userVersion()
-                    if (innerVersion == 0) {
-                        for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
-                            connection.exec(ddl)
+                    when (val innerVersion = connection.userVersion()) {
+                        0 -> {
+                            for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
+                                connection.exec(ddl)
+                            }
+                            connection.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION)
                         }
-                        connection.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION)
-                    } else if (innerVersion != UnifiedStorageSchema.SCHEMA_VERSION) {
-                        throw UnifiedStorageException(
-                            StorageFailure.UNSUPPORTED_SCHEMA,
-                            "Unsupported unified schema version: $innerVersion"
-                        )
+                        UnifiedStorageSchema.SCHEMA_VERSION_V1 -> {
+                            upgradeV1ToV2InTransaction()
+                        }
+                        UnifiedStorageSchema.SCHEMA_VERSION -> {
+                            verifySchemaTablesPresent(UnifiedStorageSchema.Tables.ALL)
+                        }
+                        else -> {
+                            throw UnifiedStorageException(
+                                StorageFailure.UNSUPPORTED_SCHEMA,
+                                "Unsupported unified schema version: $innerVersion"
+                            )
+                        }
                     }
                 }
             }
-            version == UnifiedStorageSchema.SCHEMA_VERSION -> {
-                verifySchemaTablesPresent()
+            UnifiedStorageSchema.SCHEMA_VERSION_V1 -> {
+                connection.inImmediateTransaction {
+                    when (val innerVersion = connection.userVersion()) {
+                        UnifiedStorageSchema.SCHEMA_VERSION_V1 -> {
+                            upgradeV1ToV2InTransaction()
+                        }
+                        UnifiedStorageSchema.SCHEMA_VERSION -> {
+                            verifySchemaTablesPresent(UnifiedStorageSchema.Tables.ALL)
+                        }
+                        else -> {
+                            throw UnifiedStorageException(
+                                StorageFailure.UNSUPPORTED_SCHEMA,
+                                "Unsupported unified schema version: $innerVersion"
+                            )
+                        }
+                    }
+                }
+            }
+            UnifiedStorageSchema.SCHEMA_VERSION -> {
+                verifySchemaTablesPresent(UnifiedStorageSchema.Tables.ALL)
             }
             else -> {
                 throw UnifiedStorageException(
@@ -267,14 +326,18 @@ class UnifiedStoreCoordinator(
         initialized = true
     }
 
-    private fun verifySchemaTablesPresent() {
+    private fun queryTableNames(): Set<String> {
         val found = mutableSetOf<String>()
         connection.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { rs ->
             while (rs.next()) {
                 found.add(rs.row.getString(0))
             }
         }
-        val missing = UnifiedStorageSchema.Tables.ALL - found
+        return found
+    }
+
+    private fun verifySchemaTablesPresent(expected: Set<String>) {
+        val missing = expected - queryTableNames()
         if (missing.isNotEmpty()) {
             throw UnifiedStorageException(
                 StorageFailure.REPAIR_REQUIRED,
@@ -282,6 +345,121 @@ class UnifiedStoreCoordinator(
             )
         }
     }
+
+    private fun upgradeV1ToV2InTransaction() {
+        val found = queryTableNames()
+        val missingV1 = UnifiedStorageSchema.Tables.V1 - found
+        if (missingV1.isNotEmpty()) {
+            throw UnifiedStorageException(
+                StorageFailure.REPAIR_REQUIRED,
+                "Cannot upgrade incomplete v1 schema; missing tables: ${missingV1.sorted().joinToString()}"
+            )
+        }
+        if (UnifiedStorageSchema.Tables.READING_POSITION in found) {
+            throw UnifiedStorageException(
+                StorageFailure.REPAIR_REQUIRED,
+                "Unexpected ${UnifiedStorageSchema.Tables.READING_POSITION} table in v1 schema"
+            )
+        }
+        for (ddl in UnifiedStorageSchema.V2_UPGRADE_DDL_STATEMENTS) {
+            connection.exec(ddl)
+        }
+        connection.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION)
+        faultHook(SavePhase.BEFORE_UPGRADE_COMMIT)
+    }
+
+    fun loadReadingPosition(
+        workspaceId: String,
+        documentId: String
+    ): ReadingPositionReadResult {
+        requireInitialized()
+        require(workspaceId.isNotBlank()) { "workspaceId must not be blank" }
+        require(documentId.isNotBlank() && documentId.length <= UnifiedStorageSchema.MAX_DOCUMENT_ID_LENGTH) {
+            "Invalid documentId length: ${documentId.length}"
+        }
+        return connection.inReadSnapshot {
+            val raw = queryReadingPositionRecord(workspaceId, documentId)
+                ?: return@inReadSnapshot ReadingPositionReadResult.Missing
+            if (PreviewReadingPosition.accepts(workspaceId, documentId, raw, raw)) {
+                ReadingPositionReadResult.Valid(raw)
+            } else {
+                ReadingPositionReadResult.Corrupt
+            }
+        }
+    }
+
+    fun saveReadingPosition(
+        workspaceId: String,
+        documentId: String,
+        proposedRecord: String
+    ): ReadingPositionWriteResult {
+        requireInitialized()
+        require(workspaceId.isNotBlank()) { "workspaceId must not be blank" }
+        require(documentId.isNotBlank() && documentId.length <= UnifiedStorageSchema.MAX_DOCUMENT_ID_LENGTH) {
+            "Invalid documentId length: ${documentId.length}"
+        }
+        return connection.inImmediateTransaction {
+            val current = queryReadingPositionRecord(workspaceId, documentId)
+            if (current != null && !PreviewReadingPosition.accepts(workspaceId, documentId, current, current)) {
+                return@inImmediateTransaction ReadingPositionWriteResult(
+                    ReadingPositionWriteOutcome.REJECTED_CORRUPT_EXISTING,
+                    null
+                )
+            }
+            if (!PreviewReadingPosition.accepts(workspaceId, documentId, current, proposedRecord)) {
+                return@inImmediateTransaction ReadingPositionWriteResult(
+                    ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE,
+                    current
+                )
+            }
+            if (current == proposedRecord) {
+                return@inImmediateTransaction ReadingPositionWriteResult(
+                    ReadingPositionWriteOutcome.REPLAYED,
+                    current
+                )
+            }
+            val now = nonNegativeNow()
+            if (current == null) {
+                connection.executeUpdate(
+                    """
+                    INSERT INTO ${UnifiedStorageSchema.Tables.READING_POSITION}
+                        (workspace_id, document_id, record_text, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Text(workspaceId),
+                        SqlValue.Text(documentId),
+                        SqlValue.Text(proposedRecord),
+                        SqlValue.Integer(now)
+                    )
+                )
+            } else {
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.READING_POSITION}
+                    SET record_text = ?, updated_at = ?
+                    WHERE workspace_id = ? AND document_id = ?
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Text(proposedRecord),
+                        SqlValue.Integer(now),
+                        SqlValue.Text(workspaceId),
+                        SqlValue.Text(documentId)
+                    )
+                )
+            }
+            faultHook(SavePhase.BEFORE_POSITION_COMMIT)
+            ReadingPositionWriteResult(ReadingPositionWriteOutcome.SAVED, proposedRecord)
+        }
+    }
+
+    private fun queryReadingPositionRecord(workspaceId: String, documentId: String): String? =
+        connection.query(
+            "SELECT record_text FROM ${UnifiedStorageSchema.Tables.READING_POSITION} WHERE workspace_id = ? AND document_id = ?",
+            listOf(SqlValue.Text(workspaceId), SqlValue.Text(documentId))
+        ).use { rs ->
+            if (!rs.next()) null else rs.row.getString(0)
+        }
 
     private fun requireInitialized() {
         if (!initialized) {

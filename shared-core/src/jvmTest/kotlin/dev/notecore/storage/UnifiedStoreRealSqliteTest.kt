@@ -1,5 +1,14 @@
 package dev.notecore.storage
 
+import dev.notecore.canvas.preview.PreviewViewport
+import dev.notecore.canvas.prototype.LayerId
+import dev.notecore.canvas.prototype.SceneId
+import dev.notecore.canvas.prototype.SceneSnapshot
+import dev.notecore.document.DocumentRoot
+import dev.notecore.document.PageDescriptor
+import dev.notecore.document.PageId
+import dev.notecore.document.PagedPreviewNotebook
+import dev.notecore.document.PreviewReadingPosition
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
@@ -203,16 +212,16 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
-    fun schemaInitializationCreates12TablesAndEnforcesWalFullFk() = withCoordinator { _, conn, store ->
+    fun schemaInitializationCreates13TablesAndEnforcesWalFullFk() = withCoordinator { _, conn, store ->
         store.openAndInitialize()
-        assertEquals(1, conn.userVersion())
+        assertEquals(UnifiedStorageSchema.SCHEMA_VERSION, conn.userVersion())
 
         val tables = mutableSetOf<String>()
         conn.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { rs ->
             while (rs.next()) tables.add(rs.row.getString(0))
         }
         assertTrue(tables.containsAll(UnifiedStorageSchema.Tables.ALL))
-        assertEquals(12, UnifiedStorageSchema.Tables.ALL.size)
+        assertEquals(13, UnifiedStorageSchema.Tables.ALL.size)
 
         val journal = conn.query("PRAGMA journal_mode").use { rs -> assertTrue(rs.next()); rs.row.getString(0) }
         assertEquals("wal", journal.lowercase())
@@ -223,27 +232,318 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
-    fun unsupportedSchemaVersionRefusesOpenWithoutWiping() = withCoordinator { _, conn, store ->
+    fun unsupportedSchemaVersionRefusesOpenWithoutWiping() = withCoordinator { dbFile, conn, store ->
         conn.exec("CREATE TABLE sentinel (k TEXT PRIMARY KEY)")
         conn.exec("INSERT INTO sentinel VALUES ('keep')")
-        conn.setUserVersion(2)
+        conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION + 1)
+        val rawBefore = dbFile.readBytes()
 
         val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
         assertEquals(StorageFailure.UNSUPPORTED_SCHEMA, err.failure)
+        assertContentEquals(rawBefore, dbFile.readBytes())
         val count = conn.query("SELECT COUNT(*) FROM sentinel").use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
         assertEquals(1L, count)
     }
 
     @Test
-    fun missingTableTriggersRepairRequired() = withCoordinator { _, conn, store ->
-        conn.configurePragmas()
-        for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
-            if (!ddl.contains("CREATE TABLE backup_segment")) conn.exec(ddl)
-        }
-        conn.setUserVersion(1)
+    fun missingTableTriggersRepairRequired() {
+        withCoordinator { _, conn, store ->
+            conn.configurePragmas()
+            for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
+                if (!ddl.contains("CREATE TABLE backup_segment")) conn.exec(ddl)
+            }
+            conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION)
 
-        val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
-        assertEquals(StorageFailure.REPAIR_REQUIRED, err.failure)
+            val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
+            assertEquals(StorageFailure.REPAIR_REQUIRED, err.failure)
+        }
+        withCoordinator { _, conn, store ->
+            conn.configurePragmas()
+            for (ddl in UnifiedStorageSchema.V1_DDL_STATEMENTS) {
+                conn.exec(ddl)
+            }
+            conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION)
+
+            val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
+            assertEquals(StorageFailure.REPAIR_REQUIRED, err.failure)
+        }
+    }
+
+    private fun seedPureV1Database(conn: PythonSqliteConnection, pdfHash: String) {
+        conn.configurePragmas()
+        for (ddl in UnifiedStorageSchema.V1_DDL_STATEMENTS) {
+            conn.exec(ddl)
+        }
+        conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION_V1)
+        conn.exec("INSERT INTO workspace VALUES ('local', 'local', NULL, 100)")
+        val v0 = makeBytes(512, 10)
+        val v1 = makeBytes(512, 11)
+        val v0Desc = StorageDescriptor(v0.size.toLong(), sha256Hex(v0)).encode()
+        val v1Desc = StorageDescriptor(v1.size.toLong(), sha256Hex(v1)).encode()
+        val emptyManifest = UnifiedStorageSchema.EMPTY_SHA256_HEX
+        conn.executeUpdate(
+            "INSERT INTO document VALUES ('note-v1', 'local', NULL, 'paged', 'Title V1', 1, 1, ?, ?, 'app', 100, 110, NULL, 0)",
+            listOf(SqlValue.Blob(v1Desc), SqlValue.Text(emptyManifest))
+        )
+        conn.executeUpdate("INSERT INTO checkpoint_segment VALUES ('note-v1', 0, ?)", listOf(SqlValue.Blob(v1)))
+        conn.executeUpdate(
+            "INSERT INTO document_backup VALUES ('note-v1', 'local', 'Title V0', 0, 100, ?, ?, 110, 'app')",
+            listOf(SqlValue.Blob(v0Desc), SqlValue.Text(emptyManifest))
+        )
+        conn.executeUpdate("INSERT INTO backup_segment VALUES ('note-v1', 'app', 0, ?)", listOf(SqlValue.Blob(v0)))
+        conn.executeUpdate(
+            "INSERT INTO operation VALUES ('op-v1-0', 'local', 'note-v1', -1, 0, ?, ?, 'save', 'committed', '{}', 100)",
+            listOf(SqlValue.Text(sha256Hex(v0)), SqlValue.Text(emptyManifest))
+        )
+        conn.executeUpdate(
+            "INSERT INTO operation VALUES ('op-v1-1', 'local', 'note-v1', 0, 1, ?, ?, 'save', 'committed', '{}', 110)",
+            listOf(SqlValue.Text(sha256Hex(v1)), SqlValue.Text(emptyManifest))
+        )
+
+        val pdfBody = "pdf-v1-checkpoint".encodeToByteArray()
+        val pdfDesc = StorageDescriptor(pdfBody.size.toLong(), sha256Hex(pdfBody)).encode()
+        val manifestDigest = sha256Hex("0|pdf_source|6|$pdfHash\n".encodeToByteArray())
+        conn.executeUpdate(
+            "INSERT INTO resource VALUES ('local', ?, 6, 'application/pdf', 'promoted', 100, 100)",
+            listOf(SqlValue.Text(pdfHash))
+        )
+        conn.executeUpdate(
+            "INSERT INTO document VALUES ('pdf-v1', 'local', NULL, 'pdf', 'PDF V1', 0, 1, ?, ?, 'pdf_import', 100, 100, NULL, 0)",
+            listOf(SqlValue.Blob(pdfDesc), SqlValue.Text(manifestDigest))
+        )
+        conn.executeUpdate("INSERT INTO checkpoint_segment VALUES ('pdf-v1', 0, ?)", listOf(SqlValue.Blob(pdfBody)))
+        conn.executeUpdate(
+            "INSERT INTO resource_manifest VALUES ('pdf-v1', 0, 0, 'local', ?, 6, 'pdf_source')",
+            listOf(SqlValue.Text(pdfHash))
+        )
+        conn.executeUpdate(
+            "INSERT INTO operation VALUES ('op-pdf-0', 'local', 'pdf-v1', -1, 0, ?, ?, 'import_pdf', 'committed', '{}', 100)",
+            listOf(SqlValue.Text(sha256Hex(pdfBody)), SqlValue.Text(manifestDigest))
+        )
+    }
+
+    @Test
+    fun v1DatabaseUpgradesAtomicallyToV2PreservingBothGenerations() = withCoordinator { dbFile, conn, store ->
+        val pdfHash = sha256Hex("source".encodeToByteArray())
+        seedPureV1Database(conn, pdfHash)
+        assertEquals(1, conn.userVersion())
+
+        store.openAndInitialize()
+        assertEquals(UnifiedStorageSchema.SCHEMA_VERSION, conn.userVersion())
+        val tables = mutableSetOf<String>()
+        conn.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { rs ->
+            while (rs.next()) tables.add(rs.row.getString(0))
+        }
+        assertTrue(tables.containsAll(UnifiedStorageSchema.Tables.ALL))
+        assertEquals(3L, scalar(conn, "SELECT COUNT(*) FROM operation"))
+        assertEquals(1L, scalar(conn, "SELECT COUNT(*) FROM resource_manifest"))
+        assertContentEquals(makeBytes(512, 11), store.loadDocument("local", "note-v1")?.bodyBytes)
+        assertContentEquals(makeBytes(512, 10), store.loadBackup("local", "note-v1", BackupOrigin.APP)?.bodyBytes)
+        assertEquals(1L, store.loadDocument("local", "note-v1")?.summary?.revision)
+        assertEquals(110L, store.loadDocument("local", "note-v1")?.summary?.modifiedAt)
+        val audit = store.auditResourceReferences("local", "local", pdfHash, Long.MAX_VALUE)
+        assertTrue(audit.manifestsVerified)
+        assertEquals(1, audit.manifestRows)
+        assertEquals(ReadingPositionReadResult.Missing, store.loadReadingPosition("local", "note-v1"))
+
+        val other = PythonSqliteConnection(dbFile, json)
+        try {
+            val reopened = UnifiedStoreCoordinator(other, sha256, StorageClock { 200 })
+            reopened.openAndInitialize()
+            assertEquals(2, other.userVersion())
+            assertContentEquals(makeBytes(512, 11), reopened.loadDocument("local", "note-v1")?.bodyBytes)
+            assertContentEquals(makeBytes(512, 10), reopened.loadBackup("local", "note-v1", BackupOrigin.APP)?.bodyBytes)
+        } finally {
+            other.close()
+        }
+    }
+
+    @Test
+    fun failedV1ToV2UpgradeRollsBackAtomicallyAndRetriesCleanly() {
+        var failUpgrade = true
+        withCoordinator(faultHook = { if (failUpgrade && it == SavePhase.BEFORE_UPGRADE_COMMIT) error("upgrade cut") }) { _, conn, store ->
+            val pdfHash = sha256Hex("source".encodeToByteArray())
+            seedPureV1Database(conn, pdfHash)
+
+            assertFailsWith<IllegalStateException> { store.openAndInitialize() }
+            assertEquals(UnifiedStorageSchema.SCHEMA_VERSION_V1, conn.userVersion())
+            assertEquals(
+                0L,
+                scalar(conn, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'reading_position'")
+            )
+            assertEquals(3L, scalar(conn, "SELECT COUNT(*) FROM operation"))
+
+            failUpgrade = false
+            store.openAndInitialize()
+            assertEquals(UnifiedStorageSchema.SCHEMA_VERSION, conn.userVersion())
+            assertEquals(
+                1L,
+                scalar(conn, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'reading_position'")
+            )
+            assertContentEquals(makeBytes(512, 11), store.loadDocument("local", "note-v1")?.bodyBytes)
+            assertContentEquals(makeBytes(512, 10), store.loadBackup("local", "note-v1", BackupOrigin.APP)?.bodyBytes)
+        }
+    }
+
+    @Test
+    fun incompleteOrPollutedV1DatabaseRefusesUpgrade() {
+        withCoordinator { _, conn, store ->
+            conn.configurePragmas()
+            for (ddl in UnifiedStorageSchema.V1_DDL_STATEMENTS) {
+                if (!ddl.contains("CREATE TABLE backup_segment")) conn.exec(ddl)
+            }
+            conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION_V1)
+            val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
+            assertEquals(StorageFailure.REPAIR_REQUIRED, err.failure)
+            assertEquals(UnifiedStorageSchema.SCHEMA_VERSION_V1, conn.userVersion())
+        }
+        withCoordinator { _, conn, store ->
+            conn.configurePragmas()
+            for (ddl in UnifiedStorageSchema.DDL_STATEMENTS) {
+                conn.exec(ddl)
+            }
+            conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION_V1)
+            val err = assertFailsWith<UnifiedStorageException> { store.openAndInitialize() }
+            assertEquals(StorageFailure.REPAIR_REQUIRED, err.failure)
+            assertEquals(UnifiedStorageSchema.SCHEMA_VERSION_V1, conn.userVersion())
+        }
+    }
+
+    @Test
+    fun readingPositionMonotonicWriteReplayFaultRollbackAndCorruptFailClosed() {
+        var now = 1_000L
+        var failPos = false
+        withCoordinator(
+            faultHook = { if (failPos && it == SavePhase.BEFORE_POSITION_COMMIT) error("position cut") },
+            clock = { now }
+        ) { dbFile, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+            val v0 = makeBytes(512, 20)
+            val v1 = makeBytes(512, 21)
+            store.saveDocument(SaveDocumentRequest("op-0", "local", "doc-pos", title = "Doc", expectedRevision = -1, targetRevision = 0, bodyBytes = v0))
+            store.saveDocument(SaveDocumentRequest("op-1", "local", "doc-pos", title = "Doc", expectedRevision = 0, targetRevision = 1, bodyBytes = v1))
+            val opsBefore = scalar(conn, "SELECT COUNT(*) FROM operation")
+            val tasksBefore = scalar(conn, "SELECT COUNT(*) FROM storage_task")
+            val headBefore = store.loadDocument("local", "doc-pos")!!
+            val backupBefore = store.loadBackup("local", "doc-pos", BackupOrigin.APP)!!
+
+            val pageA = PageDescriptor(PageId("a"), LayerId("la"), 1000.0, 1400.0)
+            val pageB = PageDescriptor(PageId("b"), LayerId("lb"), 1000.0, 1400.0)
+            val note = PagedPreviewNotebook(DocumentRoot.compose("Doc", SceneSnapshot.empty(SceneId("doc-pos")), listOf(pageA, pageB)), "s1")
+            val view = PreviewViewport().apply { resize(1000.0, 1400.0) }
+
+            assertEquals(ReadingPositionReadResult.Missing, store.loadReadingPosition("local", "doc-pos"))
+
+            val rec1 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = null))
+            assertTrue(note.selectPage(pageB.id))
+            view.gesture(500.0, 700.0, 200.0, 400.0, 2.5)
+            val rec2 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = rec1))
+            view.gesture(500.0, 700.0, 300.0, 300.0, 3.0)
+            val rec3 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = rec2))
+            val rec2Alt = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = rec1))
+            val foreignDocNote = PagedPreviewNotebook(DocumentRoot.compose("Other", SceneSnapshot.empty(SceneId("doc-other")), listOf(pageA)), "s2")
+            val foreignRec = assertNotNull(PreviewReadingPosition.capture("local", foreignDocNote, PreviewViewport().apply { resize(1000.0, 1400.0) }, previous = null))
+
+            // Initial write rejects seq=2, invalid string, and foreign document record.
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, null),
+                store.saveReadingPosition("local", "doc-pos", rec2)
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, null),
+                store.saveReadingPosition("local", "doc-pos", "not-a-record")
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, null),
+                store.saveReadingPosition("local", "doc-pos", foreignRec)
+            )
+            assertEquals(ReadingPositionReadResult.Missing, store.loadReadingPosition("local", "doc-pos"))
+
+            // First valid write + idempotent replay preserving updated_at.
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.SAVED, rec1),
+                store.saveReadingPosition("local", "doc-pos", rec1)
+            )
+            now = 2_000L
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REPLAYED, rec1),
+                store.saveReadingPosition("local", "doc-pos", rec1)
+            )
+            assertEquals(
+                1_000L,
+                scalar(conn, "SELECT updated_at FROM reading_position WHERE workspace_id='local' AND document_id='doc-pos'")
+            )
+
+            // Fault before commit rolls back cleanly and keeps seq=1.
+            failPos = true
+            assertFailsWith<IllegalStateException> { store.saveReadingPosition("local", "doc-pos", rec2) }
+            assertEquals(ReadingPositionReadResult.Valid(rec1), store.loadReadingPosition("local", "doc-pos"))
+            failPos = false
+
+            // Advance to seq=2, then reject skip/stale/same-seq-different-payload.
+            now = 3_000L
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.SAVED, rec2),
+                store.saveReadingPosition("local", "doc-pos", rec2)
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, rec2),
+                store.saveReadingPosition("local", "doc-pos", rec1)
+            )
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, rec2),
+                store.saveReadingPosition("local", "doc-pos", rec2Alt)
+            )
+            val rec4 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = rec3))
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE, rec2),
+                store.saveReadingPosition("local", "doc-pos", rec4)
+            )
+
+            // Verify fresh connection sees seq=2 and document generations/ops/tasks are untouched.
+            val other = PythonSqliteConnection(dbFile, json)
+            try {
+                val reopened = UnifiedStoreCoordinator(other, sha256, StorageClock { 4_000L })
+                reopened.openAndInitialize()
+                assertEquals(ReadingPositionReadResult.Valid(rec2), reopened.loadReadingPosition("local", "doc-pos"))
+                val headAfter = reopened.loadDocument("local", "doc-pos")!!
+                val backupAfter = reopened.loadBackup("local", "doc-pos", BackupOrigin.APP)!!
+                assertEquals(headBefore.summary.revision, headAfter.summary.revision)
+                assertEquals(headBefore.summary.modifiedAt, headAfter.summary.modifiedAt)
+                assertEquals(headBefore.descriptor, headAfter.descriptor)
+                assertContentEquals(headBefore.bodyBytes, headAfter.bodyBytes)
+                assertEquals(backupBefore.descriptor, backupAfter.descriptor)
+                assertContentEquals(backupBefore.bodyBytes, backupAfter.bodyBytes)
+                assertEquals(opsBefore, scalar(other, "SELECT COUNT(*) FROM operation"))
+                assertEquals(tasksBefore, scalar(other, "SELECT COUNT(*) FROM storage_task"))
+
+                // Tamper row: strict fail-closed read & write, never silently overwritten, document still opens/saves.
+                other.executeUpdate(
+                    "UPDATE reading_position SET record_text = 'corrupt-value' WHERE workspace_id='local' AND document_id='doc-pos'",
+                    emptyList()
+                )
+                assertEquals(ReadingPositionReadResult.Corrupt, reopened.loadReadingPosition("local", "doc-pos"))
+                assertEquals(
+                    ReadingPositionWriteResult(ReadingPositionWriteOutcome.REJECTED_CORRUPT_EXISTING, null),
+                    reopened.saveReadingPosition("local", "doc-pos", rec3)
+                )
+                val persistedCorrupt = other.query(
+                    "SELECT record_text FROM reading_position WHERE workspace_id='local' AND document_id='doc-pos'"
+                ).use { rs -> assertTrue(rs.next()); rs.row.getString(0) }
+                assertEquals("corrupt-value", persistedCorrupt)
+
+                // Document read/save remain unaffected.
+                assertContentEquals(v1, reopened.loadDocument("local", "doc-pos")?.bodyBytes)
+                val v2 = makeBytes(512, 22)
+                reopened.saveDocument(
+                    SaveDocumentRequest("op-2", "local", "doc-pos", title = "Doc", expectedRevision = 1, targetRevision = 2, bodyBytes = v2)
+                )
+                assertContentEquals(v2, reopened.loadDocument("local", "doc-pos")?.bodyBytes)
+            } finally {
+                other.close()
+            }
+        }
     }
 
     @Test
@@ -525,7 +825,7 @@ class UnifiedStoreRealSqliteTest {
             assertEquals(1, report.activeTasks)
             assertEquals(1, report.readerPins)
             assertEquals(ResourceGcDecision.REJECT_STILL_REFERENCED, report.decision)
-            conn.setUserVersion(2)
+            conn.setUserVersion(UnifiedStorageSchema.SCHEMA_VERSION + 1)
             assertEquals(ResourceGcDecision.REJECT_UNSUPPORTED_CATALOG, audit(true, true).decision)
         }
     }

@@ -153,10 +153,25 @@ class UnifiedStorageContractsTest {
 
     @Test
     fun schemaDdlCoversAllCanonicalTables() {
+        assertEquals(1, UnifiedStorageSchema.SCHEMA_VERSION_V1)
+        assertEquals(2, UnifiedStorageSchema.SCHEMA_VERSION)
+        assertEquals(12, UnifiedStorageSchema.Tables.V1.size)
+        assertEquals(13, UnifiedStorageSchema.Tables.ALL.size)
+        assertTrue(UnifiedStorageSchema.Tables.READING_POSITION in UnifiedStorageSchema.Tables.ALL)
+
+        val v1Sql = UnifiedStorageSchema.V1_DDL_STATEMENTS.joinToString("\n")
+        for (table in UnifiedStorageSchema.Tables.V1) {
+            assertTrue(v1Sql.contains("CREATE TABLE $table ("), "Missing v1 table DDL: $table")
+        }
+        assertTrue(!v1Sql.contains("CREATE TABLE ${UnifiedStorageSchema.Tables.READING_POSITION} ("))
+
+        val v2UpgradeSql = UnifiedStorageSchema.V2_UPGRADE_DDL_STATEMENTS.joinToString("\n")
+        assertTrue(v2UpgradeSql.contains("CREATE TABLE ${UnifiedStorageSchema.Tables.READING_POSITION} ("))
+        assertTrue(!v2UpgradeSql.contains("IF NOT EXISTS"))
+
         val sql = UnifiedStorageSchema.DDL_STATEMENTS.joinToString("\n")
         for (table in UnifiedStorageSchema.Tables.ALL) {
             assertTrue(sql.contains("CREATE TABLE $table ("), "Missing table DDL: $table")
         }
-        assertEquals(12, UnifiedStorageSchema.Tables.ALL.size)
     }
 }

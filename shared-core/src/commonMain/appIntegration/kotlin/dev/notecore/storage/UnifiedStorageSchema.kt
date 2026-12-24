@@ -7,7 +7,8 @@ package dev.notecore.storage
  * while remaining shared across Android and iOS hosts.
  */
 object UnifiedStorageSchema {
-    const val SCHEMA_VERSION: Int = 1
+    const val SCHEMA_VERSION_V1: Int = 1
+    const val SCHEMA_VERSION: Int = 2
     const val DATABASE_FILE_NAME: String = "notecore.sqlite"
     const val BUSY_TIMEOUT_MS: Int = 5_000
     const val CHUNK_BYTES: Int = 256 * 1024
@@ -15,6 +16,8 @@ object UnifiedStorageSchema {
     const val DESCRIPTOR_BYTES: Int = 48
     const val SHA256_HEX_LENGTH: Int = 64
     const val MAX_FOLDER_DEPTH: Int = 5
+    const val MAX_DOCUMENT_ID_LENGTH: Int = 128
+    const val MAX_READING_POSITION_LENGTH: Int = 2048
     const val EMPTY_SHA256_HEX: String =
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
@@ -43,8 +46,9 @@ object UnifiedStorageSchema {
         const val STORAGE_TASK = "storage_task"
         const val READER_PIN = "reader_pin"
         const val LEGACY_SOURCE_ARCHIVE = "legacy_source_archive"
+        const val READING_POSITION = "reading_position"
 
-        val ALL: Set<String> = setOf(
+        val V1: Set<String> = setOf(
             WORKSPACE,
             FOLDER,
             DOCUMENT,
@@ -58,9 +62,11 @@ object UnifiedStorageSchema {
             READER_PIN,
             LEGACY_SOURCE_ARCHIVE
         )
+
+        val ALL: Set<String> = V1 + READING_POSITION
     }
 
-    val DDL_STATEMENTS: List<String> = listOf(
+    val V1_DDL_STATEMENTS: List<String> = listOf(
         """
         CREATE TABLE workspace (
             id TEXT PRIMARY KEY NOT NULL,
@@ -218,6 +224,20 @@ object UnifiedStorageSchema {
         );
         """.trimIndent()
     )
+
+    val V2_UPGRADE_DDL_STATEMENTS: List<String> = listOf(
+        """
+        CREATE TABLE reading_position (
+            workspace_id TEXT NOT NULL REFERENCES workspace(id),
+            document_id TEXT NOT NULL CHECK(length(document_id) BETWEEN 1 AND $MAX_DOCUMENT_ID_LENGTH),
+            record_text TEXT NOT NULL CHECK(typeof(record_text) = 'text' AND length(record_text) BETWEEN 1 AND $MAX_READING_POSITION_LENGTH),
+            updated_at INTEGER NOT NULL CHECK(updated_at >= 0),
+            PRIMARY KEY(workspace_id, document_id)
+        );
+        """.trimIndent()
+    )
+
+    val DDL_STATEMENTS: List<String> = V1_DDL_STATEMENTS + V2_UPGRADE_DDL_STATEMENTS
 }
 
 enum class StorageDurability {

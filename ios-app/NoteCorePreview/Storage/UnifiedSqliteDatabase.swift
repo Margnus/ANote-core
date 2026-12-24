@@ -2,24 +2,29 @@ import CryptoKit
 import Foundation
 import SQLite3
 
-/// Minimal Swift C-API SQLite adapter aligned 1:1 with ADR-0026 schema v1 (12 tables).
+/// Minimal Swift C-API SQLite adapter aligned 1:1 with ADR-0026 schema v2 (13 tables, atomic v1 -> v2 upgrade).
 enum UnifiedStorageSchemaV1 {
-    static let schemaVersion: Int32 = 1
+    static let schemaVersionV1: Int32 = 1
+    static let schemaVersion: Int32 = 2
     static let databaseFileName = "notecore.sqlite"
     static let busyTimeoutMs: Int32 = 5_000
     static let chunkBytes = 256 * 1024
     static let maxBodyBytes = 40 * 1024 * 1024
     static let descriptorBytes = 48
+    static let maxDocumentIdLength = 128
+    static let maxReadingPositionLength = 2048
     static let emptySha256Hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     static let descriptorMagic: [UInt8] = [0x53, 0x32, 0x43, 0x48, 0x55, 0x4E, 0x31, 0x00]
 
-    static let requiredTables: Set<String> = [
+    static let v1RequiredTables: Set<String> = [
         "workspace", "folder", "document", "checkpoint_segment", "document_backup",
         "backup_segment", "resource", "resource_manifest", "operation",
         "storage_task", "reader_pin", "legacy_source_archive"
     ]
 
-    static let ddlStatements: [String] = [
+    static let requiredTables: Set<String> = v1RequiredTables.union(["reading_position"])
+
+    static let v1DdlStatements: [String] = [
         """
         CREATE TABLE workspace (
             id TEXT PRIMARY KEY NOT NULL,
@@ -177,6 +182,20 @@ enum UnifiedStorageSchemaV1 {
         );
         """
     ]
+
+    static let v2UpgradeDdlStatements: [String] = [
+        """
+        CREATE TABLE reading_position (
+            workspace_id TEXT NOT NULL REFERENCES workspace(id),
+            document_id TEXT NOT NULL CHECK(length(document_id) BETWEEN 1 AND \(maxDocumentIdLength)),
+            record_text TEXT NOT NULL CHECK(typeof(record_text) = 'text' AND length(record_text) BETWEEN 1 AND \(maxReadingPositionLength)),
+            updated_at INTEGER NOT NULL CHECK(updated_at >= 0),
+            PRIMARY KEY(workspace_id, document_id)
+        );
+        """
+    ]
+
+    static let ddlStatements: [String] = v1DdlStatements + v2UpgradeDdlStatements
 }
 
 enum UnifiedStorageError: Error {
@@ -223,10 +242,12 @@ final class UnifiedSqliteDatabase {
         }
     }
 
-    func openAndInitialize() throws {
+    func openAndInitialize(beforeUpgradeCommit: (() throws -> Void)? = nil) throws {
         try exec("PRAGMA busy_timeout = \(UnifiedStorageSchemaV1.busyTimeoutMs);")
         let initial = try userVersion()
-        guard initial == 0 || initial == UnifiedStorageSchemaV1.schemaVersion else {
+        guard initial == 0 ||
+            initial == UnifiedStorageSchemaV1.schemaVersionV1 ||
+            initial == UnifiedStorageSchemaV1.schemaVersion else {
             throw UnifiedStorageError.unsupportedSchema(initial)
         }
         var wal = false
@@ -246,12 +267,27 @@ final class UnifiedSqliteDatabase {
                         try exec(ddl)
                     }
                     try exec("PRAGMA user_version = \(UnifiedStorageSchemaV1.schemaVersion);")
-                } else if inner != UnifiedStorageSchemaV1.schemaVersion {
+                } else if inner == UnifiedStorageSchemaV1.schemaVersionV1 {
+                    try upgradeV1ToV2(beforeUpgradeCommit: beforeUpgradeCommit)
+                } else if inner == UnifiedStorageSchemaV1.schemaVersion {
+                    try verifyRequiredTables(UnifiedStorageSchemaV1.requiredTables)
+                } else {
+                    throw UnifiedStorageError.unsupportedSchema(inner)
+                }
+            }
+        } else if version == UnifiedStorageSchemaV1.schemaVersionV1 {
+            try inImmediateTransaction {
+                let inner = try userVersion()
+                if inner == UnifiedStorageSchemaV1.schemaVersionV1 {
+                    try upgradeV1ToV2(beforeUpgradeCommit: beforeUpgradeCommit)
+                } else if inner == UnifiedStorageSchemaV1.schemaVersion {
+                    try verifyRequiredTables(UnifiedStorageSchemaV1.requiredTables)
+                } else {
                     throw UnifiedStorageError.unsupportedSchema(inner)
                 }
             }
         } else if version == UnifiedStorageSchemaV1.schemaVersion {
-            try verifyRequiredTables()
+            try verifyRequiredTables(UnifiedStorageSchemaV1.requiredTables)
         } else {
             throw UnifiedStorageError.unsupportedSchema(version)
         }
@@ -323,7 +359,7 @@ final class UnifiedSqliteDatabase {
         return (out, hex)
     }
 
-    private func verifyRequiredTables() throws {
+    private func queryTableNames() throws -> Set<String> {
         let stmt = try prepare("SELECT name FROM sqlite_master WHERE type = 'table';")
         defer { sqlite3_finalize(stmt) }
         var present = Set<String>()
@@ -332,10 +368,33 @@ final class UnifiedSqliteDatabase {
                 present.insert(String(cString: cStr))
             }
         }
-        let missing = UnifiedStorageSchemaV1.requiredTables.subtracting(present)
+        return present
+    }
+
+    private func verifyRequiredTables(_ expected: Set<String>) throws {
+        let present = try queryTableNames()
+        let missing = expected.subtracting(present)
         if !missing.isEmpty {
             throw UnifiedStorageError.repairRequired("Missing tables: \(missing.sorted().joined(separator: ","))")
         }
+    }
+
+    private func upgradeV1ToV2(beforeUpgradeCommit: (() throws -> Void)?) throws {
+        let present = try queryTableNames()
+        let missingV1 = UnifiedStorageSchemaV1.v1RequiredTables.subtracting(present)
+        if !missingV1.isEmpty {
+            throw UnifiedStorageError.repairRequired(
+                "Cannot upgrade incomplete v1 schema; missing tables: \(missingV1.sorted().joined(separator: ","))"
+            )
+        }
+        if present.contains("reading_position") {
+            throw UnifiedStorageError.repairRequired("Unexpected reading_position table in v1 schema")
+        }
+        for ddl in UnifiedStorageSchemaV1.v2UpgradeDdlStatements {
+            try exec(ddl)
+        }
+        try exec("PRAGMA user_version = \(UnifiedStorageSchemaV1.schemaVersion);")
+        try beforeUpgradeCommit?()
     }
 
     private func prepare(_ sql: String) throws -> OpaquePointer {

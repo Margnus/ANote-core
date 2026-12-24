@@ -438,4 +438,93 @@ final class PreviewStore {
             }
         }
     }
+
+    enum ReadingPositionReadResult: Equatable {
+        case missing
+        case valid(String)
+        case corrupt
+    }
+
+    enum ReadingPositionWriteOutcome: Equatable {
+        case saved
+        case replayed
+        case rejectedInvalidOrStale
+        case rejectedCorruptExisting
+    }
+
+    struct ReadingPositionWriteResult: Equatable {
+        let outcome: ReadingPositionWriteOutcome
+        let storedRecord: String?
+    }
+
+    private func queryReadingPositionRecord(workspaceId: String, documentId: String) throws -> String? {
+        var found: String?
+        var invalidRow = false
+        try db.query(
+            "SELECT record_text FROM reading_position WHERE workspace_id = ? AND document_id = ?",
+            [.text(workspaceId), .text(documentId)]
+        ) { row in
+            guard sqlite3_column_type(row, 0) == SQLITE_TEXT,
+                  let bytes = sqlite3_column_text(row, 0),
+                  let value = String(bytes: UnsafeBufferPointer(start: bytes, count: Int(sqlite3_column_bytes(row, 0))), encoding: .utf8)
+            else {
+                invalidRow = true
+                return
+            }
+            found = value
+        }
+        if invalidRow { throw invalid }
+        return found
+    }
+
+    func loadReadingPosition(_ id: String, workspaceId: String = "local") throws -> ReadingPositionReadResult {
+        precondition(!workspaceId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        precondition(!id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && id.count <= Schema.maxDocumentIdLength)
+        return try db.inImmediateTransaction {
+            guard let raw = try queryReadingPositionRecord(workspaceId: workspaceId, documentId: id) else {
+                return .missing
+            }
+            if PreviewReadingPosition.shared.accepts(space: workspaceId, document: id, current: raw, proposed: raw) {
+                return .valid(raw)
+            }
+            return .corrupt
+        }
+    }
+
+    func saveReadingPosition(
+        _ id: String,
+        proposedRecord: String,
+        workspaceId: String = "local",
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> ReadingPositionWriteResult {
+        precondition(!workspaceId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        precondition(!id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && id.count <= Schema.maxDocumentIdLength)
+        return try db.inImmediateTransaction {
+            let current = try queryReadingPositionRecord(workspaceId: workspaceId, documentId: id)
+            if let current,
+               !PreviewReadingPosition.shared.accepts(space: workspaceId, document: id, current: current, proposed: current) {
+                return ReadingPositionWriteResult(outcome: .rejectedCorruptExisting, storedRecord: nil)
+            }
+            guard PreviewReadingPosition.shared.accepts(space: workspaceId, document: id, current: current, proposed: proposedRecord) else {
+                return ReadingPositionWriteResult(outcome: .rejectedInvalidOrStale, storedRecord: current)
+            }
+            if current == proposedRecord {
+                return ReadingPositionWriteResult(outcome: .replayed, storedRecord: current)
+            }
+            let timestamp = max(Int64(0), now)
+            if current == nil {
+                _ = try db.executeUpdate(
+                    "INSERT INTO reading_position (workspace_id, document_id, record_text, updated_at) VALUES (?, ?, ?, ?)",
+                    args: [.text(workspaceId), .text(id), .text(proposedRecord), .integer(timestamp)]
+                )
+            } else {
+                _ = try db.executeUpdate(
+                    "UPDATE reading_position SET record_text = ?, updated_at = ? WHERE workspace_id = ? AND document_id = ?",
+                    args: [.text(proposedRecord), .integer(timestamp), .text(workspaceId), .text(id)]
+                )
+            }
+            try beforeCommit?()
+            return ReadingPositionWriteResult(outcome: .saved, storedRecord: proposedRecord)
+        }
+    }
 }
