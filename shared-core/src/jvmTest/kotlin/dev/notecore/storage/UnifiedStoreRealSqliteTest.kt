@@ -83,6 +83,62 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
+    fun pdfAtomicImportRetryAndColdRead() {
+        var fail = true
+        withCoordinator(faultHook = { if (fail && it == SavePhase.BEFORE_COMMIT) error("cut") }) { file, conn, db ->
+            db.openAndInitialize()
+            db.ensureWorkspace("local")
+            val hash = sha256Hex("source".encodeToByteArray())
+            val meta = PdfMetadata("doc", "中文\nPDF", hash, 6, 2, 100)
+            val actual = PdfInspection(hash, 6, 2)
+            val validate = PdfAnnotationValidator { m, json ->
+                require(Json.parseToJsonElement(json).jsonObject.getValue("id").jsonPrimitive.content == m.id)
+            }
+            val initial = PdfCheckpoint(meta, """{"id":"doc"}""")
+            val legacy = "old".encodeToByteArray()
+            fun migrate() = db.savePdf("local", -1, initial, actual, validate, legacy)
+            assertFailsWith<IllegalStateException> { migrate() }
+            for (table in listOf("resource", "resource_manifest", "document", "operation", "legacy_source_archive", "checkpoint_segment")) {
+                assertEquals(0L, scalar(conn, "SELECT count(*) FROM $table"))
+            }
+            fail = false
+            assertEquals(0L, migrate().revision)
+            assertTrue(migrate().replayed)
+            assertEquals(1L, scalar(conn, "SELECT count(*) FROM operation WHERE kind='import_pdf'"))
+            assertEquals(1L, scalar(conn, "SELECT count(*) FROM legacy_source_archive WHERE source_kind='pdf_json'"))
+            assertTrue(db.listDocuments("local", kind = DocumentKind.PAGED).isEmpty())
+            val edited = initial.copy(annotations = """{"id":"doc","ink":1}""")
+            fun save() = db.savePdf("local", 0, edited, actual, validate)
+            fail = true
+            assertFailsWith<IllegalStateException> { save() }
+            assertEquals(initial, db.loadPdf("local", "doc", actual, validate)?.checkpoint)
+            fail = false
+            assertEquals(1L, save().revision)
+            assertTrue(save().replayed)
+            assertFailsWith<IllegalArgumentException> { migrate() }
+            for (bad in listOf(actual.copy(pages = 1), actual.copy(bytes = 5), actual.copy(sha256 = "0".repeat(64)))) {
+                assertFailsWith<IllegalArgumentException> { db.savePdf("local", 1, edited, bad, validate) }
+            }
+            assertFailsWith<IllegalArgumentException> {
+                db.savePdf("local", 1, edited.copy(annotations = """{"id":"foreign"}"""), actual, validate)
+            }
+            val other = PythonSqliteConnection(file, json)
+            try {
+                val reopened = UnifiedStoreCoordinator(other, sha256, StorageClock { 200 })
+                reopened.openAndInitialize()
+                assertEquals(StoredPdf(edited, 1), reopened.loadPdf("local", "doc", actual, validate))
+                assertContentEquals(initial.encode(), reopened.loadBackup("local", "doc", BackupOrigin.APP)?.bodyBytes)
+                assertEquals(2L, scalar(other, "SELECT count(*) FROM operation"))
+                other.executeUpdate("UPDATE resource SET state='retiring'", emptyList())
+                assertFailsWith<UnifiedStorageException> { save() }
+                assertFailsWith<UnifiedStorageException> { reopened.loadPdf("local", "doc", actual, validate) }
+            } finally {
+                other.close()
+            }
+        }
+    }
+
+    @Test
     fun schemaInitializationCreates12TablesAndEnforcesWalFullFk() = withCoordinator { _, conn, store ->
         store.openAndInitialize()
         assertEquals(1, conn.userVersion())

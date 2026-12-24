@@ -487,7 +487,54 @@ class UnifiedStoreCoordinator(
         }
     }
 
-    fun saveDocument(request: SaveDocumentRequest): SaveReceipt {
+    fun saveDocument(request: SaveDocumentRequest): SaveReceipt = commit(request, null, null)
+
+    fun savePdf(
+        workspaceId: String, expectedRevision: Long, checkpoint: PdfCheckpoint,
+        inspection: PdfInspection, validator: PdfAnnotationValidator, legacyMetadata: ByteArray? = null
+    ): SaveReceipt {
+        val meta = checkpoint.metadata
+        meta.verify(inspection)
+        validator.validate(meta, checkpoint.annotations)
+        require(legacyMetadata == null || (expectedRevision == -1L && legacyMetadata.isNotEmpty()))
+        val body = checkpoint.encode()
+        val digest = validateAndHashBody(body)
+        val archive = legacyMetadata?.let { hasher.sha256Hex(it) }
+        val request = SaveDocumentRequest(
+            opId = "pdf:$workspaceId:${meta.id}:$expectedRevision:$digest:${archive.orEmpty()}",
+            workspaceId = workspaceId, documentId = meta.id, documentKind = DocumentKind.PDF,
+            title = meta.title, expectedRevision = expectedRevision, targetRevision = expectedRevision + 1,
+            bodyBytes = body, manifest = listOf(meta.entry(workspaceId)), origin = DocumentOrigin.PDF_IMPORT
+        )
+        return commit(request, meta, archive?.let { it to requireNotNull(legacyMetadata).size.toLong() })
+    }
+
+    /** Catalog only. Rendering, editing and export require a fresh source inspection via loadPdf. */
+    fun pdfMetadata(workspaceId: String, id: String): PdfMetadata {
+        val loaded = requireNotNull(loadDocument(workspaceId, id))
+        return checkedPdf(loaded).metadata
+    }
+
+    private fun checkedPdf(loaded: LoadedDocument): PdfCheckpoint {
+        val row = loaded.summary
+        require(row.kind == DocumentKind.PDF && row.deletedAt == null && row.formatVersion == 1)
+        val checkpoint = PdfCheckpoint.decode(loaded.bodyBytes)
+        val meta = checkpoint.metadata
+        require(meta.id == row.id && meta.title == row.title && loaded.manifest == listOf(meta.entry(row.workspaceId)))
+        return checkpoint
+    }
+
+    fun loadPdf(workspaceId: String, id: String, inspection: PdfInspection, validator: PdfAnnotationValidator): StoredPdf? {
+        val loaded = loadDocument(workspaceId, id, includeTrashed = true) ?: return null
+        val row = loaded.summary
+        val checkpoint = checkedPdf(loaded)
+        val meta = checkpoint.metadata
+        meta.verify(inspection)
+        validator.validate(meta, checkpoint.annotations)
+        return StoredPdf(checkpoint, row.revision)
+    }
+
+    private fun commit(request: SaveDocumentRequest, pdf: PdfMetadata?, archive: Pair<String, Long>?): SaveReceipt {
         requireInitialized()
         require(request.targetRevision >= 0L) { "targetRevision must be >= 0" }
         require(request.formatVersion >= 1) { "formatVersion must be >= 1" }
@@ -502,12 +549,19 @@ class UnifiedStoreCoordinator(
             targetRevision = request.targetRevision,
             bodyDigestHex = bodyDigest,
             manifestDigestHex = manifestDigest,
-            kind = OperationKind.SAVE
+            kind = if (pdf != null && request.expectedRevision == -1L) OperationKind.IMPORT_PDF else OperationKind.SAVE
         )
         return connection.inImmediateTransaction {
             val replay = checkOperationReplay(incomingBinding)
             if (replay != null) {
                 verifyCommittedDocumentIntegrity(request.workspaceId, request.documentId)
+                if (pdf != null) {
+                    val head = requireNotNull(queryDocumentMeta(pdf.id))
+                    require(head.revision == request.targetRevision && head.deletedAt == null &&
+                        head.kind == DocumentKind.PDF && head.title == pdf.title &&
+                        head.manifestDigest == manifestDigest && decodeDescriptor(head.headDescriptor) == descriptor)
+                    verifyManifestResourcesUsable(request.workspaceId, request.manifest)
+                }
                 return@inImmediateTransaction replay
             }
 
@@ -544,6 +598,23 @@ class UnifiedStoreCoordinator(
                 )
             }
 
+            if (current != null) require(current.kind == request.documentKind)
+            if (pdf != null) {
+                if (current == null) {
+                    val time = SqlValue.Integer(nonNegativeNow())
+                    connection.executeUpdate(
+                        """INSERT INTO resource(workspace_id,sha256,size_bytes,mime,state,promoted_at,updated_at)
+                           VALUES(?,?,?,'application/pdf','promoted',?,?) ON CONFLICT(workspace_id,sha256) DO NOTHING""",
+                        listOf(SqlValue.Text(request.workspaceId), SqlValue.Text(pdf.sha256),
+                            SqlValue.Integer(pdf.bytes), time, time)
+                    )
+                } else {
+                    val previous = readCheckpointSegments(pdf.id, decodeDescriptor(current.headDescriptor))
+                    require(PdfCheckpoint.decode(previous).metadata == pdf && current.title == pdf.title &&
+                        current.formatVersion == 1 && current.manifestDigest == manifestDigest &&
+                        readManifest(pdf.id, current.revision) == request.manifest)
+                }
+            }
             verifyManifestResourcesUsable(request.workspaceId, request.manifest)
 
             val now = nonNegativeNow()
@@ -610,6 +681,11 @@ class UnifiedStoreCoordinator(
 
             faultHook(SavePhase.BEFORE_MANIFEST)
             writeManifest(request.documentId, request.targetRevision, request.manifest)
+            if (archive != null) {
+                insertArchive("pdf:${request.workspaceId}:${request.documentId}", request.workspaceId,
+                    request.documentId, LegacySourceKind.PDF_JSON, archive.first, archive.second,
+                    LegacyArchiveStatus.MIGRATED, "{}", now)
+            }
 
             val receipt = SaveReceipt(
                 opId = request.opId,
@@ -648,6 +724,7 @@ class UnifiedStoreCoordinator(
                     "Manifest digest mismatch for $documentId rev ${meta.revision}"
                 )
             }
+            if (meta.kind == DocumentKind.PDF) verifyManifestResourcesUsable(workspaceId, manifest)
             val (hasAppBackup, hasAlphaBackup) = queryBackupPresence(documentId)
             LoadedDocument(
                 summary = meta.toSummary(hasAppBackup, hasAlphaBackup),
@@ -689,11 +766,13 @@ class UnifiedStoreCoordinator(
     fun listDocuments(
         workspaceId: String,
         trashed: Boolean = false,
-        limit: Int = 200
+        limit: Int = 200,
+        kind: DocumentKind? = null
     ): List<DocumentRowSummary> {
         requireInitialized()
         require(limit > 0)
         val filter = if (trashed) "d.deleted_at IS NOT NULL" else "d.deleted_at IS NULL"
+        val kindFilter = kind?.let { "AND d.kind = '${it.sqlValue}'" }.orEmpty()
         val order = if (trashed) "d.deleted_at DESC" else "d.modified_at DESC"
         return connection.inReadSnapshot {
             connection.query(
@@ -703,7 +782,7 @@ class UnifiedStoreCoordinator(
                        EXISTS(SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} b WHERE b.document_id = d.id AND b.origin = 'app'),
                        EXISTS(SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} b WHERE b.document_id = d.id AND b.origin = 'alpha_v1_backup')
                 FROM ${UnifiedStorageSchema.Tables.DOCUMENT} d
-                WHERE d.workspace_id = ? AND $filter
+                WHERE d.workspace_id = ? AND $filter $kindFilter
                 ORDER BY $order
                 LIMIT ?
                 """.trimIndent(),
@@ -1413,7 +1492,7 @@ class UnifiedStoreCoordinator(
                 throw UnifiedStorageException(StorageFailure.OPERATION_CONFLICT, "Manifest workspace mismatch")
             }
             connection.query(
-                "SELECT size_bytes, state FROM ${UnifiedStorageSchema.Tables.RESOURCE} WHERE workspace_id = ? AND sha256 = ?",
+                "SELECT size_bytes, state, mime FROM ${UnifiedStorageSchema.Tables.RESOURCE} WHERE workspace_id = ? AND sha256 = ?",
                 listOf(SqlValue.Text(workspaceId), SqlValue.Text(entry.sha256Hex))
             ).use { rs ->
                 if (!rs.next()) {
@@ -1428,6 +1507,9 @@ class UnifiedStoreCoordinator(
                         StorageFailure.RESOURCE_RETIRING,
                         "Resource ${entry.sha256Hex} in state $stateSql cannot be referenced"
                     )
+                }
+                if (entry.role == ResourceRole.PDF_SOURCE && rs.row.getString(2) != "application/pdf") {
+                    throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Invalid PDF resource type")
                 }
                 if (size != entry.sizeBytes) {
                     throw UnifiedStorageException(
