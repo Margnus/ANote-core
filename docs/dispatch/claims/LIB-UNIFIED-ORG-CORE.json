@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "LIB-UNIFIED-ORG-CORE",
+  "parent": "LIB-03",
+  "title": "统一库资料库组织契约与协调器（文件夹/移动/收藏/排序）",
+  "status": "running",
+  "owner": "antigravity/bd1aa8e0",
+  "branch": "main",
+  "worktree": "H:\\work\\StudioProjects\\ANote-core",
+  "base": "d948b370580eaf71a54d61a871a7362fee968d18",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStoreCoordinator.kt",
+    "shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt",
+    "android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt",
+    "android-app/src/test/java/dev/notecore/app/storage/UnifiedStoreAndroidTest.kt",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-24T08:48:53Z",
+  "updated_at": "2026-12-24T08:48:53Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "Phase B 资料库闭环共享存储层：基于既有 Schema v2（零 DDL 变更）实现文件夹 CRUD、笔记移动、收藏、过滤排序及保存时保留目录/收藏元数据，真实 SQLite + Android SQLite 回归验证。",
+  "history": [
+    {
+      "at": "2026-12-24T08:48:53Z",
+      "status": "open",
+      "note": "Phase B 资料库闭环共享存储层：基于既有 Schema v2（零 DDL 变更）实现文件夹 CRUD、笔记移动、收藏、过滤排序及保存时保留目录/收藏元数据，真实 SQLite + Android SQLite 回归验证。"
+    },
+    {
+      "at": "2026-12-24T08:48:53Z",
+      "from": null,
+      "status": "running",
+      "owner": "antigravity/bd1aa8e0",
+      "branch": "main",
+      "base": "d948b370580eaf71a54d61a871a7362fee968d18",
+      "note": "Phase B 资料库闭环共享存储层：基于既有 Schema v2（零 DDL 变更）实现文件夹 CRUD、笔记移动、收藏、过滤排序及保存时保留目录/收藏元数据，真实 SQLite + Android SQLite 回归验证。"
+    }
+  ]
+}
