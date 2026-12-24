@@ -3,7 +3,7 @@
   "id": "PAGE01-ANDROID-SCREEN-RATIO",
   "parent": "PAGE-01",
   "title": "Android A4 方向与屏幕比例纸张尺寸",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "feat/page01-screen-ratio",
   "worktree": "H:/work/StudioProjects/ANote-core-lib10",
@@ -17,8 +17,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T06:06:39Z",
-  "updated_at": "2026-12-23T06:42:05Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T00:52:37Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-23T06:42:05Z",
@@ -29,9 +29,19 @@
       "at": "2026-12-23T06:42:05Z",
       "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
       "value": "https://github.com/Margnus/AI-Note/commit/052c57d0ca65a144132afeff17ee3f94dd345d94"
+    },
+    {
+      "at": "2026-12-24T00:52:37Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T00:52:37Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
     }
   ],
-  "last_note": "Android A4方向/屏幕比例子范围完成，89项App测试、共享模板规则、lint和assemble通过，待复核与真机/iOS。",
+  "last_note": "独立复核仅核销 Android 子卡。API26 核对视口比例与落库尺寸，A4 双向及无效值单测通过。",
   "history": [
     {
       "at": "2026-12-23T06:06:39Z",
@@ -67,7 +77,28 @@
         "reports/page01-android-screen-ratio-20261223/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-24T00:52:37Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": true,
+      "commit": "acc00aa3",
+      "note": "独立复核仅核销 Android 子卡。API26 核对视口比例与落库尺寸，A4 双向及无效值单测通过。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/PageSizePresets.kt",
+        "android-app/src/test/java/dev/notecore/app/PageSizePresetsTest.kt",
+        "reports/page01-android-screen-ratio-20261223/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "c31ac25ac6caf1aea6a155a2fac66c46115ff57d"
+  "commit": "acc00aa3"
 }
