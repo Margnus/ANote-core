@@ -3,7 +3,7 @@
   "id": "LIB10-ANDROID-PDF-SHARE",
   "parent": "LIB10",
   "title": "Android PDF 系统分享导入闭环",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "feat/lib10-android-pdf-share",
   "worktree": "D:/Temp/Administrator/opencode/ANote-core-1222",
@@ -17,8 +17,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T04:02:44Z",
-  "updated_at": "2026-12-23T04:42:46Z",
-  "revision": 3,
+  "updated_at": "2026-12-24T00:53:02Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-23T04:42:46Z",
@@ -29,9 +29,19 @@
       "at": "2026-12-23T04:42:46Z",
       "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
       "value": "https://github.com/Margnus/AI-Note/commit/657d158ba33e35edf8b0fc07a5099525e3e9e4f9"
+    },
+    {
+      "at": "2026-12-24T00:53:02Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T00:53:02Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
     }
   ],
-  "last_note": "实现、全量 Android 单测、lint、assemble、架构检查和差异自审完成；已入 main 1c2f7d0，蓝图 LIB-10 证据已推送 657d158。待独立复核；真实 Sharesheet/ART、PNG/JPEG、多文件和进程恢复仍未验，不关闭 LIB10。",
+  "last_note": "独立复核仅核销 Android 子卡。已返工，单流 content URI 校验，API26 ACTION_SEND 授权与拒绝均验证，分享面板与图片另验。",
   "history": [
     {
       "at": "2026-12-23T04:02:44Z",
@@ -85,7 +95,28 @@
         "reports/lib10-android-pdf-share-20261223/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-24T00:53:02Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": true,
+      "commit": "acc00aa3",
+      "note": "独立复核仅核销 Android 子卡。已返工，单流 content URI 校验，API26 ACTION_SEND 授权与拒绝均验证，分享面板与图片另验。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
+      ],
+      "scope": [
+        "android-app/src/main/AndroidManifest.xml",
+        "android-app/src/main/java/dev/notecore/app/PdfLibraryActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/PdfShareImportTest.kt",
+        "reports/lib10-android-pdf-share-20261223/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "1c2f7d0341e00e70bc0a675547a03b5878ced95a"
+  "commit": "acc00aa3"
 }
