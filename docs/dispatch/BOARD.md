@@ -9,6 +9,7 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
+| D04-PDF-IOS | 执行中 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-ios | 2026-12-24T06:34:01Z | iOS PDF 统一事务与重开导出 | — |
 | D04-PDF-RESOURCE-UNIFY | 执行中 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-unify | 2026-12-24T03:41:36Z | PDF 资料库与批注并入统一资源事务 | — |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
