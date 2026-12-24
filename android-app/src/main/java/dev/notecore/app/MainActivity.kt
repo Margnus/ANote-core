@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
@@ -55,6 +57,10 @@ class MainActivity : Activity() {
     private var viewGeneration = 0L
     private var libraryScope = NoteListScope.ACTIVE
     private var libraryQuery = ""
+    private val readingPositionDebounceMs = 350L
+    private val readingPositionHandler = Handler(Looper.getMainLooper())
+    private var readingPositionDirty = false
+    private val readingPositionCaptureRunnable = Runnable { commitReadingPosition(force = false) }
     private val navy = 0xff253247.toInt()
     private val penPreferences by lazy { PenSlotPreferences(this) }
     private var penState = PenSlotRules.defaults()
@@ -129,7 +135,11 @@ class MainActivity : Activity() {
         refreshPenControls()
     }
     private fun library() {
-        notebook?.let { store.forgetEditor(it, editorIdentity) }
+        cancelScheduledReadingPositionCapture()
+        notebook?.let {
+            store.unbindReadingPositionProvider(editorIdentity, it, captureDeferred = false)
+            store.forgetEditor(it, editorIdentity)
+        }
         lastPresentation = null
         viewGeneration++; val generation = viewGeneration
         notebook = null; canvas = null; textBoxOverlay = null; status = null; root.removeAllViews()
@@ -294,7 +304,7 @@ class MainActivity : Activity() {
         header.addView(button("返回") { leaveEditor() })
         titleView = text(note.title, 18f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(8), 0); setOnClickListener { rename() } }
         header.addView(titleView, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(button("保存") { store.retryRetainedWrites(); save() })
+        header.addView(button("保存") { store.retryRetainedWrites(); store.retryReadingPosition(note.documentId); save() })
         header.addView(button("导出") { exportBackup() }); root.addView(header)
         val tools = row()
         undoButton = button("撤销") {
@@ -371,9 +381,9 @@ class MainActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(palette) })
         refreshPenControls()
         val viewportTools = row()
-        viewportTools.addView(button("缩小") { canvas?.zoomViewport(1.0 / 1.5) })
-        viewportTools.addView(button("放大") { canvas?.zoomViewport(1.5) })
-        viewportTools.addView(button("适合页面") { canvas?.resetViewport() })
+        viewportTools.addView(button("缩小") { canvas?.zoomViewport(1.0 / 1.5); scheduleReadingPositionCapture() })
+        viewportTools.addView(button("放大") { canvas?.zoomViewport(1.5); scheduleReadingPositionCapture() })
+        viewportTools.addView(button("适合页面") { canvas?.resetViewport(); scheduleReadingPositionCapture() })
         viewportTools.addView(text("双指缩放", 12f))
         root.addView(viewportTools)
         addPageTools(note)
@@ -382,7 +392,33 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(4), dp(20), dp(8))
         }
         root.addView(status)
-        canvas = InkCanvasView(this, note, { save(); updateControls() }, ::showError)
+        val view = InkCanvasView(this, note, { save(); updateControls() }, ::showError)
+        canvas = view
+        store.prepareReadingPositionRestoreForNewView(note.documentId)
+        store.bindReadingPositionProvider(editorIdentity, note, view.viewport) {
+            if (notebook === note && canvas === view && view.width > 0 && view.height > 0) {
+                if (store.tryRestoreReadingPosition(note, view.viewport) == true) {
+                    view.syncAfterReadingPositionRestore()
+                    updateControls()
+                }
+            }
+        }
+        view.onViewportReady = { _, _, oldWidth, oldHeight ->
+            if (notebook === note && canvas === view) {
+                val restored = store.tryRestoreReadingPosition(note, view.viewport)
+                if (restored == true) {
+                    view.syncAfterReadingPositionRestore()
+                    updateControls()
+                } else if (restored == null && oldWidth > 0 && oldHeight > 0 &&
+                    store.isReadingPositionRestoreSettled(note.documentId)
+                ) {
+                    scheduleReadingPositionCapture()
+                }
+            }
+        }
+        view.onViewportGestureSettled = {
+            if (notebook === note && canvas === view) scheduleReadingPositionCapture()
+        }
         val overlay = TextBoxOverlayView(
             context = this,
             onCommit = { id, text, style, confirmed ->
@@ -502,7 +538,7 @@ class MainActivity : Activity() {
         val pages = row()
         fun action(content: Boolean = true, edit: () -> PreviewEditResult) {
             onEditAccepted(edit()) {
-                canvas?.refreshPage(); updateControls()
+                canvas?.refreshPage(); updateControls(); scheduleReadingPositionCapture()
                 if (content) save() else store.presentationChanged(note)
             }
         }
@@ -594,6 +630,7 @@ class MainActivity : Activity() {
                     onEditAccepted(note.edit(PreviewEdit.SelectPage(pageId))) {
                         canvas?.refreshPage()
                         updateControls()
+                        scheduleReadingPositionCapture()
                         store.presentationChanged(note)
                     }
                 }
@@ -654,17 +691,46 @@ class MainActivity : Activity() {
             else { lastPresentation = null; refreshPresentation() }
         }
     }
+    private fun scheduleReadingPositionCapture() {
+        if (!store.readingPositionEnabled || notebook == null || canvas == null) return
+        readingPositionDirty = true
+        readingPositionHandler.removeCallbacks(readingPositionCaptureRunnable)
+        readingPositionHandler.postDelayed(readingPositionCaptureRunnable, readingPositionDebounceMs)
+    }
+
+    private fun cancelScheduledReadingPositionCapture() {
+        readingPositionHandler.removeCallbacks(readingPositionCaptureRunnable)
+        readingPositionDirty = false
+    }
+
+    private fun commitReadingPosition(force: Boolean) {
+        readingPositionHandler.removeCallbacks(readingPositionCaptureRunnable)
+        if (!store.readingPositionEnabled) return
+        val note = notebook ?: return
+        val view = canvas ?: return
+        if (!force && !readingPositionDirty) return
+        readingPositionDirty = false
+        store.captureAndSaveReadingPosition(note, view.viewport)
+    }
+
     private fun leaveEditor() {
         textBoxOverlay?.commitAndClose(forceFinish = true)
         canvas?.cancelInk()
+        commitReadingPosition(force = true)
         val note = notebook ?: return
         val before = note.changeVersion
         val departure = store.leaveEditor(note, editorIdentity)
         if (note.changeVersion != before) { canvas?.refreshPage(); updateControls() }
         when (departure) {
-            EditorDeparture.DETACHED, EditorDeparture.DOCUMENT_CLOSED -> library()
+            EditorDeparture.DETACHED, EditorDeparture.DOCUMENT_CLOSED -> {
+                store.unbindReadingPositionProvider(editorIdentity, note, captureDeferred = false)
+                library()
+            }
             EditorDeparture.RETRY_REQUIRED -> showError("原笔记尚待保存，请点击保存重试后返回")
-            EditorDeparture.STALE -> { library(); showError("此编辑窗口已结束，请重新打开笔记") }
+            EditorDeparture.STALE -> {
+                store.unbindReadingPositionProvider(editorIdentity, note, captureDeferred = false)
+                library(); showError("此编辑窗口已结束，请重新打开笔记")
+            }
         }
     }
     private fun importBackup() {
@@ -820,9 +886,19 @@ class MainActivity : Activity() {
     }
     @Deprecated("Preview uses a single activity")
     override fun onBackPressed() { if (notebook != null) leaveEditor() else super.onBackPressed() }
-    override fun onPause() { canvas?.let { store.detachInk(it) }; canvas?.cancelInk(); save(); super.onPause() }
+    override fun onPause() {
+        canvas?.let { store.detachInk(it) }
+        canvas?.cancelInk()
+        save()
+        commitReadingPosition(force = true)
+        super.onPause()
+    }
     override fun onDestroy() {
-        notebook?.let { store.forgetEditor(it, editorIdentity) }
+        cancelScheduledReadingPositionCapture()
+        notebook?.let {
+            store.unbindReadingPositionProvider(editorIdentity, it, captureDeferred = false)
+            store.forgetEditor(it, editorIdentity)
+        }
         super.onDestroy()
     }
     override fun onSaveInstanceState(outState: Bundle) {

@@ -217,7 +217,7 @@ internal class UnifiedPreviewDatabase(
         coordinator = null
     }
 
-    private companion object {
+    internal companion object {
         const val WORKSPACE_ID = "local"
     }
 }

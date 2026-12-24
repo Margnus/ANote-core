@@ -6,6 +6,8 @@ import android.net.Uri
 import dev.notecore.app.storage.UnifiedPreviewDatabase
 import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
+import dev.notecore.storage.ReadingPositionReadResult
+import dev.notecore.storage.ReadingPositionWriteResult
 import dev.notecore.storage.UnifiedStorageException
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
@@ -42,6 +44,13 @@ internal val maxPreviewDirectoryEntries = PreviewCatalogBudget.maxDiskRows + 16
 internal enum class PreviewWriteBoundary {
     PREFIX_WRITTEN_BEFORE_SYNC, SYNCED_BEFORE_REPLACE, LEGACY_BACKUP_BEFORE_REMOVAL, VERIFIED_BEFORE_RETURN
 }
+internal enum class ReadingPositionWriteBoundary {
+    BEFORE_SAVE, AFTER_SAVE
+}
+internal sealed interface ReadingPositionIoRead {
+    data class Result(val value: ReadingPositionReadResult) : ReadingPositionIoRead
+    data object Failed : ReadingPositionIoRead
+}
 
 /** Platform-local read result; no mutable document or secondary storage ownership. */
 internal enum class LocalReadFailure(val message: String) {
@@ -75,7 +84,8 @@ private fun PreviewReadFailure.localReason(): LocalReadFailure = when (this) {
 internal class PreviewFileIO(private val directory: File, private val resolver: ContentResolver, private val beforeRead: () -> Unit = {},
     private val observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
     private val sqlite: AlphaNoteDatabase? = null,
-    private val unifiedSqlite: UnifiedPreviewDatabase? = null) {
+    private val unifiedSqlite: UnifiedPreviewDatabase? = null,
+    private val observeReadingPositionWrite: ((ReadingPositionWriteBoundary) -> Unit)? = null) {
     private val hasSqlite: Boolean get() = sqlite != null || unifiedSqlite != null
     private fun sqliteContains(id: String): Boolean = unifiedSqlite?.contains(id) ?: checkNotNull(sqlite).contains(id)
     private fun sqliteLoad(id: String): AlphaStoredNote? = unifiedSqlite?.load(id) ?: sqlite?.load(id)
@@ -90,6 +100,27 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
     }
     private fun sqliteRestorePrevious(id: String, expected: RestoreVersion?): Boolean =
         unifiedSqlite?.restorePrevious(id, expected) ?: checkNotNull(sqlite).restorePrevious(id, expected)
+    fun loadReadingPositionSafely(id: String): ReadingPositionIoRead {
+        val db = unifiedSqlite ?: return ReadingPositionIoRead.Result(ReadingPositionReadResult.Missing)
+        return try {
+            ReadingPositionIoRead.Result(db.loadReadingPosition(id))
+        } catch (_: UnifiedStorageException) {
+            ReadingPositionIoRead.Failed
+        } catch (_: SQLiteException) {
+            ReadingPositionIoRead.Failed
+        } catch (_: IOException) {
+            ReadingPositionIoRead.Failed
+        } catch (_: RuntimeException) {
+            ReadingPositionIoRead.Failed
+        }
+    }
+    fun saveReadingPosition(id: String, recordText: String): ReadingPositionWriteResult {
+        val db = checkNotNull(unifiedSqlite) { "Reading position requires unified SQLite" }
+        observeReadingPositionWrite?.invoke(ReadingPositionWriteBoundary.BEFORE_SAVE)
+        val result = db.saveReadingPosition(id, recordText)
+        observeReadingPositionWrite?.invoke(ReadingPositionWriteBoundary.AFTER_SAVE)
+        return result
+    }
     private fun ensureDirectory() { check(directory.isDirectory || directory.mkdirs()) { "Storage directory unavailable" } }
     private fun file(id: String): File {
         require(isLocalPreviewDocumentId(id))
@@ -359,6 +390,13 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
           catch (_: UnifiedStorageException) { LocalRecoveryRead.Refused(LocalReadFailure.DATABASE_FAILURE) }
           catch (_: SQLiteException) { LocalRecoveryRead.Refused(LocalReadFailure.DATABASE_FAILURE) }
           catch (_: IOException) { LocalRecoveryRead.Refused(LocalReadFailure.IO_FAILURE) }
+    }
+    fun readOutcomeWithPosition(id: String): Pair<LocalRecoveryRead, ReadingPositionIoRead?> {
+        val outcome = readOutcome(id)
+        val position = if (outcome is LocalRecoveryRead.Opened && unifiedSqlite != null) {
+            loadReadingPositionSafely(id)
+        } else null
+        return outcome to position
     }
 
     fun setTrashed(id: String, trashed: Boolean) {

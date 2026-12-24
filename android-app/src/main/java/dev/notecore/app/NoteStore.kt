@@ -9,6 +9,8 @@ import dev.notecore.app.storage.UnifiedPreviewDatabase
 import dev.notecore.canvas.preview.*
 import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
+import dev.notecore.storage.ReadingPositionReadResult
+import dev.notecore.storage.ReadingPositionWriteOutcome
 import java.util.UUID
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,6 +44,90 @@ data class NoteSummary(val id: String, val title: String, val modified: Long,
                        val unsavedRecovery: Boolean = false, val revision: Long? = null)
 internal data class NoteLibraryFilter(val scope: NoteListScope = NoteListScope.ACTIVE, val query: String = "")
 
+internal enum class ReadingPositionStatus { UNLOADED, LOADING, READY, CORRUPT }
+
+internal fun sameReadingPositionCoordinates(first: String, second: String): Boolean {
+    val a = first.split('|', limit = 10)
+    val b = second.split('|', limit = 10)
+    if (a.size != 9 || b.size != 9 || a[0] != "NCRP1" || b[0] != "NCRP1") return false
+    return a.subList(2, 8) == b.subList(2, 8)
+}
+
+private data class DeferredReadingPositionTarget(
+    val pageId: String,
+    val layerId: String,
+    val pageWidth: Double,
+    val pageHeight: Double,
+    val viewWidth: Double,
+    val viewHeight: Double,
+    val centerX: Double,
+    val centerY: Double,
+    val zoom: Double,
+) {
+    fun encodeWithPrevious(space: String, documentId: String, previous: String?): String? {
+        if (viewWidth !in 1.0..1e7 || viewHeight !in 1.0..1e7) return null
+        if (pageWidth !in 1.0..14400.0 || pageHeight !in 1.0..14400.0) return null
+        if (!centerX.isFinite() || !centerY.isFinite() || !zoom.isFinite()) return null
+        val page = PageDescriptor(PageId(pageId), LayerId(layerId), pageWidth, pageHeight)
+        val tempRoot = DocumentRoot.compose("tmp", SceneSnapshot.empty(SceneId(documentId)), listOf(page))
+        val tempNote = PagedPreviewNotebook(tempRoot, "position-deferred")
+        val tempViewport = PreviewViewport().apply {
+            configurePage(pageWidth, pageHeight)
+            resize(viewWidth, viewHeight)
+            reset()
+            val x = viewWidth / 2.0
+            val y = viewHeight / 2.0
+            gesture(x, y, x, y, zoom)
+            val saved = toView(centerX.coerceIn(0.0, pageWidth), centerY.coerceIn(0.0, pageHeight))
+            gesture(saved.x, saved.y, x, y, 1.0)
+        }
+        return PreviewReadingPosition.capture(space, tempNote, tempViewport, previous)
+    }
+
+    companion object {
+        fun captureFrom(note: PagedPreviewNotebook, viewport: PreviewViewport): DeferredReadingPositionTarget? {
+            if (note.hasActiveStroke || note.hasPendingStroke) return null
+            if (viewport.width !in 1.0..1e7 || viewport.height !in 1.0..1e7 || viewport.scale <= 0.0) return null
+            val page = note.currentPage
+            if (viewport.pageWidth != page.width || viewport.pageHeight != page.height) return null
+            val center = viewport.toScene(viewport.width / 2.0, viewport.height / 2.0)
+            if (!center.x.isFinite() || !center.y.isFinite() || !viewport.zoom.isFinite()) return null
+            return DeferredReadingPositionTarget(
+                pageId = page.id.value,
+                layerId = page.layerId.value,
+                pageWidth = page.width,
+                pageHeight = page.height,
+                viewWidth = viewport.width,
+                viewHeight = viewport.height,
+                centerX = center.x,
+                centerY = center.y,
+                zoom = viewport.zoom,
+            )
+        }
+    }
+}
+
+private class ReadingPositionSlot(
+    var status: ReadingPositionStatus = ReadingPositionStatus.UNLOADED,
+    var confirmedRecord: String? = null,
+    var inFlightWrite: String? = null,
+    var lastAttemptedRecord: String? = null,
+    var dirtyAfterInFlight: Boolean = false,
+    var pendingRestoreRecord: String? = null,
+    var restoreSettled: Boolean = false,
+    var needsReload: Boolean = false,
+    var pendingRetry: Boolean = false,
+    var deferredTarget: DeferredReadingPositionTarget? = null,
+)
+
+private class ReadingPositionBinding(
+    val identity: String,
+    val documentId: String,
+    val noteRef: java.lang.ref.WeakReference<PagedPreviewNotebook>,
+    val viewportRef: java.lang.ref.WeakReference<PreviewViewport>,
+    val onLoaded: (() -> Unit)?,
+)
+
 /** App lifetime storage owner is the main thread. Only immutable captures / exclusive read results cross IO. */
 @OptIn(ExperimentalAndroidInkFrame::class)
 class NoteStore private constructor(context: Context, private val directory: File = File(context.filesDir, "preview-notes"),
@@ -53,7 +139,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null,
     private val documentBudget: DocumentBudget? = null,
     private val useSqlite: Boolean = false,
-    private val useUnifiedSqlite: Boolean = false) {
+    private val useUnifiedSqlite: Boolean = false,
+    observeReadingPositionWrite: ((ReadingPositionWriteBoundary) -> Unit)? = null) {
     init {
         // The fixed main wake route requires this owner before allocating a worker or ledger.
         check(Looper.myLooper() == Looper.getMainLooper()) { "Android Store requires the main owner thread" }
@@ -63,7 +150,11 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val sqliteEnabled: Boolean get() = useSqlite || useUnifiedSqlite
     private val io = PreviewFileIO(directory, context.applicationContext.contentResolver, beforeOpenRead, observeWriteBoundary,
         sqlite = if (useSqlite && !useUnifiedSqlite) AlphaNoteDatabase(File(directory, "alpha-library.sqlite")) else null,
-        unifiedSqlite = if (useUnifiedSqlite) UnifiedPreviewDatabase(directory) else null)
+        unifiedSqlite = if (useUnifiedSqlite) UnifiedPreviewDatabase(directory) else null,
+        observeReadingPositionWrite = observeReadingPositionWrite)
+    private val positionSlots = mutableMapOf<String, ReadingPositionSlot>()
+    private var positionBinding: ReadingPositionBinding? = null
+    internal val readingPositionEnabled: Boolean get() = useUnifiedSqlite
     private val outcomeUnknownIds = mutableSetOf<String>()
     private val main = Handler(Looper.getMainLooper())
     private val wakePending = AtomicBoolean()
@@ -147,6 +238,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         inkView.clear()
         io.close()
         catalogSnapshots.clear()
+        positionSlots.clear()
+        positionBinding = null
         val observer = retirementObserver; retirementObserver = null
         if (observer != null) notifyUi { observer(ownerRetirementStatus()) }
     }
@@ -181,6 +274,13 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         val note = checkNotNull(result.notebook) { "Unsupported preview creation: ${result.failure}/${result.documentReason}" }
         activeNotebook = note
         activeSavedRoot.clear(); activeSavedPending.clear()
+        if (useUnifiedSqlite && note.documentId !in positionSlots) {
+            positionSlots[note.documentId] = ReadingPositionSlot(
+                status = ReadingPositionStatus.READY,
+                confirmedRecord = null,
+                restoreSettled = true,
+            )
+        }
         return note
     }
     /** Controlled preview owner entry. The caller retains the fixture and native resources until render drain. */
@@ -843,7 +943,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         activeNotebook?.takeIf { it.documentId == id }?.let { callback(OpenedDocument(it.snapshot(), activeSavedRoot.get() === it.snapshot() && activeSavedPending.get() === it.pendingStroke(), it.captureRecovery()), null); return }
         val retained = ledger.latest(id)
         request(Triple(id, retained, io), previewOpenWorkByteCharge(retained), { input ->
-            if (input.second == null) input.third.readOutcome(input.first) else input.third.acceptRecovery(input.second as PagedPreviewSnapshot, input.first)
+            if (input.second == null) input.third.readOutcomeWithPosition(input.first)
+            else input.third.acceptRecovery(input.second as PagedPreviewSnapshot, input.first) to null
         }, { callback(null, "后台队列繁忙，请重新打开笔记") }) { result ->
             if (!isRequested()) return@request
             val latest = ledger.latest(id)
@@ -852,15 +953,21 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                 // No mutable/read payload is posted; retry a pure read after this result is ACKed.
                 main.post { open(id, isRequested, callback) }
             } else when (result) {
-                is WorkResult.Succeeded -> when (val reading = result.value) {
-                    is LocalRecoveryRead.Opened -> {
-                        // A preceding write may ACK this exact retained snapshot before delivery.
-                        val persisted = latest == null
-                        if (persisted) outcomeUnknownIds.remove(id)
-                        callback(OpenedDocument(reading.snapshot.root, persisted, reading.snapshot),
-                            if (persisted) null else "有更改尚未保存，请点击保存重试")
+                is WorkResult.Succeeded -> {
+                    val (reading, positionRead) = result.value
+                    when (reading) {
+                        is LocalRecoveryRead.Opened -> {
+                            // A preceding write may ACK this exact retained snapshot before delivery.
+                            val persisted = latest == null
+                            if (persisted) outcomeUnknownIds.remove(id)
+                            if (useUnifiedSqlite && positionRead != null) {
+                                applyReadingPositionRead(id, positionRead)
+                            }
+                            callback(OpenedDocument(reading.snapshot.root, persisted, reading.snapshot),
+                                if (persisted) null else "有更改尚未保存，请点击保存重试")
+                        }
+                        is LocalRecoveryRead.Refused -> callback(null, reading.reason.message)
                     }
-                    is LocalRecoveryRead.Refused -> callback(null, reading.reason.message)
                 }
                 else -> callback(null, "读取结果暂无法确认，请稍后重试")
             }
@@ -932,10 +1039,467 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
     }
 
+    internal fun bindReadingPositionProvider(
+        identity: String,
+        note: PagedPreviewNotebook,
+        viewport: PreviewViewport,
+        onLoaded: (() -> Unit)? = null,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) return
+        positionBinding = ReadingPositionBinding(
+            identity = identity,
+            documentId = note.documentId,
+            noteRef = java.lang.ref.WeakReference(note),
+            viewportRef = java.lang.ref.WeakReference(viewport),
+            onLoaded = onLoaded,
+        )
+    }
+
+    internal fun unbindReadingPositionProvider(
+        identity: String,
+        note: PagedPreviewNotebook,
+        captureDeferred: Boolean = true,
+    ) {
+        executor.checkOwnerThread()
+        val binding = positionBinding ?: return
+        if (binding.identity != identity || binding.documentId != note.documentId) return
+        if (captureDeferred) {
+            val slot = positionSlots[note.documentId]
+            val viewport = binding.viewportRef.get()
+            if (slot != null && viewport != null && slot.status != ReadingPositionStatus.CORRUPT &&
+                (slot.inFlightWrite != null && slot.dirtyAfterInFlight || slot.needsReload && slot.pendingRetry)
+            ) {
+                DeferredReadingPositionTarget.captureFrom(note, viewport)?.let { slot.deferredTarget = it }
+            }
+        }
+        positionBinding = null
+    }
+
+    internal fun prepareReadingPositionRestoreForNewView(documentId: String) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) return
+        val slot = positionSlots[documentId] ?: return
+        if (slot.status == ReadingPositionStatus.READY &&
+            slot.pendingRestoreRecord == null &&
+            slot.confirmedRecord != null &&
+            slot.inFlightWrite == null &&
+            !slot.dirtyAfterInFlight &&
+            !slot.needsReload
+        ) {
+            slot.pendingRestoreRecord = slot.confirmedRecord
+            slot.restoreSettled = false
+        }
+    }
+
+    internal fun readingPositionStatus(documentId: String): ReadingPositionStatus {
+        executor.checkOwnerThread()
+        return positionSlots[documentId]?.status ?: ReadingPositionStatus.UNLOADED
+    }
+
+    internal fun confirmedReadingPosition(documentId: String): String? {
+        executor.checkOwnerThread()
+        return positionSlots[documentId]?.confirmedRecord
+    }
+
+    internal fun isReadingPositionRestoreSettled(documentId: String): Boolean {
+        executor.checkOwnerThread()
+        return positionSlots[documentId]?.restoreSettled == true
+    }
+
+    internal fun hasInFlightReadingPositionWork(documentId: String): Boolean {
+        executor.checkOwnerThread()
+        val slot = positionSlots[documentId] ?: return false
+        return slot.status == ReadingPositionStatus.LOADING || slot.inFlightWrite != null
+    }
+
+    internal fun hasPendingReadingPositionRetry(documentId: String): Boolean {
+        executor.checkOwnerThread()
+        val slot = positionSlots[documentId] ?: return false
+        return slot.pendingRetry || slot.needsReload || slot.dirtyAfterInFlight
+    }
+
+    internal fun tryRestoreReadingPosition(note: PagedPreviewNotebook, viewport: PreviewViewport): Boolean? {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) return null
+        val slot = positionSlots.getOrPut(note.documentId) { ReadingPositionSlot() }
+        return when (slot.status) {
+            ReadingPositionStatus.UNLOADED -> {
+                requestReadingPositionLoad(note.documentId, retryAfterLoad = false)
+                null
+            }
+            ReadingPositionStatus.LOADING -> null
+            ReadingPositionStatus.CORRUPT -> {
+                slot.pendingRestoreRecord = null
+                slot.restoreSettled = true
+                false
+            }
+            ReadingPositionStatus.READY -> {
+                if (slot.restoreSettled && slot.pendingRestoreRecord == null) return null
+                if (viewport.width !in 1.0..1e7 || viewport.height !in 1.0..1e7 || viewport.scale <= 0.0) return null
+                val saved = slot.pendingRestoreRecord
+                if (saved == null) {
+                    slot.restoreSettled = true
+                    return null
+                }
+                if (note.hasActiveStroke || note.hasPendingStroke) {
+                    // Keep the valid record as the future capture baseline without interrupting input.
+                    slot.confirmedRecord = saved
+                    slot.pendingRestoreRecord = null
+                    slot.restoreSettled = true
+                    return false
+                }
+                val restored = PreviewReadingPosition.restore(
+                    UnifiedPreviewDatabase.WORKSPACE_ID,
+                    note,
+                    viewport,
+                    saved,
+                )
+                // Always retain the valid read record as previous for the next capture, even when
+                // restore returns false (e.g. deleted page or restored backup).
+                slot.confirmedRecord = saved
+                slot.pendingRestoreRecord = null
+                slot.restoreSettled = true
+                restored
+            }
+        }
+    }
+
+    internal fun captureAndSaveReadingPosition(
+        note: PagedPreviewNotebook,
+        viewport: PreviewViewport,
+        allowStaleRebase: Boolean = true,
+    ): Boolean {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite || ownerRetiring) return false
+        val slot = positionSlots.getOrPut(note.documentId) { ReadingPositionSlot() }
+        return when (slot.status) {
+            ReadingPositionStatus.CORRUPT -> false
+            ReadingPositionStatus.UNLOADED -> {
+                val shouldRetry = slot.needsReload || slot.pendingRetry
+                if (shouldRetry) {
+                    DeferredReadingPositionTarget.captureFrom(note, viewport)?.let { slot.deferredTarget = it }
+                    slot.dirtyAfterInFlight = true
+                }
+                requestReadingPositionLoad(note.documentId, retryAfterLoad = shouldRetry)
+                false
+            }
+            ReadingPositionStatus.LOADING -> {
+                if (slot.needsReload || slot.pendingRetry) {
+                    slot.dirtyAfterInFlight = true
+                    DeferredReadingPositionTarget.captureFrom(note, viewport)?.let { slot.deferredTarget = it }
+                }
+                false
+            }
+            ReadingPositionStatus.READY -> {
+                if (!slot.restoreSettled) return false
+                if (slot.needsReload) {
+                    slot.dirtyAfterInFlight = true
+                    DeferredReadingPositionTarget.captureFrom(note, viewport)?.let { slot.deferredTarget = it }
+                    return requestReadingPositionLoad(note.documentId, retryAfterLoad = true)
+                }
+                if (slot.inFlightWrite != null) {
+                    slot.dirtyAfterInFlight = true
+                    DeferredReadingPositionTarget.captureFrom(note, viewport)?.let { slot.deferredTarget = it }
+                    return true
+                }
+                val proposed = PreviewReadingPosition.capture(
+                    UnifiedPreviewDatabase.WORKSPACE_ID,
+                    note,
+                    viewport,
+                    previous = slot.confirmedRecord,
+                ) ?: return false
+                if (!slot.pendingRetry && slot.confirmedRecord != null &&
+                    sameReadingPositionCoordinates(slot.confirmedRecord!!, proposed)
+                ) {
+                    slot.dirtyAfterInFlight = false
+                    slot.deferredTarget = null
+                    return false
+                }
+                submitReadingPositionWrite(note.documentId, slot, proposed, allowStaleRebase)
+            }
+        }
+    }
+
+    internal fun retryReadingPosition(documentId: String): Boolean {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite || ownerRetiring) return false
+        val slot = positionSlots[documentId] ?: return false
+        if (slot.status == ReadingPositionStatus.CORRUPT ||
+            slot.status == ReadingPositionStatus.LOADING ||
+            slot.inFlightWrite != null
+        ) return false
+        if (slot.needsReload) {
+            return requestReadingPositionLoad(documentId, retryAfterLoad = true)
+        }
+        if (!slot.pendingRetry && !slot.dirtyAfterInFlight) return false
+        return flushCoalescedReadingPosition(documentId, slot, allowStaleRebase = true)
+    }
+
+    private fun applyReadingPositionRead(documentId: String, read: ReadingPositionIoRead) {
+        val slot = positionSlots.getOrPut(documentId) { ReadingPositionSlot() }
+        if (slot.inFlightWrite != null || slot.status == ReadingPositionStatus.LOADING ||
+            slot.status == ReadingPositionStatus.CORRUPT
+        ) return
+        when (read) {
+            is ReadingPositionIoRead.Result -> when (val value = read.value) {
+                ReadingPositionReadResult.Missing -> {
+                    slot.status = ReadingPositionStatus.READY
+                    slot.confirmedRecord = null
+                    slot.pendingRestoreRecord = null
+                    slot.restoreSettled = true
+                    slot.needsReload = false
+                }
+                is ReadingPositionReadResult.Valid -> {
+                    slot.status = ReadingPositionStatus.READY
+                    slot.confirmedRecord = value.recordText
+                    slot.pendingRestoreRecord = value.recordText
+                    slot.restoreSettled = false
+                    slot.needsReload = false
+                }
+                ReadingPositionReadResult.Corrupt -> {
+                    slot.status = ReadingPositionStatus.CORRUPT
+                    slot.pendingRestoreRecord = null
+                    slot.restoreSettled = true
+                    slot.needsReload = false
+                    slot.dirtyAfterInFlight = false
+                    slot.deferredTarget = null
+                    slot.pendingRetry = false
+                    slot.lastAttemptedRecord = null
+                }
+            }
+            ReadingPositionIoRead.Failed -> {
+                slot.status = ReadingPositionStatus.UNLOADED
+                slot.needsReload = true
+                slot.pendingRestoreRecord = null
+                slot.restoreSettled = true
+            }
+        }
+    }
+
+    private fun requestReadingPositionLoad(documentId: String, retryAfterLoad: Boolean): Boolean {
+        if (!useUnifiedSqlite || ownerRetiring) return false
+        val slot = positionSlots.getOrPut(documentId) { ReadingPositionSlot() }
+        if (slot.status == ReadingPositionStatus.CORRUPT ||
+            slot.status == ReadingPositionStatus.LOADING ||
+            slot.inFlightWrite != null
+        ) return false
+        slot.status = ReadingPositionStatus.LOADING
+        request(
+            documentId to io,
+            READING_POSITION_WORK_BYTES,
+            { input -> input.second.loadReadingPositionSafely(input.first) },
+            rejected = {
+                slot.status = ReadingPositionStatus.UNLOADED
+                slot.needsReload = true
+            },
+        ) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> when (val read = result.value) {
+                    is ReadingPositionIoRead.Result -> when (val value = read.value) {
+                        ReadingPositionReadResult.Missing -> {
+                            slot.status = ReadingPositionStatus.READY
+                            slot.confirmedRecord = null
+                            slot.needsReload = false
+                            slot.lastAttemptedRecord = null
+                            if (retryAfterLoad) {
+                                slot.restoreSettled = true
+                                slot.pendingRestoreRecord = null
+                                if (slot.dirtyAfterInFlight || slot.pendingRetry) {
+                                    slot.dirtyAfterInFlight = false
+                                    flushCoalescedReadingPosition(documentId, slot, allowStaleRebase = true)
+                                }
+                            } else {
+                                slot.pendingRestoreRecord = null
+                                slot.restoreSettled = true
+                            }
+                        }
+                        is ReadingPositionReadResult.Valid -> {
+                            slot.status = ReadingPositionStatus.READY
+                            slot.confirmedRecord = value.recordText
+                            slot.needsReload = false
+                            if (retryAfterLoad) {
+                                slot.restoreSettled = true
+                                slot.pendingRestoreRecord = null
+                                val matchedLastAttempt = slot.lastAttemptedRecord != null &&
+                                    sameReadingPositionCoordinates(value.recordText, slot.lastAttemptedRecord!!)
+                                if (matchedLastAttempt && !slot.dirtyAfterInFlight) {
+                                    slot.lastAttemptedRecord = null
+                                    slot.pendingRetry = false
+                                    slot.deferredTarget = null
+                                } else if (slot.dirtyAfterInFlight || slot.pendingRetry) {
+                                    slot.lastAttemptedRecord = null
+                                    slot.dirtyAfterInFlight = false
+                                    flushCoalescedReadingPosition(documentId, slot, allowStaleRebase = true)
+                                }
+                            } else {
+                                slot.pendingRestoreRecord = value.recordText
+                                slot.restoreSettled = false
+                                positionBinding?.takeIf { it.documentId == documentId }?.onLoaded?.invoke()
+                            }
+                        }
+                        ReadingPositionReadResult.Corrupt -> {
+                            slot.status = ReadingPositionStatus.CORRUPT
+                            slot.needsReload = false
+                            slot.dirtyAfterInFlight = false
+                            slot.deferredTarget = null
+                            slot.pendingRetry = false
+                            slot.lastAttemptedRecord = null
+                            slot.pendingRestoreRecord = null
+                            slot.restoreSettled = true
+                        }
+                    }
+                    ReadingPositionIoRead.Failed -> {
+                        slot.status = ReadingPositionStatus.UNLOADED
+                        slot.needsReload = true
+                        slot.restoreSettled = true
+                    }
+                }
+                else -> {
+                    slot.status = ReadingPositionStatus.UNLOADED
+                    slot.needsReload = true
+                    slot.restoreSettled = true
+                }
+            }
+        }
+        return true
+    }
+
+    private fun submitReadingPositionWrite(
+        documentId: String,
+        slot: ReadingPositionSlot,
+        proposed: String,
+        allowStaleRebase: Boolean,
+    ): Boolean {
+        val previousDeferred = slot.deferredTarget
+        slot.inFlightWrite = proposed
+        slot.lastAttemptedRecord = proposed
+        slot.dirtyAfterInFlight = false
+        slot.pendingRetry = false
+        slot.deferredTarget = null
+        request(
+            Triple(documentId, proposed, io),
+            READING_POSITION_WORK_BYTES,
+            { input -> input.third.saveReadingPosition(input.first, input.second) },
+            rejected = {
+                slot.inFlightWrite = null
+                slot.pendingRetry = true
+                slot.dirtyAfterInFlight = true
+                if (slot.deferredTarget == null) slot.deferredTarget = previousDeferred
+            },
+        ) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> {
+                    val writeResult = result.value
+                    when (writeResult.outcome) {
+                        ReadingPositionWriteOutcome.SAVED, ReadingPositionWriteOutcome.REPLAYED -> {
+                            slot.confirmedRecord = writeResult.storedRecord ?: proposed
+                            slot.inFlightWrite = null
+                            slot.lastAttemptedRecord = null
+                            slot.needsReload = false
+                            slot.pendingRetry = false
+                            if (slot.dirtyAfterInFlight) {
+                                slot.dirtyAfterInFlight = false
+                                flushCoalescedReadingPosition(documentId, slot, allowStaleRebase = true)
+                            } else {
+                                slot.deferredTarget = null
+                            }
+                        }
+                        ReadingPositionWriteOutcome.REJECTED_CORRUPT_EXISTING -> {
+                            slot.status = ReadingPositionStatus.CORRUPT
+                            slot.inFlightWrite = null
+                            slot.lastAttemptedRecord = null
+                            slot.dirtyAfterInFlight = false
+                            slot.deferredTarget = null
+                            slot.pendingRetry = false
+                            slot.needsReload = false
+                        }
+                        ReadingPositionWriteOutcome.REJECTED_INVALID_OR_STALE -> {
+                            val previousConfirmed = slot.confirmedRecord
+                            val remoteStored = writeResult.storedRecord
+                            slot.inFlightWrite = null
+                            slot.lastAttemptedRecord = null
+                            slot.pendingRetry = false
+                            if (remoteStored != null && PreviewReadingPosition.accepts(
+                                    UnifiedPreviewDatabase.WORKSPACE_ID, documentId, remoteStored, remoteStored
+                                )
+                            ) {
+                                slot.confirmedRecord = remoteStored
+                                if (allowStaleRebase && slot.dirtyAfterInFlight && remoteStored != previousConfirmed) {
+                                    slot.dirtyAfterInFlight = false
+                                    flushCoalescedReadingPosition(documentId, slot, allowStaleRebase = false)
+                                } else {
+                                    slot.dirtyAfterInFlight = false
+                                    slot.deferredTarget = null
+                                }
+                            } else {
+                                slot.dirtyAfterInFlight = false
+                                slot.deferredTarget = null
+                            }
+                        }
+                    }
+                }
+                is WorkResult.NotExecuted -> {
+                    slot.inFlightWrite = null
+                    slot.pendingRetry = true
+                    slot.dirtyAfterInFlight = true
+                    if (slot.deferredTarget == null) slot.deferredTarget = previousDeferred
+                }
+                is WorkResult.OutcomeUnknown -> {
+                    slot.inFlightWrite = null
+                    slot.needsReload = true
+                    slot.pendingRetry = true
+                    if (slot.deferredTarget == null) slot.deferredTarget = previousDeferred
+                    Log.w("NoteCoreStorage", "Reading position write outcome unknown; reload required")
+                }
+            }
+        }
+        return true
+    }
+
+    private fun flushCoalescedReadingPosition(
+        documentId: String,
+        slot: ReadingPositionSlot,
+        allowStaleRebase: Boolean,
+    ): Boolean {
+        if (!useUnifiedSqlite || ownerRetiring || slot.status != ReadingPositionStatus.READY ||
+            slot.inFlightWrite != null || slot.needsReload
+        ) return false
+        val binding = positionBinding?.takeIf { it.documentId == documentId }
+        val liveNote = binding?.noteRef?.get()
+        val liveViewport = binding?.viewportRef?.get()
+        val proposed = if (liveNote != null && liveViewport != null && activeNotebook === liveNote) {
+            PreviewReadingPosition.capture(
+                UnifiedPreviewDatabase.WORKSPACE_ID,
+                liveNote,
+                liveViewport,
+                previous = slot.confirmedRecord,
+            )
+        } else {
+            slot.deferredTarget?.encodeWithPrevious(
+                UnifiedPreviewDatabase.WORKSPACE_ID,
+                documentId,
+                previous = slot.confirmedRecord,
+            )
+        }
+        if (proposed == null) {
+            slot.pendingRetry = false
+            slot.deferredTarget = null
+            return false
+        }
+        if (slot.confirmedRecord != null && sameReadingPositionCoordinates(slot.confirmedRecord!!, proposed)) {
+            slot.pendingRetry = false
+            slot.deferredTarget = null
+            return false
+        }
+        return submitReadingPositionWrite(documentId, slot, proposed, allowStaleRebase)
+    }
+
     internal fun saveStates(): List<PreviewSaveState> { executor.checkOwnerThread(); return ledger.states() }
     internal fun stopTestBackend() { executor.stopAccepting() }
     companion object {
         private const val STORAGE_WORK_BYTES = 256L * 1024 * 1024
+        private const val READING_POSITION_WORK_BYTES = 16L * 1024L
         private val READ_WORK_BYTES = PagedPreviewCodec.maximumDecodingWorkByteCharge() // Declared parsing/UTF/buffer reservation, not measured heap.
         @Volatile private var instance: NoteStore? = null
         fun get(context: Context): NoteStore {
@@ -949,7 +1513,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             maySettleInkRelease: () -> Boolean = { true }, exportPickerByteLimit: Long = 8L * 1024 * 1024, beforeOpenRead: () -> Unit = {},
             beforeCatalogRead: () -> Unit = {}, catalogResultByteLimit: Long = PreviewCatalogBudget.resultByteLimit,
             observeWriteBoundary: ((PreviewWriteBoundary) -> Unit)? = null, documentBudget: DocumentBudget? = null,
-            useSqlite: Boolean = false, useUnifiedSqlite: Boolean = false): NoteStore =
-            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,beforeCatalogRead,catalogResultByteLimit,observeWriteBoundary,documentBudget,useSqlite,useUnifiedSqlite)
+            useSqlite: Boolean = false, useUnifiedSqlite: Boolean = false,
+            observeReadingPositionWrite: ((ReadingPositionWriteBoundary) -> Unit)? = null): NoteStore =
+            NoteStore(context,directory,beforeInkCompute,afterInkNativeClose,afterInkBufferSubmitted,maySettleInkRelease,exportPickerByteLimit,beforeOpenRead,beforeCatalogRead,catalogResultByteLimit,observeWriteBoundary,documentBudget,useSqlite,useUnifiedSqlite,observeReadingPositionWrite)
     }
 }

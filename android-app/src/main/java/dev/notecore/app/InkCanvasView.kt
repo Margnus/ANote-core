@@ -36,6 +36,9 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
     var selectedImageId: String? = null
     var onImageSelected: ((ImageBoxViewModel?) -> Unit)? = null
     var onImageMoved: ((id: String, dx: Double, dy: Double) -> Unit)? = null
+    var onViewportReady: ((width: Int, height: Int, oldWidth: Int, oldHeight: Int) -> Unit)? = null
+    var onViewportGestureSettled: (() -> Unit)? = null
+    private var viewportGestureMoved = false
     private var imageDragTarget: ImageBoxViewModel? = null
     private var imageDragStart: PointD? = null
     private var imageDragCurrent: PointD? = null
@@ -128,6 +131,14 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
             invalidate() // A save ACK on the same page must not cancel this View's accepted input.
         }
     }
+    fun syncAfterReadingPositionRestore() {
+        cancelInk()
+        val page = notebook.currentPage
+        configuredPage = page.id
+        cachedVersion = -1L
+        contentDescription = context.getString(R.string.canvas_description, notebook.strokeCount)
+        invalidate()
+    }
     fun resetViewport() { cancelInk(); viewport.reset(); invalidate() }
     fun zoomViewport(ratio: Double) {
         cancelInk(); viewport.gesture(width / 2.0, height / 2.0, width / 2.0, height / 2.0, ratio); invalidate()
@@ -141,6 +152,7 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         val span = if (fingers.size == 2) hypot((event.getX(fingers[1]) - event.getX(fingers[0])).toDouble(), (event.getY(fingers[1]) - event.getY(fingers[0])).toDouble()) else 0.0
         if (ids == navIds && event.actionMasked == MotionEvent.ACTION_MOVE) {
             viewport.gesture(navX, navY, x, y, if (span > 1 && navSpan > 1) span / navSpan else 1.0)
+            viewportGestureMoved = true
         }
         navIds = ids; navX = x; navY = y; navSpan = span
     }
@@ -315,10 +327,13 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         val input = InputTransform(viewport.scale, viewport.offsetX, viewport.offsetY)
         if (input.scale <= 0.0) return false
         val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) { navigating = false; suppressSequence = false; navIds = emptyList() }
+        if (action == MotionEvent.ACTION_DOWN) { navigating = false; suppressSequence = false; navIds = emptyList(); viewportGestureMoved = false }
         if (notebook.isReadOnly) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 navIds = emptyList()
+                val settled = viewportGestureMoved
+                viewportGestureMoved = false
+                if (settled) onViewportGestureSettled?.invoke()
                 performClick()
             } else {
                 navigate(event, if (action == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1)
@@ -342,6 +357,9 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
             if (!navigating) { cancelInk(); navigating = true; parent.requestDisallowInterceptTouchEvent(true) }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 navigating = false; navIds = emptyList(); parent.requestDisallowInterceptTouchEvent(false)
+                val settled = viewportGestureMoved
+                viewportGestureMoved = false
+                if (settled) onViewportGestureSettled?.invoke()
             } else navigate(event, if (action == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1)
             invalidate(); return true
         }
@@ -641,9 +659,13 @@ class InkCanvasView(context: Context, val notebook: PagedPreviewNotebook, privat
         clearPressurePreview()
         if (ownsInput) notebook.cancelStroke()
         clearToolGesture()
-        active = null; inputOperation = null; activePointer = -1; activeStylus = false; navigating = false; navIds = emptyList()
+        active = null; inputOperation = null; activePointer = -1; activeStylus = false; navigating = false; navIds = emptyList(); viewportGestureMoved = false
         parent?.requestDisallowInterceptTouchEvent(false); invalidate()
     }
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { refreshPage(); viewport.resize(w.toDouble(), h.toDouble()) }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        refreshPage()
+        viewport.resize(w.toDouble(), h.toDouble())
+        if (w > 0 && h > 0) onViewportReady?.invoke(w, h, oldw, oldh)
+    }
     override fun onDetachedFromWindow() { renderStore?.detachInk(this); cancelInk(); super.onDetachedFromWindow() }
 }
