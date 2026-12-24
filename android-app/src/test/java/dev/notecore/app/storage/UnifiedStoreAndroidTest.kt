@@ -221,4 +221,76 @@ class UnifiedStoreAndroidTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun androidLibraryOrganizationPersistsFoldersFavoriteAndSortAcrossReopen() {
+        val dir = Files.createTempDirectory("android-unified-org-").toFile()
+        val body0 = ByteArray(1024) { ((it * 7) and 0xFF).toByte() }
+        val body1 = ByteArray(1024) { ((it * 13 + 3) and 0xFF).toByte() }
+        val body2 = ByteArray(1024) { ((it * 19 + 5) and 0xFF).toByte() }
+
+        val preview = UnifiedPreviewDatabase(dir)
+        try {
+            val f1 = preview.createFolder("f-root", "学习") as dev.notecore.storage.FolderMutationResult.Committed
+            assertEquals(1, f1.folder.depth)
+            val f2 = preview.createFolder("f-sub", "数学", "f-root") as dev.notecore.storage.FolderMutationResult.Committed
+            assertEquals(2, f2.folder.depth)
+            assertEquals(
+                dev.notecore.storage.FolderMutationResult.Rejected(dev.notecore.storage.LibraryOrgFailure.NOT_EMPTY),
+                preview.deleteEmptyFolder("f-root")
+            )
+
+            assertTrue(preview.save("doc-b", "Beta", 0L, body0))
+            assertTrue(preview.save("doc-b", "Beta", 1L, body1))
+            assertTrue(preview.save("doc-a", "Alpha", 0L, body0))
+
+            assertTrue(preview.moveDocumentToFolder("doc-b", "f-sub") is dev.notecore.storage.DocumentMetadataMutationResult.Committed)
+            assertTrue(preview.setFavorite("doc-b", true) is dev.notecore.storage.DocumentMetadataMutationResult.Committed)
+            assertEquals(
+                dev.notecore.storage.FolderMutationResult.Rejected(dev.notecore.storage.LibraryOrgFailure.NOT_EMPTY),
+                preview.deleteEmptyFolder("f-sub")
+            )
+
+            // Saving a new revision must preserve folderId and favorite.
+            assertTrue(preview.save("doc-b", "Beta Rev2", 2L, body2))
+        } finally {
+            preview.close()
+        }
+
+        val reopened = UnifiedPreviewDatabase(dir)
+        try {
+            assertEquals(listOf("f-root"), reopened.listFolders(dev.notecore.storage.FolderFilter.RootOnly).map { it.id })
+            assertEquals(listOf("f-sub"), reopened.listFolders(dev.notecore.storage.FolderFilter.InFolder("f-root")).map { it.id })
+
+            val inSub = reopened.listDocuments(
+                dev.notecore.app.NoteListScope.ACTIVE,
+                folderFilter = dev.notecore.storage.FolderFilter.InFolder("f-sub")
+            )
+            assertEquals(listOf("doc-b"), inSub.map { it.id })
+            assertEquals("f-sub", inSub.single().folderId)
+            assertTrue(inSub.single().favorite)
+
+            val favs = reopened.listDocuments(
+                dev.notecore.app.NoteListScope.ACTIVE,
+                favoritesOnly = true
+            )
+            assertEquals(listOf("doc-b"), favs.map { it.id })
+
+            val byTitle = reopened.listDocuments(
+                dev.notecore.app.NoteListScope.ACTIVE,
+                sort = dev.notecore.storage.LibraryDocumentSort.TITLE_ASC
+            )
+            assertEquals(listOf("doc-a", "doc-b"), byTitle.map { it.id })
+
+            assertContentEquals(body2, assertNotNull(reopened.load("doc-b")).checkpoint)
+            assertContentEquals(body1, assertNotNull(reopened.loadPrevious("doc-b")).checkpoint)
+
+            assertTrue(reopened.moveDocumentToFolder("doc-b", null) is dev.notecore.storage.DocumentMetadataMutationResult.Committed)
+            assertEquals(dev.notecore.storage.FolderMutationResult.Deleted("f-sub"), reopened.deleteEmptyFolder("f-sub"))
+            assertEquals(dev.notecore.storage.FolderMutationResult.Deleted("f-root"), reopened.deleteEmptyFolder("f-root"))
+        } finally {
+            reopened.close()
+            dir.deleteRecursively()
+        }
+    }
 }

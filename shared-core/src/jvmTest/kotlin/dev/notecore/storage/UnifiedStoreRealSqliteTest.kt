@@ -547,6 +547,385 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
+    fun folderLifecycleDepthCyclesCorruptGraphAndAtomicRollback() {
+        var injectCommitFault = false
+        var now = 1_000L
+        withCoordinator(
+            faultHook = { phase ->
+                if (injectCommitFault && phase == SavePhase.BEFORE_COMMIT) {
+                    error("injected folder commit fault")
+                }
+            },
+            clock = { now }
+        ) { dbFile, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+            store.ensureWorkspace("other")
+
+            // Create 5-level chain; level 6 must be rejected with DEPTH_LIMIT and zero writes.
+            val f1 = (store.createFolder("local", "f1", "  工作  ") as FolderMutationResult.Committed).folder
+            assertEquals("  工作  ", f1.name)
+            assertEquals(1, f1.depth)
+            val f2 = (store.createFolder("local", "f2", "项目", "f1") as FolderMutationResult.Committed).folder
+            val f3 = (store.createFolder("local", "f3", "2026", "f2") as FolderMutationResult.Committed).folder
+            val f4 = (store.createFolder("local", "f4", "Q4", "f3") as FolderMutationResult.Committed).folder
+            val f5 = (store.createFolder("local", "f5", "归档", "f4") as FolderMutationResult.Committed).folder
+            assertEquals(5, f5.depth)
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.DEPTH_LIMIT),
+                store.createFolder("local", "f6", "超深", "f5")
+            )
+            assertEquals(5L, scalar(conn, "SELECT COUNT(*) FROM folder"))
+
+            // Invalid name, duplicate ID (same & other workspace), cross-workspace parent.
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_NAME),
+                store.createFolder("local", "f-bad", "   ")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_NAME),
+                store.createFolder("local", "f-bad2", "bad\uD800name")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.ID_EXISTS),
+                store.createFolder("other", "f1", "冲突")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH),
+                store.createFolder("other", "f-other", "异空间子目录", "f1")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID),
+                store.createFolder("local", "bad\uD800id", "非法ID")
+            )
+
+            // Rename: valid, invalid, idempotent same-name no-op.
+            now = 2_000L
+            val renamed = (store.renameFolder("local", "f2", "  项目A  ") as FolderMutationResult.Committed).folder
+            assertEquals("  项目A  ", renamed.name)
+            assertEquals(2_000L, renamed.modifiedAt)
+            now = 3_000L
+            val renamedNoOp = (store.renameFolder("local", "f2", "  项目A  ") as FolderMutationResult.Committed).folder
+            assertEquals(2_000L, renamedNoOp.modifiedAt)
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_NAME),
+                store.renameFolder("local", "f2", "")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH),
+                store.renameFolder("other", "f2", "越权改名")
+            )
+
+            // Subtree move cycle & depth overflow rejection.
+            val target = (store.createFolder("local", "t1", "目标根") as FolderMutationResult.Committed).folder
+            val target2 = (store.createFolder("local", "t2", "目标子", target.id) as FolderMutationResult.Committed).folder
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.CYCLE),
+                store.moveFolder("local", "f1", "f1")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.CYCLE),
+                store.moveFolder("local", "f1", "f5")
+            )
+            // Moving f2 (height 4: f2->f3->f4->f5) under t2 (depth 2) would put f5 at depth 6.
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.DEPTH_LIMIT),
+                store.moveFolder("local", "f2", target2.id)
+            )
+            assertEquals("f1", store.listFolders("local").first { it.id == "f2" }.parentId)
+            assertEquals(5, store.listFolders("local").first { it.id == "f5" }.depth)
+
+            // Fault injection on subtree move must roll back parent_id and all descendant depths atomically.
+            now = 4_000L
+            injectCommitFault = true
+            assertFailsWith<IllegalStateException> {
+                store.moveFolder("local", "f2", target.id)
+            }
+            injectCommitFault = false
+            assertEquals("f1", store.listFolders("local").first { it.id == "f2" }.parentId)
+            assertEquals(2, store.listFolders("local").first { it.id == "f2" }.depth)
+            assertEquals(5, store.listFolders("local").first { it.id == "f5" }.depth)
+
+            // Valid subtree move to root resets depths across all descendants.
+            val movedRoot = (store.moveFolder("local", "f2", null) as FolderMutationResult.Committed).folder
+            assertNull(movedRoot.parentId)
+            assertEquals(1, movedRoot.depth)
+            val afterMove = store.listFolders("local").associateBy { it.id }
+            assertEquals(1, afterMove.getValue("f2").depth)
+            assertEquals(2, afterMove.getValue("f3").depth)
+            assertEquals(3, afterMove.getValue("f4").depth)
+            assertEquals(4, afterMove.getValue("f5").depth)
+
+            // Move f2 under t1 (depth 1) -> f2=2, f3=3, f4=4, f5=5.
+            val movedUnderT1 = (store.moveFolder("local", "f2", target.id) as FolderMutationResult.Committed).folder
+            assertEquals(target.id, movedUnderT1.parentId)
+            assertEquals(2, movedUnderT1.depth)
+            assertEquals(5, store.listFolders("local").first { it.id == "f5" }.depth)
+
+            // Filter queries.
+            assertEquals(listOf("f1", "t1"), store.listFolders("local", FolderFilter.RootOnly).map { it.id })
+            assertEquals(listOf("f2", "t2"), store.listFolders("local", FolderFilter.InFolder("t1")).map { it.id })
+
+            // Non-empty folder deletion refusal: child folder, active document, AND trashed document.
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.NOT_EMPTY),
+                store.deleteEmptyFolder("local", "f4")
+            )
+            store.saveDocument(
+                SaveDocumentRequest("op-f5-doc", "local", "doc-in-f5", folderId = "f5", title = "Doc", expectedRevision = -1, targetRevision = 0, bodyBytes = makeBytes(64, 1))
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.NOT_EMPTY),
+                store.deleteEmptyFolder("local", "f5")
+            )
+            store.setTrashed("op-trash-f5-doc", "local", "doc-in-f5", trashed = true)
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.NOT_EMPTY),
+                store.deleteEmptyFolder("local", "f5")
+            )
+            // After restoring and moving doc to root, deleting empty folder succeeds.
+            store.setTrashed("op-restore-f5-doc", "local", "doc-in-f5", trashed = false)
+            assertTrue(store.moveDocumentToFolder("local", "doc-in-f5", null) is DocumentMetadataMutationResult.Committed)
+            assertEquals(FolderMutationResult.Deleted("f5"), store.deleteEmptyFolder("local", "f5"))
+            assertEquals(FolderMutationResult.Deleted("f1"), store.deleteEmptyFolder("local", "f1"))
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND),
+                store.deleteEmptyFolder("local", "f5")
+            )
+
+            // Corrupt depth injected directly: operations fail closed with CORRUPT_GRAPH without changing rows.
+            conn.executeUpdate("UPDATE folder SET depth = 3 WHERE id = 'f4'", emptyList())
+            val corruptConn = PythonSqliteConnection(dbFile, json)
+            try {
+                val reopened = UnifiedStoreCoordinator(corruptConn, sha256, StorageClock { 5_000L })
+                reopened.openAndInitialize()
+                assertEquals(
+                    FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH),
+                    reopened.createFolder("local", "f-new", "新目录")
+                )
+                assertEquals(
+                    FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH),
+                    reopened.renameFolder("local", "f4", "改名")
+                )
+                assertEquals(
+                    FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH),
+                    reopened.moveFolder("local", "f4", null)
+                )
+                assertEquals(
+                    DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH),
+                    reopened.moveDocumentToFolder("local", "doc-in-f5", "f4")
+                )
+                assertEquals(3L, scalar(corruptConn, "SELECT depth FROM folder WHERE id = 'f4'"))
+            } finally {
+                corruptConn.close()
+            }
+
+            // Broken parent_id (pointing to trashed folder) also fails closed with CORRUPT_GRAPH.
+            conn.executeUpdate("UPDATE folder SET depth = 4 WHERE id = 'f4'", emptyList())
+            conn.executeUpdate("UPDATE folder SET deleted_at = 100 WHERE id = 'f3'", emptyList())
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH),
+                store.createFolder("local", "f-after-trashed-parent", "断链")
+            )
+            // Trashed parent cannot receive new children either when graph restored.
+            conn.executeUpdate("UPDATE folder SET deleted_at = 100 WHERE id = 'f4'", emptyList())
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET),
+                store.createFolder("local", "f-under-trashed", "回收父", "f3")
+            )
+            assertEquals(
+                FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET),
+                store.renameFolder("local", "f3", "改回收目录")
+            )
+        }
+    }
+
+    @Test
+    fun documentMoveFavoritePreservedAcrossSavesAndFiltersAndIsolatedFromGenerations() {
+        var injectCommitFault = false
+        var now = 10_000L
+        withCoordinator(
+            faultHook = { phase ->
+                if (injectCommitFault && phase == SavePhase.BEFORE_COMMIT) {
+                    error("injected metadata commit fault")
+                }
+            },
+            clock = { now }
+        ) { dbFile, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+            store.ensureWorkspace("other")
+
+            store.createFolder("local", "dir-a", "A")
+            store.createFolder("local", "dir-b", "B")
+            store.createFolder("other", "dir-other", "Other")
+
+            // Creating a document pointing at missing or cross-workspace folder must fail.
+            assertEquals(
+                StorageFailure.RESOURCE_MISSING,
+                assertFailsWith<UnifiedStorageException> {
+                    store.saveDocument(
+                        SaveDocumentRequest("op-bad-folder", "local", "doc-bad", folderId = "missing", title = "Bad", expectedRevision = -1, targetRevision = 0, bodyBytes = makeBytes(64, 1))
+                    )
+                }.failure
+            )
+            assertEquals(
+                StorageFailure.OPERATION_CONFLICT,
+                assertFailsWith<UnifiedStorageException> {
+                    store.saveDocument(
+                        SaveDocumentRequest("op-other-folder", "local", "doc-bad2", folderId = "dir-other", title = "Bad2", expectedRevision = -1, targetRevision = 0, bodyBytes = makeBytes(64, 1))
+                    )
+                }.failure
+            )
+
+            // Seed paged document with 2 generations and reading position.
+            val v0 = makeBytes(128, 10)
+            val v1 = makeBytes(256, 20)
+            store.saveDocument(
+                SaveDocumentRequest("op-d1-0", "local", "doc-1", title = "Beta", expectedRevision = -1, targetRevision = 0, bodyBytes = v0)
+            )
+            now = 11_000L
+            store.saveDocument(
+                SaveDocumentRequest("op-d1-1", "local", "doc-1", title = "Beta", expectedRevision = 0, targetRevision = 1, bodyBytes = v1)
+            )
+            val page = PageDescriptor(PageId("p1"), LayerId("l1"), 1000.0, 1400.0)
+            val note = PagedPreviewNotebook(DocumentRoot.compose("Beta", SceneSnapshot.empty(SceneId("doc-1")), listOf(page)), "s1")
+            val view = PreviewViewport().apply { resize(1000.0, 1400.0) }
+            val pos1 = assertNotNull(PreviewReadingPosition.capture("local", note, view, previous = null))
+            assertEquals(
+                ReadingPositionWriteResult(ReadingPositionWriteOutcome.SAVED, pos1),
+                store.saveReadingPosition("local", "doc-1", pos1)
+            )
+
+            // Seed PDF document.
+            val pdfSha = sha256Hex("pdf-org-source".encodeToByteArray())
+            val pdfSource = PdfInspection(pdfSha, 4, 2)
+            val pdfValidator = PdfAnnotationValidator { m, text ->
+                require(Json.parseToJsonElement(text).jsonObject.getValue("id").jsonPrimitive.content == m.id)
+            }
+            val pdfMeta = PdfMetadata("pdf-1", "Alpha", pdfSha, 4, 2, 11_000L)
+            now = 11_000L
+            store.savePdf("local", -1L, PdfCheckpoint(pdfMeta, """{"id":"pdf-1","rev":0}"""), pdfSource, pdfValidator)
+
+            // Seed another paged doc with same title for deterministic tie-breaking.
+            now = 11_000L
+            store.saveDocument(
+                SaveDocumentRequest("op-d2-0", "local", "doc-2", title = "Alpha", expectedRevision = -1, targetRevision = 0, bodyBytes = makeBytes(64, 30))
+            )
+
+            val docBefore = store.loadDocument("local", "doc-1")!!
+            val backupBefore = store.loadBackup("local", "doc-1", BackupOrigin.APP)!!
+            val opsBefore = scalar(conn, "SELECT COUNT(*) FROM operation")
+            val tasksBefore = scalar(conn, "SELECT COUNT(*) FROM storage_task")
+
+            // Move + favorite paged doc and PDF doc: must NOT touch revision, modified_at, descriptor, bytes, backup, ops, tasks, or reading_position.
+            now = 50_000L
+            val moved = (store.moveDocumentToFolder("local", "doc-1", "dir-a") as DocumentMetadataMutationResult.Committed).summary
+            assertEquals("dir-a", moved.folderId)
+            val favored = (store.setDocumentFavorite("local", "doc-1", true) as DocumentMetadataMutationResult.Committed).summary
+            assertTrue(favored.favorite)
+            assertEquals("dir-a", favored.folderId)
+
+            assertTrue(store.moveDocumentToFolder("local", "pdf-1", "dir-a") is DocumentMetadataMutationResult.Committed)
+            assertTrue(store.setDocumentFavorite("local", "pdf-1", true) is DocumentMetadataMutationResult.Committed)
+
+            // Fault rollback on move and favorite.
+            injectCommitFault = true
+            assertFailsWith<IllegalStateException> {
+                store.moveDocumentToFolder("local", "doc-1", "dir-b")
+            }
+            assertFailsWith<IllegalStateException> {
+                store.setDocumentFavorite("local", "doc-1", false)
+            }
+            injectCommitFault = false
+
+            val docAfter = store.loadDocument("local", "doc-1")!!
+            val backupAfter = store.loadBackup("local", "doc-1", BackupOrigin.APP)!!
+            assertEquals("dir-a", docAfter.summary.folderId)
+            assertTrue(docAfter.summary.favorite)
+            assertEquals(docBefore.summary.revision, docAfter.summary.revision)
+            assertEquals(docBefore.summary.modifiedAt, docAfter.summary.modifiedAt)
+            assertEquals(docBefore.descriptor, docAfter.descriptor)
+            assertContentEquals(docBefore.bodyBytes, docAfter.bodyBytes)
+            assertEquals(backupBefore.descriptor, backupAfter.descriptor)
+            assertContentEquals(backupBefore.bodyBytes, backupAfter.bodyBytes)
+            assertEquals(opsBefore, scalar(conn, "SELECT COUNT(*) FROM operation"))
+            assertEquals(tasksBefore, scalar(conn, "SELECT COUNT(*) FROM storage_task"))
+            assertEquals(ReadingPositionReadResult.Valid(pos1), store.loadReadingPosition("local", "doc-1"))
+
+            // Subsequent content saves (paged & PDF) and restoreBackup MUST preserve folderId and favorite.
+            now = 60_000L
+            val v2 = makeBytes(300, 40)
+            store.saveDocument(
+                SaveDocumentRequest("op-d1-2", "local", "doc-1", title = "Beta v2", expectedRevision = 1, targetRevision = 2, bodyBytes = v2)
+            )
+            store.savePdf("local", 0L, PdfCheckpoint(pdfMeta, """{"id":"pdf-1","rev":1}"""), pdfSource, pdfValidator)
+
+            val other = PythonSqliteConnection(dbFile, json)
+            try {
+                val reopened = UnifiedStoreCoordinator(other, sha256, StorageClock { 70_000L })
+                reopened.openAndInitialize()
+                val d1 = reopened.loadDocument("local", "doc-1")!!
+                assertEquals("dir-a", d1.summary.folderId)
+                assertTrue(d1.summary.favorite)
+                assertEquals(2L, d1.summary.revision)
+                assertContentEquals(v2, d1.bodyBytes)
+
+                val p1 = reopened.loadDocument("local", "pdf-1")!!
+                assertEquals("dir-a", p1.summary.folderId)
+                assertTrue(p1.summary.favorite)
+                assertEquals(1L, p1.summary.revision)
+
+                // restoreBackup keeps folderId and favorite intact.
+                reopened.restoreBackup("op-restore-d1", "local", "doc-1", expectedRevision = 2, backupOrigin = BackupOrigin.APP)
+                val d1Restored = reopened.loadDocument("local", "doc-1")!!
+                assertEquals("dir-a", d1Restored.summary.folderId)
+                assertTrue(d1Restored.summary.favorite)
+                assertContentEquals(v1, d1Restored.bodyBytes)
+
+                // Filtering and deterministic sorting (tie-breaking by id ASC).
+                assertEquals(listOf("doc-2"), reopened.listDocuments("local", folderFilter = FolderFilter.RootOnly).map { it.id })
+                assertEquals(
+                    listOf("doc-1", "pdf-1"),
+                    reopened.listDocuments("local", folderFilter = FolderFilter.InFolder("dir-a"), sort = LibraryDocumentSort.UPDATED_DESC).map { it.id }
+                )
+                assertEquals(
+                    listOf("pdf-1", "doc-1"),
+                    reopened.listDocuments("local", favoritesOnly = true, sort = LibraryDocumentSort.TITLE_ASC).map { it.id }
+                )
+                assertEquals(
+                    listOf("doc-2", "pdf-1", "doc-1"),
+                    reopened.listDocuments("local", sort = LibraryDocumentSort.TITLE_ASC).map { it.id }
+                )
+
+                // Trashed docs reject move/favorite; restore from trash retains folderId and favorite.
+                reopened.setTrashed("op-trash-d1", "local", "doc-1", trashed = true)
+                assertEquals(
+                    DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET),
+                    reopened.moveDocumentToFolder("local", "doc-1", "dir-b")
+                )
+                assertEquals(
+                    DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET),
+                    reopened.setDocumentFavorite("local", "doc-1", false)
+                )
+                reopened.setTrashed("op-untrash-d1", "local", "doc-1", trashed = false)
+                val d1AfterUntrash = reopened.loadDocument("local", "doc-1")!!.summary
+                assertEquals("dir-a", d1AfterUntrash.folderId)
+                assertTrue(d1AfterUntrash.favorite)
+
+                // Move back to root and unfavorite.
+                assertTrue(reopened.moveDocumentToFolder("local", "doc-1", null) is DocumentMetadataMutationResult.Committed)
+                assertTrue(reopened.setDocumentFavorite("local", "doc-1", false) is DocumentMetadataMutationResult.Committed)
+                val d1Root = reopened.loadDocument("local", "doc-1")!!.summary
+                assertNull(d1Root.folderId)
+                assertFalse(d1Root.favorite)
+            } finally {
+                other.close()
+            }
+        }
+    }
+
+    @Test
     fun segmentedRoundTripCoversExactBoundariesAndMultiSegment() = withCoordinator { _, conn, store ->
         store.openAndInitialize()
         store.ensureWorkspace("local")

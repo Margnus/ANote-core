@@ -6,9 +6,16 @@ import dev.notecore.app.AlphaStoredRow
 import dev.notecore.app.NoteListScope
 import dev.notecore.app.RestoreVersion
 import dev.notecore.storage.BackupOrigin
+import dev.notecore.storage.DocumentKind
+import dev.notecore.storage.DocumentMetadataMutationResult
+import dev.notecore.storage.DocumentRowSummary
+import dev.notecore.storage.FolderFilter
+import dev.notecore.storage.FolderMutationResult
+import dev.notecore.storage.FolderRowSummary
 import dev.notecore.storage.LegacyArchiveStatus
 import dev.notecore.storage.LegacyNcpMigrationRequest
 import dev.notecore.storage.LegacySourceKind
+import dev.notecore.storage.LibraryDocumentSort
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteResult
 import dev.notecore.storage.SaveDocumentRequest
@@ -210,6 +217,47 @@ internal class UnifiedPreviewDatabase(
 
     fun saveReadingPosition(id: String, recordText: String): ReadingPositionWriteResult =
         ensureOpen().saveReadingPosition(WORKSPACE_ID, id, recordText)
+
+    fun listFolders(
+        parentFilter: FolderFilter = FolderFilter.Any,
+        limit: Int = 200
+    ): List<FolderRowSummary> =
+        ensureOpen().listFolders(WORKSPACE_ID, parentFilter = parentFilter, limit = limit)
+
+    fun createFolder(id: String, name: String, parentId: String? = null): FolderMutationResult =
+        ensureOpen().createFolder(WORKSPACE_ID, id, name, parentId)
+
+    fun renameFolder(id: String, name: String): FolderMutationResult =
+        ensureOpen().renameFolder(WORKSPACE_ID, id, name)
+
+    fun moveFolder(id: String, parentId: String?): FolderMutationResult =
+        ensureOpen().moveFolder(WORKSPACE_ID, id, parentId)
+
+    fun deleteEmptyFolder(id: String): FolderMutationResult =
+        ensureOpen().deleteEmptyFolder(WORKSPACE_ID, id)
+
+    fun moveDocumentToFolder(id: String, folderId: String?): DocumentMetadataMutationResult =
+        ensureOpen().moveDocumentToFolder(WORKSPACE_ID, id, folderId)
+
+    fun setFavorite(id: String, favorite: Boolean): DocumentMetadataMutationResult =
+        ensureOpen().setDocumentFavorite(WORKSPACE_ID, id, favorite)
+
+    fun listDocuments(
+        scope: NoteListScope,
+        folderFilter: FolderFilter = FolderFilter.Any,
+        favoritesOnly: Boolean = false,
+        sort: LibraryDocumentSort = LibraryDocumentSort.UPDATED_DESC,
+        limit: Int = 200
+    ): List<DocumentRowSummary> =
+        ensureOpen().listDocuments(
+            workspaceId = WORKSPACE_ID,
+            trashed = scope == NoteListScope.TRASH,
+            limit = limit,
+            kind = DocumentKind.PAGED,
+            folderFilter = folderFilter,
+            favoritesOnly = favoritesOnly,
+            sort = sort
+        )
 
     fun close() {
         connection?.close()

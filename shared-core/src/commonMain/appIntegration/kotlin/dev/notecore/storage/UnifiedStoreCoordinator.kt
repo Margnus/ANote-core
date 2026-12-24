@@ -1,6 +1,8 @@
 package dev.notecore.storage
 
 import dev.notecore.document.PreviewReadingPosition
+import dev.notecore.document.hasValidUnicode
+import dev.notecore.library.LibraryFolderRules
 
 /**
  * Serial single-process coordinator implementing ADR-0026 unified SQLite storage:
@@ -86,6 +88,54 @@ data class ReadingPositionWriteResult(
     val outcome: ReadingPositionWriteOutcome,
     val storedRecord: String?
 )
+
+data class FolderRowSummary(
+    val id: String,
+    val workspaceId: String,
+    val parentId: String?,
+    val name: String,
+    val depth: Int,
+    val createdAt: Long,
+    val modifiedAt: Long,
+    val deletedAt: Long?
+)
+
+enum class LibraryDocumentSort {
+    UPDATED_DESC,
+    TITLE_ASC
+}
+
+sealed interface FolderFilter {
+    data object Any : FolderFilter
+    data object RootOnly : FolderFilter
+    data class InFolder(val folderId: String) : FolderFilter
+}
+
+enum class LibraryOrgFailure {
+    INVALID_ID,
+    INVALID_NAME,
+    ID_EXISTS,
+    NOT_FOUND,
+    WORKSPACE_MISMATCH,
+    PARENT_NOT_FOUND,
+    CYCLE,
+    DEPTH_LIMIT,
+    NOT_EMPTY,
+    TRASHED_TARGET,
+    CAPACITY,
+    CORRUPT_GRAPH
+}
+
+sealed interface FolderMutationResult {
+    data class Committed(val folder: FolderRowSummary) : FolderMutationResult
+    data class Deleted(val folderId: String) : FolderMutationResult
+    data class Rejected(val reason: LibraryOrgFailure) : FolderMutationResult
+}
+
+sealed interface DocumentMetadataMutationResult {
+    data class Committed(val summary: DocumentRowSummary) : DocumentMetadataMutationResult
+    data class Rejected(val reason: LibraryOrgFailure) : DocumentMetadataMutationResult
+}
 
 data class SaveDocumentRequest(
     val opId: String,
@@ -805,6 +855,22 @@ class UnifiedStoreCoordinator(
             }
 
             if (current == null) {
+                val targetFolderId = request.folderId
+                if (targetFolderId != null) {
+                    val folder = queryFolderById(targetFolderId)
+                    if (folder == null || folder.deletedAt != null) {
+                        throw UnifiedStorageException(
+                            StorageFailure.RESOURCE_MISSING,
+                            "Folder missing or trashed: $targetFolderId"
+                        )
+                    }
+                    if (folder.workspaceId != request.workspaceId) {
+                        throw UnifiedStorageException(
+                            StorageFailure.OPERATION_CONFLICT,
+                            "Folder $targetFolderId belongs to another workspace"
+                        )
+                    }
+                }
                 connection.executeUpdate(
                     """
                     INSERT INTO ${UnifiedStorageSchema.Tables.DOCUMENT}
@@ -815,7 +881,7 @@ class UnifiedStoreCoordinator(
                     listOf(
                         SqlValue.Text(request.documentId),
                         SqlValue.Text(request.workspaceId),
-                        request.folderId?.let(SqlValue::Text) ?: SqlValue.Null,
+                        targetFolderId?.let(SqlValue::Text) ?: SqlValue.Null,
                         SqlValue.Text(request.documentKind.sqlValue),
                         SqlValue.Text(request.title),
                         SqlValue.Integer(request.targetRevision),
@@ -832,12 +898,11 @@ class UnifiedStoreCoordinator(
                 val updated = connection.executeUpdate(
                     """
                     UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
-                    SET folder_id = ?, kind = ?, title = ?, revision = ?, format_version = ?,
-                        head_descriptor = ?, manifest_digest = ?, modified_at = ?, favorite = ?
+                    SET kind = ?, title = ?, revision = ?, format_version = ?,
+                        head_descriptor = ?, manifest_digest = ?, modified_at = ?
                     WHERE id = ? AND workspace_id = ?
                     """.trimIndent(),
                     listOf(
-                        request.folderId?.let(SqlValue::Text) ?: SqlValue.Null,
                         SqlValue.Text(request.documentKind.sqlValue),
                         SqlValue.Text(request.title),
                         SqlValue.Integer(request.targetRevision),
@@ -845,7 +910,6 @@ class UnifiedStoreCoordinator(
                         SqlValue.Blob(descriptorBytes),
                         SqlValue.Text(manifestDigest),
                         SqlValue.Integer(modifiedAt),
-                        SqlValue.Integer(if (request.favorite) 1L else 0L),
                         SqlValue.Text(request.documentId),
                         SqlValue.Text(request.workspaceId)
                     )
@@ -941,17 +1005,443 @@ class UnifiedStoreCoordinator(
         }
     }
 
+    fun listFolders(
+        workspaceId: String,
+        parentFilter: FolderFilter = FolderFilter.Any,
+        trashed: Boolean = false,
+        limit: Int = 200
+    ): List<FolderRowSummary> {
+        requireInitialized()
+        require(limit > 0)
+        val deletedFilter = if (trashed) "deleted_at IS NOT NULL" else "deleted_at IS NULL"
+        val args = ArrayList<SqlValue>(3)
+        args.add(SqlValue.Text(workspaceId))
+        val parentClause = when (parentFilter) {
+            FolderFilter.Any -> ""
+            FolderFilter.RootOnly -> "AND parent_id IS NULL"
+            is FolderFilter.InFolder -> {
+                args.add(SqlValue.Text(parentFilter.folderId))
+                "AND parent_id = ?"
+            }
+        }
+        args.add(SqlValue.Integer(limit.toLong()))
+        return connection.inReadSnapshot {
+            connection.query(
+                """
+                SELECT id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at
+                FROM ${UnifiedStorageSchema.Tables.FOLDER}
+                WHERE workspace_id = ? AND $deletedFilter $parentClause
+                ORDER BY depth ASC, name ASC, id ASC
+                LIMIT ?
+                """.trimIndent(),
+                args
+            ).use { rs ->
+                val out = ArrayList<FolderRowSummary>()
+                while (rs.next()) {
+                    out.add(readFolderRow(rs.row))
+                }
+                out
+            }
+        }
+    }
+
+    fun createFolder(
+        workspaceId: String,
+        folderId: String,
+        name: String,
+        parentId: String? = null
+    ): FolderMutationResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(folderId)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        if (!isValidFolderName(name)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_NAME)
+        }
+        if (parentId != null && !isValidOrgId(parentId)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            if (queryFolderById(folderId) != null) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.ID_EXISTS)
+            }
+            val active = queryActiveWorkspaceFolders(workspaceId)
+            if (!validateActiveFolderGraph(workspaceId, active)) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+            }
+            if (active.size >= LibraryFolderRules.MAX_FOLDERS) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.CAPACITY)
+            }
+            val depth = if (parentId == null) {
+                1
+            } else {
+                val parent = queryFolderById(parentId)
+                    ?: return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.PARENT_NOT_FOUND)
+                if (parent.workspaceId != workspaceId) {
+                    return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+                }
+                if (parent.deletedAt != null) {
+                    return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+                }
+                val nextDepth = parent.depth + 1
+                if (nextDepth > UnifiedStorageSchema.MAX_FOLDER_DEPTH) {
+                    return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.DEPTH_LIMIT)
+                }
+                nextDepth
+            }
+            val now = nonNegativeNow()
+            connection.executeUpdate(
+                """
+                INSERT INTO ${UnifiedStorageSchema.Tables.FOLDER}
+                    (id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(folderId),
+                    SqlValue.Text(workspaceId),
+                    parentId?.let(SqlValue::Text) ?: SqlValue.Null,
+                    SqlValue.Text(name),
+                    SqlValue.Integer(depth.toLong()),
+                    SqlValue.Integer(now),
+                    SqlValue.Integer(now)
+                )
+            )
+            faultHook(SavePhase.BEFORE_COMMIT)
+            FolderMutationResult.Committed(
+                FolderRowSummary(
+                    id = folderId,
+                    workspaceId = workspaceId,
+                    parentId = parentId,
+                    name = name,
+                    depth = depth,
+                    createdAt = now,
+                    modifiedAt = now,
+                    deletedAt = null
+                )
+            )
+        }
+    }
+
+    fun renameFolder(
+        workspaceId: String,
+        folderId: String,
+        newName: String
+    ): FolderMutationResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(folderId)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        if (!isValidFolderName(newName)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_NAME)
+        }
+        return connection.inImmediateTransaction {
+            val current = queryFolderById(folderId)
+                ?: return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (current.workspaceId != workspaceId) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            if (current.deletedAt != null) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+            }
+            val active = queryActiveWorkspaceFolders(workspaceId)
+            if (!validateActiveFolderGraph(workspaceId, active)) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+            }
+            if (current.name == newName) {
+                return@inImmediateTransaction FolderMutationResult.Committed(current)
+            }
+            val modifiedAt = nextMonotonicTimestamp(current.modifiedAt, nonNegativeNow())
+            connection.executeUpdate(
+                """
+                UPDATE ${UnifiedStorageSchema.Tables.FOLDER}
+                SET name = ?, modified_at = ?
+                WHERE id = ? AND workspace_id = ?
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Text(newName),
+                    SqlValue.Integer(modifiedAt),
+                    SqlValue.Text(folderId),
+                    SqlValue.Text(workspaceId)
+                )
+            )
+            faultHook(SavePhase.BEFORE_COMMIT)
+            FolderMutationResult.Committed(current.copy(name = newName, modifiedAt = modifiedAt))
+        }
+    }
+
+    fun moveFolder(
+        workspaceId: String,
+        folderId: String,
+        newParentId: String?
+    ): FolderMutationResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(folderId)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        if (newParentId != null && !isValidOrgId(newParentId)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val current = queryFolderById(folderId)
+                ?: return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (current.workspaceId != workspaceId) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            if (current.deletedAt != null) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+            }
+            val active = queryActiveWorkspaceFolders(workspaceId)
+            if (!validateActiveFolderGraph(workspaceId, active)) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+            }
+            if (newParentId != null) {
+                if (newParentId == folderId) {
+                    return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.CYCLE)
+                }
+                val newParent = queryFolderById(newParentId)
+                    ?: return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.PARENT_NOT_FOUND)
+                if (newParent.workspaceId != workspaceId) {
+                    return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+                }
+                if (newParent.deletedAt != null) {
+                    return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+                }
+                var ancestor: String? = newParentId
+                while (ancestor != null) {
+                    if (ancestor == folderId) {
+                        return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.CYCLE)
+                    }
+                    ancestor = active[ancestor]?.parentId
+                }
+            }
+            if (current.parentId == newParentId) {
+                return@inImmediateTransaction FolderMutationResult.Committed(current)
+            }
+            val newRootDepth = if (newParentId == null) 1 else active.getValue(newParentId).depth + 1
+            val childrenByParent = active.values.groupBy { it.parentId }
+            val descendants = ArrayList<Pair<String, Int>>()
+            val queue = ArrayDeque<Pair<String, Int>>()
+            queue.addLast(folderId to 0)
+            var maxRelativeDepth = 0
+            while (queue.isNotEmpty()) {
+                val (nodeId, relDepth) = queue.removeFirst()
+                val children = childrenByParent[nodeId].orEmpty()
+                for (child in children) {
+                    val childRel = relDepth + 1
+                    if (childRel > maxRelativeDepth) maxRelativeDepth = childRel
+                    descendants.add(child.id to childRel)
+                    queue.addLast(child.id to childRel)
+                }
+            }
+            if (newRootDepth + maxRelativeDepth > UnifiedStorageSchema.MAX_FOLDER_DEPTH) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.DEPTH_LIMIT)
+            }
+            val modifiedAt = nextMonotonicTimestamp(current.modifiedAt, nonNegativeNow())
+            connection.executeUpdate(
+                """
+                UPDATE ${UnifiedStorageSchema.Tables.FOLDER}
+                SET parent_id = ?, depth = ?, modified_at = ?
+                WHERE id = ? AND workspace_id = ?
+                """.trimIndent(),
+                listOf(
+                    newParentId?.let(SqlValue::Text) ?: SqlValue.Null,
+                    SqlValue.Integer(newRootDepth.toLong()),
+                    SqlValue.Integer(modifiedAt),
+                    SqlValue.Text(folderId),
+                    SqlValue.Text(workspaceId)
+                )
+            )
+            for ((descendantId, relDepth) in descendants) {
+                connection.executeUpdate(
+                    """
+                    UPDATE ${UnifiedStorageSchema.Tables.FOLDER}
+                    SET depth = ?
+                    WHERE id = ? AND workspace_id = ?
+                    """.trimIndent(),
+                    listOf(
+                        SqlValue.Integer((newRootDepth + relDepth).toLong()),
+                        SqlValue.Text(descendantId),
+                        SqlValue.Text(workspaceId)
+                    )
+                )
+            }
+            faultHook(SavePhase.BEFORE_COMMIT)
+            FolderMutationResult.Committed(
+                current.copy(parentId = newParentId, depth = newRootDepth, modifiedAt = modifiedAt)
+            )
+        }
+    }
+
+    fun deleteEmptyFolder(
+        workspaceId: String,
+        folderId: String
+    ): FolderMutationResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(folderId)) {
+            return FolderMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val current = queryFolderById(folderId)
+                ?: return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (current.workspaceId != workspaceId) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            if (current.deletedAt != null) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+            }
+            val hasChildFolder = connection.query(
+                "SELECT 1 FROM ${UnifiedStorageSchema.Tables.FOLDER} WHERE parent_id = ? LIMIT 1",
+                listOf(SqlValue.Text(folderId))
+            ).use { rs -> rs.next() }
+            if (hasChildFolder) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.NOT_EMPTY)
+            }
+            val hasDocument = connection.query(
+                "SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT} WHERE folder_id = ? LIMIT 1",
+                listOf(SqlValue.Text(folderId))
+            ).use { rs -> rs.next() }
+            if (hasDocument) {
+                return@inImmediateTransaction FolderMutationResult.Rejected(LibraryOrgFailure.NOT_EMPTY)
+            }
+            connection.executeUpdate(
+                "DELETE FROM ${UnifiedStorageSchema.Tables.FOLDER} WHERE id = ? AND workspace_id = ?",
+                listOf(SqlValue.Text(folderId), SqlValue.Text(workspaceId))
+            )
+            faultHook(SavePhase.BEFORE_COMMIT)
+            FolderMutationResult.Deleted(folderId)
+        }
+    }
+
+    fun moveDocumentToFolder(
+        workspaceId: String,
+        documentId: String,
+        folderId: String?
+    ): DocumentMetadataMutationResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(documentId)) {
+            return DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        if (folderId != null && !isValidOrgId(folderId)) {
+            return DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val current = queryDocumentMeta(documentId)
+                ?: return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (current.workspaceId != workspaceId) {
+                return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            if (current.deletedAt != null) {
+                return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+            }
+            val active = queryActiveWorkspaceFolders(workspaceId)
+            if (!validateActiveFolderGraph(workspaceId, active)) {
+                return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.CORRUPT_GRAPH)
+            }
+            if (folderId != null) {
+                val target = queryFolderById(folderId)
+                    ?: return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.PARENT_NOT_FOUND)
+                if (target.workspaceId != workspaceId) {
+                    return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+                }
+                if (target.deletedAt != null) {
+                    return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+                }
+            }
+            if (current.folderId == folderId) {
+                val (hasApp, hasAlpha) = queryBackupPresence(documentId)
+                return@inImmediateTransaction DocumentMetadataMutationResult.Committed(current.toSummary(hasApp, hasAlpha))
+            }
+            connection.executeUpdate(
+                """
+                UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
+                SET folder_id = ?
+                WHERE id = ? AND workspace_id = ?
+                """.trimIndent(),
+                listOf(
+                    folderId?.let(SqlValue::Text) ?: SqlValue.Null,
+                    SqlValue.Text(documentId),
+                    SqlValue.Text(workspaceId)
+                )
+            )
+            faultHook(SavePhase.BEFORE_COMMIT)
+            val updated = queryDocumentMeta(documentId)
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Document row vanished during move")
+            val (hasApp, hasAlpha) = queryBackupPresence(documentId)
+            DocumentMetadataMutationResult.Committed(updated.toSummary(hasApp, hasAlpha))
+        }
+    }
+
+    fun setDocumentFavorite(
+        workspaceId: String,
+        documentId: String,
+        favorite: Boolean
+    ): DocumentMetadataMutationResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidOrgId(documentId)) {
+            return DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val current = queryDocumentMeta(documentId)
+                ?: return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            if (current.workspaceId != workspaceId) {
+                return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.WORKSPACE_MISMATCH)
+            }
+            if (current.deletedAt != null) {
+                return@inImmediateTransaction DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.TRASHED_TARGET)
+            }
+            if (current.favorite == favorite) {
+                val (hasApp, hasAlpha) = queryBackupPresence(documentId)
+                return@inImmediateTransaction DocumentMetadataMutationResult.Committed(current.toSummary(hasApp, hasAlpha))
+            }
+            connection.executeUpdate(
+                """
+                UPDATE ${UnifiedStorageSchema.Tables.DOCUMENT}
+                SET favorite = ?
+                WHERE id = ? AND workspace_id = ?
+                """.trimIndent(),
+                listOf(
+                    SqlValue.Integer(if (favorite) 1L else 0L),
+                    SqlValue.Text(documentId),
+                    SqlValue.Text(workspaceId)
+                )
+            )
+            faultHook(SavePhase.BEFORE_COMMIT)
+            val updated = queryDocumentMeta(documentId)
+                ?: throw UnifiedStorageException(StorageFailure.REPAIR_REQUIRED, "Document row vanished during favorite update")
+            val (hasApp, hasAlpha) = queryBackupPresence(documentId)
+            DocumentMetadataMutationResult.Committed(updated.toSummary(hasApp, hasAlpha))
+        }
+    }
+
     fun listDocuments(
         workspaceId: String,
         trashed: Boolean = false,
         limit: Int = 200,
-        kind: DocumentKind? = null
+        kind: DocumentKind? = null,
+        folderFilter: FolderFilter = FolderFilter.Any,
+        favoritesOnly: Boolean = false,
+        sort: LibraryDocumentSort = LibraryDocumentSort.UPDATED_DESC
     ): List<DocumentRowSummary> {
         requireInitialized()
         require(limit > 0)
         val filter = if (trashed) "d.deleted_at IS NOT NULL" else "d.deleted_at IS NULL"
         val kindFilter = kind?.let { "AND d.kind = '${it.sqlValue}'" }.orEmpty()
-        val order = if (trashed) "d.deleted_at DESC" else "d.modified_at DESC"
+        val args = ArrayList<SqlValue>(3)
+        args.add(SqlValue.Text(workspaceId))
+        val folderClause = when (folderFilter) {
+            FolderFilter.Any -> ""
+            FolderFilter.RootOnly -> "AND d.folder_id IS NULL"
+            is FolderFilter.InFolder -> {
+                args.add(SqlValue.Text(folderFilter.folderId))
+                "AND d.folder_id = ?"
+            }
+        }
+        val favoriteClause = if (favoritesOnly) "AND d.favorite = 1" else ""
+        val order = when (sort) {
+            LibraryDocumentSort.UPDATED_DESC -> if (trashed) "d.deleted_at DESC, d.id ASC" else "d.modified_at DESC, d.id ASC"
+            LibraryDocumentSort.TITLE_ASC -> "d.title ASC, d.id ASC"
+        }
+        args.add(SqlValue.Integer(limit.toLong()))
         return connection.inReadSnapshot {
             connection.query(
                 """
@@ -960,11 +1450,11 @@ class UnifiedStoreCoordinator(
                        EXISTS(SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} b WHERE b.document_id = d.id AND b.origin = 'app'),
                        EXISTS(SELECT 1 FROM ${UnifiedStorageSchema.Tables.DOCUMENT_BACKUP} b WHERE b.document_id = d.id AND b.origin = 'alpha_v1_backup')
                 FROM ${UnifiedStorageSchema.Tables.DOCUMENT} d
-                WHERE d.workspace_id = ? AND $filter $kindFilter
+                WHERE d.workspace_id = ? AND $filter $kindFilter $folderClause $favoriteClause
                 ORDER BY $order
                 LIMIT ?
                 """.trimIndent(),
-                listOf(SqlValue.Text(workspaceId), SqlValue.Integer(limit.toLong()))
+                args
             ).use { rs ->
                 val out = ArrayList<DocumentRowSummary>()
                 while (rs.next()) {
@@ -1697,6 +2187,78 @@ class UnifiedStoreCoordinator(
                 }
             }
         }
+    }
+
+    private fun isValidOrgId(id: String): Boolean =
+        id.isNotBlank() && id.length <= UnifiedStorageSchema.MAX_DOCUMENT_ID_LENGTH && id.hasValidUnicode()
+
+    private fun isValidFolderName(name: String): Boolean =
+        name.isNotBlank() && name.length <= 120 && name.hasValidUnicode()
+
+    private fun readFolderRow(r: SqlRow): FolderRowSummary = FolderRowSummary(
+        id = r.getString(0),
+        workspaceId = r.getString(1),
+        parentId = if (r.isNull(2)) null else r.getString(2),
+        name = r.getString(3),
+        depth = r.getLong(4).toInt(),
+        createdAt = r.getLong(5),
+        modifiedAt = r.getLong(6),
+        deletedAt = if (r.isNull(7)) null else r.getLong(7)
+    )
+
+    private fun queryFolderById(folderId: String): FolderRowSummary? =
+        connection.query(
+            """
+            SELECT id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at
+            FROM ${UnifiedStorageSchema.Tables.FOLDER}
+            WHERE id = ?
+            """.trimIndent(),
+            listOf(SqlValue.Text(folderId))
+        ).use { rs ->
+            if (!rs.next()) null else readFolderRow(rs.row)
+        }
+
+    private fun queryActiveWorkspaceFolders(workspaceId: String): Map<String, FolderRowSummary> =
+        connection.query(
+            """
+            SELECT id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at
+            FROM ${UnifiedStorageSchema.Tables.FOLDER}
+            WHERE workspace_id = ? AND deleted_at IS NULL
+            """.trimIndent(),
+            listOf(SqlValue.Text(workspaceId))
+        ).use { rs ->
+            val out = LinkedHashMap<String, FolderRowSummary>()
+            while (rs.next()) {
+                val row = readFolderRow(rs.row)
+                out[row.id] = row
+            }
+            out
+        }
+
+    private fun validateActiveFolderGraph(
+        workspaceId: String,
+        activeFolders: Map<String, FolderRowSummary>
+    ): Boolean {
+        for (folder in activeFolders.values) {
+            if (folder.workspaceId != workspaceId || folder.deletedAt != null) return false
+            if (folder.depth !in 1..UnifiedStorageSchema.MAX_FOLDER_DEPTH) return false
+            val visited = HashSet<String>()
+            var current: FolderRowSummary = folder
+            var walkedDepth = 1
+            visited.add(current.id)
+            while (current.parentId != null) {
+                val parentId = current.parentId!!
+                if (parentId in visited) return false
+                val parent = activeFolders[parentId] ?: return false
+                if (parent.workspaceId != workspaceId || parent.deletedAt != null) return false
+                walkedDepth++
+                if (walkedDepth > UnifiedStorageSchema.MAX_FOLDER_DEPTH) return false
+                visited.add(parentId)
+                current = parent
+            }
+            if (walkedDepth != folder.depth) return false
+        }
+        return true
     }
 
     private fun queryDocumentMeta(documentId: String): DocumentMetaRow? =
