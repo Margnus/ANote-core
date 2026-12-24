@@ -3,7 +3,7 @@
   "id": "D04-REFERENCE-AUDIT",
   "parent": "D04-PDF-RESOURCE-UNIFY",
   "title": "D04 共享层资源引用完整性只读审计",
-  "status": "review",
+  "status": "done",
   "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
   "branch": "codex/d04-reference-audit",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -18,16 +18,21 @@
     "D03-ANDROID-STORE-WIRE"
   ],
   "created_at": "2026-12-24T03:09:04Z",
-  "updated_at": "2026-12-24T03:12:41Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T03:13:17Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-24T03:12:41Z",
       "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
       "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T03:13:17Z",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "value": "docs/当前开发状态.md"
     }
   ],
-  "last_note": "真实 SQLite 分别移除三代清单时均拒绝，JVM 882 项和模拟器框架编译通过。",
+  "last_note": "已复核完整性、版本、任务、读者和外部未完成声明，全部只读。D04 父卡仍待平台 PDF 迁移与原件验证。",
   "history": [
     {
       "at": "2026-12-24T03:09:04Z",
@@ -60,7 +65,25 @@
         "shared-core/src/jvmTest/kotlin/dev/notecore/storage/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-24T03:13:17Z",
+      "from": "review",
+      "status": "done",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "updated_by": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "forced": false,
+      "commit": "eab0b6be",
+      "note": "已复核完整性、版本、任务、读者和外部未完成声明，全部只读。D04 父卡仍待平台 PDF 迁移与原件验证。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+        "shared-core/src/jvmTest/kotlin/dev/notecore/storage/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "95492445"
+  "commit": "eab0b6be"
 }
