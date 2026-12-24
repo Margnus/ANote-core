@@ -3,7 +3,7 @@
   "id": "D04-PDF-CONTRACT",
   "parent": "D04-PDF-RESOURCE-UNIFY",
   "title": "PDF 来源与批注原子提交契约",
-  "status": "running",
+  "status": "review",
   "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
   "branch": "codex/d04-pdf-contract",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -13,10 +13,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T03:41:59Z",
-  "updated_at": "2026-12-24T03:41:59Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "保留旧件，禁止启删，核对归属、回滚与重试",
+  "updated_at": "2026-12-24T03:45:44Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T03:45:44Z",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "候选已推送，复核失败场景和远端差异。",
   "history": [
     {
       "at": "2026-12-24T03:41:59Z",
@@ -31,6 +37,23 @@
       "branch": "codex/d04-pdf-contract",
       "base": "6c595e1a182a7d6f104ba0150b75f4997ef7d213",
       "note": "保留旧件，禁止启删，核对归属、回滚与重试"
+    },
+    {
+      "at": "2026-12-24T03:45:44Z",
+      "from": "running",
+      "status": "review",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "updated_by": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "forced": false,
+      "commit": "e44f421f",
+      "note": "候选已推送，复核失败场景和远端差异。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "shared-core/**"
+      ]
     }
-  ]
+  ],
+  "commit": "e44f421f"
 }
