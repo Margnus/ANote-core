@@ -167,6 +167,26 @@ struct PreviewOwnerRetirementStatus {
     let workerStopped: Bool
 }
 
+enum LibraryViewMode: String, Equatable {
+    case list
+    case grid
+}
+
+final class LibraryViewModeStore {
+    private let defaults: UserDefaults
+    private let key = "notecore-preview-library.view-mode-v1"
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    func load() -> LibraryViewMode {
+        guard let raw = defaults.string(forKey: key), let mode = LibraryViewMode(rawValue: raw) else {
+            return .list
+        }
+        return mode
+    }
+    func save(_ mode: LibraryViewMode) {
+        defaults.set(mode.rawValue, forKey: key)
+    }
+}
+
 final class PreviewModel: ObservableObject {
     @Published private(set) var notes: [LocalNote] = []
     @Published private(set) var folders: [LocalFolder] = []
@@ -174,6 +194,7 @@ final class PreviewModel: ObservableObject {
     @Published var libraryFolderFilter: LibraryFolderFilter = .any
     @Published var libraryFavoritesOnly = false
     @Published var librarySort: LibrarySortOrder = .updatedDesc
+    @Published private(set) var libraryViewMode: LibraryViewMode
     @Published private(set) var librarySearchQuery = ""
     @Published private(set) var searchError = false
     @Published var catalogError = false
@@ -247,6 +268,7 @@ final class PreviewModel: ObservableObject {
     private static let readingPositionWorkspaceId = "local"
     private var libraryFilterEpoch: Int64 = 0
     private var knownNoteMetadata: [String: (folderId: String?, favorite: Bool)] = [:]
+    private let viewModeStore: LibraryViewModeStore
     var ownerRetirementStatus: PreviewOwnerRetirementStatus {
         precondition(Thread.isMainThread)
         let saves = ledger.states()
@@ -578,7 +600,8 @@ final class PreviewModel: ObservableObject {
     init(directory: URL? = nil, beforeInkCompute: @escaping () throws -> Void = {},
          inkReleaseBoundary: @escaping (Bool) throws -> Void = { _ in }, documentBudget: DocumentBudget? = nil,
          storageWorkBytes: Int64 = 256 * 1024 * 1024, exportResultByteLimit: Int = 32 * 1024 * 1024, catalogResultByteLimit: Int64 = 2 * 1024 * 1024, beforeOpenRead: @escaping () throws -> Void = {}, observeWriteBoundary: @escaping (PreviewWriteBoundary) -> Void = { _ in },
-         beforeReadingPositionCommit: (() throws -> Void)? = nil, readingPositionDebounceInterval: TimeInterval = 0.35) {
+         beforeReadingPositionCommit: (() throws -> Void)? = nil, readingPositionDebounceInterval: TimeInterval = 0.35,
+         viewModeDefaults: UserDefaults = .standard) {
         precondition(Thread.isMainThread)
         precondition(storageWorkBytes > 0)
         self.storageWorkBytes = storageWorkBytes
@@ -592,6 +615,8 @@ final class PreviewModel: ObservableObject {
         self.readingPositionDebounceInterval = max(0, readingPositionDebounceInterval)
         self.documentBudget = documentBudget
         self.beforeInkCompute = beforeInkCompute; self.inkReleaseBoundary = inkReleaseBoundary
+        self.viewModeStore = LibraryViewModeStore(defaults: viewModeDefaults)
+        self.libraryViewMode = self.viewModeStore.load()
         self.directory = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("PreviewNotes", isDirectory: true)
         ownerKeepAlive = self
         refresh()
@@ -858,6 +883,17 @@ final class PreviewModel: ObservableObject {
         librarySort = sort
         libraryFilterEpoch += 1
         refresh()
+    }
+
+    func setLibraryViewMode(_ mode: LibraryViewMode) {
+        precondition(Thread.isMainThread)
+        guard libraryViewMode != mode else { return }
+        libraryViewMode = mode
+        viewModeStore.save(mode)
+    }
+
+    func toggleLibraryViewMode() {
+        setLibraryViewMode(libraryViewMode == .list ? .grid : .list)
     }
 
     func resetLibraryFilters() {
@@ -2952,6 +2988,11 @@ struct PreviewRoot: View {
                                     }
                                     .buttonStyle(.bordered)
                                     .accessibilityIdentifier("org-sort-toggle")
+                                    Button(model.libraryViewMode == .list ? "视图：列表" : "视图：网格") {
+                                        model.toggleLibraryViewMode()
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-view-mode-toggle")
                                     Button("新建目录") {
                                         createFolderParentId = model.libraryFolderFilter.folderId
                                         folderNameDraft = ""
@@ -3065,39 +3106,81 @@ struct PreviewRoot: View {
                         }
                         Section("本机笔记") {
                             if model.catalogError { Button("重新读取笔记") { model.refresh() } }
-                            ForEach(model.notes.filter { !$0.trashed }) { note in
-                                Button { window.open(note.id) } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 4) {
-                                            if note.favorite {
-                                                Text("★").foregroundStyle(.orange)
+                            let activeNotes = model.notes.filter { !$0.trashed }
+                            if model.libraryViewMode == .grid {
+                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                                    ForEach(activeNotes) { note in
+                                        Button { window.open(note.id) } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                HStack(spacing: 4) {
+                                                    if note.favorite {
+                                                        Text("★").foregroundStyle(.orange)
+                                                    }
+                                                    Text(note.title).font(.headline).lineLimit(2)
+                                                }
+                                                Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                                                if model.libraryFolderFilter == .any,
+                                                   let folderName = model.folderName(for: note.folderId) {
+                                                    Text(folderName).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                                }
                                             }
-                                            Text(note.title).font(.headline)
+                                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+                                            .padding(10)
+                                            .background(Color(white: 0.96))
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
                                         }
-                                        HStack(spacing: 6) {
-                                            Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary)
-                                            if model.libraryFolderFilter == .any,
-                                               let folderName = model.folderName(for: note.folderId) {
-                                                Text("· \(folderName)").font(.caption).foregroundStyle(.secondary)
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("note-grid-card-\(note.id)")
+                                        .contextMenu {
+                                            Button(note.favorite ? "取消收藏" : "收藏") {
+                                                model.setFavorite(noteId: note.id, favorite: !note.favorite)
+                                            }
+                                            Button("移动到目录") {
+                                                movingNote = note
+                                            }
+                                            if note.version != nil {
+                                                Button("恢复上一版") { model.changeLibrary(.previous, note) }
+                                                Button("移入回收站", role: .destructive) { model.changeLibrary(.trash, note) }
                                             }
                                         }
                                     }
                                 }
-                                .accessibilityIdentifier("note-row-\(note.id)")
-                                .contextMenu {
-                                    Button(note.favorite ? "取消收藏" : "收藏") {
-                                        model.setFavorite(noteId: note.id, favorite: !note.favorite)
+                                .accessibilityIdentifier("library-grid-container")
+                            } else {
+                                ForEach(activeNotes) { note in
+                                    Button { window.open(note.id) } label: {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack(spacing: 4) {
+                                                if note.favorite {
+                                                    Text("★").foregroundStyle(.orange)
+                                                }
+                                                Text(note.title).font(.headline)
+                                            }
+                                            HStack(spacing: 6) {
+                                                Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                                                if model.libraryFolderFilter == .any,
+                                                   let folderName = model.folderName(for: note.folderId) {
+                                                    Text("· \(folderName)").font(.caption).foregroundStyle(.secondary)
+                                                }
+                                            }
+                                        }
                                     }
-                                    Button("移动到目录") {
-                                        movingNote = note
-                                    }
-                                    if note.version != nil {
-                                        Button("恢复上一版") { model.changeLibrary(.previous, note) }
-                                        Button("移入回收站", role: .destructive) { model.changeLibrary(.trash, note) }
+                                    .accessibilityIdentifier("note-row-\(note.id)")
+                                    .contextMenu {
+                                        Button(note.favorite ? "取消收藏" : "收藏") {
+                                            model.setFavorite(noteId: note.id, favorite: !note.favorite)
+                                        }
+                                        Button("移动到目录") {
+                                            movingNote = note
+                                        }
+                                        if note.version != nil {
+                                            Button("恢复上一版") { model.changeLibrary(.previous, note) }
+                                            Button("移入回收站", role: .destructive) { model.changeLibrary(.trash, note) }
+                                        }
                                     }
                                 }
                             }
-                            if !model.notes.contains(where: { !$0.trashed }) {
+                            if activeNotes.isEmpty {
                                 Text(model.emptyLibraryMessage)
                                     .foregroundStyle(.secondary)
                                     .accessibilityIdentifier("library-empty-message")

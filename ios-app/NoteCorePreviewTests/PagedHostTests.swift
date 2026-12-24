@@ -4867,4 +4867,35 @@ extension PagedHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
     }
+
+    @MainActor func testLibraryViewModePreferencePersistsAndFallsBackOnInvalidRawValue() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suiteName = "notecore-view-mode-test-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // Default is .list.
+        let m1 = PreviewModel(directory: dir, viewModeDefaults: defaults)
+        XCTAssertEqual(m1.libraryViewMode, .list)
+        m1.toggleLibraryViewMode()
+        XCTAssertEqual(m1.libraryViewMode, .grid)
+        XCTAssertEqual(m1.beginOwnerRetirement(), .started)
+        try await eventually("m1 retired") { m1.ownerRetirementStatus.phase == .retired }
+
+        // Fresh model restores .grid.
+        let m2 = PreviewModel(directory: dir, viewModeDefaults: defaults)
+        XCTAssertEqual(m2.libraryViewMode, .grid)
+        m2.setLibraryViewMode(.list)
+        XCTAssertEqual(m2.libraryViewMode, .list)
+        XCTAssertEqual(m2.beginOwnerRetirement(), .started)
+        try await eventually("m2 retired") { m2.ownerRetirementStatus.phase == .retired }
+
+        // Corrupt/unknown preference value falls back safely to .list.
+        defaults.set("corrupt_mode", forKey: "notecore-preview-library.view-mode-v1")
+        let m3 = PreviewModel(directory: dir, viewModeDefaults: defaults)
+        XCTAssertEqual(m3.libraryViewMode, .list)
+        XCTAssertEqual(m3.beginOwnerRetirement(), .started)
+        try await eventually("m3 retired") { m3.ownerRetirementStatus.phase == .retired }
+    }
 }

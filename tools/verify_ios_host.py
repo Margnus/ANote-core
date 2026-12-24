@@ -128,6 +128,7 @@ EXPECTED = {
     'testLibraryFolderTreeTrashRestoreFallbackDepthLimitAndGroupedNoteGuard()',
     'testLibraryFolderTreeTrashAndRestoreThroughPreviewModelAndSearchIsolation()',
     'testLibrarySearchFolderHitsOrderingScopeAndNavigation()',
+    'testLibraryViewModePreferencePersistsAndFallsBackOnInvalidRawValue()',
 }
 
 
