@@ -985,4 +985,69 @@ class LibraryOrganizationWiringTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun libraryViewModePreferenceTogglesPersistsAcrossRecreateAndFallsBackOnInvalidPref() {
+        val dir = Files.createTempDirectory("org-view-mode-ui-").toFile()
+        val store = NoteStore.isolated(context, dir, useUnifiedSqlite = true)
+        val prefs = context.getSharedPreferences("notecore-preview-library", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        try {
+            val docId = createSavedNote(store, "视图偏好笔记")
+            setSingleton(store)
+
+            fun findGridView(activity: MainActivity): android.widget.GridView? {
+                fun search(view: View): android.widget.GridView? {
+                    if (view is android.widget.GridView) return view
+                    if (view is ViewGroup) {
+                        for (i in 0 until view.childCount) search(view.getChildAt(i))?.let { return it }
+                    }
+                    return null
+                }
+                return search(rootView(activity))
+            }
+
+            // Default starts in ListView.
+            val c1 = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            val a1 = c1.get()
+            awaitIdle(store)
+            assertNull(findGridView(a1))
+            assertEquals(listOf(docId), adapterNotes(a1).map { it.id })
+
+            // Toggle to GridView (2 columns) and persist preference.
+            findButton(a1, "视图：列表").performClick()
+            awaitIdle(store)
+            val grid1 = assertNotNull(findGridView(a1))
+            assertEquals(2, grid1.numColumns)
+            assertEquals(1, grid1.adapter.count)
+            assertNotNull(findButton(a1, "视图：网格"))
+            c1.pause().stop().destroy()
+
+            // Recreate MainActivity -> restores GridView preference.
+            val c2 = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            val a2 = c2.get()
+            awaitIdle(store)
+            val grid2 = assertNotNull(findGridView(a2))
+            assertEquals(2, grid2.numColumns)
+            assertEquals(1, grid2.adapter.count)
+            c2.pause().stop().destroy()
+
+            // Corrupt preference value safely falls back to ListView.
+            prefs.edit().putString("view_mode_v1", "corrupt_mode").commit()
+            val c3 = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            val a3 = c3.get()
+            awaitIdle(store)
+            assertNull(findGridView(a3))
+            assertNotNull(findButton(a3, "视图：列表"))
+            assertEquals(listOf(docId), adapterNotes(a3).map { it.id })
+            c3.pause().stop().destroy()
+
+            closeCleanly(store)
+        } finally {
+            prefs.edit().clear().commit()
+            setSingleton(null)
+            cleanupStore(store)
+            dir.deleteRecursively()
+        }
+    }
 }

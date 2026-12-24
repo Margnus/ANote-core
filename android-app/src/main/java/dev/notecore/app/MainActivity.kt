@@ -64,7 +64,28 @@ class MainActivity : Activity() {
     private var libraryFolderFilter: FolderFilter = FolderFilter.Any
     private var libraryFavoritesOnly = false
     private var librarySort = LibraryDocumentSort.UPDATED_DESC
+    private var libraryViewMode = LibraryViewMode.LIST
     private var libraryFolders: List<FolderRowSummary> = emptyList()
+
+    private enum class LibraryViewMode(val storageKey: String) {
+        LIST("list"),
+        GRID("grid");
+
+        companion object {
+            fun fromStorage(raw: String?): LibraryViewMode =
+                entries.firstOrNull { it.storageKey == raw } ?: LIST
+        }
+    }
+
+    private fun loadLibraryViewMode(): LibraryViewMode =
+        LibraryViewMode.fromStorage(
+            getSharedPreferences("notecore-preview-library", MODE_PRIVATE).getString("view_mode_v1", null)
+        )
+
+    private fun saveLibraryViewMode(mode: LibraryViewMode) {
+        getSharedPreferences("notecore-preview-library", MODE_PRIVATE)
+            .edit().putString("view_mode_v1", mode.storageKey).apply()
+    }
     private val readingPositionDebounceMs = 350L
     private val readingPositionHandler = Handler(Looper.getMainLooper())
     private var readingPositionDirty = false
@@ -78,6 +99,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = NoteStore.get(this)
+        libraryViewMode = loadLibraryViewMode()
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xfff6f8fb.toInt()) }
         setContentView(root)
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -209,6 +231,15 @@ class MainActivity : Activity() {
                 }
                 library()
             })
+            orgTools.addView(button(if (libraryViewMode == LibraryViewMode.LIST) "视图：列表" else "视图：网格") {
+                libraryViewMode = if (libraryViewMode == LibraryViewMode.LIST) {
+                    LibraryViewMode.GRID
+                } else {
+                    LibraryViewMode.LIST
+                }
+                saveLibraryViewMode(libraryViewMode)
+                library()
+            })
             orgTools.addView(button("新建目录") {
                 showCreateFolderDialog((libraryFolderFilter as? FolderFilter.InFolder)?.folderId, generation)
             })
@@ -229,9 +260,18 @@ class MainActivity : Activity() {
         var matchedSearchFolders: List<FolderRowSummary> = emptyList()
         var lastListFailure: String? = null
         val frame = FrameLayout(this)
-        val list = ListView(this).apply {
-            setPadding(dp(20), 0, dp(20), dp(20)); clipToPadding = false
-            divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = dp(10)
+        val list: android.widget.AbsListView = if (libraryViewMode == LibraryViewMode.GRID) {
+            android.widget.GridView(this).apply {
+                numColumns = 2
+                horizontalSpacing = dp(10)
+                verticalSpacing = dp(10)
+                setPadding(dp(20), 0, dp(20), dp(20)); clipToPadding = false
+            }
+        } else {
+            ListView(this).apply {
+                setPadding(dp(20), 0, dp(20), dp(20)); clipToPadding = false
+                divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = dp(10)
+            }
         }
         val empty = text("正在读取笔记…", 16f).apply {
             gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24))
