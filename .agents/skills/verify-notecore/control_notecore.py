@@ -363,6 +363,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         ios_info = {'ios_status': 'skipped_non_macos', 'app_bundle_exists': IOS_APP_PATH.is_dir()}
 
+    status_doc_path = ROOT / 'docs' / '当前开发状态.md'
+    status_doc_bytes = status_doc_path.stat().st_size if status_doc_path.is_file() else None
+    if status_doc_bytes is not None and status_doc_bytes > 32768:
+        warnings.append(
+            f'docs/当前开发状态.md is {status_doc_bytes} bytes (> 32 KiB); '
+            'read only the top ~80 lines on cold start and archive older entries to docs/历史开发状态-YYYYMMDD.md.'
+        )
+
     report = {
         'status': 'passed' if (repo_valid and py_ok and active_java['jdk17_ready'] and serial_guard_ok) else 'failed',
         'os': sys.platform,
@@ -379,6 +387,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         'serial_check': serial_info,
         'apk': apk_info,
         'verification_json_status': verification_status,
+        'status_doc_bytes': status_doc_bytes,
         'gradle_verification_stamp_exists': (ROOT / 'reports' / 'gradle-verification.sha256').is_file(),
         'ios': ios_info,
         'warnings': warnings,
