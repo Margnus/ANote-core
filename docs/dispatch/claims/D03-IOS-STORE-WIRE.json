@@ -3,11 +3,11 @@
   "id": "D03-IOS-STORE-WIRE",
   "parent": "DEV-041",
   "title": "iOS PreviewModel 接入统一 SQLite",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "4cede46253a19d72da662cf8a9777e19fb80309d",
+  "status": "running",
+  "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+  "branch": "codex/d03-ios-sqlite",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
+  "base": "174f1a7edd1fa4afe124fd1cf2d6a72bd26619c1",
   "scope": [
     "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
     "ios-app/NoteCorePreview/PreviewFileIO.swift",
@@ -17,15 +17,24 @@
     "D02-UNIFIED-STORE-CORE"
   ],
   "created_at": "2026-12-23T07:01:07Z",
-  "updated_at": "2026-12-23T07:01:07Z",
-  "revision": 1,
+  "updated_at": "2026-12-24T02:55:29Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "对齐回收站与上一代备份语义，旧 NCP 只读迁入且原件不变。",
+  "last_note": "验证旧 NCP 双代只读迁移、失败阻断重试、模拟器保存重开和恢复。",
   "history": [
     {
       "at": "2026-12-23T07:01:07Z",
       "status": "open",
       "note": "对齐回收站与上一代备份语义，旧 NCP 只读迁入且原件不变。"
+    },
+    {
+      "at": "2026-12-24T02:55:29Z",
+      "from": "open",
+      "status": "running",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "branch": "codex/d03-ios-sqlite",
+      "base": "174f1a7edd1fa4afe124fd1cf2d6a72bd26619c1",
+      "note": "验证旧 NCP 双代只读迁移、失败阻断重试、模拟器保存重开和恢复。"
     }
   ]
 }
