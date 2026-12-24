@@ -10,10 +10,13 @@ import dev.notecore.storage.DocumentMetadataMutationResult
 import dev.notecore.storage.FolderFilter
 import dev.notecore.storage.FolderMutationResult
 import dev.notecore.storage.FolderRowSummary
+import dev.notecore.storage.FolderTreeTrashResult
 import dev.notecore.storage.LibraryDocumentSort
 import dev.notecore.storage.LibraryOrgFailure
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteResult
+import dev.notecore.storage.StorageFailure
+import dev.notecore.storage.TrashedFolderGroupSummary
 import dev.notecore.storage.UnifiedStorageException
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
@@ -245,6 +248,15 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
 
     fun deleteEmptyFolder(id: String): FolderMutationResult =
         checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.deleteEmptyFolder(id)
+
+    fun trashFolderTree(id: String): FolderTreeTrashResult =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.trashFolderTree(id)
+
+    fun restoreFolderTree(rootFolderId: String): FolderTreeTrashResult =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.restoreFolderTree(rootFolderId)
+
+    fun listTrashedFolderGroups(limit: Int = PreviewCatalogBudget.maxDiskRows): List<TrashedFolderGroupSummary> =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.listTrashedFolderGroups(limit)
 
     fun moveDocumentToFolder(id: String, folderId: String?): DocumentMetadataMutationResult {
         val db = checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }
@@ -491,6 +503,21 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         check(hasSqlite) { "Trash requires SQLite" }
         if (!sqliteContains(id)) readRecovery(id) // Copy a legacy document before hiding it.
         sqliteSetDeleted(id, trashed)
+    }
+
+    internal data class SetTrashedResult(val refusal: String?)
+
+    internal fun setTrashedWithOutcome(id: String, trashed: Boolean): SetTrashedResult = try {
+        setTrashed(id, trashed)
+        SetTrashedResult(null)
+    } catch (error: UnifiedStorageException) {
+        if (!trashed && error.failure == StorageFailure.OPERATION_CONFLICT &&
+            error.message?.contains("GROUPED_NOTE") == true
+        ) {
+            SetTrashedResult("该笔记随所属目录一起在回收站中，请整体恢复目录")
+        } else {
+            throw error
+        }
     }
 
     internal data class RenameStoredResult(val refusal: String?)

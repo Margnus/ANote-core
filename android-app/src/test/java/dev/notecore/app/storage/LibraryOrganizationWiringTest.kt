@@ -824,4 +824,95 @@ class LibraryOrganizationWiringTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun folderTreeTrashAndRestoreUiEnforcesGroupedNoteGuardAndEmptyTreeDisplay() {
+        val dir = Files.createTempDirectory("org-folder-trash-ui-").toFile()
+        val store = NoteStore.isolated(context, dir, useUnifiedSqlite = true)
+        try {
+            val docId = createSavedNote(store, "归档方案")
+            var parentId: String? = null
+            var childId: String? = null
+            var emptyId: String? = null
+            var stepDone = false
+            store.createFolder("产品") { f, e -> assertNull(e); parentId = f?.id; stepDone = true }
+            await { stepDone }
+            stepDone = false
+            store.createFolder("规划", parentId) { f, e -> assertNull(e); childId = f?.id; stepDone = true }
+            await { stepDone }
+            stepDone = false
+            store.createFolder("空目录组") { f, e -> assertNull(e); emptyId = f?.id; stepDone = true }
+            await { stepDone }
+            stepDone = false
+            store.moveDocumentToFolder(docId, childId) { e -> assertNull(e); stepDone = true }
+            await { stepDone }
+            stepDone = false
+            store.setFavorite(docId, true) { e -> assertNull(e); stepDone = true }
+            await { stepDone }
+
+            setSingleton(store)
+            val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            val activity = controller.get()
+            awaitIdle(store)
+
+            // Enter "产品" and trash whole tree via 管理目录 -> 移入回收站（含子目录与笔记）.
+            findButton(activity, "产品").performClick()
+            awaitIdle(store)
+            findButton(activity, "管理目录").performClick()
+            clickDialogItemByLabel(latestDialog(), "移入回收站（含子目录与笔记）")
+            latestDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            awaitIdle(store)
+            assertTrue(adapterNotes(activity).isEmpty())
+            assertNull(findButtonOrNull(rootView(activity), "产品"))
+
+            // Also trash empty folder "空目录组".
+            findButton(activity, "空目录组").performClick()
+            awaitIdle(store)
+            findButton(activity, "管理目录").performClick()
+            clickDialogItemByLabel(latestDialog(), "移入回收站（含子目录与笔记）")
+            latestDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            awaitIdle(store)
+
+            // Switch to 回收站: both folder groups appear.
+            findButton(activity, "回收站").performClick()
+            awaitIdle(store)
+            val prodGroupBtn = findButton(activity, "恢复目录：产品（2 目录 · 1 笔记）")
+            assertNotNull(findButton(activity, "恢复目录：空目录组（1 目录 · 0 笔记）"))
+
+            // Attempting single-note restore on grouped note is blocked with GROUPED_NOTE message.
+            val trashedNote = adapterNotes(activity).single { it.id == docId }
+            showNoteActions(activity, trashedNote)
+            clickDialogItemByLabel(latestDialog(), "恢复到笔记列表")
+            awaitIdle(store)
+            assertTrue(status(activity).text.toString().contains("请整体恢复目录"))
+
+            // Whole-tree restore of "产品" brings back both folders and note (with folderId & favorite intact).
+            prodGroupBtn.performClick()
+            latestDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            awaitIdle(store)
+            // Only empty folder group remains in trash -> empty message must NOT claim trash is empty!
+            assertTrue(adapterNotes(activity).isEmpty())
+            assertNotNull(findTextContaining(activity, "回收站中仅有已回收目录"))
+
+            // Return to active library: "产品" -> "规划" contains "归档方案" with favorite=true.
+            findButton(activity, "返回笔记").performClick()
+            awaitIdle(store)
+            findButton(activity, "产品").performClick()
+            awaitIdle(store)
+            findButton(activity, "规划").performClick()
+            awaitIdle(store)
+            val restored = adapterNotes(activity).single()
+            assertEquals(docId, restored.id)
+            assertEquals(childId, restored.folderId)
+            assertTrue(restored.favorite)
+            assertNotNull(emptyId)
+
+            controller.pause().stop().destroy()
+            closeCleanly(store)
+        } finally {
+            setSingleton(null)
+            cleanupStore(store)
+            dir.deleteRecursively()
+        }
+    }
 }

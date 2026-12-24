@@ -21,6 +21,7 @@ import dev.notecore.document.*
 import dev.notecore.storage.FolderFilter
 import dev.notecore.storage.FolderRowSummary
 import dev.notecore.storage.LibraryDocumentSort
+import dev.notecore.storage.TrashedFolderGroupSummary
 import java.io.File
 
 internal object PageJumpRules {
@@ -218,6 +219,11 @@ class MainActivity : Activity() {
         root.addView(status)
         val retry = button(getString(R.string.retry_note_list), ::library).apply { visibility = View.GONE }
         root.addView(retry, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
+        val trashedFoldersContainer = if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.TRASH) {
+            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { root.addView(it) }
+        } else null
+        var trashedFolderGroups: List<TrashedFolderGroupSummary> = emptyList()
+        var lastListFailure: String? = null
         val frame = FrameLayout(this)
         val list = ListView(this).apply {
             setPadding(dp(20), 0, dp(20), dp(20)); clipToPadding = false
@@ -236,6 +242,31 @@ class MainActivity : Activity() {
         }
         list.adapter = adapter
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun updateEmptyText() {
+            empty.text = when {
+                lastListFailure != null -> "暂时无法读取笔记，请稍后重试。"
+                libraryScope == NoteListScope.TRASH && trashedFolderGroups.isNotEmpty() ->
+                    "回收站中仅有已回收目录，请点击上方目录整体恢复。"
+                libraryScope == NoteListScope.TRASH -> "回收站是空的。"
+                libraryQuery.trim().isNotEmpty() -> "没有匹配标题的笔记。"
+                libraryFavoritesOnly -> "当前范围内没有收藏的笔记。"
+                libraryFolderFilter is FolderFilter.InFolder -> "此目录暂无笔记。"
+                libraryFolderFilter == FolderFilter.RootOnly -> "没有未归档的笔记。"
+                else -> "还没有笔记，写下第一个想法。"
+            }
+        }
+        if (trashedFoldersContainer != null) {
+            store.listTrashedFolderGroups { groups, groupFailure ->
+                if (!isCurrentLibraryView(generation)) return@listTrashedFolderGroups
+                if (groupFailure != null) {
+                    showError(groupFailure)
+                    return@listTrashedFolderGroups
+                }
+                trashedFolderGroups = groups
+                renderTrashedFolderGroups(trashedFoldersContainer, groups, generation)
+                updateEmptyText()
+            }
+        }
         if (orgNavContainer != null) {
             renderFolderNavigation(orgNavContainer, generation)
             store.listFolders(FolderFilter.Any) { folders, folderFailure ->
@@ -262,15 +293,8 @@ class MainActivity : Activity() {
         }
         store.list(activeFilter) { notes, failure ->
             if (generation != viewGeneration || isFinishing || isDestroyed) return@list
-            empty.text = when {
-                failure != null -> "暂时无法读取笔记，请稍后重试。"
-                libraryScope == NoteListScope.TRASH -> "回收站是空的。"
-                libraryQuery.trim().isNotEmpty() -> "没有匹配标题的笔记。"
-                libraryFavoritesOnly -> "当前范围内没有收藏的笔记。"
-                libraryFolderFilter is FolderFilter.InFolder -> "此目录暂无笔记。"
-                libraryFolderFilter == FolderFilter.RootOnly -> "没有未归档的笔记。"
-                else -> "还没有笔记，写下第一个想法。"
-            }
+            lastListFailure = failure
+            updateEmptyText()
             adapter.replace(notes)
             retry.visibility = if (failure == null) View.GONE else View.VISIBLE
             failure?.let(::showError)
@@ -478,12 +502,69 @@ class MainActivity : Activity() {
             "新建子目录" to { showCreateFolderDialog(folder.id, generation) },
             "重命名目录" to { showRenameFolderDialog(folder, generation) },
             "移动目录" to { showMoveFolderDialog(folder, generation) },
+            "移入回收站（含子目录与笔记）" to { showTrashFolderTreeDialog(folder, generation) },
             "删除空目录" to { showDeleteEmptyFolderDialog(folder, generation) },
         )
         AlertDialog.Builder(this).setTitle("目录：${folder.name}")
             .setItems(actions.map { it.first }.toTypedArray()) { _, index ->
                 if (!isCurrentLibraryView(generation)) return@setItems
                 actions.getOrNull(index)?.second?.invoke()
+            }.show()
+    }
+
+    private fun renderTrashedFolderGroups(
+        container: LinearLayout,
+        groups: List<TrashedFolderGroupSummary>,
+        generation: Long,
+    ) {
+        container.removeAllViews()
+        if (groups.isEmpty()) return
+        container.addView(text("已回收目录（点击整体恢复）", 13f).apply {
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        })
+        for (group in groups) {
+            val label = "恢复目录：${group.rootFolder.name}（${group.folders.size} 目录 · ${group.documentIds.size} 笔记）"
+            container.addView(button(label) {
+                if (!isCurrentLibraryView(generation)) return@button
+                showRestoreFolderTreeDialog(group, generation)
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(6)) })
+        }
+    }
+
+    private fun showTrashFolderTreeDialog(folder: FolderRowSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        AlertDialog.Builder(this).setTitle("移入回收站？")
+            .setMessage("将「${folder.name}」及其全部子目录与活动笔记整树移入回收站，可在回收站整体恢复；正文与备份均保留。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("移入回收站") { _, _ ->
+                if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                store.trashFolderTree(folder.id) { group, failure ->
+                    receiveLibraryStorageResult(generation, failure) {
+                        val trashedIds = group?.folders?.map { it.id }?.toSet().orEmpty() + folder.id
+                        val currentFolder = libraryFolderFilter as? FolderFilter.InFolder
+                        if (currentFolder != null && currentFolder.folderId in trashedIds) {
+                            libraryFolderFilter = folder.parentId?.let(FolderFilter::InFolder) ?: FolderFilter.Any
+                        }
+                        refreshLibraryAfterStorageAck(generation)
+                    }
+                }
+            }.show()
+    }
+
+    private fun showRestoreFolderTreeDialog(group: TrashedFolderGroupSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        AlertDialog.Builder(this).setTitle("整体恢复目录？")
+            .setMessage("将恢复「${group.rootFolder.name}」（共 ${group.folders.size} 个目录、${group.documentIds.size} 篇笔记）；若原上级目录已不在，将恢复到根目录。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("整体恢复") { _, _ ->
+                if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                store.restoreFolderTree(group.rootFolder.id) { restored, failure ->
+                    receiveLibraryStorageResult(generation, failure) {
+                        val suffix = if (restored?.fellBackToRoot == true) "（原上级已不在，已恢复到根目录）" else ""
+                        Toast.makeText(this, "已整体恢复目录「${group.rootFolder.name}」$suffix", Toast.LENGTH_LONG).show()
+                        refreshLibraryAfterStorageAck(generation)
+                    }
+                }
             }.show()
     }
 

@@ -13,10 +13,12 @@ import dev.notecore.storage.DocumentMetadataMutationResult
 import dev.notecore.storage.FolderFilter
 import dev.notecore.storage.FolderMutationResult
 import dev.notecore.storage.FolderRowSummary
+import dev.notecore.storage.FolderTreeTrashResult
 import dev.notecore.storage.LibraryDocumentSort
 import dev.notecore.storage.LibraryOrgFailure
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteOutcome
+import dev.notecore.storage.TrashedFolderGroupSummary
 import java.util.UUID
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1186,6 +1188,77 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
     }
 
+    internal fun listTrashedFolderGroups(callback: (List<TrashedFolderGroupSummary>, String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(emptyList(), null) }; return
+        }
+        if (ownerRetiring) {
+            notifyUi { callback(emptyList(), "此会话已关闭，请重新打开列表") }; return
+        }
+        request(io, READING_POSITION_WORK_BYTES, { storage ->
+            storage.listTrashedFolderGroups()
+        }, { callback(emptyList(), "后台队列繁忙，无法读取回收站目录") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> callback(result.value, null)
+                is WorkResult.NotExecuted -> callback(emptyList(), "回收站目录读取未执行，请重试")
+                is WorkResult.OutcomeUnknown -> callback(emptyList(), "读取回收站目录失败，原文件仍保留")
+            }
+        }
+    }
+
+    internal fun trashFolderTree(
+        id: String,
+        callback: (TrashedFolderGroupSummary?, String?) -> Unit,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(null, "当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.states().isNotEmpty()) {
+            notifyUi { callback(null, "请先关闭并保存全部笔记，再将目录移入回收站") }; return
+        }
+        request(id to io, READ_WORK_BYTES, { input ->
+            input.second.trashFolderTree(input.first)
+        }, { callback(null, "后台队列繁忙，目录未移入回收站，请重试") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is FolderTreeTrashResult.Trashed -> callback(value.group, null)
+                    is FolderTreeTrashResult.Rejected -> callback(null, orgFailureMessage(value.reason))
+                    is FolderTreeTrashResult.Restored -> callback(null, "目录回收结果异常，请刷新核对")
+                }
+                is WorkResult.NotExecuted -> callback(null, "移入回收站未执行，原资料库未改动，请重试")
+                is WorkResult.OutcomeUnknown -> callback(null, "无法确认目录移入回收站是否已提交，请刷新列表核对")
+            }
+        }
+    }
+
+    internal fun restoreFolderTree(
+        rootFolderId: String,
+        callback: (FolderTreeTrashResult.Restored?, String?) -> Unit,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(null, "当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty()) {
+            notifyUi { callback(null, "请先关闭当前笔记，再恢复目录") }; return
+        }
+        request(rootFolderId to io, READ_WORK_BYTES, { input ->
+            input.second.restoreFolderTree(input.first)
+        }, { callback(null, "后台队列繁忙，目录未恢复，请重试") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is FolderTreeTrashResult.Restored -> callback(value, null)
+                    is FolderTreeTrashResult.Rejected -> callback(null, orgFailureMessage(value.reason))
+                    is FolderTreeTrashResult.Trashed -> callback(null, "目录恢复结果异常，请刷新核对")
+                }
+                is WorkResult.NotExecuted -> callback(null, "恢复目录未执行，原资料库未改动，请重试")
+                is WorkResult.OutcomeUnknown -> callback(null, "无法确认目录恢复是否已提交，请刷新列表核对")
+            }
+        }
+    }
+
     internal fun moveDocumentToFolder(id: String, folderId: String?, callback: (String?) -> Unit) {
         executor.checkOwnerThread()
         if (!useUnifiedSqlite) {
@@ -1244,10 +1317,10 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         if (!isLocalPreviewDocumentId(id)) {
             notifyUi { callback(LocalReadFailure.INVALID_LOCAL_IDENTITY.message) }; return
         }
-        request(Triple(id, trashed, io), READ_WORK_BYTES, { input -> input.third.setTrashed(input.first, input.second) },
+        request(Triple(id, trashed, io), READ_WORK_BYTES, { input -> input.third.setTrashedWithOutcome(input.first, input.second) },
             { callback("后台队列繁忙，笔记未删除或恢复，请重试") }) { result ->
             callback(when (result) {
-                is WorkResult.Succeeded -> null
+                is WorkResult.Succeeded -> result.value.refusal
                 is WorkResult.NotExecuted -> "资料库更新未执行，原检查点仍保留，请重试"
                 is WorkResult.OutcomeUnknown -> "无法确认删除或恢复是否已提交，请刷新列表或重新打开核对"
             })
