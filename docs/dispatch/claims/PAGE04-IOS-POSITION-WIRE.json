@@ -3,7 +3,7 @@
   "id": "PAGE04-IOS-POSITION-WIRE",
   "parent": "PAGE-04",
   "title": "iOS 普通应用阅读位置接线与 Swift Schema v2 宿主复验",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/75255c1e",
   "branch": "feat/page04-ios-position-wire",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-page04-ios-position-wire",
@@ -18,10 +18,21 @@
     "PAGE04-SCHEMA-V2"
   ],
   "created_at": "2026-12-24T13:08:00Z",
-  "updated_at": "2026-12-24T13:08:00Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "在 macOS 上接入 ADR-0026 Schema v2 阅读位置恢复与防抖/单在途合并持久化到 iOS PreviewModel/InkUIView/PreviewRoot，并补齐 Swift v2 升级、fail-closed 损坏行与阅读位置生命周期宿主测试。",
+  "updated_at": "2026-12-24T13:17:06Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T13:17:06Z",
+      "owner": "antigravity/75255c1e",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T13:17:06Z",
+      "owner": "antigravity/75255c1e",
+      "value": "https://github.com/Margnus/ANote-core/commit/5c06c5ab3ef36dfa24a1e32ba7eaba984067d32e"
+    }
+  ],
+  "last_note": "完成 macOS Swift Schema v2 升级/拒高版本/单调事务复验，并在 iOS PreviewModel/InkUIView/NativeInkCanvas/PreviewRoot 接入阅读位置恢复、350ms 防抖与单在途合并持久化、退后台/离页立即冲刷及损坏行 fail-closed；全量 NoteCorePreviewTests 106/106、ci 131/131、verify --suite core、dispatch validate 均通过。",
   "history": [
     {
       "at": "2026-12-24T13:08:00Z",
@@ -36,6 +47,27 @@
       "branch": "feat/page04-ios-position-wire",
       "base": "ee78a30d829544a20b9a6bfc038d029ded461785",
       "note": "在 macOS 上接入 ADR-0026 Schema v2 阅读位置恢复与防抖/单在途合并持久化到 iOS PreviewModel/InkUIView/PreviewRoot，并补齐 Swift v2 升级、fail-closed 损坏行与阅读位置生命周期宿主测试。"
+    },
+    {
+      "at": "2026-12-24T13:17:06Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/75255c1e",
+      "updated_by": "antigravity/75255c1e",
+      "forced": false,
+      "commit": "5c06c5ab3ef36dfa24a1e32ba7eaba984067d32e",
+      "note": "完成 macOS Swift Schema v2 升级/拒高版本/单调事务复验，并在 iOS PreviewModel/InkUIView/NativeInkCanvas/PreviewRoot 接入阅读位置恢复、350ms 防抖与单在途合并持久化、退后台/离页立即冲刷及损坏行 fail-closed；全量 NoteCorePreviewTests 106/106、ci 131/131、verify --suite core、dispatch validate 均通过。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/5c06c5ab3ef36dfa24a1e32ba7eaba984067d32e"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/**",
+        "ios-app/NoteCorePreviewTests/**",
+        "tools/verify_ios_host.py",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "5c06c5ab3ef36dfa24a1e32ba7eaba984067d32e"
 }
