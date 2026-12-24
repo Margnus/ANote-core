@@ -117,6 +117,10 @@ EXPECTED = {
     'testReadingPositionSingleInFlightCoalescingAndDeferredLeave()',
     'testReadingPositionWriteFailureReloadsAndRetriesWithoutLosingTarget()',
     'testReadingPositionCorruptRowFailClosedAndDeletedPagePreservesBaseline()',
+    'testLibraryFolderCrudDepthCyclesCorruptGraphAndAtomicRollback()',
+    'testLibraryDocumentMoveFavoritePreservedAcrossSavesAndIsolatedFromGenerations()',
+    'testLibraryOrgFiltersSortLegacyMigrationAndFreshModelReopen()',
+    'testLibraryOrgRetainsFolderAndFavoriteDuringUnsavedLedgerWrite()',
 }
 
 

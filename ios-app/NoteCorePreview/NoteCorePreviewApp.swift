@@ -14,7 +14,7 @@ struct PreviewBackup: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-private enum PreparedCatalog { case complete([LocalNote]), capacity }
+private enum PreparedCatalog { case complete([LocalNote], [LocalFolder]), capacity }
 
 private enum PreparedExport { case ready(PreviewBackup), capacity }
 
@@ -37,7 +37,16 @@ private enum NotebookAdoptionFailure: Error {
     }
 }
 
-struct LocalNote: Identifiable { let id: String; let title: String; let date: Date; var trashed = false; var version: Int64? = nil }
+struct LocalNote: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let date: Date
+    var trashed = false
+    var version: Int64? = nil
+    var deletedAt: Date? = nil
+    var folderId: String? = nil
+    var favorite = false
+}
 enum ReadingPositionStatus: Equatable { case unloaded, loading, ready, corrupt }
 
 func sameReadingPositionCoordinates(_ first: String, _ second: String) -> Bool {
@@ -160,6 +169,10 @@ struct PreviewOwnerRetirementStatus {
 
 final class PreviewModel: ObservableObject {
     @Published private(set) var notes: [LocalNote] = []
+    @Published private(set) var folders: [LocalFolder] = []
+    @Published var libraryFolderFilter: LibraryFolderFilter = .any
+    @Published var libraryFavoritesOnly = false
+    @Published var librarySort: LibrarySortOrder = .updatedDesc
     @Published var catalogError = false
     @Published private(set) var current: PagedPreviewNotebook?
     @Published var status = ""
@@ -227,7 +240,10 @@ final class PreviewModel: ObservableObject {
     private let beforeReadingPositionCommit: (() throws -> Void)?
     private let readingPositionDebounceInterval: TimeInterval
     private static let readingPositionWorkBytes: Int64 = 16 * 1024
+    private static let libraryOrgWorkBytes: Int64 = 16 * 1024
     private static let readingPositionWorkspaceId = "local"
+    private var libraryFilterEpoch: Int64 = 0
+    private var knownNoteMetadata: [String: (folderId: String?, favorite: Bool)] = [:]
     var ownerRetirementStatus: PreviewOwnerRetirementStatus {
         precondition(Thread.isMainThread)
         let saves = ledger.states()
@@ -274,6 +290,7 @@ final class PreviewModel: ObservableObject {
         guard (try! executor.status()).isDrained else { return }
         ownerRetired = true
         notes = []
+        folders = []
         let observer = retirementObserver; retirementObserver = nil
         observer?(ownerRetirementStatus)
         ownerKeepAlive = nil
@@ -698,9 +715,38 @@ final class PreviewModel: ObservableObject {
     private func showCatalogFailure(_ message: String) {
         catalogError = true; catalogFailureStatus = message; status = message
     }
-    private func installCatalog(_ disk: [LocalNote], failure: String? = nil) {
+    private func installCatalog(_ disk: [LocalNote], folders diskFolders: [LocalFolder]? = nil, failure: String? = nil) {
         precondition(Thread.isMainThread)
-        let retained = ledger.states().map { LocalNote(id: $0.snapshot.documentId, title: $0.snapshot.title + "（未保存）", date: Date()) }
+        if let diskFolders {
+            folders = diskFolders
+        }
+        var diskMetadata: [String: (folderId: String?, favorite: Bool)] = [:]
+        for row in disk {
+            diskMetadata[row.id] = (row.folderId, row.favorite)
+            knownNoteMetadata[row.id] = (row.folderId, row.favorite)
+        }
+        let retainedAll = ledger.states().map { entry -> LocalNote in
+            let id = entry.snapshot.documentId
+            let meta = diskMetadata[id] ?? knownNoteMetadata[id]
+            return LocalNote(
+                id: id,
+                title: entry.snapshot.title + "（未保存）",
+                date: Date(),
+                trashed: false,
+                version: nil,
+                deletedAt: nil,
+                folderId: meta?.folderId,
+                favorite: meta?.favorite ?? false
+            )
+        }
+        let retained = retainedAll.filter { note in
+            if libraryFavoritesOnly && !note.favorite { return false }
+            switch libraryFolderFilter {
+            case .any: return true
+            case .rootOnly: return note.folderId == nil
+            case .inFolder(let target): return note.folderId == target
+            }
+        }
         let ids = Set(retained.map { $0.id })
         var rows = retained.count
         var text = retained.reduce(Int64(0)) { $0 + Int64($1.id.utf16.count + $1.title.utf16.count) }
@@ -713,13 +759,382 @@ final class PreviewModel: ObservableObject {
               PreviewCatalogBudget.shared.resultByteCharge(rows: Int32(rows), textCodeUnits: text) <= catalogResultByteLimit else {
             showCatalogFailure("列表超过预览元数据容量，原列表与文件仍保留"); return
         }
-        notes = (disk.filter { !ids.contains($0.id) } + retained).sorted { $0.date > $1.date }
+        let filteredDiskActive = disk.filter { !$0.trashed && !ids.contains($0.id) }
+        let filteredDiskTrashed = disk.filter { $0.trashed && !ids.contains($0.id) }
+        let sortedActive = PreviewStore.sortNotes(filteredDiskActive + retained, trashed: false, sort: librarySort)
+        let sortedTrashed = PreviewStore.sortNotes(filteredDiskTrashed, trashed: true, sort: librarySort)
+        notes = sortedActive + sortedTrashed
         if let failure { showCatalogFailure(failure) }
         else {
             if status == catalogFailureStatus { status = "" }
             catalogError = false; catalogFailureStatus = nil
         }
     }
+
+    func setLibraryFolderFilter(_ filter: LibraryFolderFilter) {
+        precondition(Thread.isMainThread)
+        guard libraryFolderFilter != filter else { return }
+        libraryFolderFilter = filter
+        libraryFilterEpoch += 1
+        refresh()
+    }
+
+    func setLibraryFavoritesOnly(_ enabled: Bool) {
+        precondition(Thread.isMainThread)
+        guard libraryFavoritesOnly != enabled else { return }
+        libraryFavoritesOnly = enabled
+        libraryFilterEpoch += 1
+        refresh()
+    }
+
+    func setLibrarySort(_ sort: LibrarySortOrder) {
+        precondition(Thread.isMainThread)
+        guard librarySort != sort else { return }
+        librarySort = sort
+        libraryFilterEpoch += 1
+        refresh()
+    }
+
+    func resetLibraryFilters() {
+        precondition(Thread.isMainThread)
+        let changed = libraryFolderFilter != .any || libraryFavoritesOnly
+        libraryFolderFilter = .any
+        libraryFavoritesOnly = false
+        if changed {
+            libraryFilterEpoch += 1
+            refresh()
+        }
+    }
+
+    var currentFolder: LocalFolder? {
+        guard case .inFolder(let id) = libraryFolderFilter else { return nil }
+        return folders.first(where: { $0.id == id })
+    }
+
+    func childFolders(of parentId: String?) -> [LocalFolder] {
+        folders.filter { $0.parentId == parentId }
+    }
+
+    func folderName(for folderId: String?) -> String? {
+        guard let folderId else { return nil }
+        return folders.first(where: { $0.id == folderId })?.name
+    }
+
+    func folderPath(for folderId: String) -> String {
+        let byId = Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0) })
+        var parts: [String] = []
+        var visited = Set<String>()
+        var cursor: String? = folderId
+        while let id = cursor, !visited.contains(id), let folder = byId[id] {
+            visited.insert(id)
+            parts.append(folder.name)
+            cursor = folder.parentId
+        }
+        return parts.reversed().joined(separator: " / ")
+    }
+
+    func moveTargetsForFolder(_ folderId: String) -> [LocalFolder] {
+        var childrenByParent: [String?: [LocalFolder]] = [:]
+        for folder in folders {
+            childrenByParent[folder.parentId, default: []].append(folder)
+        }
+        var excluded: Set<String> = [folderId]
+        var queue = [folderId]
+        var head = 0
+        while head < queue.count {
+            let id = queue[head]
+            head += 1
+            for child in childrenByParent[id] ?? [] where !excluded.contains(child.id) {
+                excluded.insert(child.id)
+                queue.append(child.id)
+            }
+        }
+        return folders.filter { !excluded.contains($0.id) }
+    }
+
+    var emptyLibraryMessage: String {
+        if catalogError { return "暂时无法读取笔记，请稍后重试。" }
+        if libraryFavoritesOnly { return "当前范围内没有收藏的笔记。" }
+        switch libraryFolderFilter {
+        case .inFolder: return "此目录暂无笔记。"
+        case .rootOnly: return "没有未归档的笔记。"
+        case .any: return "还没有笔记，写下第一个想法。"
+        }
+    }
+
+    func createFolder(
+        name: String,
+        parentId: String? = nil,
+        id: String = UUID().uuidString,
+        completion: ((LocalFolderMutationResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf16.count <= PreviewStore.maxFolderNameLength else {
+            status = LocalLibraryOrgFailure.invalidName.message
+            completion?(.rejected(.invalidName))
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, id, trimmed, parentId), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalFolderMutationResult in
+            try PreviewStore(input.0).createFolder(id: input.1, name: input.2, parentId: input.3)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let mutation):
+                switch mutation {
+                case .committed(let folder):
+                    self.status = "已创建目录「\(folder.name)」"
+                    self.refresh()
+                case .deleted:
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(mutation)
+            case .outcomeUnknown:
+                self.status = "创建目录结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func renameFolder(
+        id: String,
+        name: String,
+        completion: ((LocalFolderMutationResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf16.count <= PreviewStore.maxFolderNameLength else {
+            status = LocalLibraryOrgFailure.invalidName.message
+            completion?(.rejected(.invalidName))
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, id, trimmed), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalFolderMutationResult in
+            try PreviewStore(input.0).renameFolder(id: input.1, name: input.2)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let mutation):
+                switch mutation {
+                case .committed(let folder):
+                    self.status = "目录已重命名为「\(folder.name)」"
+                    self.refresh()
+                case .deleted:
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(mutation)
+            case .outcomeUnknown:
+                self.status = "重命名目录结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func moveFolder(
+        id: String,
+        parentId: String?,
+        completion: ((LocalFolderMutationResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, id, parentId), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalFolderMutationResult in
+            try PreviewStore(input.0).moveFolder(id: input.1, parentId: input.2)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let mutation):
+                switch mutation {
+                case .committed(let folder):
+                    self.status = "已移动目录「\(folder.name)」"
+                    self.refresh()
+                case .deleted:
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(mutation)
+            case .outcomeUnknown:
+                self.status = "移动目录结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func deleteEmptyFolder(
+        id: String,
+        completion: ((LocalFolderMutationResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        let parentBeforeDelete = folders.first(where: { $0.id == id })?.parentId
+        transferBusy = true
+        request(input: (directory, id), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalFolderMutationResult in
+            try PreviewStore(input.0).deleteEmptyFolder(id: input.1)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let mutation):
+                switch mutation {
+                case .deleted(let deletedId):
+                    if self.libraryFolderFilter == .inFolder(deletedId) {
+                        self.libraryFolderFilter = parentBeforeDelete.map(LibraryFolderFilter.inFolder) ?? .any
+                        self.libraryFilterEpoch += 1
+                    }
+                    self.status = "已删除空目录"
+                    self.refresh()
+                case .committed:
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(mutation)
+            case .outcomeUnknown:
+                self.status = "删除目录结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func moveDocumentToFolder(
+        noteId: String,
+        folderId: String?,
+        completion: ((LocalDocumentMetadataMutationResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, noteId, folderId), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalDocumentMetadataMutationResult in
+            try PreviewStore(input.0).moveDocumentToFolder(id: input.1, folderId: input.2)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let mutation):
+                switch mutation {
+                case .committed(let updated):
+                    self.knownNoteMetadata[updated.id] = (updated.folderId, updated.favorite)
+                    self.status = folderId == nil ? "已移动到根目录（未归档）" : "已移动到目录"
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(mutation)
+            case .outcomeUnknown:
+                self.status = "移动笔记结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func setFavorite(
+        noteId: String,
+        favorite: Bool,
+        completion: ((LocalDocumentMetadataMutationResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy else {
+            status = "请先完成当前操作并关闭笔记"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, noteId, favorite), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalDocumentMetadataMutationResult in
+            try PreviewStore(input.0).setFavorite(id: input.1, favorite: input.2)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let mutation):
+                switch mutation {
+                case .committed(let updated):
+                    self.knownNoteMetadata[updated.id] = (updated.folderId, updated.favorite)
+                    self.status = favorite ? "已收藏笔记" : "已取消收藏"
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                }
+                completion?(mutation)
+            case .outcomeUnknown:
+                self.status = "收藏更新结果暂无法确认，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
     func changeLibrary(_ action: PreviewStore.Action, _ note: LocalNote) {
         guard !ownerRetiring, current == nil, !transferBusy, ledger.latest(documentId: note.id) == nil else {
             status = "请先完成保存并关闭笔记"; return
@@ -739,8 +1154,13 @@ final class PreviewModel: ObservableObject {
         guard !ownerRetiring else { return }
         let pathUnits = directory.path.utf16.count
         guard pathUnits <= Int32.max else { showCatalogFailure("列表路径超过预览容量，原列表仍保留"); return }
-        request(input: directory, bytes: PreviewCatalogBudget.shared.workByteCharge(directoryPathCodeUnits: Int32(pathUnits)), compute: { root -> PreparedCatalog in
+        let filterSnapshot = libraryFolderFilter
+        let favoritesSnapshot = libraryFavoritesOnly
+        let sortSnapshot = librarySort
+        let capturedFilterEpoch = libraryFilterEpoch
+        request(input: (directory, filterSnapshot, favoritesSnapshot, sortSnapshot), bytes: PreviewCatalogBudget.shared.workByteCharge(directoryPathCodeUnits: Int32(pathUnits)), compute: { input -> PreparedCatalog in
             do {
+                let root = input.0
                 // Opening an empty library for a memory-only session must not create a database.
                 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
                 var failure: Error?
@@ -749,16 +1169,29 @@ final class PreviewModel: ObservableObject {
                 else { throw CocoaError(.fileReadUnknown) }
                 if entries.nextObject() == nil {
                     if let failure { throw failure }
-                    return .complete([])
+                    return .complete([], [])
                 }
-                return .complete(try PreviewStore(root).catalog())
+                let store = try PreviewStore(root)
+                let diskNotes = try store.catalog(folderFilter: input.1, favoritesOnly: input.2, sort: input.3)
+                let diskFolders = try store.listFolders()
+                return .complete(diskNotes, diskFolders)
             }
             catch is CatalogCapacityRefusal { return .capacity }
         }, rejected: { installCatalog(notes, failure: "后台队列繁忙，请重试读取笔记") }) { result in
+            guard self.libraryFilterEpoch == capturedFilterEpoch else { return }
             switch result {
             case .succeeded(let prepared):
                 switch prepared {
-                case .complete(let disk): self.installCatalog(disk)
+                case .complete(let disk, let diskFolders):
+                    if case .inFolder(let folderId) = self.libraryFolderFilter,
+                       !diskFolders.contains(where: { $0.id == folderId }) {
+                        self.folders = diskFolders
+                        self.libraryFolderFilter = .any
+                        self.libraryFilterEpoch += 1
+                        DispatchQueue.main.async { [weak self] in self?.refresh() }
+                        return
+                    }
+                    self.installCatalog(disk, folders: diskFolders)
                 case .capacity: self.installCatalog(self.notes, failure: "列表超过预览记录容量，原列表与文件仍保留")
                 }
             case .outcomeUnknown: self.installCatalog(self.notes, failure: "列表读取失败，原文件与未保存内容仍保留")
@@ -1988,6 +2421,13 @@ struct PreviewRoot: View {
     @State private var jumpingPage = false
     @State private var jumpPageText = ""
     @State private var showSharedPDFSheet = false
+    @State private var creatingFolder = false
+    @State private var createFolderParentId: String?
+    @State private var folderNameDraft = ""
+    @State private var renamingFolder: LocalFolder?
+    @State private var deletingFolder: LocalFolder?
+    @State private var movingFolder: LocalFolder?
+    @State private var movingNote: LocalNote?
     private let penStore = PenSlotStore()
     private let colorControls: [(raw: UInt32, id: String)] = [
         (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
@@ -2197,24 +2637,157 @@ struct PreviewRoot: View {
                 NavigationStack {
                     List {
                         Section {
-                            Button("新建笔记") { window.create() }
+                            Button("新建笔记") {
+                                model.resetLibraryFilters()
+                                window.create()
+                            }
                             Button("导入备份") { importing = true }.disabled(model.transferBusy || model.exportDocument != nil)
                             NavigationLink("PDF 笔记（internal）") { PDFLibraryView(model: pdfLibrary) }
                                 .accessibilityIdentifier("pdf-library-entry")
+                        }
+                        Section("资料库组织") {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    Button(model.libraryFolderFilter == .any && !model.libraryFavoritesOnly ? "全部✓" : "全部") {
+                                        model.resetLibraryFilters()
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-filter-all")
+                                    Button(model.libraryFolderFilter == .rootOnly ? "未归档✓" : "未归档") {
+                                        model.setLibraryFolderFilter(.rootOnly)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-filter-unfiled")
+                                    Button(model.libraryFavoritesOnly ? "收藏✓" : "收藏") {
+                                        model.setLibraryFavoritesOnly(!model.libraryFavoritesOnly)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-filter-favorites")
+                                    Button(model.librarySort == .updatedDesc ? "排序：最新" : "排序：标题↑") {
+                                        model.setLibrarySort(model.librarySort == .updatedDesc ? .titleAsc : .updatedDesc)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-sort-toggle")
+                                    Button("新建目录") {
+                                        createFolderParentId = model.libraryFolderFilter.folderId
+                                        folderNameDraft = ""
+                                        creatingFolder = true
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(model.transferBusy)
+                                    .accessibilityIdentifier("org-create-folder")
+                                }
+                            }
+                            if let currentFolder = model.currentFolder {
+                                HStack(spacing: 8) {
+                                    Button("上级") {
+                                        model.setLibraryFolderFilter(currentFolder.parentId.map(LibraryFolderFilter.inFolder) ?? .any)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("org-folder-up")
+                                    Text("目录：\(model.folderPath(for: currentFolder.id))")
+                                        .font(.subheadline)
+                                        .lineLimit(1)
+                                        .accessibilityIdentifier("org-folder-breadcrumb")
+                                    Spacer()
+                                    Menu("管理目录") {
+                                        if currentFolder.depth < PreviewStore.maxFolderDepth {
+                                            Button("新建子目录") {
+                                                createFolderParentId = currentFolder.id
+                                                folderNameDraft = ""
+                                                creatingFolder = true
+                                            }
+                                        }
+                                        Button("重命名目录") {
+                                            folderNameDraft = currentFolder.name
+                                            renamingFolder = currentFolder
+                                        }
+                                        Button("移动目录") {
+                                            movingFolder = currentFolder
+                                        }
+                                        Button("删除空目录", role: .destructive) {
+                                            deletingFolder = currentFolder
+                                        }
+                                    }
+                                    .disabled(model.transferBusy)
+                                    .accessibilityIdentifier("org-folder-manage")
+                                }
+                            }
+                            let childFolders: [LocalFolder] = {
+                                switch model.libraryFolderFilter {
+                                case .any: return model.childFolders(of: nil)
+                                case .inFolder(let id): return model.childFolders(of: id)
+                                case .rootOnly: return []
+                                }
+                            }()
+                            if !childFolders.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(childFolders) { folder in
+                                            Button("📁 \(folder.name)") {
+                                                model.setLibraryFolderFilter(.inFolder(folder.id))
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .accessibilityIdentifier("org-folder-chip-\(folder.id)")
+                                            .contextMenu {
+                                                if folder.depth < PreviewStore.maxFolderDepth {
+                                                    Button("新建子目录") {
+                                                        createFolderParentId = folder.id
+                                                        folderNameDraft = ""
+                                                        creatingFolder = true
+                                                    }
+                                                }
+                                                Button("重命名目录") {
+                                                    folderNameDraft = folder.name
+                                                    renamingFolder = folder
+                                                }
+                                                Button("移动目录") {
+                                                    movingFolder = folder
+                                                }
+                                                Button("删除空目录", role: .destructive) {
+                                                    deletingFolder = folder
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Section("本机笔记") {
                             if model.catalogError { Button("重新读取笔记") { model.refresh() } }
                             ForEach(model.notes.filter { !$0.trashed }) { note in
                                 Button { window.open(note.id) } label: {
-                                    VStack(alignment: .leading) { Text(note.title).font(.headline); Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary) }
-                                }.contextMenu {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 4) {
+                                            if note.favorite {
+                                                Text("★").foregroundStyle(.orange)
+                                            }
+                                            Text(note.title).font(.headline)
+                                        }
+                                        HStack(spacing: 6) {
+                                            Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                                            if model.libraryFolderFilter == .any,
+                                               let folderName = model.folderName(for: note.folderId) {
+                                                Text("· \(folderName)").font(.caption).foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    }
+                                }
+                                .accessibilityIdentifier("note-row-\(note.id)")
+                                .contextMenu {
+                                    Button(note.favorite ? "取消收藏" : "收藏") {
+                                        model.setFavorite(noteId: note.id, favorite: !note.favorite)
+                                    }
+                                    Button("移动到目录") {
+                                        movingNote = note
+                                    }
                                     if note.version != nil {
                                         Button("恢复上一版") { model.changeLibrary(.previous, note) }
                                         Button("移入回收站", role: .destructive) { model.changeLibrary(.trash, note) }
                                     }
                                 }
                             }
-                            if !model.notes.contains(where: { !$0.trashed }) { Text(model.catalogError ? "暂时无法读取笔记，请稍后重试。" : "还没有笔记，写下第一个想法。").foregroundStyle(.secondary) }
+                            if !model.notes.contains(where: { !$0.trashed }) { Text(model.emptyLibraryMessage).foregroundStyle(.secondary) }
                         }
                         if model.notes.contains(where: { $0.trashed }) {
                             Section("回收站") {
@@ -2246,6 +2819,94 @@ struct PreviewRoot: View {
         } message: {
             if let note = window.current {
                 Text("请输入 1–\(note.pageCount) 的页码")
+            }
+        }
+        .alert(createFolderParentId == nil ? "新建目录" : "新建子目录", isPresented: $creatingFolder) {
+            TextField("目录名称", text: $folderNameDraft)
+            Button("取消", role: .cancel) { }
+            Button("创建") {
+                model.createFolder(name: folderNameDraft, parentId: createFolderParentId)
+            }
+        }
+        .alert("重命名目录", isPresented: Binding(
+            get: { renamingFolder != nil },
+            set: { if !$0 { renamingFolder = nil } }
+        )) {
+            TextField("目录名称", text: $folderNameDraft)
+            Button("取消", role: .cancel) { renamingFolder = nil }
+            Button("完成") {
+                if let folder = renamingFolder {
+                    model.renameFolder(id: folder.id, name: folderNameDraft)
+                }
+                renamingFolder = nil
+            }
+        }
+        .alert("删除空目录？", isPresented: Binding(
+            get: { deletingFolder != nil },
+            set: { if !$0 { deletingFolder = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingFolder = nil }
+            Button("删除", role: .destructive) {
+                if let folder = deletingFolder {
+                    model.deleteEmptyFolder(id: folder.id)
+                }
+                deletingFolder = nil
+            }
+        } message: {
+            if let folder = deletingFolder {
+                Text("仅支持删除不含子目录和笔记（含回收站）的空目录「\(folder.name)」。")
+            }
+        }
+        .sheet(item: $movingFolder) { folder in
+            NavigationStack {
+                List {
+                    Button {
+                        model.moveFolder(id: folder.id, parentId: nil)
+                        movingFolder = nil
+                    } label: {
+                        Text(folder.parentId == nil ? "根目录（当前）" : "根目录")
+                    }
+                    ForEach(model.moveTargetsForFolder(folder.id)) { target in
+                        Button {
+                            model.moveFolder(id: folder.id, parentId: target.id)
+                            movingFolder = nil
+                        } label: {
+                            Text(model.folderPath(for: target.id) + (folder.parentId == target.id ? "（当前）" : ""))
+                        }
+                    }
+                }
+                .navigationTitle("移动目录「\(folder.name)」")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { movingFolder = nil }
+                    }
+                }
+            }
+        }
+        .sheet(item: $movingNote) { note in
+            NavigationStack {
+                List {
+                    Button {
+                        model.moveDocumentToFolder(noteId: note.id, folderId: nil)
+                        movingNote = nil
+                    } label: {
+                        Text(note.folderId == nil ? "根目录（未归档 · 当前）" : "根目录（未归档）")
+                    }
+                    ForEach(model.folders) { target in
+                        Button {
+                            model.moveDocumentToFolder(noteId: note.id, folderId: target.id)
+                            movingNote = nil
+                        } label: {
+                            Text(model.folderPath(for: target.id) + (note.folderId == target.id ? "（当前）" : ""))
+                        }
+                    }
+                }
+                .navigationTitle("移动「\(note.title)」到目录")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { movingNote = nil }
+                    }
+                }
             }
         }
         .sheet(isPresented: $showSharedPDFSheet) {

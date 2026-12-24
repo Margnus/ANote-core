@@ -29,6 +29,76 @@ enum LocalRecoveryRead { case opened(PagedPreviewSnapshot), refused(LocalReadFai
 
 enum CatalogCapacityRefusal: Error { case tooManyRows }
 
+struct LocalFolder: Identifiable, Equatable {
+    let id: String
+    let workspaceId: String
+    let parentId: String?
+    let name: String
+    let depth: Int
+    let createdAt: Int64
+    let modifiedAt: Int64
+    let deletedAt: Int64?
+}
+
+enum LibrarySortOrder: Equatable {
+    case updatedDesc
+    case titleAsc
+}
+
+enum LibraryFolderFilter: Equatable {
+    case any
+    case rootOnly
+    case inFolder(String)
+
+    var folderId: String? {
+        if case .inFolder(let id) = self { return id }
+        return nil
+    }
+}
+
+enum LocalLibraryOrgFailure: Equatable, Error {
+    case invalidId
+    case invalidName
+    case idExists
+    case notFound
+    case workspaceMismatch
+    case parentNotFound
+    case cycle
+    case depthLimit
+    case notEmpty
+    case trashedTarget
+    case capacity
+    case corruptGraph
+
+    var message: String {
+        switch self {
+        case .invalidId: return "标识无效，请重试"
+        case .invalidName: return "目录名称不能为空且不能超过 120 个字符"
+        case .idExists: return "目录标识已存在，请重试"
+        case .notFound: return "目标目录或笔记不存在"
+        case .workspaceMismatch: return "无法跨工作区操作"
+        case .parentNotFound: return "目标上级目录不存在"
+        case .cycle: return "不能将目录移动到自身或其子目录内"
+        case .depthLimit: return "目录层级最多支持 5 级"
+        case .notEmpty: return "仅支持删除空目录（请先移出子目录与全部笔记，含回收站）"
+        case .trashedTarget: return "目标已移入回收站，请先恢复后再操作"
+        case .capacity: return "目录数量已达上限"
+        case .corruptGraph: return "目录结构异常，已拒绝写入以保护数据"
+        }
+    }
+}
+
+enum LocalFolderMutationResult: Equatable {
+    case committed(LocalFolder)
+    case deleted(String)
+    case rejected(LocalLibraryOrgFailure)
+}
+
+enum LocalDocumentMetadataMutationResult: Equatable {
+    case committed(LocalNote)
+    case rejected(LocalLibraryOrgFailure)
+}
+
 private enum TextReadRefusal: Error { case byteCapacity, invalidUTF8 }
 
 private struct BoundedUTF8Input {
@@ -234,6 +304,11 @@ final class PreviewStore {
         try db.exec("INSERT OR IGNORE INTO workspace VALUES('local','local',NULL,0)")
     }
 
+    static let maxFolderDepth = 5
+    static let maxFolders = 10_000
+    static let maxFolderNameLength = 120
+    static let defaultWorkspaceId = "local"
+
     private func text(_ row: OpaquePointer, _ column: Int32) throws -> String {
         guard let bytes = sqlite3_column_text(row, column),
               let value = String(bytes: UnsafeBufferPointer(start: bytes, count: Int(sqlite3_column_bytes(row, column))), encoding: .utf8)
@@ -241,32 +316,528 @@ final class PreviewStore {
         return value
     }
 
-    func catalog() throws -> [LocalNote] {
-        var rows: [LocalNote] = []
-        var ids = Set<String>()
+    private func optionalText(_ row: OpaquePointer, _ column: Int32) throws -> String? {
+        if sqlite3_column_type(row, column) == SQLITE_NULL { return nil }
+        return try text(row, column)
+    }
+
+    private func isValidOrgId(_ id: String) -> Bool {
+        !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            id.utf16.count <= Schema.maxDocumentIdLength
+    }
+
+    private func isValidFolderName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            name.utf16.count <= Self.maxFolderNameLength
+    }
+
+    private func nextMonotonicTimestamp(previous: Int64) -> Int64 {
+        let candidate = max(Int64(0), now)
+        if candidate > previous { return candidate }
+        return previous < Int64.max ? previous + 1 : previous
+    }
+
+    private func readFolderRow(_ row: OpaquePointer) throws -> LocalFolder {
+        LocalFolder(
+            id: try text(row, 0),
+            workspaceId: try text(row, 1),
+            parentId: try optionalText(row, 2),
+            name: try text(row, 3),
+            depth: Int(sqlite3_column_int64(row, 4)),
+            createdAt: sqlite3_column_int64(row, 5),
+            modifiedAt: sqlite3_column_int64(row, 6),
+            deletedAt: sqlite3_column_type(row, 7) == SQLITE_NULL ? nil : sqlite3_column_int64(row, 7)
+        )
+    }
+
+    private func queryFolderById(_ folderId: String) throws -> LocalFolder? {
+        var found: LocalFolder?
+        try db.query(
+            "SELECT id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at FROM folder WHERE id=?",
+            [.text(folderId)]
+        ) { row in
+            found = try readFolderRow(row)
+        }
+        return found
+    }
+
+    private func queryActiveWorkspaceFolders(workspaceId: String) throws -> [String: LocalFolder] {
+        var out: [String: LocalFolder] = [:]
+        try db.query(
+            "SELECT id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at FROM folder WHERE workspace_id=? AND deleted_at IS NULL",
+            [.text(workspaceId)]
+        ) { row in
+            let item = try readFolderRow(row)
+            out[item.id] = item
+        }
+        return out
+    }
+
+    private func validateActiveFolderGraph(workspaceId: String, activeFolders: [String: LocalFolder]) -> Bool {
+        for folder in activeFolders.values {
+            if folder.workspaceId != workspaceId || folder.deletedAt != nil { return false }
+            if !(1...Self.maxFolderDepth).contains(folder.depth) { return false }
+            var visited: Set<String> = [folder.id]
+            var current = folder
+            var walkedDepth = 1
+            while let parentId = current.parentId {
+                if visited.contains(parentId) { return false }
+                guard let parent = activeFolders[parentId] else { return false }
+                if parent.workspaceId != workspaceId || parent.deletedAt != nil { return false }
+                walkedDepth += 1
+                if walkedDepth > Self.maxFolderDepth { return false }
+                visited.insert(parentId)
+                current = parent
+            }
+            if walkedDepth != folder.depth { return false }
+        }
+        return true
+    }
+
+    private struct DocumentMetaRow {
+        let id: String
+        let workspaceId: String
+        let folderId: String?
+        let title: String
+        let revision: Int64
+        let modifiedAt: Int64
+        let deletedAt: Int64?
+        let favorite: Bool
+
+        func toLocalNote() -> LocalNote {
+            LocalNote(
+                id: id,
+                title: title,
+                date: Date(timeIntervalSince1970: Double(modifiedAt) / 1000.0),
+                trashed: deletedAt != nil,
+                version: revision,
+                deletedAt: deletedAt.map { Date(timeIntervalSince1970: Double($0) / 1000.0) },
+                folderId: folderId,
+                favorite: favorite
+            )
+        }
+    }
+
+    private func queryDocumentMeta(_ documentId: String) throws -> DocumentMetaRow? {
+        var found: DocumentMetaRow?
+        try db.query(
+            "SELECT id,workspace_id,folder_id,title,revision,modified_at,deleted_at,favorite FROM document WHERE id=?",
+            [.text(documentId)]
+        ) { row in
+            found = DocumentMetaRow(
+                id: try text(row, 0),
+                workspaceId: try text(row, 1),
+                folderId: try optionalText(row, 2),
+                title: try text(row, 3),
+                revision: sqlite3_column_int64(row, 4),
+                modifiedAt: sqlite3_column_int64(row, 5),
+                deletedAt: sqlite3_column_type(row, 6) == SQLITE_NULL ? nil : sqlite3_column_int64(row, 6),
+                favorite: sqlite3_column_int64(row, 7) != 0
+            )
+        }
+        return found
+    }
+
+    static func sortNotes(_ notes: [LocalNote], trashed: Bool, sort: LibrarySortOrder) -> [LocalNote] {
+        notes.sorted { lhs, rhs in
+            switch sort {
+            case .updatedDesc:
+                let lhsDate = trashed ? (lhs.deletedAt ?? lhs.date) : lhs.date
+                let rhsDate = trashed ? (rhs.deletedAt ?? rhs.date) : rhs.date
+                if lhsDate != rhsDate { return lhsDate > rhsDate }
+                return lhs.id < rhs.id
+            case .titleAsc:
+                if lhs.title != rhs.title { return lhs.title < rhs.title }
+                return lhs.id < rhs.id
+            }
+        }
+    }
+
+    func catalog(
+        folderFilter: LibraryFolderFilter = .any,
+        favoritesOnly: Bool = false,
+        sort: LibrarySortOrder = .updatedDesc
+    ) throws -> [LocalNote] {
+        var activeRows: [LocalNote] = []
+        var trashedRows: [LocalNote] = []
+        var allStoredIds = Set<String>()
         let limit = Int(PreviewCatalogBudget.shared.maxDiskRows)
-        try db.query("""
-            SELECT id,title,modified_at,deleted_at,revision FROM document
-            WHERE workspace_id='local' AND kind='paged' LIMIT \(limit + 1)
-            """) { row in
-            guard rows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+
+        try db.query("SELECT id FROM document WHERE workspace_id='local' AND kind='paged' LIMIT \(limit + 1)") { row in
+            guard allStoredIds.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
             let id = try text(row, 0)
             guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
-            ids.insert(id)
-            rows.append(LocalNote(id: id, title: try text(row, 1),
+            allStoredIds.insert(id)
+        }
+
+        var activeArgs: [UnifiedSqlValue] = [.text(Self.defaultWorkspaceId)]
+        let folderClause: String
+        switch folderFilter {
+        case .any:
+            folderClause = ""
+        case .rootOnly:
+            folderClause = "AND folder_id IS NULL"
+        case .inFolder(let folderId):
+            activeArgs.append(.text(folderId))
+            folderClause = "AND folder_id = ?"
+        }
+        let favoriteClause = favoritesOnly ? "AND favorite = 1" : ""
+        let activeOrder = sort == .titleAsc ? "title ASC, id ASC" : "modified_at DESC, id ASC"
+        activeArgs.append(.integer(Int64(limit + 1)))
+
+        try db.query("""
+            SELECT id,title,modified_at,deleted_at,revision,folder_id,favorite FROM document
+            WHERE workspace_id=? AND kind='paged' AND deleted_at IS NULL \(folderClause) \(favoriteClause)
+            ORDER BY \(activeOrder) LIMIT ?
+            """, activeArgs) { row in
+            guard activeRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+            let id = try text(row, 0)
+            guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
+            activeRows.append(LocalNote(
+                id: id,
+                title: try text(row, 1),
                 date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(row, 2)) / 1000),
-                trashed: sqlite3_column_type(row, 3) != SQLITE_NULL, version: sqlite3_column_int64(row, 4)))
+                trashed: false,
+                version: sqlite3_column_int64(row, 4),
+                deletedAt: nil,
+                folderId: try optionalText(row, 5),
+                favorite: sqlite3_column_int64(row, 6) != 0
+            ))
         }
-        for url in try PreviewFileIO.catalog(directory) {
-            let id = url.deletingPathExtension().lastPathComponent
-            guard !ids.contains(id) else { continue }
-            guard rows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
-            let header = try? PreviewRecoveryCodec.shared.header(text: PreviewFileIO.readHeaderUTF8(url))
-            let title = header.flatMap { $0.documentId == id ? $0.title : nil } ?? "待恢复的笔记"
-            let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            rows.append(LocalNote(id: id, title: title, date: date ?? .distantPast))
+
+        let trashOrder = sort == .titleAsc ? "title ASC, id ASC" : "deleted_at DESC, id ASC"
+        try db.query("""
+            SELECT id,title,modified_at,deleted_at,revision,folder_id,favorite FROM document
+            WHERE workspace_id=? AND kind='paged' AND deleted_at IS NOT NULL
+            ORDER BY \(trashOrder) LIMIT ?
+            """, [.text(Self.defaultWorkspaceId), .integer(Int64(limit + 1))]) { row in
+            guard activeRows.count + trashedRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+            let id = try text(row, 0)
+            guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
+            let deletedMs = sqlite3_column_int64(row, 3)
+            trashedRows.append(LocalNote(
+                id: id,
+                title: try text(row, 1),
+                date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(row, 2)) / 1000),
+                trashed: true,
+                version: sqlite3_column_int64(row, 4),
+                deletedAt: Date(timeIntervalSince1970: Double(deletedMs) / 1000),
+                folderId: try optionalText(row, 5),
+                favorite: sqlite3_column_int64(row, 6) != 0
+            ))
         }
-        return rows
+
+        let includeLegacy: Bool
+        switch folderFilter {
+        case .inFolder: includeLegacy = false
+        case .any, .rootOnly: includeLegacy = !favoritesOnly
+        }
+        if includeLegacy {
+            for url in try PreviewFileIO.catalog(directory) {
+                let id = url.deletingPathExtension().lastPathComponent
+                guard !allStoredIds.contains(id) else { continue }
+                guard activeRows.count + trashedRows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+                let header = try? PreviewRecoveryCodec.shared.header(text: PreviewFileIO.readHeaderUTF8(url))
+                let title = header.flatMap { $0.documentId == id ? $0.title : nil } ?? "待恢复的笔记"
+                let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                activeRows.append(LocalNote(id: id, title: title, date: date ?? .distantPast))
+            }
+        }
+        return Self.sortNotes(activeRows, trashed: false, sort: sort) + Self.sortNotes(trashedRows, trashed: true, sort: sort)
+    }
+
+    func listFolders(
+        workspaceId: String = defaultWorkspaceId,
+        parentFilter: LibraryFolderFilter = .any,
+        trashed: Bool = false,
+        limit: Int = 200
+    ) throws -> [LocalFolder] {
+        precondition(limit > 0)
+        let deletedFilter = trashed ? "deleted_at IS NOT NULL" : "deleted_at IS NULL"
+        var args: [UnifiedSqlValue] = [.text(workspaceId)]
+        let parentClause: String
+        switch parentFilter {
+        case .any:
+            parentClause = ""
+        case .rootOnly:
+            parentClause = "AND parent_id IS NULL"
+        case .inFolder(let folderId):
+            args.append(.text(folderId))
+            parentClause = "AND parent_id = ?"
+        }
+        args.append(.integer(Int64(limit)))
+        var out: [LocalFolder] = []
+        try db.query("""
+            SELECT id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at
+            FROM folder
+            WHERE workspace_id=? AND \(deletedFilter) \(parentClause)
+            ORDER BY depth ASC, name ASC, id ASC
+            LIMIT ?
+            """, args) { row in
+            out.append(try readFolderRow(row))
+        }
+        return out
+    }
+
+    func createFolder(
+        id: String,
+        name: String,
+        parentId: String? = nil,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalFolderMutationResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        guard isValidFolderName(name) else { return .rejected(.invalidName) }
+        if let parentId, !isValidOrgId(parentId) { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            if try queryFolderById(id) != nil {
+                return .rejected(.idExists)
+            }
+            let active = try queryActiveWorkspaceFolders(workspaceId: workspaceId)
+            guard validateActiveFolderGraph(workspaceId: workspaceId, activeFolders: active) else {
+                return .rejected(.corruptGraph)
+            }
+            if active.count >= Self.maxFolders {
+                return .rejected(.capacity)
+            }
+            let depth: Int
+            if let parentId {
+                guard let parent = try queryFolderById(parentId) else {
+                    return .rejected(.parentNotFound)
+                }
+                if parent.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+                if parent.deletedAt != nil { return .rejected(.trashedTarget) }
+                let nextDepth = parent.depth + 1
+                if nextDepth > Self.maxFolderDepth { return .rejected(.depthLimit) }
+                depth = nextDepth
+            } else {
+                depth = 1
+            }
+            let timestamp = max(Int64(0), now)
+            _ = try db.executeUpdate("""
+                INSERT INTO folder (id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at)
+                VALUES (?,?,?,?,?,?,?,NULL)
+                """, args: [
+                    .text(id), .text(workspaceId), parentId.map(UnifiedSqlValue.text) ?? .null,
+                    .text(name), .integer(Int64(depth)), .integer(timestamp), .integer(timestamp)
+                ])
+            try beforeCommit?()
+            return .committed(LocalFolder(
+                id: id, workspaceId: workspaceId, parentId: parentId, name: name,
+                depth: depth, createdAt: timestamp, modifiedAt: timestamp, deletedAt: nil
+            ))
+        }
+    }
+
+    func renameFolder(
+        id: String,
+        name: String,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalFolderMutationResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        guard isValidFolderName(name) else { return .rejected(.invalidName) }
+        return try db.inImmediateTransaction {
+            guard let current = try queryFolderById(id) else { return .rejected(.notFound) }
+            if current.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            if current.deletedAt != nil { return .rejected(.trashedTarget) }
+            let active = try queryActiveWorkspaceFolders(workspaceId: workspaceId)
+            guard validateActiveFolderGraph(workspaceId: workspaceId, activeFolders: active) else {
+                return .rejected(.corruptGraph)
+            }
+            if current.name == name { return .committed(current) }
+            let modifiedAt = nextMonotonicTimestamp(previous: current.modifiedAt)
+            _ = try db.executeUpdate(
+                "UPDATE folder SET name=?, modified_at=? WHERE id=? AND workspace_id=?",
+                args: [.text(name), .integer(modifiedAt), .text(id), .text(workspaceId)]
+            )
+            try beforeCommit?()
+            return .committed(LocalFolder(
+                id: current.id, workspaceId: current.workspaceId, parentId: current.parentId, name: name,
+                depth: current.depth, createdAt: current.createdAt, modifiedAt: modifiedAt, deletedAt: nil
+            ))
+        }
+    }
+
+    func moveFolder(
+        id: String,
+        parentId newParentId: String?,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalFolderMutationResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        if let newParentId, !isValidOrgId(newParentId) { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            guard let current = try queryFolderById(id) else { return .rejected(.notFound) }
+            if current.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            if current.deletedAt != nil { return .rejected(.trashedTarget) }
+            let active = try queryActiveWorkspaceFolders(workspaceId: workspaceId)
+            guard validateActiveFolderGraph(workspaceId: workspaceId, activeFolders: active) else {
+                return .rejected(.corruptGraph)
+            }
+            if let newParentId {
+                if newParentId == id { return .rejected(.cycle) }
+                guard let newParent = try queryFolderById(newParentId) else { return .rejected(.parentNotFound) }
+                if newParent.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+                if newParent.deletedAt != nil { return .rejected(.trashedTarget) }
+                var ancestor: String? = newParentId
+                while let currentAncestor = ancestor {
+                    if currentAncestor == id { return .rejected(.cycle) }
+                    ancestor = active[currentAncestor]?.parentId
+                }
+            }
+            if current.parentId == newParentId { return .committed(current) }
+            let newRootDepth: Int
+            if let newParentId, let parent = active[newParentId] {
+                newRootDepth = parent.depth + 1
+            } else {
+                newRootDepth = 1
+            }
+            var childrenByParent: [String?: [LocalFolder]] = [:]
+            for folder in active.values {
+                childrenByParent[folder.parentId, default: []].append(folder)
+            }
+            var descendants: [(String, Int)] = []
+            var queue: [(String, Int)] = [(id, 0)]
+            var head = 0
+            var maxRelativeDepth = 0
+            while head < queue.count {
+                let (nodeId, relDepth) = queue[head]
+                head += 1
+                for child in childrenByParent[nodeId] ?? [] {
+                    let childRel = relDepth + 1
+                    if childRel > maxRelativeDepth { maxRelativeDepth = childRel }
+                    descendants.append((child.id, childRel))
+                    queue.append((child.id, childRel))
+                }
+            }
+            if newRootDepth + maxRelativeDepth > Self.maxFolderDepth {
+                return .rejected(.depthLimit)
+            }
+            let modifiedAt = nextMonotonicTimestamp(previous: current.modifiedAt)
+            _ = try db.executeUpdate(
+                "UPDATE folder SET parent_id=?, depth=?, modified_at=? WHERE id=? AND workspace_id=?",
+                args: [
+                    newParentId.map(UnifiedSqlValue.text) ?? .null,
+                    .integer(Int64(newRootDepth)),
+                    .integer(modifiedAt),
+                    .text(id),
+                    .text(workspaceId)
+                ]
+            )
+            for (descendantId, relDepth) in descendants {
+                _ = try db.executeUpdate(
+                    "UPDATE folder SET depth=? WHERE id=? AND workspace_id=?",
+                    args: [.integer(Int64(newRootDepth + relDepth)), .text(descendantId), .text(workspaceId)]
+                )
+            }
+            try beforeCommit?()
+            return .committed(LocalFolder(
+                id: current.id, workspaceId: current.workspaceId, parentId: newParentId, name: current.name,
+                depth: newRootDepth, createdAt: current.createdAt, modifiedAt: modifiedAt, deletedAt: nil
+            ))
+        }
+    }
+
+    func deleteEmptyFolder(
+        id: String,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalFolderMutationResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            guard let current = try queryFolderById(id) else { return .rejected(.notFound) }
+            if current.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            if current.deletedAt != nil { return .rejected(.trashedTarget) }
+            var hasChildFolder = false
+            try db.query("SELECT 1 FROM folder WHERE parent_id=? LIMIT 1", [.text(id)]) { _ in hasChildFolder = true }
+            if hasChildFolder { return .rejected(.notEmpty) }
+            var hasDocument = false
+            try db.query("SELECT 1 FROM document WHERE folder_id=? LIMIT 1", [.text(id)]) { _ in hasDocument = true }
+            if hasDocument { return .rejected(.notEmpty) }
+            _ = try db.executeUpdate("DELETE FROM folder WHERE id=? AND workspace_id=?", args: [.text(id), .text(workspaceId)])
+            try beforeCommit?()
+            return .deleted(id)
+        }
+    }
+
+    private func ensureLocalDocumentPresentInTransaction(_ id: String, workspaceId: String) throws -> DocumentMetaRow? {
+        if let existing = try queryDocumentMeta(id) {
+            return existing
+        }
+        guard workspaceId == Self.defaultWorkspaceId, PreviewFileIO.isLocalDocumentId(id) else {
+            return nil
+        }
+        let legacy = directory.appendingPathComponent(id + ".ncp")
+        guard try exists(legacy) || exists(legacy.appendingPathExtension("bak")) else {
+            return nil
+        }
+        guard case .opened = try migrate(id) else {
+            throw invalid
+        }
+        return try queryDocumentMeta(id)
+    }
+
+    func moveDocumentToFolder(
+        id: String,
+        folderId: String?,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalDocumentMetadataMutationResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        if let folderId, !isValidOrgId(folderId) { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            guard let current = try ensureLocalDocumentPresentInTransaction(id, workspaceId: workspaceId) else {
+                return .rejected(.notFound)
+            }
+            if current.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            if current.deletedAt != nil { return .rejected(.trashedTarget) }
+            let active = try queryActiveWorkspaceFolders(workspaceId: workspaceId)
+            guard validateActiveFolderGraph(workspaceId: workspaceId, activeFolders: active) else {
+                return .rejected(.corruptGraph)
+            }
+            if let folderId {
+                guard let target = try queryFolderById(folderId) else { return .rejected(.parentNotFound) }
+                if target.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+                if target.deletedAt != nil { return .rejected(.trashedTarget) }
+            }
+            if current.folderId == folderId {
+                return .committed(current.toLocalNote())
+            }
+            _ = try db.executeUpdate(
+                "UPDATE document SET folder_id=? WHERE id=? AND workspace_id=?",
+                args: [folderId.map(UnifiedSqlValue.text) ?? .null, .text(id), .text(workspaceId)]
+            )
+            try beforeCommit?()
+            guard let updated = try queryDocumentMeta(id) else { throw invalid }
+            return .committed(updated.toLocalNote())
+        }
+    }
+
+    func setFavorite(
+        id: String,
+        favorite: Bool,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalDocumentMetadataMutationResult {
+        guard isValidOrgId(workspaceId), isValidOrgId(id) else { return .rejected(.invalidId) }
+        return try db.inImmediateTransaction {
+            guard let current = try ensureLocalDocumentPresentInTransaction(id, workspaceId: workspaceId) else {
+                return .rejected(.notFound)
+            }
+            if current.workspaceId != workspaceId { return .rejected(.workspaceMismatch) }
+            if current.deletedAt != nil { return .rejected(.trashedTarget) }
+            if current.favorite == favorite {
+                return .committed(current.toLocalNote())
+            }
+            _ = try db.executeUpdate(
+                "UPDATE document SET favorite=? WHERE id=? AND workspace_id=?",
+                args: [.integer(favorite ? 1 : 0), .text(id), .text(workspaceId)]
+            )
+            try beforeCommit?()
+            guard let updated = try queryDocumentMeta(id) else { throw invalid }
+            return .committed(updated.toLocalNote())
+        }
     }
 
     struct Generation {
@@ -318,7 +889,7 @@ final class PreviewStore {
     }
 
     func put(_ id: String, title: String, body: Data, old: Generation?, origin: String, kind: String,
-             pdfManifest: String? = nil, opID: String = UUID().uuidString) throws {
+             pdfManifest: String? = nil, opID: String = UUID().uuidString, folderId: String? = nil) throws {
         let manifest = pdfManifest ?? Schema.emptySha256Hex
         let encoded = try UnifiedSqliteDatabase.encodeDescriptor(body: body)
         let key = [UnifiedSqlValue.text(id)]
@@ -341,11 +912,16 @@ final class PreviewStore {
             _ = try db.executeUpdate("UPDATE document SET title=?,revision=?,modified_at=?,head_descriptor=? WHERE id=?",
                 args: [.text(title), .integer(revision), .integer(now), .blob(encoded.descriptor)] + key)
         } else {
+            if let folderId {
+                guard let folder = try queryFolderById(folderId),
+                      folder.workspaceId == Self.defaultWorkspaceId,
+                      folder.deletedAt == nil else { throw invalid }
+            }
             revision = 0
             _ = try db.executeUpdate("""
-                INSERT INTO document(id,workspace_id,kind,title,revision,format_version,head_descriptor,manifest_digest,origin,created_at,modified_at)
-                VALUES(?,'local',?,?,0,1,?,?,?,?,?)
-                """, args: [.text(id), .text(pdfManifest == nil ? "paged" : "pdf"), .text(title), .blob(encoded.descriptor), .text(manifest), .text(origin), .integer(now), .integer(now)])
+                INSERT INTO document(id,workspace_id,folder_id,kind,title,revision,format_version,head_descriptor,manifest_digest,origin,created_at,modified_at)
+                VALUES(?,'local',?,?,?,0,1,?,?,?,?,?)
+                """, args: [.text(id), folderId.map(UnifiedSqlValue.text) ?? .null, .text(pdfManifest == nil ? "paged" : "pdf"), .text(title), .blob(encoded.descriptor), .text(manifest), .text(origin), .integer(now), .integer(now)])
         }
         for offset in stride(from: 0, to: body.count, by: Schema.chunkBytes) {
             let chunk = body.subdata(in: offset..<min(body.count, offset + Schema.chunkBytes))
@@ -408,7 +984,7 @@ final class PreviewStore {
         } catch let failure as LocalReadFailure { return .refused(failure) }
     }
 
-    func save(_ id: String, title: String, body: Data, importing: Bool = false) throws {
+    func save(_ id: String, title: String, body: Data, importing: Bool = false, folderId: String? = nil) throws {
         try db.inImmediateTransaction {
             var current = try generation(id)
             guard PreviewFileIO.isLocalDocumentId(id), !importing || current == nil else { throw invalid }
@@ -417,7 +993,7 @@ final class PreviewStore {
                 guard !importing, case .opened = try migrate(id) else { throw invalid }
                 current = try generation(id)
             }
-            try put(id, title: title, body: body, old: current, origin: importing ? "backup_import" : "app", kind: "save")
+            try put(id, title: title, body: body, old: current, origin: importing ? "backup_import" : "app", kind: "save", folderId: folderId)
         }
     }
 

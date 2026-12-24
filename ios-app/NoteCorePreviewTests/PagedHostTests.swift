@@ -4010,4 +4010,308 @@ extension PagedHostTests {
         XCTAssertEqual(m2.beginOwnerRetirement(), .started)
         try await eventually("m2 retired") { m2.ownerRetirementStatus.phase == .retired }
     }
+
+    func testLibraryFolderCrudDepthCyclesCorruptGraphAndAtomicRollback() throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+
+        // Create 5-level chain; depth 6 must be rejected.
+        var parent: String? = nil
+        for level in 1...5 {
+            let res = try store.createFolder(id: "f\(level)", name: "层级\(level)", parentId: parent)
+            guard case .committed(let row) = res else { return XCTFail("expected committed folder at level \(level)") }
+            XCTAssertEqual(row.depth, level)
+            parent = row.id
+        }
+        XCTAssertEqual(try store.createFolder(id: "f6", name: "超深", parentId: "f5"), .rejected(.depthLimit))
+        XCTAssertEqual(try store.createFolder(id: "f1", name: "重复", parentId: nil), .rejected(.idExists))
+        XCTAssertEqual(try store.createFolder(id: "f-blank", name: "   ", parentId: nil), .rejected(.invalidName))
+
+        // Rename updates name and keeps monotonic modifiedAt.
+        let beforeRename = try XCTUnwrap(try store.listFolders().first(where: { $0.id == "f2" }))
+        guard case .committed(let renamed) = try store.renameFolder(id: "f2", name: "层级2-新名") else {
+            return XCTFail("expected rename committed")
+        }
+        XCTAssertEqual(renamed.name, "层级2-新名")
+        XCTAssertGreaterThanOrEqual(renamed.modifiedAt, beforeRename.modifiedAt)
+
+        // Cycle & depth limit rejections on moveFolder.
+        XCTAssertEqual(try store.moveFolder(id: "f2", parentId: "f2"), .rejected(.cycle))
+        XCTAssertEqual(try store.moveFolder(id: "f2", parentId: "f4"), .rejected(.cycle))
+        guard case .committed = try store.createFolder(id: "b1", name: "分支1", parentId: nil),
+              case .committed = try store.createFolder(id: "b2", name: "分支2", parentId: "b1") else {
+            return XCTFail("expected branch folders")
+        }
+        // Moving f2 (height 3: f2->f3->f4->f5) under b2 (depth 2) would make depth 6 -> rejected.
+        XCTAssertEqual(try store.moveFolder(id: "f2", parentId: "b2"), .rejected(.depthLimit))
+
+        // Atomic rollback on moveFolder failure leaves depths and parent intact.
+        enum RollbackBoom: Error { case injected }
+        XCTAssertThrowsError(try store.moveFolder(id: "f3", parentId: "b1", beforeCommit: { throw RollbackBoom.injected }))
+        let afterRollback = Dictionary(uniqueKeysWithValues: try store.listFolders().map { ($0.id, $0) })
+        XCTAssertEqual(afterRollback["f3"]?.parentId, "f2")
+        XCTAssertEqual(afterRollback["f3"]?.depth, 3)
+        XCTAssertEqual(afterRollback["f5"]?.depth, 5)
+
+        // Valid move updates subtree depths atomically.
+        guard case .committed(let moved) = try store.moveFolder(id: "f3", parentId: "b1") else {
+            return XCTFail("expected valid move")
+        }
+        XCTAssertEqual(moved.parentId, "b1")
+        XCTAssertEqual(moved.depth, 2)
+        let afterMove = Dictionary(uniqueKeysWithValues: try store.listFolders().map { ($0.id, $0) })
+        XCTAssertEqual(afterMove["f4"]?.depth, 3)
+        XCTAssertEqual(afterMove["f5"]?.depth, 4)
+
+        // deleteEmptyFolder rejects child folder, active doc, and trashed doc.
+        XCTAssertEqual(try store.deleteEmptyFolder(id: "b1"), .rejected(.notEmpty))
+        let noteBody = Data(try PagedPreviewNotebook.companion.createValidated(
+            documentId: "doc-in-f5", title: "测试笔记", sessionNonce: "s1",
+            width: 595, height: 842, paper: .blank, budget: try DocumentBudget(maxPages: 128, maxObjects: 5000, liveBytes: 8*1024*1024, journalEntries: 128, journalBytes: 8*1024*1024, identityBytes: 2*1024*1024, historyEntries: 128, historyBytes: 8*1024*1024, inputBytes: 2*1024*1024), ownerCheck: {}
+        ).notebook!.captureRecovery().encode().utf8)
+        try store.save("doc-in-f5", title: "测试笔记", body: noteBody, folderId: "f5")
+        XCTAssertEqual(try store.deleteEmptyFolder(id: "f5"), .rejected(.notEmpty))
+        let noteSummary = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-in-f5" }))
+        try store.perform(.trash, note: noteSummary)
+        // Still referenced by trashed doc -> NOT_EMPTY!
+        XCTAssertEqual(try store.deleteEmptyFolder(id: "f5"), .rejected(.notEmpty))
+        // Empty folder deletes cleanly.
+        XCTAssertEqual(try store.deleteEmptyFolder(id: "b2"), .deleted("b2"))
+
+        // Corrupt graph (wrong stored depth) fails closed.
+        _ = try store.db.executeUpdate("UPDATE folder SET depth = 4 WHERE id = 'b1'")
+        XCTAssertEqual(try store.createFolder(id: "f-after-corrupt", name: "新", parentId: nil), .rejected(.corruptGraph))
+        XCTAssertEqual(try store.renameFolder(id: "f1", name: "改名"), .rejected(.corruptGraph))
+        XCTAssertEqual(try store.moveFolder(id: "f1", parentId: nil), .rejected(.corruptGraph))
+    }
+
+    @MainActor func testLibraryDocumentMoveFavoritePreservedAcrossSavesAndIsolatedFromGenerations() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+        try await eventually("gen 0 saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+        model.applyEdit(PreviewEditInsertPage.shared)
+        try await eventually("gen 1 saved with backup") { model.ownerRetirementStatus.pendingWrites == 0 }
+        let view = InkUIView(note: note)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        XCTAssertTrue(model.captureAndSaveReadingPosition(note: note, viewport: view.viewport))
+        try await eventually("reading position saved") {
+            model.confirmedReadingPosition(docId) != nil && !model.hasInFlightReadingPositionWork(docId)
+        }
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("seed model retired") { model.ownerRetirementStatus.phase == .retired }
+
+        let store = try PreviewStore(dir)
+        guard case .committed = try store.createFolder(id: "work", name: "工作", parentId: nil) else {
+            return XCTFail("expected folder created")
+        }
+
+        struct DocSnapshot: Equatable {
+            let revision: Int64
+            let modifiedAt: Int64
+            let headDescriptor: Data
+            let manifestDigest: String
+            let currentBody: Data
+            let backupBody: Data
+            let opCount: Int64
+            let taskCount: Int64
+            let readingPosition: String?
+        }
+        func captureSnapshot() throws -> DocSnapshot {
+            var rev: Int64 = -1, mod: Int64 = -1
+            var head = Data(), manifest = ""
+            try store.db.query("SELECT revision,modified_at,head_descriptor,manifest_digest FROM document WHERE id=?", [.text(docId)]) { row in
+                rev = sqlite3_column_int64(row, 0)
+                mod = sqlite3_column_int64(row, 1)
+                if let ptr = sqlite3_column_blob(row, 2) {
+                    head = Data(bytes: ptr, count: Int(sqlite3_column_bytes(row, 2)))
+                }
+                if let ptr = sqlite3_column_text(row, 3) { manifest = String(cString: ptr) }
+            }
+            var opCount: Int64 = 0, taskCount: Int64 = 0
+            try store.db.query("SELECT COUNT(*) FROM operation") { row in opCount = sqlite3_column_int64(row, 0) }
+            try store.db.query("SELECT COUNT(*) FROM storage_task") { row in taskCount = sqlite3_column_int64(row, 0) }
+            let cur = try XCTUnwrap(try store.generation(docId, backup: false))
+            let bak = try XCTUnwrap(try store.generation(docId, backup: true))
+            let rp: String?
+            if case .valid(let text) = try store.loadReadingPosition(docId) { rp = text } else { rp = nil }
+            return DocSnapshot(revision: rev, modifiedAt: mod, headDescriptor: head, manifestDigest: manifest,
+                               currentBody: cur.data, backupBody: bak.data, opCount: opCount, taskCount: taskCount, readingPosition: rp)
+        }
+
+        let before = try captureSnapshot()
+        guard case .committed(let moved) = try store.moveDocumentToFolder(id: docId, folderId: "work") else {
+            return XCTFail("expected move committed")
+        }
+        XCTAssertEqual(moved.folderId, "work")
+        guard case .committed(let fav) = try store.setFavorite(id: docId, favorite: true) else {
+            return XCTFail("expected favorite committed")
+        }
+        XCTAssertTrue(fav.favorite)
+        let afterOrg = try captureSnapshot()
+        XCTAssertEqual(afterOrg, before, "Move and favorite must not touch body, backups, revision, modified_at, operation, storage_task, or reading_position")
+
+        // Subsequent normal save must preserve folder_id and favorite.
+        let editor = PreviewModel(directory: dir)
+        editor.open(docId)
+        try await eventually("editor reopened") { editor.current != nil }
+        editor.applyEdit(PreviewEditRename(title: "工作周报"))
+        try await eventually("rename saved") { editor.ownerRetirementStatus.pendingWrites == 0 }
+        editor.close()
+        XCTAssertEqual(editor.beginOwnerRetirement(), .started)
+        try await eventually("editor retired") { editor.ownerRetirementStatus.phase == .retired }
+
+        let persisted = try XCTUnwrap(try store.catalog().first(where: { $0.id == docId }))
+        XCTAssertEqual(persisted.title, "工作周报")
+        XCTAssertEqual(persisted.folderId, "work")
+        XCTAssertTrue(persisted.favorite)
+    }
+
+    @MainActor func testLibraryOrgFiltersSortLegacyMigrationAndFreshModelReopen() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        // Seed 2 DB notes + 1 legacy .ncp file (not yet in SQLite).
+        let store = try PreviewStore(dir)
+        func saveNote(id: String, title: String) throws {
+            let body = Data(try PagedPreviewNotebook.companion.createValidated(
+                documentId: id, title: title, sessionNonce: "s-\(id)",
+                width: 595, height: 842, paper: .blank, budget: try DocumentBudget(maxPages: 128, maxObjects: 5000, liveBytes: 8*1024*1024, journalEntries: 128, journalBytes: 8*1024*1024, identityBytes: 2*1024*1024, historyEntries: 128, historyBytes: 8*1024*1024, inputBytes: 2*1024*1024), ownerCheck: {}
+            ).notebook!.captureRecovery().encode().utf8)
+            try store.save(id, title: title, body: body)
+        }
+        try saveNote(id: "note-b", title: "Beta")
+        try saveNote(id: "note-a", title: "Alpha")
+        let legacyId = "legacy-note-c"
+        let legacyText = try PagedPreviewNotebook.companion.createValidated(
+            documentId: legacyId, title: "Gamma Legacy", sessionNonce: "s-legacy",
+            width: 595, height: 842, paper: .blank, budget: try DocumentBudget(maxPages: 128, maxObjects: 5000, liveBytes: 8*1024*1024, journalEntries: 128, journalBytes: 8*1024*1024, identityBytes: 2*1024*1024, historyEntries: 128, historyBytes: 8*1024*1024, inputBytes: 2*1024*1024), ownerCheck: {}
+        ).notebook!.captureRecovery().encode()
+        let legacyURL = dir.appendingPathComponent(legacyId + ".ncp")
+        let legacyBytes = Data(legacyText.utf8)
+        try legacyBytes.write(to: legacyURL)
+
+        let model = PreviewModel(directory: dir)
+        model.refresh()
+        try await eventually("initial catalog loaded") { model.notes.count == 3 }
+
+        // Create nested folders via serial PreviewModel API.
+        var createdRoot: LocalFolder?
+        model.createFolder(name: "项目", parentId: nil, id: "proj") {
+            if case .committed(let f) = $0 { createdRoot = f }
+        }
+        try await eventually("root folder created") { createdRoot != nil && !model.transferBusy }
+        var createdChild: LocalFolder?
+        model.createFolder(name: "2026", parentId: "proj", id: "y2026") {
+            if case .committed(let f) = $0 { createdChild = f }
+        }
+        try await eventually("child folder created") { createdChild != nil && !model.transferBusy }
+        try await eventually("folders refreshed") { model.folders.count == 2 }
+        XCTAssertEqual(model.folderPath(for: "y2026"), "项目 / 2026")
+        // moveTargetsForFolder("proj") excludes "proj" and descendant "y2026".
+        XCTAssertTrue(model.moveTargetsForFolder("proj").isEmpty)
+
+        // Move DB note-a and legacy .ncp note into y2026, favorite note-a.
+        model.moveDocumentToFolder(noteId: "note-a", folderId: "y2026")
+        try await eventually("note-a moved") { !model.transferBusy && model.notes.first(where: { $0.id == "note-a" })?.folderId == "y2026" }
+        model.moveDocumentToFolder(noteId: legacyId, folderId: "y2026")
+        try await eventually("legacy migrated and moved") { !model.transferBusy && model.notes.first(where: { $0.id == legacyId })?.folderId == "y2026" }
+        // Legacy source file bytes remain untouched.
+        XCTAssertEqual(try Data(contentsOf: legacyURL), legacyBytes)
+
+        model.setFavorite(noteId: "note-a", favorite: true)
+        try await eventually("note-a favorited") { !model.transferBusy && model.notes.first(where: { $0.id == "note-a" })?.favorite == true }
+
+        // Filter: inFolder("y2026") + titleAsc sort.
+        model.setLibrarySort(.titleAsc)
+        model.setLibraryFolderFilter(.inFolder("y2026"))
+        try await eventually("inFolder filtered") { model.notes.map(\.id) == ["note-a", legacyId] }
+
+        // Filter: favoritesOnly inside y2026 -> only note-a.
+        model.setLibraryFavoritesOnly(true)
+        try await eventually("favorites in folder") { model.notes.map(\.id) == ["note-a"] }
+
+        // Filter: rootOnly + favoritesOnly false -> only note-b.
+        model.setLibraryFavoritesOnly(false)
+        model.setLibraryFolderFilter(.rootOnly)
+        try await eventually("rootOnly filtered") { model.notes.map(\.id) == ["note-b"] }
+
+        // Active folder deletion falls back to .any.
+        model.createFolder(name: "临时空目录", parentId: nil, id: "temp-empty")
+        try await eventually("temp folder created") { model.folders.contains(where: { $0.id == "temp-empty" }) && !model.transferBusy }
+        model.setLibraryFolderFilter(.inFolder("temp-empty"))
+        try await eventually("entered temp folder") { model.notes.isEmpty }
+        model.deleteEmptyFolder(id: "temp-empty")
+        try await eventually("deleted active folder falls back to any") {
+            model.libraryFolderFilter == .any && !model.folders.contains(where: { $0.id == "temp-empty" }) && model.notes.count == 3
+        }
+
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+
+        // Fresh model reopens with all organization metadata intact.
+        let fresh = PreviewModel(directory: dir)
+        fresh.setLibrarySort(.titleAsc)
+        try await eventually("fresh loaded") { fresh.notes.count == 3 && fresh.folders.count == 2 }
+        XCTAssertEqual(fresh.notes.map(\.id), ["note-a", "note-b", legacyId])
+        XCTAssertEqual(fresh.notes.first(where: { $0.id == "note-a" })?.folderId, "y2026")
+        XCTAssertEqual(fresh.notes.first(where: { $0.id == "note-a" })?.favorite, true)
+        XCTAssertEqual(fresh.notes.first(where: { $0.id == legacyId })?.folderId, "y2026")
+        XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
+        try await eventually("fresh retired") { fresh.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testLibraryOrgRetainsFolderAndFavoriteDuringUnsavedLedgerWrite() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = try PreviewStore(dir)
+        guard case .committed = try store.createFolder(id: "inbox", name: "收件箱", parentId: nil) else {
+            return XCTFail("expected folder")
+        }
+        let docId = "retained-org-note"
+        let body = Data(try PagedPreviewNotebook.companion.createValidated(
+            documentId: docId, title: "原稿", sessionNonce: "s1",
+            width: 595, height: 842, paper: .blank, budget: try DocumentBudget(maxPages: 128, maxObjects: 5000, liveBytes: 8*1024*1024, journalEntries: 128, journalBytes: 8*1024*1024, identityBytes: 2*1024*1024, historyEntries: 128, historyBytes: 8*1024*1024, inputBytes: 2*1024*1024), ownerCheck: {}
+        ).notebook!.captureRecovery().encode().utf8)
+        try store.save(docId, title: "原稿", body: body, folderId: "inbox")
+        guard case .committed = try store.setFavorite(id: docId, favorite: true) else {
+            return XCTFail("expected favorite")
+        }
+
+        let model = PreviewModel(directory: dir)
+        // First refresh caches folderId/favorite metadata.
+        model.setLibraryFolderFilter(.inFolder("inbox"))
+        model.setLibraryFavoritesOnly(true)
+        try await eventually("cached inbox favorite") {
+            model.notes.count == 1 && model.notes[0].id == docId && model.notes[0].favorite && model.notes[0].folderId == "inbox"
+        }
+
+        // Trigger a deterministic SQLite write failure so the note stays in ledger.states() while refreshing.
+        model.open(docId)
+        try await eventually("opened note") { model.current != nil }
+        try store.db.exec("CREATE TRIGGER fail_doc_update BEFORE UPDATE ON document BEGIN SELECT RAISE(ABORT, 'injected'); END;")
+        defer { try? store.db.exec("DROP TRIGGER IF EXISTS fail_doc_update;") }
+        model.applyEdit(PreviewEditRename(title: "未落盘新标题"))
+        try await eventually("write failed and retained in ledger") { model.ownerRetirementStatus.retryRequired == 1 }
+
+        // Refresh while filtered to inbox + favoritesOnly: retained overlay must keep folderId & favorite and remain visible!
+        model.refresh()
+        try await eventually("retained overlay visible in folder + favorites") {
+            model.notes.contains(where: { $0.id == docId && $0.title == "未落盘新标题（未保存）" && $0.folderId == "inbox" && $0.favorite })
+        }
+
+        try store.db.exec("DROP TRIGGER IF EXISTS fail_doc_update;")
+        XCTAssertTrue(model.retryRetainedWrites())
+        try await eventually("retried write drained") { model.ownerRetirementStatus.pendingWrites == 0 }
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
 }
