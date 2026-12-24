@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "SEARCH-01-IOS-TITLE-SEARCH",
+  "parent": "SEARCH-01",
+  "title": "iOS 普通应用资料库标题搜索与目录/收藏/排序筛选联动",
+  "status": "running",
+  "owner": "antigravity/34a607ac",
+  "branch": "feat/search01-ios-title-search",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-search01-ios",
+  "base": "f501fd75d2c22b8b05a7f1e0022dda4530ff569c",
+  "scope": [
+    "ios-app/NoteCorePreview/**",
+    "ios-app/NoteCorePreviewTests/**",
+    "tools/verify_ios_host.py",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [
+    "LIB-IOS-ORG-UI"
+  ],
+  "created_at": "2026-12-24T14:13:56Z",
+  "updated_at": "2026-12-24T14:13:56Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "零 Schema/DDL 变更，在 macOS 上拉齐 Android 资料库标题搜索语义（120 UTF-16 上限、locale 无关 ASCII 大小写折叠 + Unicode 原字符子串、回收站隔离、与目录/收藏/排序联动、未落盘账本覆盖与过期回调守卫），并补齐宿主回归测试。",
+  "history": [
+    {
+      "at": "2026-12-24T14:13:56Z",
+      "status": "open",
+      "note": "零 Schema/DDL 变更，在 macOS 上拉齐 Android 资料库标题搜索语义（120 UTF-16 上限、locale 无关 ASCII 大小写折叠 + Unicode 原字符子串、回收站隔离、与目录/收藏/排序联动、未落盘账本覆盖与过期回调守卫），并补齐宿主回归测试。"
+    },
+    {
+      "at": "2026-12-24T14:13:56Z",
+      "from": null,
+      "status": "running",
+      "owner": "antigravity/34a607ac",
+      "branch": "feat/search01-ios-title-search",
+      "base": "f501fd75d2c22b8b05a7f1e0022dda4530ff569c",
+      "note": "零 Schema/DDL 变更，在 macOS 上拉齐 Android 资料库标题搜索语义（120 UTF-16 上限、locale 无关 ASCII 大小写折叠 + Unicode 原字符子串、回收站隔离、与目录/收藏/排序联动、未落盘账本覆盖与过期回调守卫），并补齐宿主回归测试。"
+    }
+  ]
+}
