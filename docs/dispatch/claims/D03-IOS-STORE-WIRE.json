@@ -3,7 +3,7 @@
   "id": "D03-IOS-STORE-WIRE",
   "parent": "DEV-041",
   "title": "iOS PreviewModel 接入统一 SQLite",
-  "status": "review",
+  "status": "done",
   "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
   "branch": "codex/d03-ios-sqlite",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -25,16 +25,21 @@
     "D02-UNIFIED-STORE-CORE"
   ],
   "created_at": "2026-12-23T07:01:07Z",
-  "updated_at": "2026-12-24T03:08:33Z",
-  "revision": 6,
+  "updated_at": "2026-12-24T03:08:59Z",
+  "revision": 7,
   "evidence": [
     {
       "at": "2026-12-24T03:08:33Z",
       "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
       "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T03:08:59Z",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "value": "docs/当前开发状态.md"
     }
   ],
-  "last_note": "已合入，95 项宿主通过，强停两边界和双代恢复通过，复核写入边界及未验项。",
+  "last_note": "复核原件只读、失败重试、两代轮换和提交前后强停。仅核销 iOS 接线，C1-Perf 与普通 UI 全旅程未验。",
   "history": [
     {
       "at": "2026-12-23T07:01:07Z",
@@ -140,7 +145,33 @@
         "ci/verify_apple_candidate.py",
         "ci/test_apple_candidate_results.py"
       ]
+    },
+    {
+      "at": "2026-12-24T03:08:59Z",
+      "from": "review",
+      "status": "done",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "updated_by": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "forced": false,
+      "commit": "7f716d77",
+      "note": "复核原件只读、失败重试、两代轮换和提交前后强停。仅核销 iOS 接线，C1-Perf 与普通 UI 全旅程未验。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/PreviewFileIO.swift",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreview/Storage/UnifiedSqliteDatabase.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "docs/当前开发状态.md",
+        "tools/verify_ios_host.py",
+        "tools/package_ios_preview.py",
+        "tools/verify_apple_atomic_cut.py",
+        "ci/verify_apple_candidate.py",
+        "ci/test_apple_candidate_results.py"
+      ]
     }
   ],
-  "commit": "62fa1452"
+  "commit": "7f716d77"
 }
