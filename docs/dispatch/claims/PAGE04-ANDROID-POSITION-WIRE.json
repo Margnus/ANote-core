@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "PAGE04-ANDROID-POSITION-WIRE",
+  "parent": "PAGE-04",
+  "title": "Android 普通应用阅读位置接线与生命周期回归",
+  "status": "running",
+  "owner": "antigravity/7767bbea",
+  "branch": "main",
+  "worktree": "H:\\work\\StudioProjects\\ANote-core",
+  "base": "5435e70d62c519c7d3a7d8fb343beafbd6dca7bc",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt",
+    "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+    "android-app/src/main/java/dev/notecore/app/InkCanvasView.kt",
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/test/java/dev/notecore/app/**",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [
+    "PAGE04-SCHEMA-V2"
+  ],
+  "created_at": "2026-12-24T07:37:43Z",
+  "updated_at": "2026-12-24T07:37:43Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "按 ADR-0026 Schema v2 将阅读位置读写与恢复接入 Android NoteStore/InkCanvasView/MainActivity，覆盖写失败保留旧值与重试、退后台采集与提交、进程重启恢复、删页与恢复备份不回退同索引、窗口尺寸变化、损坏行 fail-closed 及两代正文摘要/revision/modified_at 零变化。",
+  "history": [
+    {
+      "at": "2026-12-24T07:37:43Z",
+      "status": "open",
+      "note": "按 ADR-0026 Schema v2 将阅读位置读写与恢复接入 Android NoteStore/InkCanvasView/MainActivity，覆盖写失败保留旧值与重试、退后台采集与提交、进程重启恢复、删页与恢复备份不回退同索引、窗口尺寸变化、损坏行 fail-closed 及两代正文摘要/revision/modified_at 零变化。"
+    },
+    {
+      "at": "2026-12-24T07:37:43Z",
+      "from": null,
+      "status": "running",
+      "owner": "antigravity/7767bbea",
+      "branch": "main",
+      "base": "5435e70d62c519c7d3a7d8fb343beafbd6dca7bc",
+      "note": "按 ADR-0026 Schema v2 将阅读位置读写与恢复接入 Android NoteStore/InkCanvasView/MainActivity，覆盖写失败保留旧值与重试、退后台采集与提交、进程重启恢复、删页与恢复备份不回退同索引、窗口尺寸变化、损坏行 fail-closed 及两代正文摘要/revision/modified_at 零变化。"
+    }
+  ]
+}
