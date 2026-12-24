@@ -3,7 +3,7 @@
   "id": "SEARCH-01-IOS-FOLDER-SEARCH",
   "parent": "SEARCH-01",
   "title": "iOS 资料库搜索支持文件夹名称命中与点击打开目录导航",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/34a607ac",
   "branch": "feat/search01-ios-folder-search",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-search01-ios-folder",
@@ -18,10 +18,21 @@
     "SEARCH-01-IOS-TITLE-SEARCH"
   ],
   "created_at": "2026-12-24T14:33:55Z",
-  "updated_at": "2026-12-24T14:33:55Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "按 SEARCH-01 规则（docs/标题与文件夹搜索规则.md），在 iOS 资料库搜索中新增活动文件夹名称命中（与标题搜索共用 120 UTF-16 上限、locale 无关 ASCII 大小写折叠与字面子串、排除已回收目录、按 name ASC / id ASC 确定排序、展示在笔记结果之前），点击命中文件夹打开该目录（不自动展开子笔记），补齐宿主回归测试。",
+  "updated_at": "2026-12-24T14:36:12Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T14:36:12Z",
+      "owner": "antigravity/34a607ac",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T14:36:12Z",
+      "owner": "antigravity/34a607ac",
+      "value": "https://github.com/Margnus/ANote-core/commit/10bb3079f40c1a53165bb9d0f218c43cc861ea67"
+    }
+  ],
+  "last_note": "完成 iOS 资料库搜索文件夹名称命中（name ASC/id ASC、排除已回收目录、作用域联动、展示在笔记上方）与点击打开目录导航。全量 NoteCorePreviewTests 117/117、verify --suite core、docs/dispatch 7/7 + validate (69)、ci 131/131 与 git diff --check 均退出 0。不关闭 SEARCH-01 整项需求。",
   "history": [
     {
       "at": "2026-12-24T14:33:55Z",
@@ -36,6 +47,27 @@
       "branch": "feat/search01-ios-folder-search",
       "base": "52f05f93955ea6e35500cb2b03d01d1b5d656f81",
       "note": "按 SEARCH-01 规则（docs/标题与文件夹搜索规则.md），在 iOS 资料库搜索中新增活动文件夹名称命中（与标题搜索共用 120 UTF-16 上限、locale 无关 ASCII 大小写折叠与字面子串、排除已回收目录、按 name ASC / id ASC 确定排序、展示在笔记结果之前），点击命中文件夹打开该目录（不自动展开子笔记），补齐宿主回归测试。"
+    },
+    {
+      "at": "2026-12-24T14:36:12Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/34a607ac",
+      "updated_by": "antigravity/34a607ac",
+      "forced": false,
+      "commit": "10bb3079f40c1a53165bb9d0f218c43cc861ea67",
+      "note": "完成 iOS 资料库搜索文件夹名称命中（name ASC/id ASC、排除已回收目录、作用域联动、展示在笔记上方）与点击打开目录导航。全量 NoteCorePreviewTests 117/117、verify --suite core、docs/dispatch 7/7 + validate (69)、ci 131/131 与 git diff --check 均退出 0。不关闭 SEARCH-01 整项需求。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/10bb3079f40c1a53165bb9d0f218c43cc861ea67"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/**",
+        "ios-app/NoteCorePreviewTests/**",
+        "tools/verify_ios_host.py",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "10bb3079f40c1a53165bb9d0f218c43cc861ea67"
 }
