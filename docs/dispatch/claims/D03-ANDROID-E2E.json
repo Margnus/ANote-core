@@ -3,7 +3,7 @@
   "id": "D03-ANDROID-E2E",
   "parent": "D03-ANDROID-STORE-WIRE",
   "title": "统一库分段正文和双代 API26 重开验收",
-  "status": "running",
+  "status": "done",
   "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
   "branch": "codex/d03-e2e",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -24,10 +24,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T00:36:07Z",
-  "updated_at": "2026-12-24T00:43:12Z",
-  "revision": 3,
-  "evidence": [],
-  "last_note": "真实 API26 正常关闭的 alpha 库留下回滚日志，定位并修复兼容性，继续拒绝非空日志。",
+  "updated_at": "2026-12-24T00:45:34Z",
+  "revision": 4,
+  "evidence": [
+    {
+      "at": "2026-12-24T00:45:34Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "本机 API26 双代重启恢复、迁移及四项仪器测试通过。",
   "history": [
     {
       "at": "2026-12-24T00:36:07Z",
@@ -90,6 +96,34 @@
         "android-app/src/main/java/dev/notecore/app/storage/AndroidAlphaV1Reader.kt",
         "android-app/src/test/java/dev/notecore/app/storage/UnifiedNoteStoreWireTest.kt"
       ]
+    },
+    {
+      "at": "2026-12-24T00:45:34Z",
+      "from": "running",
+      "status": "done",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": false,
+      "commit": "1ded3fadbd1deb9674297a6bb74bce19620e81d0",
+      "note": "本机 API26 双代重启恢复、迁移及四项仪器测试通过。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "docs/当前开发状态.md",
+        "tools/android_paged_smoke.py",
+        "ci/verify_b03_api26.py",
+        "ci/test_b03_api26.py",
+        "ci/test_android_paged_smoke.py",
+        ".agents/skills/verify-notecore",
+        "reports/gradle-verification.sha256",
+        "android-app/src/androidTest",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/LibraryActionGenerationTest.kt",
+        "android-app/src/main/java/dev/notecore/app/storage/AndroidAlphaV1Reader.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/UnifiedNoteStoreWireTest.kt"
+      ]
     }
-  ]
+  ],
+  "commit": "1ded3fadbd1deb9674297a6bb74bce19620e81d0"
 }
