@@ -6,6 +6,12 @@ import android.net.Uri
 import dev.notecore.app.storage.UnifiedPreviewDatabase
 import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
+import dev.notecore.storage.DocumentMetadataMutationResult
+import dev.notecore.storage.FolderFilter
+import dev.notecore.storage.FolderMutationResult
+import dev.notecore.storage.FolderRowSummary
+import dev.notecore.storage.LibraryDocumentSort
+import dev.notecore.storage.LibraryOrgFailure
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteResult
 import dev.notecore.storage.UnifiedStorageException
@@ -222,10 +228,91 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
         write(PagedPreviewSnapshot.fromRoot(copied))
         return LocalImportResult.Imported(copied)
     }
-    fun catalog(scope: NoteListScope = NoteListScope.ACTIVE): List<NoteSummary> {
+    fun listFolders(
+        parentFilter: FolderFilter = FolderFilter.Any,
+        limit: Int = PreviewCatalogBudget.maxDiskRows
+    ): List<FolderRowSummary> = checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }
+        .listFolders(parentFilter = parentFilter, limit = limit)
+
+    fun createFolder(id: String, name: String, parentId: String? = null): FolderMutationResult =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.createFolder(id, name, parentId)
+
+    fun renameFolder(id: String, name: String): FolderMutationResult =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.renameFolder(id, name)
+
+    fun moveFolder(id: String, newParentId: String?): FolderMutationResult =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.moveFolder(id, newParentId)
+
+    fun deleteEmptyFolder(id: String): FolderMutationResult =
+        checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.deleteEmptyFolder(id)
+
+    fun moveDocumentToFolder(id: String, folderId: String?): DocumentMetadataMutationResult {
+        val db = checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }
+        if (!db.contains(id)) {
+            val hasLegacy = entryAttributes(file(id).toPath()) != null ||
+                entryAttributes(backupFile(file(id)).toPath()) != null
+            if (!hasLegacy) return DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            readRecovery(id) // Migrate legacy NCP read-only before attaching folder metadata.
+        }
+        return db.moveDocumentToFolder(id, folderId)
+    }
+
+    fun setFavorite(id: String, favorite: Boolean): DocumentMetadataMutationResult {
+        val db = checkNotNull(unifiedSqlite) { "Favorites require unified SQLite" }
+        if (!db.contains(id)) {
+            val hasLegacy = entryAttributes(file(id).toPath()) != null ||
+                entryAttributes(backupFile(file(id)).toPath()) != null
+            if (!hasLegacy) return DocumentMetadataMutationResult.Rejected(LibraryOrgFailure.NOT_FOUND)
+            readRecovery(id) // Migrate legacy NCP read-only before attaching favorite metadata.
+        }
+        return db.setFavorite(id, favorite)
+    }
+
+    fun catalog(
+        scope: NoteListScope = NoteListScope.ACTIVE,
+        folderFilter: FolderFilter = FolderFilter.Any,
+        favoritesOnly: Boolean = false,
+        sort: LibraryDocumentSort = LibraryDocumentSort.UPDATED_DESC,
+    ): List<NoteSummary> {
+        val comparator = when (sort) {
+            LibraryDocumentSort.UPDATED_DESC -> if (scope == NoteListScope.TRASH) {
+                compareByDescending<NoteSummary> { it.deletedAt ?: it.modified }.thenBy { it.id }
+            } else {
+                compareByDescending<NoteSummary> { it.modified }.thenBy { it.id }
+            }
+            LibraryDocumentSort.TITLE_ASC -> compareBy<NoteSummary>({ it.title }, { it.id })
+        }
         if (!hasSqlite) {
             require(scope == NoteListScope.ACTIVE) { "Trash requires the SQLite library" }
-            return fileCatalog()
+            if (folderFilter is FolderFilter.InFolder || favoritesOnly) return emptyList()
+            return fileCatalog().sortedWith(comparator)
+        }
+        val unified = unifiedSqlite
+        if (unified != null) {
+            val rows = unified.listDocuments(
+                scope = scope,
+                folderFilter = folderFilter,
+                favoritesOnly = favoritesOnly,
+                sort = sort,
+                limit = PreviewCatalogBudget.maxDiskRows + 1,
+            )
+            if (rows.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
+            val stored = rows.map {
+                NoteSummary(
+                    id = it.id,
+                    title = it.title,
+                    modified = it.modifiedAt,
+                    deletedAt = it.deletedAt,
+                    hasPrevious = it.hasAppBackup || it.hasAlphaV1Backup,
+                    revision = it.revision,
+                    folderId = it.folderId,
+                    favorite = it.favorite,
+                )
+            }
+            if (scope == NoteListScope.TRASH) return stored
+            val legacy = if (folderFilter !is FolderFilter.InFolder && !favoritesOnly) legacyCatalog() else emptyList()
+            if (stored.size + legacy.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
+            return (stored + legacy).sortedWith(comparator)
         }
         val rows = sqliteRows(scope, PreviewCatalogBudget.maxDiskRows + 1)
         if (rows.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
@@ -233,11 +320,12 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
             NoteSummary(it.id, it.title, it.modifiedAt, it.deletedAt, it.hasPrevious, revision = it.revision)
         }
         if (scope == NoteListScope.TRASH) return stored
+        if (folderFilter is FolderFilter.InFolder || favoritesOnly) return emptyList()
         // Every directory candidate counts before database exclusion; a large set of DB-owned files
         // cannot make enumeration or the exclusion set unbounded. Each lookup uses the primary key.
         val legacy = legacyCatalog()
         if (stored.size + legacy.size > PreviewCatalogBudget.maxDiskRows) throw CatalogCapacityRefusal()
-        return (stored + legacy).sortedByDescending { it.modified }
+        return (stored + legacy).sortedWith(comparator)
     }
 
     private fun fileCatalog(): List<NoteSummary> {

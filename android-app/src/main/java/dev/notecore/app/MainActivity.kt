@@ -18,6 +18,9 @@ import android.widget.*
 import dev.notecore.app.storage.ContentAddressedImageStore
 import dev.notecore.canvas.prototype.BrushKind
 import dev.notecore.document.*
+import dev.notecore.storage.FolderFilter
+import dev.notecore.storage.FolderRowSummary
+import dev.notecore.storage.LibraryDocumentSort
 import java.io.File
 
 internal object PageJumpRules {
@@ -57,6 +60,10 @@ class MainActivity : Activity() {
     private var viewGeneration = 0L
     private var libraryScope = NoteListScope.ACTIVE
     private var libraryQuery = ""
+    private var libraryFolderFilter: FolderFilter = FolderFilter.Any
+    private var libraryFavoritesOnly = false
+    private var librarySort = LibraryDocumentSort.UPDATED_DESC
+    private var libraryFolders: List<FolderRowSummary> = emptyList()
     private val readingPositionDebounceMs = 350L
     private val readingPositionHandler = Handler(Looper.getMainLooper())
     private var readingPositionDirty = false
@@ -153,6 +160,7 @@ class MainActivity : Activity() {
         root.addView(text("离线手写 · 内部 Alpha", 14f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         root.addView(button("新建笔记") {
             libraryScope = NoteListScope.ACTIVE; libraryQuery = ""
+            libraryFolderFilter = FolderFilter.Any; libraryFavoritesOnly = false
             val note = store.createForEditor()
             if (note == null) showError("其他窗口正在编辑，或原笔记尚待保存，请完成后重试")
             else { editor(note); save() }
@@ -177,6 +185,35 @@ class MainActivity : Activity() {
             libraryQuery = ""; library()
         })
         root.addView(libraryTools)
+        val orgNavContainer = if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.ACTIVE) {
+            val orgTools = row()
+            orgTools.addView(button(if (libraryFolderFilter == FolderFilter.Any && !libraryFavoritesOnly) "全部✓" else "全部") {
+                libraryFolderFilter = FolderFilter.Any
+                libraryFavoritesOnly = false
+                library()
+            })
+            orgTools.addView(button(if (libraryFolderFilter == FolderFilter.RootOnly) "未归档✓" else "未归档") {
+                libraryFolderFilter = FolderFilter.RootOnly
+                library()
+            })
+            orgTools.addView(button(if (libraryFavoritesOnly) "收藏✓" else "收藏") {
+                libraryFavoritesOnly = !libraryFavoritesOnly
+                library()
+            })
+            orgTools.addView(button(if (librarySort == LibraryDocumentSort.UPDATED_DESC) "排序：最新" else "排序：标题↑") {
+                librarySort = if (librarySort == LibraryDocumentSort.UPDATED_DESC) {
+                    LibraryDocumentSort.TITLE_ASC
+                } else {
+                    LibraryDocumentSort.UPDATED_DESC
+                }
+                library()
+            })
+            orgTools.addView(button("新建目录") {
+                showCreateFolderDialog((libraryFolderFilter as? FolderFilter.InFolder)?.folderId, generation)
+            })
+            root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(orgTools) })
+            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { root.addView(it) }
+        } else null
         status = text("", 13f).apply { setPadding(dp(20), 0, dp(20), dp(8)) }
         root.addView(status)
         val retry = button(getString(R.string.retry_note_list), ::library).apply { visibility = View.GONE }
@@ -192,21 +229,125 @@ class MainActivity : Activity() {
         frame.addView(list, FrameLayout.LayoutParams(-1, -1))
         frame.addView(empty, FrameLayout.LayoutParams(-1, -1))
         list.emptyView = empty
-        val adapter = NoteListAdapter(dp(88), { button("", {}) }, ::open, ::showNoteActions)
+        val adapter = NoteListAdapter(dp(88), { button("", {}) }, ::open, ::showNoteActions) { folderId ->
+            if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.ACTIVE && libraryFolderFilter == FolderFilter.Any) {
+                folderId?.let { id -> libraryFolders.firstOrNull { it.id == id }?.name }
+            } else null
+        }
         list.adapter = adapter
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
-        store.list(NoteLibraryFilter(libraryScope, libraryQuery)) { notes, failure ->
+        if (orgNavContainer != null) {
+            renderFolderNavigation(orgNavContainer, generation)
+            store.listFolders(FolderFilter.Any) { folders, folderFailure ->
+                if (!isCurrentLibraryView(generation)) return@listFolders
+                if (folderFailure != null) {
+                    showError(folderFailure)
+                    return@listFolders
+                }
+                libraryFolders = folders
+                val currentFolder = libraryFolderFilter as? FolderFilter.InFolder
+                if (currentFolder != null && folders.none { it.id == currentFolder.folderId }) {
+                    libraryFolderFilter = FolderFilter.Any
+                    refreshLibraryAfterStorageAck(generation)
+                    return@listFolders
+                }
+                renderFolderNavigation(orgNavContainer, generation)
+                adapter.notifyDataSetChanged()
+            }
+        }
+        val activeFilter = if (libraryScope == NoteListScope.TRASH) {
+            NoteLibraryFilter(libraryScope, libraryQuery, FolderFilter.Any, false, librarySort)
+        } else {
+            NoteLibraryFilter(libraryScope, libraryQuery, libraryFolderFilter, libraryFavoritesOnly, librarySort)
+        }
+        store.list(activeFilter) { notes, failure ->
             if (generation != viewGeneration || isFinishing || isDestroyed) return@list
             empty.text = when {
                 failure != null -> "暂时无法读取笔记，请稍后重试。"
                 libraryScope == NoteListScope.TRASH -> "回收站是空的。"
                 libraryQuery.trim().isNotEmpty() -> "没有匹配标题的笔记。"
+                libraryFavoritesOnly -> "当前范围内没有收藏的笔记。"
+                libraryFolderFilter is FolderFilter.InFolder -> "此目录暂无笔记。"
+                libraryFolderFilter == FolderFilter.RootOnly -> "没有未归档的笔记。"
                 else -> "还没有笔记，写下第一个想法。"
             }
             adapter.replace(notes)
             retry.visibility = if (failure == null) View.GONE else View.VISIBLE
             failure?.let(::showError)
         }
+    }
+
+    private fun renderFolderNavigation(container: LinearLayout, generation: Long) {
+        container.removeAllViews()
+        val byId = libraryFolders.associateBy { it.id }
+        val activeFolder = (libraryFolderFilter as? FolderFilter.InFolder)?.let { byId[it.folderId] }
+        if (activeFolder != null) {
+            val header = row()
+            header.addView(button("上级") {
+                if (!isCurrentLibraryView(generation)) return@button
+                libraryFolderFilter = activeFolder.parentId?.let(FolderFilter::InFolder) ?: FolderFilter.Any
+                library()
+            })
+            header.addView(text("目录：${folderPath(activeFolder.id)}", 13f).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+                setPadding(dp(4), 0, dp(8), 0)
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            header.addView(button("管理目录") {
+                if (!isCurrentLibraryView(generation)) return@button
+                showFolderActions(activeFolder, generation)
+            })
+            container.addView(header)
+        }
+        val parentId = (libraryFolderFilter as? FolderFilter.InFolder)?.folderId
+        val children = libraryFolders.filter { it.parentId == parentId }
+        if (children.isNotEmpty()) {
+            val chipRow = row()
+            for (folder in children) {
+                val chip = button(folder.name) {
+                    if (!isCurrentLibraryView(generation)) return@button
+                    libraryFolderFilter = FolderFilter.InFolder(folder.id)
+                    library()
+                }
+                chip.setOnLongClickListener {
+                    if (!isCurrentLibraryView(generation)) return@setOnLongClickListener true
+                    showFolderActions(folder, generation)
+                    true
+                }
+                chipRow.addView(chip)
+            }
+            container.addView(HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(chipRow)
+            })
+        }
+    }
+
+    private fun folderPath(folderId: String, folders: List<FolderRowSummary> = libraryFolders): String {
+        val byId = folders.associateBy { it.id }
+        val parts = ArrayList<String>()
+        val visited = HashSet<String>()
+        var current: FolderRowSummary? = byId[folderId]
+        while (current != null && visited.add(current.id) && visited.size <= folders.size) {
+            parts.add(current.name)
+            current = current.parentId?.let { byId[it] }
+        }
+        return parts.asReversed().joinToString(" / ")
+    }
+
+    private fun folderAndDescendantIds(rootId: String, folders: List<FolderRowSummary>): Set<String> {
+        val childrenByParent = folders.groupBy { it.parentId }
+        val excluded = HashSet<String>()
+        val queue = ArrayDeque<String>()
+        excluded.add(rootId)
+        queue.addLast(rootId)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            for (child in childrenByParent[current].orEmpty()) {
+                if (excluded.add(child.id)) queue.addLast(child.id)
+            }
+        }
+        return excluded
     }
 
     private fun isCurrentLibraryView(generation: Long): Boolean =
@@ -238,13 +379,10 @@ class MainActivity : Activity() {
             }.show()
             return
         }
-        val actions = mutableListOf("重命名", "移到回收站")
-        if (note.hasPrevious) actions.add("恢复上一保存版本")
-        AlertDialog.Builder(this).setTitle(note.title).setItems(actions.toTypedArray()) { _, index ->
-            if (!isCurrentLibraryView(generation)) return@setItems
-            when (index) {
-                0 -> renameLibraryNote(note, generation)
-                1 -> AlertDialog.Builder(this).setTitle("移到回收站？")
+        val actions = mutableListOf<Pair<String, () -> Unit>>(
+            "重命名" to { renameLibraryNote(note, generation) },
+            "移到回收站" to {
+                AlertDialog.Builder(this).setTitle("移到回收站？")
                     .setMessage("检查点会保留并可从回收站恢复；已导出的备份不受影响。")
                     .setNegativeButton("取消", null)
                     .setPositiveButton("移到回收站") { _, _ ->
@@ -255,7 +393,22 @@ class MainActivity : Activity() {
                             }
                         }
                     }.show()
-                2 -> AlertDialog.Builder(this).setTitle("恢复上一保存版本？")
+            },
+        )
+        if (store.libraryOrganizationEnabled) {
+            val nextFavorite = !note.favorite
+            actions.add((if (note.favorite) "取消收藏" else "收藏") to {
+                store.setFavorite(note.id, nextFavorite) { failure ->
+                    receiveLibraryStorageResult(generation, failure) {
+                        refreshLibraryAfterStorageAck(generation)
+                    }
+                }
+            })
+            actions.add("移动到目录" to { showMoveDocumentDialog(note, generation) })
+        }
+        if (note.hasPrevious) {
+            actions.add("恢复上一保存版本" to {
+                AlertDialog.Builder(this).setTitle("恢复上一保存版本？")
                     .setMessage("将用更早的完整保存替换当前内容；当前内容会成为新的上一版本。请先关闭该笔记。")
                     .setNegativeButton("取消", null)
                     .setPositiveButton("确认恢复") { _, _ ->
@@ -267,8 +420,133 @@ class MainActivity : Activity() {
                             }
                         }
                     }.show()
+            })
+        }
+        AlertDialog.Builder(this).setTitle(note.title)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, index ->
+                if (!isCurrentLibraryView(generation)) return@setItems
+                actions.getOrNull(index)?.second?.invoke()
+            }.show()
+    }
+
+    private fun showMoveDocumentDialog(note: NoteSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        store.listFolders(FolderFilter.Any) { folders, failure ->
+            if (!isCurrentLibraryView(generation)) return@listFolders
+            if (failure != null) {
+                showError(failure)
+                return@listFolders
             }
-        }.show()
+            libraryFolders = folders
+            val options = ArrayList<Pair<String, String?>>()
+            options.add((if (note.folderId == null) "根目录（未归档 · 当前）" else "根目录（未归档）") to null)
+            for (folder in folders) {
+                val label = folderPath(folder.id, folders) + if (note.folderId == folder.id) "（当前）" else ""
+                options.add(label to folder.id)
+            }
+            AlertDialog.Builder(this).setTitle("移动「${note.title}」到目录")
+                .setItems(options.map { it.first }.toTypedArray()) { _, index ->
+                    if (!isCurrentLibraryView(generation)) return@setItems
+                    val targetFolderId = options.getOrNull(index)?.second ?: if (index == 0) null else return@setItems
+                    store.moveDocumentToFolder(note.id, targetFolderId) { moveFailure ->
+                        receiveLibraryStorageResult(generation, moveFailure) {
+                            refreshLibraryAfterStorageAck(generation)
+                        }
+                    }
+                }.setNegativeButton("取消", null).show()
+        }
+    }
+
+    private fun showCreateFolderDialog(parentId: String?, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        val field = EditText(this).apply { hint = "输入目录名称"; maxLines = 1 }
+        AlertDialog.Builder(this).setTitle(if (parentId == null) "新建目录" else "新建子目录")
+            .setView(field).setNegativeButton("取消", null)
+            .setPositiveButton("创建") { _, _ ->
+                if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                store.createFolder(field.text.toString().trim(), parentId) { _, failure ->
+                    receiveLibraryStorageResult(generation, failure) {
+                        refreshLibraryAfterStorageAck(generation)
+                    }
+                }
+            }.show()
+    }
+
+    private fun showFolderActions(folder: FolderRowSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        val actions = listOf(
+            "新建子目录" to { showCreateFolderDialog(folder.id, generation) },
+            "重命名目录" to { showRenameFolderDialog(folder, generation) },
+            "移动目录" to { showMoveFolderDialog(folder, generation) },
+            "删除空目录" to { showDeleteEmptyFolderDialog(folder, generation) },
+        )
+        AlertDialog.Builder(this).setTitle("目录：${folder.name}")
+            .setItems(actions.map { it.first }.toTypedArray()) { _, index ->
+                if (!isCurrentLibraryView(generation)) return@setItems
+                actions.getOrNull(index)?.second?.invoke()
+            }.show()
+    }
+
+    private fun showRenameFolderDialog(folder: FolderRowSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        val field = EditText(this).apply { setText(folder.name); selectAll(); maxLines = 1 }
+        AlertDialog.Builder(this).setTitle("重命名目录").setView(field).setNegativeButton("取消", null)
+            .setPositiveButton("完成") { _, _ ->
+                if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                store.renameFolder(folder.id, field.text.toString().trim()) { failure ->
+                    receiveLibraryStorageResult(generation, failure) {
+                        refreshLibraryAfterStorageAck(generation)
+                    }
+                }
+            }.show()
+    }
+
+    private fun showMoveFolderDialog(folder: FolderRowSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        store.listFolders(FolderFilter.Any) { folders, failure ->
+            if (!isCurrentLibraryView(generation)) return@listFolders
+            if (failure != null) {
+                showError(failure)
+                return@listFolders
+            }
+            libraryFolders = folders
+            val excluded = folderAndDescendantIds(folder.id, folders)
+            val options = ArrayList<Pair<String, String?>>()
+            options.add((if (folder.parentId == null) "根目录（当前上级）" else "根目录") to null)
+            for (candidate in folders) {
+                if (candidate.id in excluded) continue
+                val suffix = if (folder.parentId == candidate.id) "（当前上级）" else ""
+                options.add(folderPath(candidate.id, folders) + suffix to candidate.id)
+            }
+            AlertDialog.Builder(this).setTitle("移动目录「${folder.name}」到")
+                .setItems(options.map { it.first }.toTypedArray()) { _, index ->
+                    if (!isCurrentLibraryView(generation)) return@setItems
+                    val targetParentId = options.getOrNull(index)?.second ?: if (index == 0) null else return@setItems
+                    store.moveFolder(folder.id, targetParentId) { moveFailure ->
+                        receiveLibraryStorageResult(generation, moveFailure) {
+                            refreshLibraryAfterStorageAck(generation)
+                        }
+                    }
+                }.setNegativeButton("取消", null).show()
+        }
+    }
+
+    private fun showDeleteEmptyFolderDialog(folder: FolderRowSummary, generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        AlertDialog.Builder(this).setTitle("删除空目录？")
+            .setMessage("仅当目录不含子目录与任何笔记（含回收站中的笔记）时可删除。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                store.deleteEmptyFolder(folder.id) { failure ->
+                    receiveLibraryStorageResult(generation, failure) {
+                        if (libraryFolderFilter == FolderFilter.InFolder(folder.id)) {
+                            libraryFolderFilter = folder.parentId?.let(FolderFilter::InFolder) ?: FolderFilter.Any
+                        }
+                        refreshLibraryAfterStorageAck(generation)
+                    }
+                }
+            }.show()
     }
 
     private fun renameLibraryNote(note: NoteSummary, generation: Long) {

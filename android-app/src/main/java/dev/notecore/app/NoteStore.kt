@@ -9,6 +9,12 @@ import dev.notecore.app.storage.UnifiedPreviewDatabase
 import dev.notecore.canvas.preview.*
 import dev.notecore.canvas.prototype.*
 import dev.notecore.document.*
+import dev.notecore.storage.DocumentMetadataMutationResult
+import dev.notecore.storage.FolderFilter
+import dev.notecore.storage.FolderMutationResult
+import dev.notecore.storage.FolderRowSummary
+import dev.notecore.storage.LibraryDocumentSort
+import dev.notecore.storage.LibraryOrgFailure
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteOutcome
 import java.util.UUID
@@ -41,8 +47,15 @@ private sealed interface CatalogReadOutcome {
 
 data class NoteSummary(val id: String, val title: String, val modified: Long,
                        val deletedAt: Long? = null, val hasPrevious: Boolean = false,
-                       val unsavedRecovery: Boolean = false, val revision: Long? = null)
-internal data class NoteLibraryFilter(val scope: NoteListScope = NoteListScope.ACTIVE, val query: String = "")
+                       val unsavedRecovery: Boolean = false, val revision: Long? = null,
+                       val folderId: String? = null, val favorite: Boolean = false)
+internal data class NoteLibraryFilter(
+    val scope: NoteListScope = NoteListScope.ACTIVE,
+    val query: String = "",
+    val folderFilter: FolderFilter = FolderFilter.Any,
+    val favoritesOnly: Boolean = false,
+    val sort: LibraryDocumentSort = LibraryDocumentSort.UPDATED_DESC,
+)
 
 internal enum class ReadingPositionStatus { UNLOADED, LOADING, READY, CORRUPT }
 
@@ -155,6 +168,7 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private val positionSlots = mutableMapOf<String, ReadingPositionSlot>()
     private var positionBinding: ReadingPositionBinding? = null
     internal val readingPositionEnabled: Boolean get() = useUnifiedSqlite
+    internal val libraryOrganizationEnabled: Boolean get() = useUnifiedSqlite
     private val outcomeUnknownIds = mutableSetOf<String>()
     private val main = Handler(Looper.getMainLooper())
     private val wakePending = AtomicBoolean()
@@ -164,15 +178,30 @@ class NoteStore private constructor(context: Context, private val directory: Fil
     private data class SaveCallback(val snapshot: PagedPreviewSnapshot, val receive: (Long, String?) -> Unit)
     private val saveCallbacks = mutableMapOf<String, SaveCallback>()
     private val catalogSnapshots = java.util.EnumMap<NoteListScope, List<NoteSummary>>(NoteListScope::class.java)
-    private fun retainedCatalog(scope: NoteListScope): List<NoteSummary> {
+    private var lastFilteredActiveKey: Pair<FolderFilter, Boolean>? = null
+    private var lastFilteredActiveRows: List<NoteSummary> = emptyList()
+    private fun sanitizeUnsaved(rows: List<NoteSummary>, scope: NoteListScope): List<NoteSummary> {
         val pendingIds = if (scope == NoteListScope.ACTIVE) {
             ledger.states().mapTo(mutableSetOf()) { it.snapshot.documentId }
         } else emptySet()
         // Ledger removal happens only after the latest snapshot is durably saved. Keep the old
         // row during a failed refresh, but remove its obsolete unsaved marker.
-        return catalogSnapshots[scope].orEmpty().map { row ->
+        return rows.map { row ->
             if (row.unsavedRecovery && row.id !in pendingIds) row.copy(unsavedRecovery = false) else row
         }
+    }
+    private fun retainedCatalog(scope: NoteListScope): List<NoteSummary> =
+        sanitizeUnsaved(catalogSnapshots[scope].orEmpty(), scope)
+    private fun fallbackCatalog(filter: NoteLibraryFilter): List<NoteSummary> {
+        if (filter.scope == NoteListScope.ACTIVE &&
+            (filter.folderFilter != FolderFilter.Any || filter.favoritesOnly)
+        ) {
+            val key = filter.folderFilter to filter.favoritesOnly
+            if (lastFilteredActiveKey == key) {
+                return sanitizeUnsaved(lastFilteredActiveRows, NoteListScope.ACTIVE)
+            }
+        }
+        return retainedCatalog(filter.scope)
     }
     internal val catalogRetainedByteCharge: Long get() {
         executor.checkOwnerThread()
@@ -238,6 +267,8 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         inkView.clear()
         io.close()
         catalogSnapshots.clear()
+        lastFilteredActiveKey = null
+        lastFilteredActiveRows = emptyList()
         positionSlots.clear()
         positionBinding = null
         val observer = retirementObserver; retirementObserver = null
@@ -868,16 +899,42 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             }
         }
     }
+    private fun matchesOrgFilter(row: NoteSummary, filter: NoteLibraryFilter): Boolean {
+        if (filter.scope == NoteListScope.TRASH) return true
+        if (filter.favoritesOnly && !row.favorite) return false
+        return when (val folder = filter.folderFilter) {
+            FolderFilter.Any -> true
+            FolderFilter.RootOnly -> row.folderId == null
+            is FolderFilter.InFolder -> row.folderId == folder.folderId
+        }
+    }
+
+    private fun sortComparator(filter: NoteLibraryFilter): Comparator<NoteSummary> = when (filter.sort) {
+        LibraryDocumentSort.UPDATED_DESC -> if (filter.scope == NoteListScope.TRASH) {
+            compareByDescending<NoteSummary> { it.deletedAt ?: it.modified }.thenBy { it.id }
+        } else {
+            compareByDescending<NoteSummary> { it.modified }.thenBy { it.id }
+        }
+        LibraryDocumentSort.TITLE_ASC -> compareBy<NoteSummary>({ it.title }, { it.id })
+    }
+
     private fun visibleCatalog(rows: List<NoteSummary>, filter: NoteLibraryFilter): List<NoteSummary> {
         val query = filter.query.trim()
-        if (query.isEmpty()) return rows
-        return rows.filter { it.title.contains(query, ignoreCase = true) }
+        val filtered = rows.filter { row ->
+            matchesOrgFilter(row, filter) && (query.isEmpty() || row.title.contains(query, ignoreCase = true))
+        }
+        return filtered.sortedWith(sortComparator(filter))
     }
 
     private fun deliverCatalog(disk: List<NoteSummary>, failure: String?, filter: NoteLibraryFilter,
                                callback: (List<NoteSummary>, String?) -> Unit) {
         executor.checkOwnerThread()
-        val retained = if (filter.scope == NoteListScope.ACTIVE) retainedSummaries() else emptyList()
+        val knownMeta = if (filter.scope == NoteListScope.ACTIVE) {
+            (catalogSnapshots[NoteListScope.ACTIVE].orEmpty() + lastFilteredActiveRows + disk).associateBy { it.id }
+        } else emptyMap()
+        val retained = if (filter.scope == NoteListScope.ACTIVE) {
+            retainedSummaries(knownMeta).filter { matchesOrgFilter(it, filter) }
+        } else emptyList()
         val ids = retained.map { it.id }.toSet()
         // Failed reads pass the sanitized previous snapshot; current ledger rows replace any older
         // synthetic row for the same ID. Successful enumeration supplies only persisted rows.
@@ -890,11 +947,17 @@ class NoteStore private constructor(context: Context, private val directory: Fil
         }
         if (!valid || rows > PreviewCatalogBudget.maxOwnerRows ||
             PreviewCatalogBudget.resultByteCharge(rows, text) > catalogResultByteLimit) {
-            val previous = retainedCatalog(filter.scope)
+            val previous = fallbackCatalog(filter)
             callback(visibleCatalog(previous, filter), "列表超过预览元数据容量，原列表与文件仍保留"); return
         }
-        val merged = (disk.filter { it.id !in ids } + retained).sortedByDescending { it.modified }
-        catalogSnapshots[filter.scope] = java.util.Collections.unmodifiableList(merged)
+        val merged = (disk.filter { it.id !in ids } + retained).sortedWith(sortComparator(filter))
+        val immutable = java.util.Collections.unmodifiableList(merged)
+        if (filter.scope == NoteListScope.TRASH || (filter.folderFilter == FolderFilter.Any && !filter.favoritesOnly)) {
+            catalogSnapshots[filter.scope] = immutable
+        } else {
+            lastFilteredActiveKey = filter.folderFilter to filter.favoritesOnly
+            lastFilteredActiveRows = immutable
+        }
         callback(visibleCatalog(merged, filter), failure)
     }
 
@@ -906,28 +969,42 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             notifyUi { callback(emptyList(), "搜索词无效或过长") }; return
         }
         if (ownerRetiring) {
-            val previous = retainedCatalog(filter.scope)
+            val previous = fallbackCatalog(filter)
             callback(visibleCatalog(previous, filter), "此会话已关闭，请重新打开列表"); return
         }
+        val effectiveFolderFilter = if (filter.scope == NoteListScope.TRASH) FolderFilter.Any else filter.folderFilter
+        val effectiveFavoritesOnly = if (filter.scope == NoteListScope.TRASH) false else filter.favoritesOnly
         request(io, PreviewCatalogBudget.workByteCharge(directory.path.length), {
-            try { beforeCatalogRead(); CatalogReadOutcome.Complete(it.catalog(filter.scope)) as CatalogReadOutcome }
-            catch (_: CatalogCapacityRefusal) { CatalogReadOutcome.Capacity }
+            try {
+                beforeCatalogRead()
+                CatalogReadOutcome.Complete(
+                    it.catalog(filter.scope, effectiveFolderFilter, effectiveFavoritesOnly, filter.sort)
+                ) as CatalogReadOutcome
+            } catch (_: CatalogCapacityRefusal) { CatalogReadOutcome.Capacity }
         },
-            { deliverCatalog(retainedCatalog(filter.scope), "后台队列繁忙，请重新打开列表", filter, callback) }) { result ->
+            { deliverCatalog(fallbackCatalog(filter), "后台队列繁忙，请重新打开列表", filter, callback) }) { result ->
             // A save can ACK after this request was admitted. Re-read the current owner snapshot at
             // delivery so a failed enumeration cannot resurrect its request-time unsaved markers or
             // overwrite a newer cached list. Only complete enumeration supplies fresh persisted rows.
             when (val outcome = (result as? WorkResult.Succeeded)?.value) {
                 is CatalogReadOutcome.Complete -> deliverCatalog(outcome.rows, null, filter, callback)
-                CatalogReadOutcome.Capacity -> deliverCatalog(retainedCatalog(filter.scope),
+                CatalogReadOutcome.Capacity -> deliverCatalog(fallbackCatalog(filter),
                     "列表超过预览记录容量，原列表与文件仍保留", filter, callback)
-                null -> deliverCatalog(retainedCatalog(filter.scope),
+                null -> deliverCatalog(fallbackCatalog(filter),
                     "列表读取失败，原列表与文件仍保留", filter, callback)
             }
         }
     }
-    private fun retainedSummaries(): List<NoteSummary> = ledger.states().map {
-        NoteSummary(it.snapshot.documentId, it.snapshot.title, System.currentTimeMillis(), unsavedRecovery = true)
+    private fun retainedSummaries(knownMeta: Map<String, NoteSummary> = emptyMap()): List<NoteSummary> = ledger.states().map {
+        val known = knownMeta[it.snapshot.documentId]
+        NoteSummary(
+            id = it.snapshot.documentId,
+            title = it.snapshot.title,
+            modified = System.currentTimeMillis(),
+            unsavedRecovery = true,
+            folderId = known?.folderId,
+            favorite = known?.favorite ?: false,
+        )
     }
     fun open(id: String, callback: (OpenedDocument?, String?) -> Unit) = open(id, { true }, callback)
 
@@ -973,6 +1050,189 @@ class NoteStore private constructor(context: Context, private val directory: Fil
             }
         }
     }
+    private fun orgFailureMessage(reason: LibraryOrgFailure): String = when (reason) {
+        LibraryOrgFailure.INVALID_ID -> "编号无效，请重试"
+        LibraryOrgFailure.INVALID_NAME -> "名称无效（不能为空、不能超过 120 字或含非法字符）"
+        LibraryOrgFailure.ID_EXISTS -> "目录编号已存在，请重试"
+        LibraryOrgFailure.NOT_FOUND -> "未找到目标记录，请刷新列表后重试"
+        LibraryOrgFailure.WORKSPACE_MISMATCH -> "跨空间操作被拒绝"
+        LibraryOrgFailure.PARENT_NOT_FOUND -> "目标上级目录不存在，请刷新后重试"
+        LibraryOrgFailure.CYCLE -> "不能将目录移动到自身或其子目录中"
+        LibraryOrgFailure.DEPTH_LIMIT -> "目录层级不能超过 5 级"
+        LibraryOrgFailure.NOT_EMPTY -> "目录非空（仍含子目录或笔记，含回收站），无法删除"
+        LibraryOrgFailure.TRASHED_TARGET -> "目标已在回收站中，请先恢复后再操作"
+        LibraryOrgFailure.CAPACITY -> "目录数量已达上限"
+        LibraryOrgFailure.CORRUPT_GRAPH -> "目录结构异常，已拒绝修改，请保留资料库并检查"
+    }
+
+    internal fun listFolders(
+        parentFilter: FolderFilter = FolderFilter.Any,
+        callback: (List<FolderRowSummary>, String?) -> Unit,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(emptyList(), "当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring) {
+            notifyUi { callback(emptyList(), "此会话已关闭，请重新打开列表") }; return
+        }
+        request(parentFilter to io, PreviewCatalogBudget.workByteCharge(directory.path.length), { input ->
+            input.second.listFolders(input.first)
+        }, { callback(emptyList(), "后台队列繁忙，请稍后刷新目录") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> callback(result.value, null)
+                else -> callback(emptyList(), "目录读取失败，请稍后重试")
+            }
+        }
+    }
+
+    internal fun createFolder(
+        name: String,
+        parentId: String? = null,
+        folderId: String = UUID.randomUUID().toString(),
+        callback: (FolderRowSummary?, String?) -> Unit,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(null, "当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty()) {
+            notifyUi { callback(null, "请先关闭当前笔记，再新建目录") }; return
+        }
+        request(Triple(folderId, name, parentId) to io, READING_POSITION_WORK_BYTES, { input ->
+            input.second.createFolder(input.first.first, input.first.second, input.first.third)
+        }, { callback(null, "后台队列繁忙，目录未创建，请重试") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is FolderMutationResult.Committed -> callback(value.folder, null)
+                    is FolderMutationResult.Rejected -> callback(null, orgFailureMessage(value.reason))
+                    is FolderMutationResult.Deleted -> callback(null, "目录创建结果异常，请刷新核对")
+                }
+                is WorkResult.NotExecuted -> callback(null, "新建目录未执行，原资料库未改动，请重试")
+                is WorkResult.OutcomeUnknown -> callback(null, "无法确认新建目录是否已提交，请刷新列表核对")
+            }
+        }
+    }
+
+    internal fun renameFolder(id: String, name: String, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback("当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty()) {
+            notifyUi { callback("请先关闭当前笔记，再重命名目录") }; return
+        }
+        request(Triple(id, name, io), READING_POSITION_WORK_BYTES, { input ->
+            input.third.renameFolder(input.first, input.second)
+        }, { callback("后台队列繁忙，目录未重命名，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is FolderMutationResult.Committed -> null
+                    is FolderMutationResult.Rejected -> orgFailureMessage(value.reason)
+                    is FolderMutationResult.Deleted -> "目录重命名结果异常，请刷新核对"
+                }
+                is WorkResult.NotExecuted -> "重命名目录未执行，原资料库未改动，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认目录重命名是否已提交，请刷新列表核对"
+            })
+        }
+    }
+
+    internal fun moveFolder(id: String, newParentId: String?, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback("当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty()) {
+            notifyUi { callback("请先关闭当前笔记，再移动目录") }; return
+        }
+        request(Triple(id, newParentId, io), READING_POSITION_WORK_BYTES, { input ->
+            input.third.moveFolder(input.first, input.second)
+        }, { callback("后台队列繁忙，目录未移动，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is FolderMutationResult.Committed -> null
+                    is FolderMutationResult.Rejected -> orgFailureMessage(value.reason)
+                    is FolderMutationResult.Deleted -> "目录移动结果异常，请刷新核对"
+                }
+                is WorkResult.NotExecuted -> "移动目录未执行，原资料库未改动，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认目录移动是否已提交，请刷新列表核对"
+            })
+        }
+    }
+
+    internal fun deleteEmptyFolder(id: String, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback("当前存储模式不支持目录管理") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty()) {
+            notifyUi { callback("请先关闭当前笔记，再删除目录") }; return
+        }
+        request(id to io, READING_POSITION_WORK_BYTES, { input ->
+            input.second.deleteEmptyFolder(input.first)
+        }, { callback("后台队列繁忙，目录未删除，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is FolderMutationResult.Deleted -> null
+                    is FolderMutationResult.Rejected -> orgFailureMessage(value.reason)
+                    is FolderMutationResult.Committed -> "目录删除结果异常，请刷新核对"
+                }
+                is WorkResult.NotExecuted -> "删除目录未执行，原资料库未改动，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认目录删除是否已提交，请刷新列表核对"
+            })
+        }
+    }
+
+    internal fun moveDocumentToFolder(id: String, folderId: String?, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback("当前存储模式不支持移动目录") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
+            notifyUi { callback("请先关闭并保存该笔记，再移动到目录") }; return
+        }
+        if (!isLocalPreviewDocumentId(id)) {
+            notifyUi { callback(LocalReadFailure.INVALID_LOCAL_IDENTITY.message) }; return
+        }
+        request(Triple(id, folderId, io), READ_WORK_BYTES, { input ->
+            input.third.moveDocumentToFolder(input.first, input.second)
+        }, { callback("后台队列繁忙，笔记未移动，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is DocumentMetadataMutationResult.Committed -> null
+                    is DocumentMetadataMutationResult.Rejected -> orgFailureMessage(value.reason)
+                }
+                is WorkResult.NotExecuted -> "移动笔记未执行，原资料库未改动，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认移动笔记是否已提交，请刷新列表核对"
+            })
+        }
+    }
+
+    internal fun setFavorite(id: String, favorite: Boolean, callback: (String?) -> Unit) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback("当前存储模式不支持收藏") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
+            notifyUi { callback("请先关闭并保存该笔记，再修改收藏状态") }; return
+        }
+        if (!isLocalPreviewDocumentId(id)) {
+            notifyUi { callback(LocalReadFailure.INVALID_LOCAL_IDENTITY.message) }; return
+        }
+        request(Triple(id, favorite, io), READ_WORK_BYTES, { input ->
+            input.third.setFavorite(input.first, input.second)
+        }, { callback("后台队列繁忙，收藏状态未修改，请重试") }) { result ->
+            callback(when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is DocumentMetadataMutationResult.Committed -> null
+                    is DocumentMetadataMutationResult.Rejected -> orgFailureMessage(value.reason)
+                }
+                is WorkResult.NotExecuted -> "修改收藏未执行，原资料库未改动，请重试"
+                is WorkResult.OutcomeUnknown -> "无法确认收藏状态是否已提交，请刷新列表核对"
+            })
+        }
+    }
+
     fun setTrashed(id: String, trashed: Boolean, callback: (String?) -> Unit) {
         executor.checkOwnerThread()
         if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.latest(id) != null) {
