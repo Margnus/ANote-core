@@ -5,6 +5,11 @@ import kotlin.math.min
 
 /** UI-owner presentation state. Never mutates document samples, revision or saved content. */
 class PreviewViewport {
+    companion object {
+        const val MIN_ZOOM = 0.25
+        const val MAX_ZOOM = 4.0
+    }
+
     var pageWidth: Double = 1000.0; private set
     var pageHeight: Double = 1400.0; private set
     var width: Double = 0.0; private set
@@ -50,7 +55,7 @@ class PreviewViewport {
         if (scale <= 0 || !listOf(oldX, oldY, newX, newY, ratio).all { it.isFinite() } || ratio <= 0 ||
             listOf(oldX, oldY, newX, newY).any { it !in -1e9..1e9 }) return
         val anchor = toScene(oldX, oldY)
-        zoom = (zoom * ratio).coerceIn(0.25, 4.0)
+        zoom = (zoom * ratio).coerceIn(MIN_ZOOM, MAX_ZOOM)
         offsetX = newX - anchor.x * scale; offsetY = newY - anchor.y * scale
         constrain()
     }

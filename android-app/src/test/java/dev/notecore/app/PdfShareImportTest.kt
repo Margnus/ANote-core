@@ -38,6 +38,21 @@ class PdfShareImportTest {
     }
 
     @Test
+    fun rejectsNonContentMalformedAndMultipleStreams() {
+        val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
+        for (uri in listOf("file:///sample.pdf", "content:///no-provider", "https://example.org/test.pdf")) {
+            assertNull(PdfShareIntents.uri(Intent(send).putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))))
+        }
+        assertNull(PdfShareIntents.uri(Intent(send).putExtra(Intent.EXTRA_STREAM, Bundle())))
+        val single = Uri.parse("content://example.provider/test.pdf")
+        val multi = Intent(send).putExtra(Intent.EXTRA_STREAM, single)
+        multi.clipData = android.content.ClipData.newRawUri("one", single).apply {
+            addItem(android.content.ClipData.Item(Uri.parse("content://example.provider/other.pdf")))
+        }
+        assertNull(PdfShareIntents.uri(multi))
+    }
+
+    @Test
     fun manifestRegistersPdfShareTarget() {
         val intent = Intent(Intent.ACTION_SEND).setType("application/pdf")
         val matches = context.packageManager.queryIntentActivities(intent, 0)

@@ -30,6 +30,7 @@ internal class PdfLibraryActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private var destroyed = false
     private var importInFlight = false
+    private var shareError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,13 +79,11 @@ internal class PdfLibraryActivity : Activity() {
 
     private fun handleSharedIntent(intent: Intent?) {
         if (!PdfShareIntents.isShare(intent)) return
-        if (!PdfShareIntents.isPdf(intent)) {
-            statusView.text = "仅支持导入分享的 PDF 文件"
-            return
-        }
+
         val uri = PdfShareIntents.uri(intent)
         if (uri == null) {
-            statusView.text = "未获取分享的 PDF，请重试"
+            shareError = if (PdfShareIntents.isPdf(intent)) "未获取分享的 PDF，请重试" else "仅支持导入分享的 PDF 文件"
+            statusView.text = shareError
             return
         }
         beginImport(uri)
@@ -99,7 +98,7 @@ internal class PdfLibraryActivity : Activity() {
                 result.onSuccess { records ->
                     showRecords(records)
                     if (!importInFlight) {
-                        statusView.text = finalStatus ?: if (records.isEmpty()) {
+                        statusView.text = shareError ?: finalStatus ?: if (records.isEmpty()) {
                             "导入成功后会显示在这里。"
                         } else {
                             "共 ${records.size} 份 PDF；可翻页、批注、保存并导出合成 PDF。"
@@ -176,6 +175,7 @@ internal class PdfLibraryActivity : Activity() {
             statusView.text = "另一份 PDF 正在导入，请完成后再试"
             return
         }
+        shareError = null
         importInFlight = true
         importButton.isEnabled = false
         statusView.text = "正在复制、计算 SHA-256 并检查页数…"
@@ -244,6 +244,12 @@ internal object PdfShareIntents {
     @Suppress("DEPRECATION")
     fun uri(intent: Intent?): Uri? {
         if (!isShare(intent) || !isPdf(intent)) return null
-        return intent?.getParcelableExtra(Intent.EXTRA_STREAM)
+        return try {
+            if (intent == null || (intent.clipData?.itemCount ?: 0) > 1) return null
+            val stream = intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri ?: return null
+            stream.takeIf { it.scheme == "content" && !it.authority.isNullOrBlank() }
+        } catch (_: android.os.BadParcelableException) {
+            null
+        }
     }
 }

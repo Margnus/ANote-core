@@ -13,15 +13,27 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.notecore.canvas.prototype.BrushDisplayRules
-import dev.notecore.canvas.prototype.SceneSnapshot
+import dev.notecore.canvas.prototype.LayerId
 import dev.notecore.canvas.prototype.StrokeObject
 import dev.notecore.document.PageDescriptor
 import dev.notecore.document.PagedPreviewNotebook
+import dev.notecore.document.PreviewEdit
+import dev.notecore.document.PreviewEditResult
 import kotlin.math.min
 
 internal data class PageDragMove(val sourceId: String, val beforePageId: String?)
 
 internal object PageDragReorder {
+    fun applyMove(note: PagedPreviewNotebook, move: PageDragMove): PreviewEditResult {
+        val current = note.currentPageId.value
+        val selected = note.edit(PreviewEdit.SelectPage(move.sourceId))
+        if (!selected.accepted) return selected
+        val result = note.edit(PreviewEdit.MovePage(move.beforePageId))
+        // A drag moves an existing page. Keep the reader on the original page even on rejection.
+        if (current != move.sourceId) note.edit(PreviewEdit.SelectPage(current))
+        return result
+    }
+
     fun plan(pageIds: List<String>, sourceId: String, targetId: String): PageDragMove? {
         val from = pageIds.indexOf(sourceId)
         val to = pageIds.indexOf(targetId)
@@ -40,6 +52,10 @@ internal class PageThumbnailStrip(
     fun render(note: PagedPreviewNotebook) {
         container.removeAllViews()
         val root = note.snapshot()
+        val byLayer = mutableMapOf<LayerId, MutableList<StrokeObject>>()
+        root.scene.forEachSceneObject { obj ->
+            if (obj is StrokeObject) byLayer.getOrPut(obj.layerId) { mutableListOf() }.add(obj)
+        }
         root.pages().forEachIndexed { index, page ->
             val pageId = page.id.value
             val item = LinearLayout(context).apply {
@@ -47,9 +63,10 @@ internal class PageThumbnailStrip(
                 gravity = Gravity.CENTER
                 setPadding(dp(3), dp(3), dp(3), dp(3))
             }
-            val thumbnail = PageThumbnailView(context, page, root.scene, page.id == note.currentPageId, index + 1)
+            val thumbnail = PageThumbnailView(context, page, byLayer[page.layerId].orEmpty(), page.id == note.currentPageId, index + 1)
             thumbnail.setOnClickListener { onSelect(pageId) }
             thumbnail.setOnLongClickListener { view ->
+                if (note.isReadOnly) return@setOnLongClickListener false
                 val clip = ClipData.newPlainText("page-id", pageId)
                 view.startDragAndDrop(clip, View.DragShadowBuilder(view), pageId, 0)
                 true
@@ -88,7 +105,7 @@ internal class PageThumbnailStrip(
 private class PageThumbnailView(
     context: Context,
     private val page: PageDescriptor,
-    scene: SceneSnapshot,
+    objects: List<StrokeObject>,
     private val current: Boolean,
     private val pageNumber: Int,
 ) : View(context) {
@@ -109,10 +126,9 @@ private class PageThumbnailView(
         textAlign = Paint.Align.CENTER
     }
     private val strokes = buildList {
-        scene.forEachSceneObject { obj ->
-            if (obj !is StrokeObject || obj.layerId != page.layerId) return@forEachSceneObject
+        objects.forEach { obj ->
             val samples = obj.samples
-            if (samples.size == 0) return@forEachSceneObject
+            if (samples.size == 0) return@forEach
             val path = Path()
             path.moveTo(samples.x(0).toFloat(), samples.y(0).toFloat())
             for (index in 1 until samples.size) path.lineTo(samples.x(index).toFloat(), samples.y(index).toFloat())

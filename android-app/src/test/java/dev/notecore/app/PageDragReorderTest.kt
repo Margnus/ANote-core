@@ -3,7 +3,6 @@ package dev.notecore.app
 import android.app.Activity
 import android.widget.LinearLayout
 import dev.notecore.document.PagedPreviewNotebook
-import dev.notecore.document.PreviewEdit
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -38,14 +37,13 @@ class PageDragReorderTest {
     }
 
     @Test
-    fun reorderKeepsDraggedPageSelectedByStableId() {
+    fun movingAnotherPageKeepsCurrentPageByStableId() {
         val note = PagedPreviewNotebook.create("page-drag", "Pages", "session")
         repeat(2) { assertTrue(note.insertPage()) }
         val pages = note.snapshot().pages().map { it.id.value }
         val move = requireNotNull(PageDragReorder.plan(pages, pages[0], pages[2]))
-        assertTrue(note.edit(PreviewEdit.SelectPage(move.sourceId)).accepted)
-        assertTrue(note.edit(PreviewEdit.MovePage(move.beforePageId)).accepted)
-        assertEquals(pages[0], note.currentPageId.value)
+        assertTrue(PageDragReorder.applyMove(note, move).accepted)
+        assertEquals(pages[2], note.currentPageId.value)
         assertEquals(listOf(pages[1], pages[2], pages[0]), note.snapshot().pages().map { it.id.value })
     }
 

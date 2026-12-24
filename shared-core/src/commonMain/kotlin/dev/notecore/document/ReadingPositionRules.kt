@@ -16,7 +16,7 @@ internal object ReadingPositionRules {
     private fun layout(v: PreviewViewport) = v.width in 1.0..1e7 && v.height in 1.0..1e7 && v.scale > 0
     private fun valid(p: ReadingPosition) = validId(p.spaceId) && validId(p.documentId) && validId(p.pageId) &&
         p.centerX.isFinite() && p.centerY.isFinite() && p.centerX in 0.0..14400.0 && p.centerY in 0.0..14400.0 &&
-        p.zoom.isFinite() && p.zoom in 1.0..6.0
+        p.zoom.isFinite() && p.zoom in PreviewViewport.MIN_ZOOM..PreviewViewport.MAX_ZOOM
 
     fun capture(space: String, note: PagedPreviewNotebook, viewport: PreviewViewport): ReadingPositionResult {
         if (!validId(space)) return ReadingPositionResult(failure = ReadingPositionFailure.INVALID_RECORD)

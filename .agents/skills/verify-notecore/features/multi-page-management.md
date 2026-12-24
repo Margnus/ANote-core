@@ -32,8 +32,10 @@ python .agents/skills/verify-notecore/control_notecore.py observe --serial emula
 
 ## Gotchas
 
+- On the dedicated API 26 phone profile (1080 × 1920, 420 dpi), run `python3 -B ci/android_editor_review.py --serial emulator-5554`. Drag page 2 before the active page 1. The original page must remain active as 2/2, with both original IDs in reversed order. Only the page toolbar and tool row should scroll horizontally. The reading mode button is at the end of the tool row.
+
 - **Horizontal scrolling page toolbar**: In `MainActivity.kt`, the page controls sit inside a `HorizontalScrollView`. On phone-width viewports, `前移`, `后移`, and `纸张` can be offscreen—scroll *only* the page toolbar row (at the Y bounds of `当前页码`), never the canvas area.
-- **Navigation must NOT trigger content saves**: `上一页` / `下一页` change presentation selection only. The `.ncp` file bytes on disk MUST remain identical after switching pages (asserted in `tools/android_paged_smoke.py`).
+- **Navigation must NOT trigger content saves**: `上一页` / `下一页` change presentation selection only. The current unified checkpoint bytes MUST remain identical after switching pages (asserted in `tools/android_paged_smoke.py`).
 - **Fresh IDs on copy**: `复制页` must allocate new page ID (`G` col 1), layer ID (`G` col 2), and stroke ID (`S` col 1) values while preserving copied stroke geometry.
 - **Deleting the last page**: The confirmation dialog title switches to `清空最后一页？` when `pageCount == 1`. Undo recovers it while the editor remains open; closing the note drops undo history.
 - **iOS historical regression (`UI-001`)**: On iOS, page navigation previously scrolled off-screen with the action area and had to be pinned separately. Keep checking navigation visibility on both platforms whenever changing editor layout.

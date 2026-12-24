@@ -327,9 +327,12 @@ class MainActivity : Activity() {
         tools.addView(Switch(this).apply { text = "手指书写"; isChecked = true; setOnCheckedChangeListener { _, enabled -> canvas?.cancelInk(); canvas?.fingerDrawing = enabled } })
         readOnlyButton = button("阅读模式") {
             val target = !note.isReadOnly
+            if (target && textBoxOverlay?.isOpen == true &&
+                textBoxOverlay?.commitAndClose(forceFinish = true) != true) return@button
             if (note.setReadOnly(target)) {
                 canvas?.cancelInk()
                 canvas?.invalidate()
+                updateControls()
                 readOnlyButton?.text = if (target) "退出阅读" else "阅读模式"
                 status?.text = if (target) "阅读模式：单指拖动、双指缩放，不会修改笔迹" else "已返回编辑模式，当前工具保持不变"
             } else {
@@ -337,7 +340,7 @@ class MainActivity : Activity() {
             }
         }
         tools.addView(readOnlyButton)
-        root.addView(tools)
+        root.addView(HorizontalScrollView(this).apply { addView(tools) })
         val slots = row()
         repeat(PenSlotRules.SLOT_COUNT) { index ->
             val b = button("") { commitPenState(PenSlotRules.select(penState, index)) }
@@ -557,13 +560,11 @@ class MainActivity : Activity() {
         val strip = PageThumbnailStrip(this, stripContainer,
             onSelect = { pageId -> action(false) { note.edit(PreviewEdit.SelectPage(pageId)) } },
             onReorder = { sourceId, targetId ->
+                if (note.isReadOnly) return@PageThumbnailStrip
                 val pageIds = note.snapshot().pages().map { it.id.value }
                 val move = PageDragReorder.plan(pageIds, sourceId, targetId)
                 if (move != null) {
-                    action {
-                        val selected = note.edit(PreviewEdit.SelectPage(sourceId))
-                        if (!selected.accepted) selected else note.edit(PreviewEdit.MovePage(move.beforePageId))
-                    }
+                    action { PageDragReorder.applyMove(note, move) }
                 }
             })
         pageStrip = strip

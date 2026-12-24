@@ -36,10 +36,21 @@ class ReadingPositionRulesTest {
         assertEquals(a.id, note.currentPageId); assertEquals(before, view.toView(25.0, 30.0))
     }
 
+    @Test fun zoomRangeRoundTripsAtBothLimitsAndBelowFit() {
+        for (zoom in listOf(0.25, 0.5, 1.0, 4.0)) {
+            val original = viewport()
+            original.gesture(500.0, 700.0, 500.0, 700.0, zoom)
+            val saved = assertNotNull(ReadingPositionRules.capture("local", note(), original).position)
+            val restored = viewport()
+            assertNull(ReadingPositionRules.restore("local", note(), restored, saved))
+            assertEquals(zoom, restored.zoom)
+        }
+    }
+
     @Test fun invalidRecordsAndForeignSpaceNeverChangeSelectionOrViewport() {
         val note = note(); val view = viewport(); val before = view.toView(25.0, 30.0)
         for (record in listOf(position.copy(centerX = Double.NaN), position.copy(centerY = -1.0),
-            position.copy(zoom = Double.POSITIVE_INFINITY), position.copy(zoom = 0.25), position.copy(pageId = "\uD800"))) {
+            position.copy(zoom = Double.POSITIVE_INFINITY), position.copy(zoom = 0.249), position.copy(zoom = 4.01), position.copy(pageId = "\uD800"))) {
             assertEquals(ReadingPositionFailure.INVALID_RECORD, ReadingPositionRules.restore("local", note, view, record))
             assertEquals(a.id, note.currentPageId); assertEquals(before, view.toView(25.0, 30.0))
         }
