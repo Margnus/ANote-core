@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "D04-PDF-CONTRACT",
+  "parent": "D04-PDF-RESOURCE-UNIFY",
+  "title": "PDF 来源与批注原子提交契约",
+  "status": "running",
+  "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+  "branch": "codex/d04-pdf-contract",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
+  "base": "6c595e1a182a7d6f104ba0150b75f4997ef7d213",
+  "scope": [
+    "shared-core/**"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-24T03:41:59Z",
+  "updated_at": "2026-12-24T03:41:59Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "保留旧件，禁止启删，核对归属、回滚与重试",
+  "history": [
+    {
+      "at": "2026-12-24T03:41:59Z",
+      "status": "open",
+      "note": "保留旧件，禁止启删，核对归属、回滚与重试"
+    },
+    {
+      "at": "2026-12-24T03:41:59Z",
+      "from": null,
+      "status": "running",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "branch": "codex/d04-pdf-contract",
+      "base": "6c595e1a182a7d6f104ba0150b75f4997ef7d213",
+      "note": "保留旧件，禁止启删，核对归属、回滚与重试"
+    }
+  ]
+}
