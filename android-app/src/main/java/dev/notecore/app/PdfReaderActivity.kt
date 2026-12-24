@@ -36,7 +36,10 @@ import kotlin.math.min
 /** Current-page raster and normalized ink host for internal PDF review. */
 internal class PdfReaderActivity : Activity() {
     private lateinit var store: PdfLibraryStore
-    private lateinit var annotationStore: PdfAnnotationStore
+    private lateinit var base: dev.notecore.storage.StoredPdf
+    internal var openFailure: Exception? = null
+        private set
+    private var saving = false
     private lateinit var titleView: TextView
     internal lateinit var pageLabel: TextView
     internal lateinit var renderStatus: TextView
@@ -74,9 +77,10 @@ internal class PdfReaderActivity : Activity() {
         get() = strokesByPage.getOrNull(currentIndex)?.size ?: 0
     internal val hasUnsavedAnnotations: Boolean get() = dirty
 
-    private data class PendingExport(val selection: List<Int>, val quality: PdfExportQuality)
+    private data class PendingExport(val revision: Long, val selection: List<Int>, val quality: PdfExportQuality)
 
     private class RetainedState(
+        val base: dev.notecore.storage.StoredPdf,
         val pageIndex: Int,
         val pages: Array<MutableList<PdfInkStroke>>,
         val dirty: Boolean,
@@ -90,22 +94,13 @@ internal class PdfReaderActivity : Activity() {
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "PDF 笔记"
         pageCount = intent.getIntExtra(EXTRA_PAGE_COUNT, 1).coerceAtLeast(1)
         sourceSha256 = intent.getStringExtra(EXTRA_SHA256).orEmpty()
-        annotationStore = PdfAnnotationStore(File(filesDir, "pdf-library"))
-        var annotationFailure: String? = null
-        try {
-            require(sourceSha256.matches(Regex("[0-9a-f]{64}"))) { "Missing PDF source hash" }
-            strokesByPage = annotationStore.load(id, sourceSha256, pageCount)
-            annotationsLoaded = true
-        } catch (_: Exception) {
-            strokesByPage = Array(pageCount) { mutableListOf() }
-            annotationFailure = "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
-        }
         val retained = lastNonConfigurationInstance as? RetainedState
-        if (retained != null && annotationsLoaded) {
+        if (retained != null) {
             currentIndex = retained.pageIndex.coerceIn(0 until pageCount)
             strokesByPage = retained.pages
             dirty = retained.dirty
             pendingExport = retained.pendingExport
+            base = retained.base
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -157,7 +152,7 @@ internal class PdfReaderActivity : Activity() {
             isEnabled = false
         }
         annotationStatus = TextView(this).apply {
-            text = annotationFailure ?: "第 1 页 0 笔"
+            text = "正在校验 PDF 和批注…"
             textSize = 13f
             setTextColor(0xff5d6b7c.toInt())
             setPadding(dp(12), 0, 0, 0)
@@ -181,11 +176,12 @@ internal class PdfReaderActivity : Activity() {
         frame.addView(annotationOverlay, FrameLayout.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         updateControls()
-        if (annotationsLoaded) updateAnnotationPageStatus()
         worker.execute {
             var pfd: ParcelFileDescriptor? = null
             var pdf: PdfRenderer? = null
             try {
+                val loaded = store.open(id, sourceSha256, pageCount)
+                val decoded = store.codec.decode(id, sourceSha256, pageCount, loaded.checkpoint.annotations)
                 val file = store.file(id)
                 val openedDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 pfd = openedDescriptor
@@ -194,19 +190,30 @@ internal class PdfReaderActivity : Activity() {
                 if (openedRenderer.pageCount != pageCount) {
                     throw IllegalStateException("PDF page count changed")
                 }
-                descriptor = openedDescriptor; renderer = openedRenderer; ready = true
+                descriptor = openedDescriptor; renderer = openedRenderer
                 main.post {
                     if (destroyed) return@post
+                    if (!dirty) {
+                        base = loaded
+                        strokesByPage = decoded
+                    }
+                    annotationsLoaded = true
+                    ready = true
+                    updateAnnotationPageStatus()
                     renderStatus.text = "正在渲染第 ${currentIndex + 1} 页…"
                     renderCurrentPage()
                 }
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
                 // PdfRenderer's constructor ownership differs across API levels;
                 // close both locals on every failure before publication.
                 try { pdf?.close() } catch (_: Exception) {}
                 try { pfd?.close() } catch (_: Exception) {}
                 main.post {
-                    if (!destroyed) renderStatus.text = "无法打开本机 PDF 副本，请返回资料库重试"
+                    if (!destroyed) {
+                        openFailure = failure
+                        renderStatus.text = "无法打开本机 PDF 副本，请返回资料库重试"
+                        annotationStatus.text = "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
+                    }
                 }
             }
         }
@@ -285,7 +292,7 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun handleAnnotationTouch(event: MotionEvent): Boolean {
-        if (!annotationsLoaded || currentBitmap == null || destroyed || exportOwnership.inProgress) return false
+        if (saving || !annotationsLoaded || currentBitmap == null || destroyed || exportOwnership.inProgress) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (activePointerId != -1) return false
@@ -341,28 +348,35 @@ internal class PdfReaderActivity : Activity() {
         } else {
             "第 ${currentIndex + 1} 页 $count 笔"
         }
-        saveButton.isEnabled = dirty && activePointerId == -1
-        exportButton.isEnabled = !exportOwnership.inProgress
+        saveButton.isEnabled = !saving && dirty && activePointerId == -1
+        exportButton.isEnabled = !saving && !exportOwnership.inProgress
     }
 
-    internal fun saveAnnotations(): Boolean {
-        if (!annotationsLoaded) return false
-        if (activePointerId != -1) {
-            annotationStatus.text = "请先结束当前笔画，再保存"
-            return false
+    private fun saveAnnotations(exit: Boolean = false) {
+        if (!annotationsLoaded || saving || activePointerId != -1 || !dirty) return
+        saving = true
+        updateAnnotationPageStatus()
+        annotationStatus.text = "正在保存批注…"
+        val expected = base
+        val snapshot = strokesByPage.map { page ->
+            page.map { it.copy(points = it.points.toMutableList()) }
         }
-        return try {
-            annotationStore.save(id = intent.getStringExtra(EXTRA_ID).orEmpty(),
-                sourceSha256 = sourceSha256, pageCount = pageCount, pages = strokesByPage.toList())
-            dirty = false
-            val total = strokesByPage.sumOf { it.size }
-            annotationStatus.text = "批注已保存 · 共 $total 笔"
-            saveButton.isEnabled = false
-            true
-        } catch (_: Exception) {
-            annotationStatus.text = "批注保存失败，当前笔迹仍保留，请重试"
-            saveButton.isEnabled = activePointerId == -1
-            false
+        worker.execute {
+            val saved = try { store.save(expected, snapshot) } catch (_: Exception) { null }
+            main.post {
+                if (destroyed) return@post
+                saving = false
+                if (saved != null) {
+                    base = saved
+                    dirty = false
+                    updateAnnotationPageStatus()
+                    annotationStatus.text = "批注已保存 · 共 ${snapshot.sumOf { it.size }} 笔"
+                    if (exit) finish()
+                } else {
+                    updateAnnotationPageStatus()
+                    annotationStatus.text = "批注保存失败，当前笔迹仍保留，请重试"
+                }
+            }
         }
     }
 
@@ -423,6 +437,7 @@ internal class PdfReaderActivity : Activity() {
                 return@setOnClickListener
             }
             pendingExport = PendingExport(
+                revision = base.revision,
                 selection = selection,
                 quality = if (high.isChecked) PdfExportQuality.HIGH else PdfExportQuality.STANDARD,
             )
@@ -487,20 +502,21 @@ internal class PdfReaderActivity : Activity() {
             }
             return
         }
-        val snapshot = strokesByPage.map { page ->
-            page.map { stroke -> PdfInkStroke(stroke.points.toMutableList(), stroke.color, stroke.widthRatio) }
-        }
+        val id = intent.getStringExtra(EXTRA_ID).orEmpty()
         val temporary = File(cacheDir, "pdf-export-${System.nanoTime()}.pdf")
         worker.execute {
             var failure: PdfExportFailure? = null
             var failed = false
             try {
+                val committed = store.open(id, sourceSha256, pageCount)
+                check(committed.revision == pending.revision)
+                val snapshot = store.codec.decode(id, sourceSha256, pageCount, committed.checkpoint.annotations)
                 PdfCompositeExporter.export(
                     source = source,
                     expectedSha256 = sourceSha256,
                     expectedPageCount = pageCount,
                     selectedPages = selection,
-                    strokesByPage = snapshot,
+                    strokesByPage = snapshot.toList(),
                     temporary = temporary,
                     quality = pending.quality,
                     isCancelled = { destroyed || !exportOwnership.isActive(token) },
@@ -533,6 +549,7 @@ internal class PdfReaderActivity : Activity() {
     }
 
     private fun requestExit() {
+        if (saving) return
         if (!dirty) {
             finish()
             return
@@ -541,7 +558,7 @@ internal class PdfReaderActivity : Activity() {
         discardDialog = AlertDialog.Builder(this)
             .setTitle("有未保存批注")
             .setMessage("保存后返回，或放弃本次未保存的修改。")
-            .setPositiveButton("保存并返回") { _, _ -> if (saveAnnotations()) finish() }
+            .setPositiveButton("保存并返回") { _, _ -> saveAnnotations(exit = true) }
             .setNegativeButton("放弃并返回") { _, _ ->
                 dirty = false
                 finish()
@@ -577,8 +594,8 @@ internal class PdfReaderActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onRetainNonConfigurationInstance(): Any? {
-        if (!annotationsLoaded) return null
-        return RetainedState(currentIndex, strokesByPage, dirty, pendingExport)
+        if (!::base.isInitialized) return null
+        return RetainedState(base, currentIndex, strokesByPage, dirty, pendingExport)
     }
 
     override fun onDestroy() {

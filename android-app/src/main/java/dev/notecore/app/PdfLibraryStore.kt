@@ -5,7 +5,9 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.graphics.pdf.PdfRenderer
-import org.json.JSONObject
+import dev.notecore.app.storage.AndroidUnifiedSqlDatabase
+import dev.notecore.app.storage.AndroidUnifiedStoreFactory
+import dev.notecore.storage.*
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -25,34 +27,100 @@ internal enum class PdfImportFailure { SOURCE_UNAVAILABLE, IO, TOO_LARGE, ENCRYP
 
 internal class PdfImportException(val failure: PdfImportFailure) : IOException(failure.name)
 
-/** Internal preview-only PDF copy store. This is not the production resource transaction. */
+/** Private PDF files are immutable. Only the SQLite head publishes an import or an edit. */
 internal class PdfLibraryStore(
     context: Context,
     private val directory: File = File(context.filesDir, "pdf-library"),
+    private val notes: File = File(context.filesDir, "preview-notes"),
 ) {
     private val resolver: ContentResolver = context.contentResolver
-
-    fun list(): List<PdfDocumentRecord> {
-        ensureDirectory()
-        return directory.listFiles { file ->
-            file.isFile && file.name.endsWith(".json") &&
-                isLocalId(file.name.removeSuffix(".json"))
-        }
-            ?.map { readMetadata(it) }
-            ?.sortedByDescending { it.importedAt }
-            ?: emptyList()
+    val codec = PdfAnnotationStore(directory)
+    private val validator = PdfAnnotationValidator { meta, text ->
+        codec.decode(meta.id, meta.sha256, meta.pages, text)
     }
 
-    fun get(id: String): PdfDocumentRecord {
-        require(isLocalId(id)) { "Invalid PDF identity" }
-        val record = readMetadata(metadataFile(id))
-        require(pdfFile(id).isFile) { "PDF copy is missing" }
-        return record
+    private fun <T> database(block: (UnifiedStoreCoordinator) -> T): T {
+        val conn = AndroidUnifiedSqlDatabase(File(notes, UnifiedStorageSchema.DATABASE_FILE_NAME))
+        try {
+            val db = UnifiedStoreCoordinator(conn, AndroidUnifiedStoreFactory.sha256, StorageClock(System::currentTimeMillis))
+            db.openAndInitialize()
+            db.ensureWorkspace("local")
+            return block(db)
+        } finally {
+            conn.close()
+        }
+    }
+
+    private fun PdfDocumentRecord.metadata() = PdfMetadata(id, title, sha256, byteCount, pageCount, importedAt)
+
+    fun list(): List<PdfDocumentRecord> = database { db ->
+        ensureDirectory()
+        val records = db.listDocuments("local", limit = Int.MAX_VALUE, kind = DocumentKind.PDF).associate { row ->
+            val m = db.pdfMetadata("local", row.id)
+            require(isLocalId(m.id) && pdfFile(m.id).isFile)
+            m.id to PdfDocumentRecord(m.id, m.title, m.sha256, m.pages, m.bytes, m.importedAt)
+        }
+        val files = directory.listFiles() ?: throw IOException("Cannot enumerate PDF library")
+        val legacy = files.filter { file ->
+            val id = file.name.removeSuffix(".json")
+            file.isFile && file.name.endsWith(".json") && isLocalId(id) && id !in records
+        }.map { readMetadata(it.readBytes(), it) }
+        (records.values + legacy).sortedByDescending { it.importedAt }
     }
 
     fun file(id: String): File {
-        val record = get(id)
-        return pdfFile(record.id)
+        require(isLocalId(id))
+        return pdfFile(id).also { require(it.isFile) }
+    }
+
+    private fun inspect(id: String, expected: String): PdfInspection {
+        val source = file(id)
+        require(source.length() in 1..MAX_IMPORT_BYTES)
+        val digest = MessageDigest.getInstance("SHA-256")
+        val count = source.inputStream().use { input ->
+            java.security.DigestInputStream(input, digest).use { stream ->
+                val buffer = ByteArray(65536)
+                var size = 0L
+                while (true) {
+                    val n = stream.read(buffer)
+                    if (n < 0) break
+                    size += n
+                    require(size <= MAX_IMPORT_BYTES)
+                }
+                size
+            }
+        }
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        require(hash == expected)
+        return PdfInspection(hash, count, inspectFirstPage(source))
+    }
+
+    fun open(id: String, sha256: String, pages: Int): StoredPdf {
+        val source = inspect(id, sha256)
+        require(source.sha256 == sha256 && source.pages == pages)
+        return database { db ->
+            db.loadPdf("local", id, source, validator) ?: run {
+                val file = metadataFile(id)
+                val raw = file.readBytes()
+                val meta = readMetadata(raw, file).metadata()
+                meta.verify(source)
+                val legacy = codec.file(id)
+                val json = if (legacy.exists()) legacy.readBytes().decodeToString(throwOnInvalidSequence = true)
+                    else codec.encode(id, sha256, pages, List(pages) { emptyList() })
+                db.savePdf("local", -1, PdfCheckpoint(meta, json), source, validator, raw)
+                requireNotNull(db.loadPdf("local", id, source, validator))
+            }
+        }
+    }
+
+    fun save(base: StoredPdf, pages: List<List<PdfInkStroke>>): StoredPdf {
+        val m = base.checkpoint.metadata
+        val next = PdfCheckpoint(m, codec.encode(m.id, m.sha256, m.pages, pages))
+        val source = inspect(m.id, m.sha256)
+        return database { db ->
+            val receipt = db.savePdf("local", base.revision, next, source, validator)
+            StoredPdf(next, receipt.revision)
+        }
     }
 
     fun import(uri: Uri, displayName: String?): PdfDocumentRecord {
@@ -86,6 +154,21 @@ internal class PdfLibraryStore(
                 }
             }
             if (size == 0L) throw PdfImportException(PdfImportFailure.INVALID)
+            // On Oreo a failed native renderer construction can also break subsequent opens
+            // in this process. Reject missing EOF and classic encrypted trailers before it.
+            if (android.os.Build.VERSION.SDK_INT <= 27) {
+                java.io.RandomAccessFile(staging, "r").use { input ->
+                    val tail = ByteArray(minOf(65536L, size).toInt())
+                    input.seek(size - tail.size)
+                    input.readFully(tail)
+                    val text = tail.toString(Charsets.ISO_8859_1)
+                    if ("%%EOF" !in text) throw PdfImportException(PdfImportFailure.INVALID)
+                    val trailer = text.substringAfterLast("trailer", "").substringBefore("startxref")
+                    if (Regex("""/Encrypt\s+[0-9]+\s+[0-9]+\s+R\b""").containsMatchIn(trailer)) {
+                        throw PdfImportException(PdfImportFailure.ENCRYPTED)
+                    }
+                }
+            }
             val pageCount = inspectFirstPage(staging)
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             val target = pdfFile(id)
@@ -98,14 +181,10 @@ internal class PdfLibraryStore(
                 byteCount = size,
                 importedAt = System.currentTimeMillis(),
             )
-            try {
-                writeMetadata(record)
-            } catch (failure: Throwable) {
-                // No index row is visible for an unpublished import. Best-effort compensation;
-                // this preview store does not provide crash-safe resource GC.
-                target.delete()
-                throw failure
-            }
+            val json = codec.encode(id, hash, pageCount, List(pageCount) { emptyList() })
+            val actual = inspect(id, hash)
+            // Keep the published file even on ambiguous COMMIT failure.
+            database { it.savePdf("local", -1, PdfCheckpoint(record.metadata(), json), actual, validator) }
             return record
         } catch (failure: PdfImportException) {
             throw failure
@@ -133,34 +212,18 @@ internal class PdfLibraryStore(
             throw failure
         } catch (_: SecurityException) {
             throw PdfImportException(PdfImportFailure.ENCRYPTED)
-        } catch (_: Exception) {
-            throw PdfImportException(PdfImportFailure.INVALID)
+        } catch (failure: Exception) {
+            throw PdfImportException(PdfImportFailure.INVALID).also { it.initCause(failure) }
         }
     }
 
-    private fun writeMetadata(record: PdfDocumentRecord) {
-        val json = JSONObject().apply {
-            put("schema", 1)
-            put("id", record.id)
-            put("title", record.title)
-            put("sha256", record.sha256)
-            put("pageCount", record.pageCount)
-            put("byteCount", record.byteCount)
-            put("importedAt", record.importedAt)
+    private fun readMetadata(raw: ByteArray, file: File): PdfDocumentRecord {
+        val json = codec.parseObject(raw.decodeToString(throwOnInvalidSequence = true))
+        for (key in listOf("schema", "pageCount", "byteCount", "importedAt")) {
+            require(json.get(key) is Int || json.get(key) is Long)
         }
-        val staging = File(directory, "${record.id}.json.tmp")
-        try {
-            FileOutputStream(staging).use { it.write(json.toString().toByteArray(Charsets.UTF_8)); it.fd.sync() }
-            java.nio.file.Files.move(staging.toPath(), metadataFile(record.id).toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-        } finally {
-            staging.delete()
-        }
-    }
-
-    private fun readMetadata(file: File): PdfDocumentRecord {
-        val json = JSONObject(file.readText(Charsets.UTF_8))
-        if (json.optInt("schema") != 1) throw IOException("Unsupported PDF metadata")
+        require(json.getLong("schema") == 1L && json.getLong("pageCount") in 1..Int.MAX_VALUE.toLong())
+        require(json.get("id") is String && json.get("title") is String && json.get("sha256") is String)
         val id = json.getString("id")
         if (!isLocalId(id) || file != metadataFile(id)) throw IOException("Invalid PDF identity")
         val title = json.getString("title")

@@ -97,7 +97,7 @@ internal class UnifiedPreviewDatabase(
 
     fun rows(scope: NoteListScope, limit: Int): List<AlphaStoredRow> {
         val store = ensureOpen()
-        return store.listDocuments(WORKSPACE_ID, trashed = scope == NoteListScope.TRASH, limit = limit).map { s ->
+        return store.listDocuments(WORKSPACE_ID, trashed = scope == NoteListScope.TRASH, limit = limit, kind = dev.notecore.storage.DocumentKind.PAGED).map { s ->
             AlphaStoredRow(
                 id = s.id,
                 title = s.title,

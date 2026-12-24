@@ -30,6 +30,15 @@ internal object PdfPreviewHostChecks {
         val sourceHashBefore = sha256(source)
         val existingRecords = store.list()
         val existingCount = existingRecords.size
+        val marker = File(context.cacheDir, "d04-pdf-host-reopen")
+        val prior = if (marker.isFile) {
+            val previous = existingRecords.single { it.id == marker.readText() }
+            val head = store.open(previous.id, previous.sha256, previous.pageCount)
+            check(head.revision == 1L && previous.sha256 == sourceHashBefore)
+            val pages = store.codec.decode(previous.id, previous.sha256, previous.pageCount, head.checkpoint.annotations)
+            check(pages.map { it.size } == listOf(0, 0, 1, 1))
+            previous.id
+        } else null
         lateinit var exportObservations: JSONObject
         val uniqueTitle = "pdf-host-${UUID.randomUUID()}"
         val record = store.import(Uri.fromFile(source), "$uniqueTitle.pdf")
@@ -40,6 +49,7 @@ internal object PdfPreviewHostChecks {
         check(store.list().any { it == record })
         check(File(libraryDirectory, "${record.id}.pdf").length() == source.length())
 
+        check(store.open(record.id, record.sha256, record.pageCount).revision == 0L)
         val damaged = File(root, "damaged.pdf").apply { writeText("%PDF-1.7 definitely not a page tree") }
         expectFailure(PdfImportFailure.INVALID) { store.import(Uri.fromFile(damaged), "damaged.pdf") }
         val encrypted = File(root, "password-aes256.pdf")
@@ -149,31 +159,28 @@ internal object PdfPreviewHostChecks {
                         reader.saveButton.isEnabled
                 }
 
-                val annotationFile = File(libraryDirectory, "${record.id}.annotations.json")
-                val annotationStore = PdfAnnotationStore(libraryDirectory)
-                annotationStore.save(record, List(record.pageCount) { emptyList() })
-                val previousAnnotation = annotationFile.readText(Charsets.UTF_8)
-                val stagingFile = File(libraryDirectory, "${record.id}.annotations.json.tmp")
-                check(stagingFile.mkdirs()) { "Could not block annotation staging write" }
-                File(stagingFile, "blocker").writeText("keep staging directory non-empty")
-                checkMain(instrumentation) { !reader.saveAnnotations() }
-                checkMain(instrumentation) {
-                    reader.hasUnsavedAnnotations && reader.pageStrokeCount == 1 &&
-                        reader.annotationStatus.text.toString() == "批注保存失败，当前笔迹仍保留，请重试"
+                fun reload() = store.open(record.id, record.sha256, record.pageCount)
+                val previous = reload()
+                val copy = store.file(record.id)
+                val held = File(root, "held.pdf")
+                check(copy.renameTo(held))
+                try {
+                    instrumentation.runOnMainSync { reader.saveButton.performClick() }
+                    awaitMain(instrumentation, reader) {
+                        reader.hasUnsavedAnnotations && reader.pageStrokeCount == 1 &&
+                            reader.annotationStatus.text.toString() == "批注保存失败，当前笔迹仍保留，请重试"
+                    }
+                } finally {
+                    check(held.renameTo(copy))
                 }
-                check(annotationFile.readText(Charsets.UTF_8) == previousAnnotation) {
-                    "Failed staging write damaged the previous annotation file"
+                check(reload() == previous)
+                instrumentation.runOnMainSync { reader.saveButton.performClick() }
+                awaitMain(instrumentation, reader) {
+                    !reader.hasUnsavedAnnotations && reader.annotationStatus.text.toString() == "批注已保存 · 共 2 笔"
                 }
-                check(stagingFile.deleteRecursively()) {
-                    "Could not remove blocked annotation staging path"
-                }
-                checkMain(instrumentation) { reader.saveAnnotations() && !reader.hasUnsavedAnnotations }
-                checkMain(instrumentation) {
-                    reader.annotationStatus.text.toString() == "批注已保存 · 共 2 笔"
-                }
-                checkMain(instrumentation) { reader.saveAnnotations() }
-                check(annotationFile.isFile)
-                val annotationJson = JSONObject(annotationFile.readText(Charsets.UTF_8))
+                val saved = reload()
+                check(saved.revision == previous.revision + 1)
+                val annotationJson = JSONObject(saved.checkpoint.annotations)
                 check(annotationJson.getInt("schema") == 1)
                 check(annotationJson.getString("id") == record.id)
                 check(annotationJson.getString("source_sha256") == record.sha256)
@@ -218,7 +225,7 @@ internal object PdfPreviewHostChecks {
                     root = root,
                     source = File(libraryDirectory, "${record.id}.pdf"),
                     record = record,
-                    pages = annotationStore.load(record).toList(),
+                    pages = store.codec.decode(record.id, record.sha256, record.pageCount, saved.checkpoint.annotations).toList(),
                 )
 
                 instrumentation.runOnMainSync { reader.finish() }
@@ -243,25 +250,24 @@ internal object PdfPreviewHostChecks {
                     instrumentation.removeMonitor(reopenMonitor)
                 }
 
-                annotationFile.writeText("{corrupt annotation")
+                check(copy.renameTo(held))
+                val damagedBytes = held.readBytes().also { it[0] = 0 }
+                copy.writeBytes(damagedBytes)
                 val guardedMonitor = Instrumentation.ActivityMonitor(
                     PdfReaderActivity::class.java.name, null, false)
                 instrumentation.addMonitor(guardedMonitor)
                 instrumentation.runOnMainSync { requireNotNull(recordButton).performClick() }
                 val guarded = guardedMonitor.waitForActivityWithTimeout(5000) as? PdfReaderActivity
-                    ?: error("PDF reader did not open with corrupt annotations")
+                    ?: error("PDF reader did not open with corrupt source")
                 try {
-                    awaitRender(instrumentation, guarded, 1)
-                    checkMain(instrumentation) {
+                    awaitMain(instrumentation, guarded) {
                         !guarded.saveButton.isEnabled &&
                             guarded.annotationStatus.text.toString() ==
                             "批注读取失败或与 PDF 不匹配；为避免覆盖，暂不能编辑"
                     }
-                    checkMain(instrumentation) { !guarded.saveAnnotations() }
-                    check(annotationFile.readText() == "{corrupt annotation") {
-                        "Corrupt annotation data was silently overwritten"
-                    }
+                    check(copy.readBytes().contentEquals(damagedBytes))
                 } finally {
+                    check(held.renameTo(copy))
                     instrumentation.runOnMainSync { guarded.finish() }
                     instrumentation.removeMonitor(guardedMonitor)
                 }
@@ -274,14 +280,16 @@ internal object PdfPreviewHostChecks {
             instrumentation.removeMonitor(monitor)
         }
         verifyAnnotationValidation(root, record)
-        check(File(libraryDirectory, "${record.id}.annotations.json").delete()) {
-            "Cannot remove test annotation JSON"
-        }
-        File(libraryDirectory, "${record.id}.annotations.json.tmp").delete()
-        check(File(libraryDirectory, "${record.id}.json").delete()) { "Cannot remove test PDF metadata" }
-        check(File(libraryDirectory, "${record.id}.pdf").delete()) { "Cannot remove test PDF copy" }
+        verifyMigration(context, root, record, source)
+        marker.writeText(record.id)
+        check(!store.codec.file(record.id).exists())
+        check(!File(libraryDirectory, "${record.id}.json").exists())
+        check(sha256(store.file(record.id)) == sourceHashBefore)
         root.deleteRecursively()
         return JSONObject().apply {
+            put("previous_process_document", prior)
+            put("document", record.id)
+            put("legacy_migration_retry", true)
             put("source_sha256", sourceHashBefore)
             put("imported_pages", record.pageCount)
             put("original_unchanged", true)
@@ -301,6 +309,40 @@ internal object PdfPreviewHostChecks {
             put("composite_export", exportObservations)
             put("scope", "actual Android PdfRenderer, MotionEvent annotation dispatch, private copy/annotation stores and visible failure UI; real system picker/process restart and export are covered separately or not asserted")
         }.toString()
+    }
+
+    private fun verifyMigration(context: Activity, root: File, record: PdfDocumentRecord, source: File) {
+        val directory = File(root, "legacy").apply { check(mkdirs()) }
+        val notes = File(root, "notes")
+        val store = PdfLibraryStore(context, directory, notes)
+        val id = record.id
+        val pdf = source.copyTo(File(directory, "$id.pdf"))
+        val metadata = File(directory, "$id.json")
+        val json = JSONObject().put("schema", 1).put("id", id).put("title", record.title)
+            .put("sha256", record.sha256).put("pageCount", record.pageCount)
+            .put("byteCount", record.byteCount).put("importedAt", record.importedAt)
+        metadata.writeText(json.toString())
+        val ink = store.codec.file(id)
+        val pages = List(record.pageCount) { listOf(PdfInkStroke(mutableListOf(PdfInkPoint(0.2, 0.4)))) }
+        val encoded = store.codec.encode(id, record.sha256, record.pageCount, pages)
+        fun open() = store.open(id, record.sha256, record.pageCount)
+        ink.writeText(encoded.replace(id, UUID.randomUUID().toString()))
+        val rejected = sha256(ink)
+        check(runCatching { open() }.isFailure && sha256(ink) == rejected)
+        ink.writeText(encoded)
+        metadata.writeText(json.put("pageCount", 3).toString())
+        check(runCatching { open() }.isFailure)
+        metadata.writeText(json.put("pageCount", record.pageCount).toString())
+        val originals = listOf(pdf, metadata, ink).map(::sha256)
+        val migrated = open()
+        check(migrated.revision == 0L && migrated.checkpoint.annotations == encoded)
+        val empty = List(record.pageCount) { emptyList<PdfInkStroke>() }
+        val updated = store.save(migrated, empty)
+        check(store.save(migrated, empty) == updated && updated.revision == 1L)
+        check(runCatching { store.save(migrated, pages) }.isFailure)
+        check(PdfLibraryStore(context, directory, notes).open(id, record.sha256, record.pageCount) == updated)
+        check(store.list() == listOf(record))
+        check(listOf(pdf, metadata, ink).map(::sha256) == originals)
     }
 
     private fun verifyAnnotationValidation(root: File, record: PdfDocumentRecord) {
@@ -420,7 +462,7 @@ internal object PdfPreviewHostChecks {
             } finally {
                 down.recycle()
             }
-            check(!reader.saveAnnotations()) { "Save must be rejected while a stroke is active" }
+            reader.saveButton.performClick()
             check(reader.hasUnsavedAnnotations && !reader.saveButton.isEnabled) {
                 "An active stroke must remain dirty and cannot be saved as clean"
             }
@@ -449,9 +491,10 @@ internal object PdfPreviewHostChecks {
 
     private fun awaitRender(instrumentation: Instrumentation, reader: PdfReaderActivity, page: Int) {
         awaitMain(instrumentation, reader) {
-            reader.pageLabel.text.toString() == "$page/4" &&
+            reader.openFailure != null || reader.pageLabel.text.toString() == "$page/4" &&
                 reader.renderStatus.text.toString() == "第 $page 页已渲染"
         }
+        reader.openFailure?.let { throw it }
     }
 
     private fun awaitMain(instrumentation: Instrumentation, activity: Activity, condition: () -> Boolean) {
@@ -464,7 +507,8 @@ internal object PdfPreviewHostChecks {
             if (matches) return
             SystemClock.sleep(50)
         }
-        error("Timed out waiting for PDF UI; activity destroyed=${activity.isDestroyed}")
+        val state = (activity as? PdfReaderActivity)?.let { "${it.renderStatus.text} / ${it.annotationStatus.text}" }
+        error("Timed out waiting for PDF UI; activity destroyed=${activity.isDestroyed}, state=$state")
     }
 
     private fun checkMain(instrumentation: Instrumentation, condition: () -> Boolean) {

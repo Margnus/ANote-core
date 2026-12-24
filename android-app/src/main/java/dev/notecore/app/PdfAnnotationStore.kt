@@ -6,10 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.StringReader
-import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal data class PdfInkPoint(val x: Double, val y: Double)
 
@@ -32,10 +29,14 @@ internal class PdfAnnotationStore(private val directory: File) {
         load(record.id, record.sha256, record.pageCount)
 
     fun load(id: String, sourceSha256: String, pageCount: Int): Array<MutableList<PdfInkStroke>> {
-        val pages = Array(pageCount) { mutableListOf<PdfInkStroke>() }
         val target = file(id)
-        if (!target.exists()) return pages
-        val json = parseObject(target.readText(Charsets.UTF_8))
+        if (!target.exists()) return Array(pageCount) { mutableListOf() }
+        return decode(id, sourceSha256, pageCount, target.readBytes().decodeToString(throwOnInvalidSequence = true))
+    }
+
+    fun decode(id: String, sourceSha256: String, pageCount: Int, text: String): Array<MutableList<PdfInkStroke>> {
+        val pages = Array(pageCount) { mutableListOf<PdfInkStroke>() }
+        val json = parseObject(text)
         if (json.integer("schema") != 1 || json.string("id") != id ||
             json.string("source_sha256") != sourceSha256 ||
             json.integer("page_count") != pageCount
@@ -59,10 +60,7 @@ internal class PdfAnnotationStore(private val directory: File) {
         return pages
     }
 
-    fun save(record: PdfDocumentRecord, pages: List<List<PdfInkStroke>>) =
-        save(record.id, record.sha256, record.pageCount, pages)
-
-    fun save(id: String, sourceSha256: String, pageCount: Int, pages: List<List<PdfInkStroke>>) {
+    fun encode(id: String, sourceSha256: String, pageCount: Int, pages: List<List<PdfInkStroke>>): String {
         require(pages.size == pageCount) { "Annotation page count changed" }
         pages.forEach { page -> page.forEach(::validateStroke) }
         val encodedPages = JSONArray()
@@ -92,21 +90,7 @@ internal class PdfAnnotationStore(private val directory: File) {
             put("page_count", pageCount)
             put("pages", encodedPages)
         }
-        val target = file(id)
-        val staging = File(directory, "$id.annotations.json.tmp")
-        try {
-            FileOutputStream(staging).use { output ->
-                output.write(json.toString().toByteArray(Charsets.UTF_8))
-                output.flush()
-                output.fd.sync()
-            }
-            Files.move(
-                staging.toPath(), target.toPath(),
-                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
-            )
-        } finally {
-            staging.delete()
-        }
+        return json.toString()
     }
 
     private fun readStroke(json: JSONObject): PdfInkStroke {
@@ -144,7 +128,7 @@ internal class PdfAnnotationStore(private val directory: File) {
         }
     }
 
-    private fun parseObject(text: String): JSONObject {
+    fun parseObject(text: String): JSONObject {
         // org.json accepts comments and trailing values; strict JsonReader validates
         // the complete RFC JSON document before the lenient field-access helpers run.
         JsonReader(StringReader(text)).use { reader ->
