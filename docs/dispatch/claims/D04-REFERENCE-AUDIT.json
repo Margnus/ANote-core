@@ -3,7 +3,7 @@
   "id": "D04-REFERENCE-AUDIT",
   "parent": "D04-PDF-RESOURCE-UNIFY",
   "title": "D04 共享层资源引用完整性只读审计",
-  "status": "running",
+  "status": "review",
   "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
   "branch": "codex/d04-reference-audit",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -18,10 +18,16 @@
     "D03-ANDROID-STORE-WIRE"
   ],
   "created_at": "2026-12-24T03:09:04Z",
-  "updated_at": "2026-12-24T03:09:04Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "先核验现有两代清单、历史、任务和读者，缺失或损坏拒绝回收。只审计，不删资源，不代表平台迁移。",
+  "updated_at": "2026-12-24T03:12:41Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T03:12:41Z",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "真实 SQLite 分别移除三代清单时均拒绝，JVM 882 项和模拟器框架编译通过。",
   "history": [
     {
       "at": "2026-12-24T03:09:04Z",
@@ -36,6 +42,25 @@
       "branch": "codex/d04-reference-audit",
       "base": "2a193aaad6de4cfaadf179da7bf5da91c80fc2fb",
       "note": "先核验现有两代清单、历史、任务和读者，缺失或损坏拒绝回收。只审计，不删资源，不代表平台迁移。"
+    },
+    {
+      "at": "2026-12-24T03:12:41Z",
+      "from": "running",
+      "status": "review",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "updated_by": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "forced": false,
+      "commit": "95492445",
+      "note": "真实 SQLite 分别移除三代清单时均拒绝，JVM 882 项和模拟器框架编译通过。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+        "shared-core/src/jvmTest/kotlin/dev/notecore/storage/**",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "95492445"
 }
