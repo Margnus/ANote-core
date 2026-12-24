@@ -603,8 +603,8 @@ class UnifiedStoreCoordinator(
                 if (current == null) {
                     val time = SqlValue.Integer(nonNegativeNow())
                     connection.executeUpdate(
-                        """INSERT INTO resource(workspace_id,sha256,size_bytes,mime,state,promoted_at,updated_at)
-                           VALUES(?,?,?,'application/pdf','promoted',?,?) ON CONFLICT(workspace_id,sha256) DO NOTHING""",
+                        """INSERT OR IGNORE INTO resource(workspace_id,sha256,size_bytes,mime,state,promoted_at,updated_at)
+                           VALUES(?,?,?,'application/pdf','promoted',?,?)""",
                         listOf(SqlValue.Text(request.workspaceId), SqlValue.Text(pdf.sha256),
                             SqlValue.Integer(pdf.bytes), time, time)
                     )
