@@ -197,6 +197,42 @@ class PDFM3EvidenceTest(unittest.TestCase):
             'id': self.record_id, 'sha256': self.source_sha, 'pageCount': 4,
         }), encoding='utf-8')
 
+    def test_pdf_sql_is_authoritative_and_rejects_missing_reference(self):
+        identity = '1fefb585-0c2e-4577-995f-5f7874064ecc'
+        source = self.private_source.read_bytes()
+        (self.library / f'{identity}.pdf').write_bytes(source)
+        notes = self.container / 'Documents/PreviewNotes'
+        notes.mkdir()
+        database = notes / 'notecore.sqlite'
+        db = sqlite3.connect(database)
+        self.addCleanup(db.close)
+        db.executescript("""
+            PRAGMA user_version=1;
+            CREATE TABLE document(id,title,revision,head_descriptor,manifest_digest,workspace_id,kind,deleted_at,format_version);
+            CREATE TABLE checkpoint_segment(document_id,ordinal,payload);
+            CREATE TABLE resource_manifest(document_id,revision,ordinal,workspace_id,sha256,size_bytes,role);
+            CREATE TABLE resource(workspace_id,sha256,size_bytes,mime,state);
+        """)
+        ink = json.dumps(dict(schema=1, id=identity, source_sha256=self.source_sha, page_count=4, pages=[])).encode()
+        body = f'NCPDF1\n{identity}\n{self.source_sha}\n{len(source)}\n4\n10\nUERG\n'.encode() + ink
+        head = b'S2CHUN1\0' + len(body).to_bytes(8, 'big') + hashlib.sha256(body).digest()
+        digest = hashlib.sha256(f'0|pdf_source|{len(source)}|{self.source_sha}\n'.encode()).hexdigest()
+        db.execute("INSERT INTO document VALUES(?,'PDF',1,?,?,'local','pdf',NULL,1)", (identity, head, digest))
+        db.execute("INSERT INTO checkpoint_segment VALUES(?,0,?)", (identity, body))
+        db.execute("INSERT INTO resource_manifest VALUES(?,1,0,'local',?,?,'pdf_source')",
+                   (identity, self.source_sha, len(source)))
+        db.execute("INSERT INTO resource VALUES('local',?,?,'application/pdf','promoted')", (self.source_sha, len(source)))
+        db.commit()
+        (self.backup / 'notecore-pdf-m3-success.pdf').write_bytes(b'%PDF exported')
+        report = collect_pdf_m3_evidence(self.container, self.backup, self.output, self.source_sha)
+        self.assertEqual(report['record_id'], identity)
+        self.assertEqual((self.output / report['annotations']['path']).read_bytes(), ink)
+        self.assertFalse((self.library / f'{identity}.json').exists())
+        db.execute('DELETE FROM resource_manifest')
+        db.commit()
+        with self.assertRaisesRegex(ValueError, 'manifest mismatch'):
+            collect_pdf_m3_evidence(self.container, self.backup, self.output, self.source_sha)
+
     def test_success_retains_nested_provider_export_and_cancelled_absence(self):
         destination = self.backup.parent / 'Exports'
         destination.mkdir()

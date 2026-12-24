@@ -2,6 +2,7 @@
 """Current-source Apple CI on an isolated simulator; UI scope is separate from host/physical evidence."""
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
+import base64
 import hashlib
 import json
 import os
@@ -148,6 +149,18 @@ def verify_ordinary_ui_tests(summary, tree, expected):
     assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
 
 
+def checkpoint_body(db, identity, head):
+    body = bytearray()
+    for ordinal, payload in db.execute(
+            'SELECT ordinal,payload FROM checkpoint_segment WHERE document_id=? ORDER BY ordinal', (identity,)):
+        if ordinal * 262144 != len(body) or not 0 < len(payload) <= 262144 or len(body) + len(payload) > 41943040:
+            raise ValueError('Invalid segment')
+        body.extend(payload)
+    if not body or head != b'S2CHUN1\0' + len(body).to_bytes(8, 'big') + hashlib.sha256(body).digest():
+        raise ValueError('Invalid checkpoint digest')
+    return bytes(body)
+
+
 def sql_checkpoints(notes, output):
     """Read one consistent DB snapshot into isolated evidence, never the app directory."""
     database = notes / 'notecore.sqlite'
@@ -162,14 +175,7 @@ def sql_checkpoints(notes, output):
                 "SELECT id,head_descriptor FROM document WHERE kind='paged' AND deleted_at IS NULL AND workspace_id='local'"):
             if not re.fullmatch(r'[a-zA-Z0-9-]{1,128}', identity):
                 raise ValueError('Invalid local identity')
-            body = bytearray()
-            for ordinal, payload in db.execute(
-                    'SELECT ordinal,payload FROM checkpoint_segment WHERE document_id=? ORDER BY ordinal', (identity,)):
-                if ordinal * 262144 != len(body) or not 0 < len(payload) <= 262144 or len(body) + len(payload) > 41943040:
-                    raise ValueError('Invalid segment')
-                body.extend(payload)
-            if not body or head != b'S2CHUN1\0' + len(body).to_bytes(8, 'big') + hashlib.sha256(body).digest():
-                raise ValueError('Invalid checkpoint digest')
+            body = checkpoint_body(db, identity, head)
             if body.split(b'\n', 2)[1].split(b'\t')[1] != identity.encode():
                 raise ValueError('Wrong checkpoint identity')
             (folder / (identity + '.ncp')).write_bytes(body)
@@ -259,6 +265,49 @@ def ordinary_ui_notes(notes, originals):
     return after, by_title_prefix
 
 
+def pdf_sql_evidence(database, retained, expected_sha):
+    """Validate the authoritative SQL snapshot before materializing JSON for the existing verifier."""
+    records = []
+    db = sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)
+    try:
+        db.execute('BEGIN')
+        if db.execute('PRAGMA user_version').fetchone() != (1,):
+            raise ValueError('Unsupported PDF database version')
+        for identity, title, revision, head, manifest in db.execute(
+                "SELECT id,title,revision,head_descriptor,manifest_digest FROM document "
+                "WHERE workspace_id='local' AND kind='pdf' AND deleted_at IS NULL AND format_version=1"):
+            if str(uuid.UUID(identity)) != identity:
+                raise ValueError('Invalid PDF identity')
+            body = checkpoint_body(db, identity, head)
+            magic, owner, source, size, count, imported, name, ink = body.split(b'\n', 7)
+            if (magic != b'NCPDF1' or owner != identity.encode() or name != base64.b64encode(title.encode())
+                    or not re.fullmatch(b'[a-f0-9]{64}', source) or int(size) <= 0 or int(count) <= 0):
+                raise ValueError('Invalid PDF checkpoint')
+            if source.decode() != expected_sha:
+                continue
+            refs = db.execute(
+                'SELECT m.ordinal,m.workspace_id,m.role,m.size_bytes,m.sha256,r.size_bytes,r.mime,r.state '
+                'FROM resource_manifest m LEFT JOIN resource r ON m.workspace_id=r.workspace_id AND m.sha256=r.sha256 '
+                'WHERE m.document_id=? AND m.revision=?', (identity, revision)).fetchall()
+            if (refs != [(0, 'local', 'pdf_source', int(size), expected_sha, int(size), 'application/pdf', 'promoted')]
+                    or manifest != hashlib.sha256(b'0|pdf_source|' + size + b'|' + source + b'\n').hexdigest()
+                    or (retained / f'{identity}.pdf').stat().st_size != int(size)):
+                raise ValueError('PDF resource or manifest mismatch')
+            annotation = json.loads(ink)
+            if (int(count) != 4 or annotation.get('schema') != 1 or annotation.get('id') != identity
+                    or annotation.get('source_sha256') != expected_sha or annotation.get('page_count') != 4):
+                raise ValueError('PDF annotation binding mismatch')
+            record = dict(id=identity, title=title, sha256=expected_sha, byteCount=int(size),
+                          pageCount=int(count), importedAt=int(imported) / 1000)
+            metadata = retained / f'{identity}.json'
+            metadata.write_text(json.dumps(record), encoding='utf-8')
+            (retained / f'{identity}.annotations.json').write_bytes(ink)
+            records.append((metadata, record))
+    finally:
+        db.close()
+    return records
+
+
 def collect_pdf_m3_evidence(container, backup_directory, output, expected_source_sha):
     """Retain the real imported source, annotations and Files export before simulator disposal."""
     library = container / 'Documents/PDFlibrary'
@@ -269,19 +318,23 @@ def collect_pdf_m3_evidence(container, backup_directory, output, expected_source
     if library.is_dir():
         shutil.copytree(library, retained_library, dirs_exist_ok=True)
 
-    matching_records = []
-    for metadata_path in sorted(library.glob('*.json')):
-        if metadata_path.name.endswith('.annotations.json'):
-            continue
-        record = json.loads(metadata_path.read_text(encoding='utf-8'))
-        if record.get('sha256') == expected_source_sha and record.get('pageCount') == 4:
-            matching_records.append((metadata_path, record))
+    database = container / 'Documents/PreviewNotes/notecore.sqlite'
+    if database.exists():
+        matching_records = pdf_sql_evidence(database, retained_library, expected_source_sha)
+    else:
+        matching_records = []
+        for metadata_path in sorted(library.glob('*.json')):
+            if metadata_path.name.endswith('.annotations.json'):
+                continue
+            record = json.loads(metadata_path.read_text(encoding='utf-8'))
+            if record.get('sha256') == expected_source_sha and record.get('pageCount') == 4:
+                matching_records.append((metadata_path, record))
     assert len(matching_records) == 1, (
         f'Expected one imported four-page fixture record, found {len(matching_records)}')
     metadata_path, record = matching_records[0]
     record_id = record['id']
     private_source = library / f'{record_id}.pdf'
-    annotations = library / f'{record_id}.annotations.json'
+    annotations = retained_library / f'{record_id}.annotations.json'
     assert private_source.is_file() and annotations.is_file(), 'PDF source or annotations are missing'
     assert sha(private_source) == expected_source_sha, 'Private PDF copy changed during annotation/export'
 
