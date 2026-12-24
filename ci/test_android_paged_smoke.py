@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import sys
 import tempfile
@@ -14,20 +15,32 @@ class AndroidPagedSmokeTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='notecore-paged-smoke-test-')
         self.directory = Path(self.temporary.name)
-        self.database = self.directory / 'alpha-library.sqlite'
+        self.database = self.directory / 'notecore.sqlite'
         connection = sqlite3.connect(self.database)
-        connection.execute('CREATE TABLE note_document (id TEXT PRIMARY KEY, checkpoint BLOB NOT NULL)')
+        connection.executescript('''
+            CREATE TABLE document(id TEXT PRIMARY KEY, workspace_id TEXT, kind TEXT, head_descriptor BLOB);
+            CREATE TABLE checkpoint_segment(document_id TEXT, ordinal INTEGER, payload BLOB);
+            CREATE TABLE document_backup(document_id TEXT, workspace_id TEXT, origin TEXT, head_descriptor BLOB);
+            CREATE TABLE backup_segment(document_id TEXT, origin TEXT, ordinal INTEGER, payload BLOB);
+        ''')
         connection.commit()
         connection.close()
 
     def tearDown(self):
         self.temporary.cleanup()
 
+    @staticmethod
+    def descriptor(data):
+        return b'S2CHUN1\0' + len(data).to_bytes(8, 'big') + hashlib.sha256(data).digest()
+
     def add_row(self, document_id, checkpoint):
-        connection = sqlite3.connect(self.database)
-        connection.execute('INSERT INTO note_document VALUES (?, ?)', (document_id, checkpoint.encode('utf-8')))
-        connection.commit()
-        connection.close()
+        data = checkpoint.encode()
+        with sqlite3.connect(self.database) as db:
+            db.execute("INSERT INTO document VALUES (?, 'local', 'paged', ?)", (document_id, self.descriptor(data)))
+            chunk = 256 * 1024
+            for i in reversed(range(0, len(data), chunk)):
+                db.execute("INSERT INTO checkpoint_segment VALUES (?, ?, ?)", (document_id, i//chunk, data[i:i+chunk]))
+        db.close()
 
     def library(self):
         def fetch(suffix):
@@ -50,30 +63,49 @@ class AndroidPagedSmokeTest(unittest.TestCase):
         self.add_row('target', 'current')
         library = self.library()
         with sqlite3.connect(self.database) as db:
-            db.execute('CREATE TABLE note_backup (id TEXT PRIMARY KEY, checkpoint BLOB)')
-            db.execute("INSERT INTO note_backup VALUES ('other', ?)", (b'wrong',))
+            db.execute("INSERT INTO document_backup VALUES ('other','local','app',?)", (self.descriptor(b'wrong'),))
         with self.assertRaises(AssertionError):
             library.generations('target')
+        for origin, data in [('alpha_v1_backup', b'old'), ('app', b'previous')]:
+            with db:
+                db.execute("INSERT INTO document_backup VALUES ('target','local',?,?)", (origin, self.descriptor(data)))
+                db.execute("INSERT INTO backup_segment VALUES ('target',?,0,?)", (origin, data))
+            self.assertEqual(library.generations('target'), (b'current', data))
         with db:
-            db.execute("INSERT INTO note_backup VALUES ('target', ?)", (b'previous',))
-        self.assertEqual(library.generations('target'), (b'current', b'previous'))
-        with db:
-            db.execute("UPDATE note_backup SET checkpoint = NULL WHERE id = 'target'")
+            db.execute("UPDATE backup_segment SET payload=NULL WHERE origin='app'")
         db.close()
         with self.assertRaises(AssertionError):
             library.generations('target')
 
+    def test_segments_require_contiguous_ordinals_size_and_digest(self):
+        text = 'a' * (256 * 1024 - 1) + '标题'
+        self.add_row('seg', text)
+        self.assertEqual(self.library().checkpoint('seg'), text)
+        db = sqlite3.connect(self.database)
+        for sql in ["UPDATE checkpoint_segment SET ordinal=2 WHERE ordinal=1",
+                    "DELETE FROM checkpoint_segment WHERE ordinal=1",
+                    "UPDATE checkpoint_segment SET payload=zeroblob(length(payload))",
+                    "UPDATE document SET head_descriptor=zeroblob(48)"]:
+            with self.subTest(sql=sql), db:
+                db.execute(sql)
+            with self.assertRaises(AssertionError):
+                self.library().checkpoint('seg')
+            with db:
+                db.execute("DELETE FROM checkpoint_segment")
+                db.execute("DELETE FROM document")
+            self.add_row('seg', text)
+        db.close()
+
     def test_reads_updated_checkpoint_from_wal_over_stale_main_database(self):
+        self.add_row('wal-note', 'old')
         connection = sqlite3.connect(self.database)
         try:
-            connection.execute('INSERT INTO note_document VALUES (?, ?)', ('wal-note', b'old main checkpoint'))
-            connection.commit()
             self.assertEqual(connection.execute('PRAGMA journal_mode=WAL').fetchone()[0], 'wal')
-            connection.execute('UPDATE note_document SET checkpoint = ? WHERE id = ?',
-                               ('wal checkpoint'.encode(), 'wal-note'))
+            data = b'wal checkpoint'
+            connection.execute('UPDATE document SET head_descriptor=?', (self.descriptor(data),))
+            connection.execute('UPDATE checkpoint_segment SET payload=?', (data,))
             connection.commit()
-            wal = self.database.with_name(self.database.name + '-wal')
-            self.assertTrue(wal.is_file() and wal.stat().st_size > 0)
+            self.assertTrue(Path(str(self.database) + '-wal').stat().st_size > 0)
             self.assertEqual(self.library().checkpoint('wal-note'), 'wal checkpoint')
         finally:
             connection.close()

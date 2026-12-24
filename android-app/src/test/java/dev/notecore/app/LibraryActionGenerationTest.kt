@@ -83,6 +83,15 @@ class LibraryActionGenerationTest {
 
     private fun activeNote() = NoteSummary("library-generation-note", "Old title", modified = 1L)
 
+    @Test fun libraryDoesNotAutoFocusSearchButStillAcceptsExplicitFocus() = withActivity { activity, _ ->
+        val root = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+            .getChildAt(0) as android.view.ViewGroup
+        val search = (0 until root.childCount).map { root.getChildAt(it) }.filterIsInstance<android.widget.EditText>().single()
+        assertEquals("NoteCore", (root.findFocus() as TextView).text.toString())
+        assertEquals(true, search.requestFocus())
+        assertEquals(true, search.hasFocus())
+    }
+
     @Test fun staleFailureAndSuccessCannotDisturbCurrentLibraryPage() = withActivity { activity, _ ->
         var successes = 0
         activity.receiveLibraryStorageResult(generation(activity) - 1, "stale failure") { successes++ }

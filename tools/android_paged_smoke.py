@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Dedicated emulator UI paging checks against the current SQLite library."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import re
@@ -13,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'dev.notecore.preview'
-DATABASE = 'files/preview-notes/alpha-library.sqlite'
+DATABASE = 'files/preview-notes/notecore.sqlite'
 DOCUMENT_ID = re.compile(r'[A-Za-z0-9-]{1,128}')
 
 
@@ -23,9 +24,10 @@ class SqliteLibrary:
     def __init__(self, fetch):
         self.fetch = fetch
 
-    def query(self, sql, parameters=()):
+    @contextmanager
+    def snapshot(self):
         with tempfile.TemporaryDirectory(prefix='notecore-paged-sqlite-') as directory:
-            base = Path(directory) / 'alpha-library.sqlite'
+            base = Path(directory) / 'notecore.sqlite'
             # shm can be rebuilt from WAL. Copy a rollback journal when present so SQLite
             # can recover a consistent copy; reads normally happen after a save ACK.
             for suffix in ('', '-wal', '-journal'):
@@ -33,35 +35,59 @@ class SqliteLibrary:
                 if payload:
                     base.with_name(base.name + suffix).write_bytes(payload)
             if not base.is_file():
-                raise FileNotFoundError('alpha-library.sqlite is not available')
+                raise FileNotFoundError('notecore.sqlite is not available')
             database = sqlite3.connect(base)
             try:
                 database.execute('PRAGMA query_only=ON')
-                return database.execute(sql, parameters).fetchall()
+                yield database
             finally:
                 database.close()
 
     def ids(self):
-        rows = self.query('SELECT id FROM note_document')
+        with self.snapshot() as db:
+            rows = db.execute("SELECT id FROM document WHERE workspace_id='local' AND kind='paged'").fetchall()
         ids = {row[0] for row in rows}
         if any(not isinstance(value, str) or not DOCUMENT_ID.fullmatch(value) for value in ids):
             raise AssertionError('invalid document ID in SQLite library')
         return ids
 
+    @staticmethod
+    def body(db, document_id, previous=False):
+        if previous:
+            row = db.execute("""SELECT head_descriptor, origin FROM document_backup
+                WHERE document_id=? AND workspace_id='local' AND origin IN ('app','alpha_v1_backup')
+                ORDER BY origin='app' DESC LIMIT 1""", (document_id,)).fetchone()
+            if not row:
+                raise AssertionError('missing backup')
+            segments = db.execute("""SELECT ordinal, payload FROM backup_segment
+                WHERE document_id=? AND origin=? ORDER BY ordinal""", (document_id, row[1]))
+        else:
+            row = db.execute("""SELECT head_descriptor FROM document
+                WHERE id=? AND workspace_id='local' AND kind='paged'""", (document_id,)).fetchone()
+            segments = db.execute("""SELECT ordinal, payload FROM checkpoint_segment
+                WHERE document_id=? ORDER BY ordinal""", (document_id,))
+        if not row or not isinstance(row[0], bytes) or len(row[0]) != 48 or row[0][:8] != b'S2CHUN1\0':
+            raise AssertionError('invalid unified descriptor')
+        size = int.from_bytes(row[0][8:16], 'big')
+        if not 0 < size <= 40 * 1024 * 1024:
+            raise AssertionError('invalid checkpoint size')
+        body = bytearray()
+        for index, (ordinal, payload) in enumerate(segments):
+            required = min(256 * 1024, size - len(body))
+            if ordinal != index or required <= 0 or not isinstance(payload, bytes) or len(payload) != required:
+                raise AssertionError('invalid checkpoint segment')
+            body.extend(payload)
+        if len(body) != size or hashlib.sha256(body).digest() != row[0][16:]:
+            raise AssertionError('checkpoint length or digest mismatch')
+        return bytes(body)
+
     def generations(self, document_id):
-        # Read the two blobs from one SQLite view of the same temporary copy.
-        rows = self.query(
-            'SELECT d.checkpoint, b.checkpoint FROM note_document d '
-            'JOIN note_backup b ON b.id = d.id WHERE d.id = ?', (document_id,))
-        if len(rows) != 1 or not all(isinstance(blob, bytes) and blob for blob in rows[0]):
-            raise AssertionError('expected one current and one previous SQLite checkpoint')
-        return rows[0]
+        with self.snapshot() as db:
+            return self.body(db, document_id), self.body(db, document_id, previous=True)
 
     def checkpoint(self, document_id):
-        rows = self.query('SELECT checkpoint FROM note_document WHERE id = ?', (document_id,))
-        if len(rows) != 1 or not isinstance(rows[0][0], bytes):
-            raise AssertionError('expected one SQLite checkpoint')
-        return rows[0][0].decode('utf-8')
+        with self.snapshot() as db:
+            return self.body(db, document_id).decode('utf-8')
 
 
 def one_new_id(before, after):
@@ -146,7 +172,7 @@ def main():
         return wait(lambda tree: find(tree, **{'content-desc': f'手写画布，{value}笔'}), f'{value} strokes')
 
     def page(value):
-        return wait(lambda tree: find(tree, text=value, **{'content-desc': '当前页码'}), f'page {value}')
+        return wait(lambda tree: find(tree, text=value, **{'content-desc': '当前页码，点击输入跳转'}), f'page {value}')
 
     def saved(value):
         text(f'已保存到本机 · {value} 笔')
@@ -235,7 +261,7 @@ def main():
             text(title); labels.append(title)
             click(text('返回')); entry(title)
         assert len(set(labels)) == 2
-        assert 'alpha-library.sqlite' in files() and legacy() == before
+        assert 'notecore.sqlite' in files() and legacy() == before
         pid = adb('shell', 'pidof', PACKAGE).strip()
         launch()
         assert pid and adb('shell', 'pidof', PACKAGE).strip() not in ('', pid)
@@ -306,7 +332,21 @@ def main():
         click(entry); page('1/2'); count(1)
         click(text('下一页')); page('2/2'); count(1)
         assert library.generations(note_id) == expected, 'restart changed saved generations'
-        print(json.dumps(dict(status='passed', pages=2, strokes=2, process_changed=True,
+        click(text('返回'))
+        entry = wait(lambda tree: next((n for n in tree.iter('node')
+                     if n.get('text', '').startswith(title+'\n')), None), 'restore target')
+        x1, y1, x2, y2 = bounds(entry)
+        xy = [str((x1+x2)//2), str((y1+y2)//2)]
+        adb('shell', 'input', 'swipe', *xy, *xy, '900')
+        click(text('恢复上一保存版本')); click(text('确认恢复'))
+        deadline = time.monotonic() + 30
+        while library.generations(note_id) != expected[::-1]:
+            if time.monotonic() >= deadline:
+                raise AssertionError('previous checkpoint was not swapped')
+            time.sleep(0.5)
+        launch(); text('新建笔记')
+        assert library.generations(note_id) == expected[::-1], 'restore did not survive restart'
+        print(json.dumps(dict(status='passed', restored=True, pages=2, strokes=2, process_changed=True,
                               sha256=hashlib.sha256(expected[0]).hexdigest(),
                               previous_sha256=hashlib.sha256(expected[1]).hexdigest())))
         return

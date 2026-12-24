@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = 'dev.notecore.preview'
 MAIN_ACTIVITY = 'dev.notecore.app.MainActivity'
 NOTES_DIR = 'files/preview-notes'
-SQLITE_DB_NAME = 'alpha-library.sqlite'
+SQLITE_DB_NAME = 'notecore.sqlite'
 SQLITE_SUFFIXES = ('', '-wal', '-journal')
 APK_PATH = ROOT / 'dist' / 'NoteCore-0.1.0-preview.apk'
 IOS_APP_PATH = ROOT / 'ios-app' / 'build' / 'Build' / 'Products' / 'Debug-iphonesimulator' / 'NoteCorePreview.app'
@@ -203,8 +203,8 @@ def snapshot_sqlite_library(adb: str, serial: str) -> dict[str, dict]:
     listing = run_adb(adb, serial, 'shell', 'run-as', PACKAGE, 'ls', NOTES_DIR, check=False)
     present = {line.strip() for line in listing.stdout.splitlines() if line.strip()} if listing.returncode == 0 else set()
     files: dict[str, dict] = {}
-    for suffix in SQLITE_SUFFIXES:
-        filename = SQLITE_DB_NAME + suffix
+    for filename in sorted({name + suffix for name in (SQLITE_DB_NAME, 'alpha-library.sqlite')
+                            for suffix in SQLITE_SUFFIXES}):
         if filename not in present:
             continue
         proc = subprocess.run(

@@ -9,6 +9,8 @@ import dev.notecore.storage.UnifiedStorageException
 import dev.notecore.storage.UnifiedStorageSchema
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 internal data class AlphaV1ReadSnapshot(
     val currents: List<AlphaV1RawCurrentRow>,
@@ -18,7 +20,7 @@ internal data class AlphaV1ReadSnapshot(
 /**
  * Strictly read-only reader for legacy Android `alpha-library.sqlite` v1 databases.
  *
- * Refuses WAL/SHM/journal sidecars before opening, enables `PRAGMA query_only = ON`, and reads
+ * Refuses WAL/SHM and nonempty rollback journals before opening, enables `PRAGMA query_only = ON`, and reads
  * BLOB checkpoints in 64 KiB `substr()` slices to stay safely under Android's CursorWindow limit.
  */
 internal object AndroidAlphaV1Reader {
@@ -99,12 +101,15 @@ internal object AndroidAlphaV1Reader {
     private fun requireNoSidecars(file: File) {
         for (suffix in listOf("-wal", "-shm", "-journal")) {
             val sidecar = File(file.path + suffix)
-            if (sidecar.exists()) {
-                throw UnifiedStorageException(
-                    StorageFailure.REPAIR_REQUIRED,
-                    "Unexpected SQLite sidecar alongside alpha-v1 source: ${sidecar.name}"
-                )
-            }
+            val path = sidecar.toPath()
+            if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) continue
+            // API 26 TRUNCATE leaves an empty journal after a clean commit. Never remove it.
+            if (suffix == "-journal" && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
+                Files.size(path) == 0L) continue
+            throw UnifiedStorageException(
+                StorageFailure.REPAIR_REQUIRED,
+                "Unexpected SQLite sidecar alongside alpha-v1 source: ${sidecar.name}"
+            )
         }
     }
 

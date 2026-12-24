@@ -90,26 +90,29 @@ internal class LegacyNcpMigrationHostChecks(
 
             // Once the source disappears, a new owner must read the migrated SQLite checkpoint.
             check(copied.renameTo(File(directory, "$id.ncp.source-preserved")))
-            lateinit var second: NoteStore
-            main {
-                second = NoteStore.isolated(context, directory, useSqlite = true)
-                owners.add(second)
-            }
-            var reopenCalls = 0
-            var reopened: OpenedDocument? = null
-            var reopenError: String? = null
-            main {
-                second.open(id) { result, error ->
-                    reopened = result
-                    reopenError = error
-                    reopenCalls++
+            fun verifyReopen(unified: Boolean) {
+                lateinit var reader: NoteStore
+                main {
+                    reader = NoteStore.isolated(context, directory, useSqlite = !unified, useUnifiedSqlite = unified)
+                    owners.add(reader)
                 }
+                var reopenCalls = 0
+                var reopened: OpenedDocument? = null
+                var reopenError: String? = null
+                main {
+                    reader.open(id) { result, error ->
+                        reopened = result
+                        reopenError = error
+                        reopenCalls++
+                    }
+                }
+                await { reopenCalls == 1 }
+                check(reopenError == null && reopened != null) { "Migrated SQLite reopen failed: $reopenError" }
+                check(firstSnapshot.sameContent(checkNotNull(reopened).recovery))
+                main { check(reader.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
+                await { reader.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
             }
-            await { reopenCalls == 1 }
-            check(reopenError == null && reopened != null) { "Migrated SQLite reopen failed: $reopenError" }
-            check(firstSnapshot.sameContent(checkNotNull(reopened).recovery))
-            main { check(second.beginOwnerRetirement() == StoreRetirementRequest.STARTED) }
-            await { second.ownerRetirementStatus().phase == StoreOwnerPhase.RETIRED }
+            verifyReopen(unified = false)
 
             val databaseFile = File(directory, "alpha-library.sqlite")
             val database = SQLiteDatabase.openDatabase(
@@ -144,7 +147,21 @@ internal class LegacyNcpMigrationHostChecks(
             check(deletedAtNull && backupRows == 0)
             check(seeded.readBytes().contentEquals(original))
 
+            // Exercise the production adapter with the real alpha file, then with neither source.
+            val journal = File(directory, "alpha-library.sqlite-journal")
+            val journalBytes = if (journal.exists()) journal.readBytes() else null
+            check(journalBytes == null || journalBytes.isEmpty()) { "Unexpected journal size: ${journalBytes?.size}" }
+            val alphaBytes = databaseFile.readBytes()
+            verifyReopen(unified = true)
+            check(databaseFile.readBytes().contentEquals(alphaBytes))
+            if (journalBytes != null) check(journal.readBytes().contentEquals(journalBytes))
+            check(databaseFile.renameTo(File(directory, "alpha-library.sqlite.source-preserved")))
+            verifyReopen(unified = true)
+            check(seeded.readBytes().contentEquals(original))
+
             return JSONObject()
+                .put("unified_reopened_without_sources", true)
+                .put("alpha_journal_bytes", journalBytes?.size ?: -1)
                 .put("api", android.os.Build.VERSION.SDK_INT)
                 .put("revision", revision)
                 .put("pages", firstSnapshot.root.pageCount)

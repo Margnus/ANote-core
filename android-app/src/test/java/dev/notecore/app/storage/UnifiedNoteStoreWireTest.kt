@@ -202,10 +202,17 @@ class UnifiedNoteStoreWireTest {
             blocked { unified.save(id, stale.title, stale.version, stale.encode().toByteArray()) }
             blocked { unified.contains(id) }
             assertEquals("synthetic", journal.readText())
-            assertTrue(journal.delete())
+            journal.writeBytes(byteArrayOf())
+            for (suffix in listOf("-wal", "-shm")) {
+                val sidecar = File(dir, source.name + suffix)
+                assertTrue(sidecar.createNewFile())
+                blocked { unified.load(id) }
+                assertTrue(sidecar.delete())
+            }
             assertEquals(current.encode(), assertNotNull(unified.load(id)).checkpoint.decodeToString())
             assertEquals(previous.encode(), assertNotNull(unified.loadPrevious(id)).checkpoint.decodeToString())
             assertTrue(original.contentEquals(source.readBytes()))
+            assertTrue(journal.isFile && journal.length() == 0L)
         } finally {
             unified.close()
             dir.deleteRecursively()

@@ -73,14 +73,14 @@ class B03Test(unittest.TestCase):
     def test_legacy_open_metrics_require_exact_fixture_and_omit_unrecognized_values(self):
         prefix = 'INSTRUMENTATION_RESULT: legacy_ncp_migration='
         flags = ('catalog_before_migration', 'source_bytes_preserved', 'checkpoint_bytes_exact',
-                 'origin_legacy_ncp', 'reopened_without_ncp', 'deleted_at_null', 'database_integrity_ok')
+                 'origin_legacy_ncp', 'reopened_without_ncp', 'deleted_at_null', 'database_integrity_ok', 'unified_reopened_without_sources')
         data = dict(api=26, revision=11, pages=3, strokes=3, backup_rows=0,
                     **{key: True for key in flags}, title='private', id='private-id')
         summary = legacy_open_summary(prefix + json.dumps(data))
         self.assertNotIn('title', summary)
         self.assertNotIn('id', summary)
         for update in [dict(api=27), dict(revision=2), dict(pages=2), dict(strokes=2),
-                       dict(backup_rows=1), dict(origin_legacy_ncp=False)]:
+                       dict(backup_rows=1), dict(unified_reopened_without_sources=False), dict(origin_legacy_ncp=False)]:
             with self.subTest(update=update), self.assertRaises(ValueError):
                 legacy_open_summary(prefix + json.dumps({**data, **update}))
 
@@ -107,15 +107,17 @@ W/Other(123): java.lang.RuntimeException: unrelated'''
             path = Path(directory) / 'alpha.sqlite'
             db = sqlite3.connect(path)
             db.executescript('''
-                CREATE TABLE note_document (
+                CREATE TABLE document (
                     id TEXT PRIMARY KEY, title TEXT, revision INTEGER, modified_at INTEGER,
-                    deleted_at INTEGER, origin TEXT, checkpoint BLOB
+                    deleted_at INTEGER, origin TEXT
                 );
-                CREATE TABLE note_backup (id TEXT PRIMARY KEY);
+                CREATE TABLE checkpoint_segment (document_id TEXT, payload BLOB);
+                CREATE TABLE document_backup (document_id TEXT PRIMARY KEY);
             ''')
-            db.execute('INSERT INTO note_document VALUES (?, ?, ?, ?, ?, ?, ?)',
-                       ('private-id', 'secret title', 3, 10, None, 'app', b'checkpoint'))
-            db.execute('INSERT INTO note_backup VALUES (?)', ('private-id',))
+            db.execute('INSERT INTO document VALUES (?, ?, ?, ?, ?, ?)',
+                       ('private-id', 'secret title', 3, 10, None, 'app'))
+            db.execute('INSERT INTO checkpoint_segment VALUES (?, ?)', ('private-id', b'checkpoint'))
+            db.execute('INSERT INTO document_backup VALUES (?)', ('private-id',))
             db.commit()
             db.close()
             summary = database_summary(str(path))

@@ -95,7 +95,9 @@ internal class SqliteFullRetryHostChecks(private val test: Instrumentation) {
                     val state = store.saveStates().single()
                     check(state.retryRequired && !state.inFlight && state.snapshot.sameContent(next))
                     val ui = store.editorPresentation(note)
-                    check(ui.phase == EditorSavePhase.RETRY_REQUIRED && ui.savedRevision == first.version)
+                    // An exception after admission has no commit receipt. The ledger still
+                    // requires retry, while the UI must not claim a known rollback.
+                    check(ui.phase == EditorSavePhase.OUTCOME_UNKNOWN && ui.savedRevision == first.version)
                 }
                 db.rawQuery("SELECT revision, checkpoint, (SELECT count(*) FROM note_backup) FROM note_document", null).use {
                     check(it.count == 1 && it.moveToFirst() && it.getLong(0) == first.version)

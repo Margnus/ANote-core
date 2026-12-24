@@ -133,7 +133,13 @@ class MainActivity : Activity() {
         lastPresentation = null
         viewGeneration++; val generation = viewGeneration
         notebook = null; canvas = null; textBoxOverlay = null; status = null; root.removeAllViews()
-        root.addView(text("NoteCore", 30f).apply { setPadding(dp(24), dp(20), dp(24), dp(4)) })
+        // API 26 otherwise focuses search on launch and the IME can hide the entire list.
+        val heading = text("NoteCore", 30f).apply {
+            setPadding(dp(24), dp(20), dp(24), dp(4))
+            isFocusableInTouchMode = true
+        }
+        root.addView(heading)
+        heading.requestFocus()
         root.addView(text("离线手写 · 内部 Alpha", 14f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         root.addView(button("新建笔记") {
             libraryScope = NoteListScope.ACTIVE; libraryQuery = ""

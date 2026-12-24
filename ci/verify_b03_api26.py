@@ -69,7 +69,7 @@ def legacy_open_summary(output):
             data['strokes'] != 3 or data['backup_rows'] != 0):
         raise ValueError('unexpected legacy NCP content or backup generation')
     flags = ('catalog_before_migration', 'source_bytes_preserved', 'checkpoint_bytes_exact',
-             'origin_legacy_ncp', 'reopened_without_ncp', 'deleted_at_null', 'database_integrity_ok')
+             'origin_legacy_ncp', 'reopened_without_ncp', 'deleted_at_null', 'database_integrity_ok', 'unified_reopened_without_sources')
     if not all(data.get(k) is True for k in flags):
         raise ValueError('incomplete legacy NCP migration checks')
     return {k: data[k] for k in ('api', 'revision', 'pages', 'strokes', 'backup_rows', *flags)}
@@ -133,9 +133,9 @@ def database_summary(path):
     try:
         integrity = db.execute('PRAGMA integrity_check').fetchall()
         rows = db.execute("""
-            SELECT d.title, d.revision, d.deleted_at, d.origin, length(d.checkpoint),
-                   EXISTS(SELECT 1 FROM note_backup b WHERE b.id = d.id)
-            FROM note_document d ORDER BY d.modified_at DESC
+            SELECT d.title, d.revision, d.deleted_at, d.origin, (SELECT sum(length(payload)) FROM checkpoint_segment WHERE document_id=d.id),
+                   EXISTS(SELECT 1 FROM document_backup b WHERE b.document_id = d.id)
+            FROM document d ORDER BY d.modified_at DESC
         """).fetchall()
         return {
             'integrity': 'ok' if integrity == [('ok',)] else 'failed',
@@ -209,10 +209,10 @@ def failure_diagnostics(adb, expected_title_hash=None):
         # Stop the app before copying so WAL/journal files describe one recoverable state.
         run('shell', 'am', 'force-stop', PACKAGE)
         with tempfile.TemporaryDirectory(prefix='notecore-b03-db-') as directory:
-            base = Path(directory) / 'alpha-library.sqlite'
+            base = Path(directory) / 'notecore.sqlite'
             for suffix in ('', '-wal', '-shm', '-journal'):
                 copied = run('exec-out', 'run-as', PACKAGE, 'cat',
-                             'files/preview-notes/alpha-library.sqlite' + suffix)
+                             'files/preview-notes/notecore.sqlite' + suffix)
                 if copied.returncode == 0 and copied.stdout:
                     base.with_name(base.name + suffix).write_bytes(copied.stdout)
             if base.is_file():
@@ -305,6 +305,17 @@ def verify(report):
     if json.loads(result.stdout) != expected:
         raise ValueError('unexpected library result')
     report['library'] = expected
+    stage('unified_reopen')
+    result = subprocess.run([sys.executable, 'tools/android_paged_smoke.py', '--adb', adb, '--serial',
+                             SERIAL, '--reopen-only'], cwd=ROOT, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, timeout=900, check=True)
+    reopened = json.loads(result.stdout)
+    if not (reopened.get('status') == 'passed' and reopened.get('restored') is True
+            and reopened.get('process_changed') is True and reopened.get('pages') == 2
+            and reopened.get('strokes') == 2 and reopened.get('sha256') != reopened.get('previous_sha256')
+            and all(re.fullmatch('[0-9a-f]{64}', reopened.get(k, '')) for k in ('sha256', 'previous_sha256'))):
+        raise ValueError('unified recovery not verified')
+    report['unified_reopen'] = reopened
     stage('legacy_ncp_open')
     legacy_id = Path(legacy_path()).stem
     output = device('shell', 'am', 'instrument', '-w', '-r', '-e', 'notecore_case', 'legacy_ncp_migration',
