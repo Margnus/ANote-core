@@ -3,7 +3,7 @@
   "id": "D04-STORE-STRESS",
   "parent": "DEV-041",
   "title": "统一库多文档共享 PDF 与历史引用压力回归",
-  "status": "running",
+  "status": "review",
   "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
   "branch": "codex/d04-store-stress",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -13,10 +13,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T06:43:36Z",
-  "updated_at": "2026-12-24T06:43:36Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "验证分段、分页文档和共享资源多代读回、失败回滚、损坏清单拒绝；不代替真机。",
+  "updated_at": "2026-12-24T06:45:04Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T06:45:04Z",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "候选已推送，复核失败场景和远端差异。",
   "history": [
     {
       "at": "2026-12-24T06:43:36Z",
@@ -31,6 +37,23 @@
       "branch": "codex/d04-store-stress",
       "base": "beb6a5f86657580efc2fc28dd955e53b234ed46a",
       "note": "验证分段、分页文档和共享资源多代读回、失败回滚、损坏清单拒绝；不代替真机。"
+    },
+    {
+      "at": "2026-12-24T06:45:04Z",
+      "from": "running",
+      "status": "review",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "updated_by": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "forced": false,
+      "commit": "24ea07f9",
+      "note": "候选已推送，复核失败场景和远端差异。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt"
+      ]
     }
-  ]
+  ],
+  "commit": "24ea07f9"
 }
