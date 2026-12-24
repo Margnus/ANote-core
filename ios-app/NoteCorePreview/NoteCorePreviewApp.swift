@@ -897,6 +897,307 @@ final class PreviewModel: ObservableObject {
         revision = result.rootRevision // Published even when only the selected PageId changes.
         if content { save() }
     }
+    @discardableResult
+    func setReadOnly(_ target: Bool) -> Bool {
+        guard let note = current else { return false }
+        if note.setReadOnly(value: target) {
+            revision = note.changeVersion
+            status = target
+                ? "阅读模式：单指拖动、双指缩放，不会修改笔迹"
+                : "已返回编辑模式，当前工具保持不变"
+            objectWillChange.send()
+            return true
+        }
+        status = previewFailureMessage(note.lastFailure)
+        return false
+    }
+    @discardableResult
+    func jumpToPage(input: String?) -> Bool {
+        guard let note = current else { return false }
+        guard let index = PageJumpRules.index(input: input, pageCount: Int(note.pageCount)),
+              let page = note.pageAt(index: Int32(index)) else {
+            status = "请输入 1–\(note.pageCount) 的有效页码"
+            return false
+        }
+        let result = note.edit(request: PreviewEditSelectPage(pageId: page.id.value))
+        guard result.accepted else { status = previewFailureMessage(result.failure); return false }
+        revision = result.rootRevision
+        return true
+    }
+    @discardableResult
+    func applyPageSize(_ size: CGSize?) -> Bool {
+        guard let note = current else { return false }
+        guard let size else {
+            status = "当前视口比例无效，未修改页面尺寸"
+            return false
+        }
+        let result = note.edit(request: PreviewEditSetPaper(
+            width: Double(size.width),
+            height: Double(size.height),
+            paper: note.currentPage.paper
+        ))
+        guard result.accepted else { status = previewFailureMessage(result.failure); return false }
+        revision = result.rootRevision
+        save()
+        return true
+    }
+    @discardableResult
+    func reorderPage(sourceId: String, targetId: String) -> Bool {
+        guard let note = current else { return false }
+        guard !note.isReadOnly else {
+            status = "阅读模式不能修改笔记"
+            return false
+        }
+        let pageIds = note.snapshot().pages().map { $0.id.value }
+        guard let move = PageDragReorder.plan(pageIds: pageIds, sourceId: sourceId, targetId: targetId) else {
+            return false
+        }
+        let result = PageDragReorder.applyMove(note: note, move: move)
+        guard result.accepted else {
+            status = previewFailureMessage(result.failure)
+            return false
+        }
+        revision = result.rootRevision
+        save()
+        return true
+    }
+}
+
+enum PageSizePresets {
+    static let shortEdge = 595.0
+    static let a4LongEdge = 842.0
+    static let maxEdge = 14_400.0
+
+    static func a4(landscape: Bool) -> CGSize {
+        landscape ? CGSize(width: a4LongEdge, height: shortEdge) : CGSize(width: shortEdge, height: a4LongEdge)
+    }
+
+    static func screen(viewportWidth: Double, viewportHeight: Double) -> CGSize? {
+        guard viewportWidth.isFinite, viewportHeight.isFinite, viewportWidth > 0, viewportHeight > 0 else {
+            return nil
+        }
+        let short = min(viewportWidth, viewportHeight)
+        let width = viewportWidth / short * shortEdge
+        let height = viewportHeight / short * shortEdge
+        guard width.isFinite, height.isFinite,
+              (1.0...maxEdge).contains(width), (1.0...maxEdge).contains(height) else {
+            return nil
+        }
+        return CGSize(width: width, height: height)
+    }
+}
+
+enum PageJumpRules {
+    static func index(input: String?, pageCount: Int) -> Int? {
+        guard pageCount > 0, let raw = input?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        guard raw.allSatisfy({ $0.isASCII && $0.isNumber }), let pageNumber = Int(raw) else {
+            return nil
+        }
+        guard (1...pageCount).contains(pageNumber) else { return nil }
+        return pageNumber - 1
+    }
+}
+
+struct PageDragMove: Equatable {
+    let sourceId: String
+    let beforePageId: String?
+}
+
+enum PageDragReorder {
+    static func plan(pageIds: [String], sourceId: String, targetId: String) -> PageDragMove? {
+        guard let from = pageIds.firstIndex(of: sourceId),
+              let to = pageIds.firstIndex(of: targetId),
+              from != to else {
+            return nil
+        }
+        let before: String? = from < to
+            ? (to + 1 < pageIds.count ? pageIds[to + 1] : nil)
+            : targetId
+        return PageDragMove(sourceId: sourceId, beforePageId: before)
+    }
+
+    static func applyMove(note: PagedPreviewNotebook, move: PageDragMove) -> PreviewEditResult {
+        let current = note.currentPageId.value
+        let selected = note.edit(request: PreviewEditSelectPage(pageId: move.sourceId))
+        if !selected.accepted { return selected }
+        let result = note.edit(request: PreviewEditMovePage(beforePageId: move.beforePageId))
+        if current != move.sourceId {
+            _ = note.edit(request: PreviewEditSelectPage(pageId: current))
+        }
+        return result
+    }
+}
+
+enum ViewportZoomFormatter {
+    static let minZoom = PreviewViewport.companion.MIN_ZOOM
+    static let maxZoom = PreviewViewport.companion.MAX_ZOOM
+
+    static func clamped(_ zoom: Double) -> Double {
+        guard zoom.isFinite else { return 1.0 }
+        return min(maxZoom, max(minZoom, zoom))
+    }
+
+    static func percentageText(zoom: Double) -> String {
+        "\(Int((clamped(zoom) * 100.0).rounded()))%"
+    }
+}
+
+private struct PageThumbnailDropDelegate: DropDelegate {
+    let targetId: String
+    let isReadOnly: Bool
+    @Binding var draggingPageId: String?
+    let onReorder: (String, String) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool {
+        !isReadOnly && (draggingPageId != nil || info.hasItemsConforming(to: [.plainText]))
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: isReadOnly ? .forbidden : .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard !isReadOnly else { draggingPageId = nil; return false }
+        if let sourceId = draggingPageId {
+            draggingPageId = nil
+            if sourceId != targetId { onReorder(sourceId, targetId) }
+            return true
+        }
+        guard let provider = info.itemProviders(for: [.plainText]).first else { return false }
+        provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard let sourceId = object as? String, sourceId != targetId else { return }
+            DispatchQueue.main.async { onReorder(sourceId, targetId) }
+        }
+        return true
+    }
+}
+
+private struct PageThumbnailStripView: View {
+    let note: PagedPreviewNotebook
+    let revision: Int64
+    let isReadOnly: Bool
+    let onSelect: (String) -> Void
+    let onReorder: (String, String) -> Void
+    @State private var draggingPageId: String?
+
+    var body: some View {
+        let root = note.snapshot()
+        let pages = root.pages()
+        let strokesByLayer = groupedStrokes(root: root)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(pages.enumerated()), id: \.element.id.value) { index, page in
+                    let pageId = page.id.value
+                    let isCurrent = page.id == note.currentPageId
+                    VStack(spacing: 3) {
+                        Canvas { context, size in
+                            drawThumbnail(context: &context, size: size, page: page,
+                                          strokes: strokesByLayer[page.layerId.value] ?? [], current: isCurrent)
+                        }
+                        .frame(width: 68, height: 90)
+                        .background(Color(white: 0.96))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(isCurrent ? Color(red: 0.21, green: 0.41, blue: 0.75) : Color(white: 0.75),
+                                        lineWidth: isCurrent ? 2 : 1)
+                        )
+                        Text(isCurrent ? "第 \(index + 1) 页 · 当前" : "第 \(index + 1) 页")
+                            .font(.caption2)
+                            .foregroundStyle(isCurrent ? Color(red: 0.21, green: 0.41, blue: 0.75) : .secondary)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect(pageId) }
+                    .onDrag {
+                        guard !isReadOnly else { return NSItemProvider() }
+                        draggingPageId = pageId
+                        return NSItemProvider(object: pageId as NSString)
+                    }
+                    .onDrop(of: [.plainText], delegate: PageThumbnailDropDelegate(
+                        targetId: pageId, isReadOnly: isReadOnly,
+                        draggingPageId: $draggingPageId, onReorder: onReorder))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("第 \(index + 1) 页\(isCurrent ? "，当前页" : "")")
+                    .accessibilityIdentifier("page-thumbnail-\(index + 1)")
+                }
+            }.padding(.horizontal)
+        }
+        .frame(height: 112)
+        .accessibilityIdentifier("page-thumbnail-strip")
+    }
+
+    private func groupedStrokes(root: DocumentRoot) -> [String: [StrokeObject]] {
+        var result: [String: [StrokeObject]] = [:]
+        for stroke in root.scene.objects() {
+            result[stroke.layerId.value, default: []].append(stroke)
+        }
+        return result
+    }
+
+    private func drawThumbnail(context: inout GraphicsContext, size: CGSize, page: PageDescriptor,
+                               strokes: [StrokeObject], current: Bool) {
+        let padding: CGFloat = 4
+        let availW = max(1, size.width - padding * 2)
+        let availH = max(1, size.height - padding * 2)
+        let scale = min(availW / CGFloat(page.width), availH / CGFloat(page.height))
+        let drawW = CGFloat(page.width) * scale
+        let drawH = CGFloat(page.height) * scale
+        let originX = padding + (availW - drawW) / 2
+        let originY = padding + (availH - drawH) / 2
+        let pageRect = CGRect(x: originX, y: originY, width: drawW, height: drawH)
+        context.fill(Path(pageRect), with: .color(.white))
+        context.drawLayer { layer in
+            layer.clip(to: Path(pageRect))
+            layer.translateBy(x: originX, y: originY)
+            layer.scaleBy(x: scale, y: scale)
+            let spacing = max(24.0, max(page.width, page.height) / 80.0)
+            let guideColor = Color(white: 0.88)
+            if page.paper == .ruled || page.paper == .grid {
+                var guide = Path()
+                for y in stride(from: spacing, to: page.height, by: spacing) {
+                    guide.move(to: CGPoint(x: 0, y: y))
+                    guide.addLine(to: CGPoint(x: page.width, y: y))
+                }
+                if page.paper == .grid {
+                    for x in stride(from: spacing, to: page.width, by: spacing) {
+                        guide.move(to: CGPoint(x: x, y: 0))
+                        guide.addLine(to: CGPoint(x: x, y: page.height))
+                    }
+                }
+                layer.stroke(guide, with: .color(guideColor), lineWidth: 1 / max(scale, 0.01))
+            } else if page.paper == .dots {
+                for x in stride(from: spacing, to: page.width, by: spacing) {
+                    for y in stride(from: spacing, to: page.height, by: spacing) {
+                        let dot = CGRect(x: x - 1, y: y - 1, width: 2, height: 2)
+                        layer.fill(Path(ellipseIn: dot), with: .color(guideColor))
+                    }
+                }
+            }
+            for stroke in strokes {
+                let samples = stroke.samples
+                guard samples.size > 0 else { continue }
+                let m = stroke.transform
+                let transform = CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty)
+                let color = Color(uiColor: inkColor(BrushDisplayRules.shared.displayArgb(brush: stroke.brush)))
+                let width = CGFloat(stroke.brush.width)
+                let start = CGPoint(x: samples.x(index: 0), y: samples.y(index: 0)).applying(transform)
+                if samples.size == 1 {
+                    let dot = CGRect(x: start.x - width / 2, y: start.y - width / 2, width: width, height: width)
+                    layer.fill(Path(ellipseIn: dot), with: .color(color))
+                } else {
+                    var path = Path()
+                    path.move(to: start)
+                    for i in 1..<samples.size {
+                        path.addLine(to: CGPoint(x: samples.x(index: i), y: samples.y(index: i)).applying(transform))
+                    }
+                    layer.stroke(path, with: .color(color),
+                                 style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+    }
 }
 
 /// Per-window presentation only. The original Model remains the single content/storage owner.
@@ -1010,20 +1311,25 @@ private final class PenSlotStore {
 @main
 struct NoteCorePreviewApp: App {
     @StateObject private var model = PreviewModel()
+    @StateObject private var pdfLibrary = PDFLibraryModel()
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
-        WindowGroup { PreviewRoot(model: model).preferredColorScheme(.light) }
-            .onChange(of: scenePhase) { _, phase in
-                if phase != .active { model.flushForBackground() } else { model.resumeFromBackground() }
-            }
+        WindowGroup {
+            PreviewRoot(model: model, pdfLibrary: pdfLibrary).preferredColorScheme(.light)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { model.flushForBackground() } else { model.resumeFromBackground() }
+        }
     }
 }
 
 struct PreviewRoot: View {
     @ObservedObject var model: PreviewModel
+    @ObservedObject var pdfLibrary: PDFLibraryModel
     @StateObject private var window: PreviewWindowState
-    init(model: PreviewModel, window: PreviewWindowState? = nil) {
+    init(model: PreviewModel, pdfLibrary: PDFLibraryModel = PDFLibraryModel(), window: PreviewWindowState? = nil) {
         self.model = model
+        self.pdfLibrary = pdfLibrary
         _window = StateObject(wrappedValue: window ?? PreviewWindowState(model: model))
     }
     @State private var penState = PenSlotRules.shared.defaults()
@@ -1037,6 +1343,12 @@ struct PreviewRoot: View {
     @State private var deletingPage = false
     @State private var viewportRequest = 0
     @State private var viewportRatio = 0.0
+    @State private var viewportZoom = 1.0
+    @State private var canvasBounds: CGSize = .zero
+    @State private var showThumbnails = false
+    @State private var jumpingPage = false
+    @State private var jumpPageText = ""
+    @State private var showSharedPDFSheet = false
     private let penStore = PenSlotStore()
     private let colorControls: [(raw: UInt32, id: String)] = [
         (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
@@ -1066,14 +1378,22 @@ struct PreviewRoot: View {
                     HStack {
                         Button("返回") { window.leave() }
                         Spacer()
-                        Button(note.title) { window.cancelInput(); title = note.title; renaming = true }.font(.headline).lineLimit(1).accessibilityIdentifier("note-title")
+                        Button(note.title) { window.cancelInput(); title = note.title; renaming = true }
+                            .font(.headline).lineLimit(1).disabled(note.isReadOnly)
+                            .accessibilityIdentifier("note-title")
                         Spacer(); Button("保存") { model.retryRetainedWrites(); model.save() }
                         Button("导出") { window.prepareExport() }.disabled(model.transferBusy)
                     }.padding(.horizontal)
                     HStack {
-                        Button("撤销") { model.applyEdit(PreviewEditUndo.shared) }.disabled(!note.canUndo)
-                        Button("重做") { model.applyEdit(PreviewEditRedo.shared) }.disabled(!note.canRedo)
-                        Spacer(); Toggle("手指书写", isOn: $finger).fixedSize()
+                        Button("撤销") { model.applyEdit(PreviewEditUndo.shared) }.disabled(!note.canUndo || note.isReadOnly)
+                        Button("重做") { model.applyEdit(PreviewEditRedo.shared) }.disabled(!note.canRedo || note.isReadOnly)
+                        Spacer()
+                        Button(note.isReadOnly ? "退出阅读" : "阅读模式") {
+                            window.cancelInput()
+                            _ = model.setReadOnly(!note.isReadOnly)
+                        }
+                        .accessibilityIdentifier("toggle-read-only")
+                        Toggle("手指书写", isOn: $finger).fixedSize().disabled(note.isReadOnly)
                     }.padding(.horizontal)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 14) {
@@ -1119,19 +1439,26 @@ struct PreviewRoot: View {
                     }.frame(height: 36)
                     .accessibilityIdentifier("pen-slots")
                     HStack {
-                        Button(tool == .pen ? "钢笔✓" : "钢笔") { window.cancelInput(); tool = .pen }.accessibilityLabel("钢笔工具")
+                        Button(tool == .pen ? "钢笔✓" : "钢笔") { window.cancelInput(); tool = .pen }.accessibilityLabel("钢笔工具").disabled(note.isReadOnly)
                         Spacer()
-                        Button(tool == .eraser ? "橡皮✓" : "橡皮") { window.cancelInput(); tool = .eraser }.accessibilityLabel("橡皮工具")
+                        Button(tool == .eraser ? "橡皮✓" : "橡皮") { window.cancelInput(); tool = .eraser }.accessibilityLabel("橡皮工具").disabled(note.isReadOnly)
                         Spacer()
-                        Button(tool == .lasso ? "套索✓" : "套索") { window.cancelInput(); tool = .lasso }.accessibilityLabel("套索工具")
+                        Button(tool == .lasso ? "套索✓" : "套索") { window.cancelInput(); tool = .lasso }.accessibilityLabel("套索工具").disabled(note.isReadOnly)
                         Spacer()
-                        Button("删选") { model.applyEdit(PreviewEditDeleteSelection.shared) }.accessibilityLabel("删除选区")
+                        Button("删选") { model.applyEdit(PreviewEditDeleteSelection.shared) }.accessibilityLabel("删除选区").disabled(note.isReadOnly)
                     }.padding(.horizontal)
-                    HStack(spacing: 20) {
+                    HStack(spacing: 16) {
                         Button("缩小") { viewportRatio = 1.0 / 1.5; viewportRequest += 1 }
+                            .accessibilityIdentifier("viewport-zoom-out")
+                        Text(ViewportZoomFormatter.percentageText(zoom: viewportZoom))
+                            .font(.caption.monospacedDigit())
+                            .accessibilityIdentifier("viewport-zoom-label")
+                            .accessibilityValue(ViewportZoomFormatter.percentageText(zoom: viewportZoom))
                         Button("放大") { viewportRatio = 1.5; viewportRequest += 1 }
+                            .accessibilityIdentifier("viewport-zoom-in")
                         Button("适合页面") { viewportRatio = 0; viewportRequest += 1 }
-                        Text("双指缩放").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("viewport-zoom-reset")
+                        Text("25%–400%").font(.caption2).foregroundStyle(.secondary)
                     }.padding(.horizontal)
                     HStack(spacing: 8) {
                         Button {
@@ -1141,8 +1468,16 @@ struct PreviewRoot: View {
                         } label: {
                             Image(systemName: "chevron.left").frame(width: 44, height: 44)
                         }.accessibilityLabel("上一页").disabled(note.currentPageIndex == 0)
-                        Text("\(note.currentPageIndex + 1)/\(note.pageCount)").monospacedDigit().fixedSize()
-                            .accessibilityLabel("当前页码").accessibilityValue("\(note.currentPageIndex + 1)/\(note.pageCount)")
+                        Button {
+                            window.cancelInput()
+                            jumpPageText = "\(note.currentPageIndex + 1)"
+                            jumpingPage = true
+                        } label: {
+                            Text("\(note.currentPageIndex + 1)/\(note.pageCount)").monospacedDigit().fixedSize()
+                        }
+                        .accessibilityIdentifier("page-jump-button")
+                        .accessibilityLabel("当前页码")
+                        .accessibilityValue("\(note.currentPageIndex + 1)/\(note.pageCount)")
                         Button {
                             if let page = note.pageAt(index: note.currentPageIndex + 1) {
                                 model.applyEdit(PreviewEditSelectPage(pageId: page.id.value), content: false)
@@ -1151,34 +1486,67 @@ struct PreviewRoot: View {
                             Image(systemName: "chevron.right").frame(width: 44, height: 44)
                         }.accessibilityLabel("下一页").disabled(note.currentPageIndex == note.pageCount - 1)
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 20) {
-                                Button("加页") { model.applyEdit(PreviewEditInsertPage.shared) }
-                                Button("复制页") { model.applyEdit(PreviewEditCopyPage.shared) }
-                                Button("删页") { window.cancelInput(); deletingPage = true }
+                            HStack(spacing: 16) {
+                                Button(showThumbnails ? "缩略图✓" : "缩略图") { showThumbnails.toggle() }
+                                    .accessibilityIdentifier("toggle-thumbnails")
+                                Button("加页") { model.applyEdit(PreviewEditInsertPage.shared) }.disabled(note.isReadOnly)
+                                Button("复制页") { model.applyEdit(PreviewEditCopyPage.shared) }.disabled(note.isReadOnly)
+                                Button("删页") { window.cancelInput(); deletingPage = true }.disabled(note.isReadOnly)
                                 Button("前移") {
                                     if let page = note.pageAt(index: note.currentPageIndex - 1) {
                                         model.applyEdit(PreviewEditMovePage(beforePageId: page.id.value))
                                     }
                                 }
-                                    .disabled(note.currentPageIndex == 0)
+                                    .disabled(note.currentPageIndex == 0 || note.isReadOnly)
                                 Button("后移") {
                                     let index = note.currentPageIndex
                                     if note.pageAt(index: index + 1) != nil {
                                         model.applyEdit(PreviewEditMovePage(beforePageId: note.pageAt(index: index + 2)?.id.value))
                                     }
-                                }.disabled(note.currentPageIndex == note.pageCount - 1)
+                                }.disabled(note.currentPageIndex == note.pageCount - 1 || note.isReadOnly)
+                                Menu("尺寸") {
+                                    Button("A4 纵向") { _ = model.applyPageSize(PageSizePresets.a4(landscape: false)) }
+                                    Button("A4 横向") { _ = model.applyPageSize(PageSizePresets.a4(landscape: true)) }
+                                    Button("当前屏幕比例") {
+                                        let width = canvasBounds.width > 0 ? canvasBounds.width : UIScreen.main.bounds.width
+                                        let height = canvasBounds.height > 0 ? canvasBounds.height : UIScreen.main.bounds.height
+                                        _ = model.applyPageSize(PageSizePresets.screen(viewportWidth: Double(width), viewportHeight: Double(height)))
+                                    }
+                                }
+                                .disabled(note.isReadOnly)
+                                .accessibilityIdentifier("page-size-menu")
                                 Menu("纸张") {
                                     Button("空白") { model.applyEdit(PreviewEditSetPaper(width: note.currentPage.width, height: note.currentPage.height, paper: .blank)) }
                                     Button("横线") { model.applyEdit(PreviewEditSetPaper(width: note.currentPage.width, height: note.currentPage.height, paper: .ruled)) }
                                     Button("方格") { model.applyEdit(PreviewEditSetPaper(width: note.currentPage.width, height: note.currentPage.height, paper: .grid)) }
                                     Button("点阵") { model.applyEdit(PreviewEditSetPaper(width: note.currentPage.width, height: note.currentPage.height, paper: .dots)) }
-                                }
+                                }.disabled(note.isReadOnly)
                             }.padding(.trailing)
                         }
                     }.padding(.horizontal).frame(minHeight: 44)
+                    if showThumbnails {
+                        PageThumbnailStripView(
+                            note: note,
+                            revision: model.revision,
+                            isReadOnly: note.isReadOnly,
+                            onSelect: { pageId in
+                                model.applyEdit(PreviewEditSelectPage(pageId: pageId), content: false)
+                            },
+                            onReorder: { sourceId, targetId in
+                                _ = model.reorderPage(sourceId: sourceId, targetId: targetId)
+                            }
+                        )
+                    }
                     Text(model.status).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("note-status")
-                    NativeInkCanvas(note: note, renderModel: model, color: activePen.argb, width: activePen.width, kind: activePen.kind, tool: tool, finger: finger, revision: model.revision, viewportRequest: viewportRequest, viewportRatio: viewportRatio,
-                        changed: { model.changed() }, failed: { model.status = $0 }, inputOwner: window)
+                    NativeInkCanvas(note: note, renderModel: model, color: activePen.argb, width: activePen.width, kind: activePen.kind, tool: tool, finger: finger, readOnly: note.isReadOnly, revision: model.revision, viewportRequest: viewportRequest, viewportRatio: viewportRatio,
+                        changed: { model.changed() }, failed: { model.status = $0 },
+                        onZoomChanged: { zoom in
+                            if abs(viewportZoom - zoom) > 0.0005 { viewportZoom = zoom }
+                        },
+                        onBoundsChanged: { size in
+                            if canvasBounds != size { canvasBounds = size }
+                        },
+                        inputOwner: window)
                         .id(note.documentId)
                         .padding(.horizontal, 12).padding(.bottom, 8)
                 }.padding(.top, 8)
@@ -1189,7 +1557,7 @@ struct PreviewRoot: View {
                         Section {
                             Button("新建笔记") { window.create() }
                             Button("导入备份") { importing = true }.disabled(model.transferBusy || model.exportDocument != nil)
-                            NavigationLink("PDF 笔记（internal）") { PDFLibraryView() }
+                            NavigationLink("PDF 笔记（internal）") { PDFLibraryView(model: pdfLibrary) }
                                 .accessibilityIdentifier("pdf-library-entry")
                         }
                         Section("本机笔记") {
@@ -1227,6 +1595,36 @@ struct PreviewRoot: View {
             Button("取消", role: .cancel) { }
             Button("删除", role: .destructive) { model.applyEdit(PreviewEditDeletePage.shared) }
         } message: { Text("最后一页将清空。可以撤销恢复；关闭笔记后不保留撤销记录。") }
+        .alert("跳转到页码", isPresented: $jumpingPage) {
+            TextField("页码", text: $jumpPageText)
+                .keyboardType(.numberPad)
+                .accessibilityIdentifier("page-jump-input")
+            Button("取消", role: .cancel) { }
+            Button("跳转") { _ = model.jumpToPage(input: jumpPageText) }
+        } message: {
+            if let note = window.current {
+                Text("请输入 1–\(note.pageCount) 的页码")
+            }
+        }
+        .sheet(isPresented: $showSharedPDFSheet) {
+            NavigationStack {
+                PDFLibraryView(model: pdfLibrary)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("完成") { showSharedPDFSheet = false }
+                                .accessibilityIdentifier("shared-pdf-done")
+                        }
+                    }
+            }
+        }
+        .onOpenURL { url in
+            if window.current != nil {
+                window.cancelInput()
+                _ = model.save()
+            }
+            showSharedPDFSheet = true
+            _ = pdfLibrary.importSharedPDF(url)
+        }
         .onAppear { window.appear() }
         .onDisappear { window.disappear() }
         .onChange(of: model.exportDocument != nil) { _, ready in

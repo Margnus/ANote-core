@@ -106,6 +106,12 @@ EXPECTED = {
     'testPagedSaveCloseAndNewOwnerReadAllPages()',
     'testPDFPreviewImportValidationAndReaderPaging()',
     'testUnsupportedBrushAndCorruptUTF8DoNotCreateCopyOrChangeSource()',
+    'testPageSizePresetsA4AndScreenRatioPersistAcrossReopen()',
+    'testViewportZoomRange25To400AndFormatter()',
+    'testReadOnlyModeBlocksEditsAndAllowsNavigation()',
+    'testPageJumpRulesAndNavigation()',
+    'testPageDragReorderPreservesReadingPageAndPersists()',
+    'testPDFShareImportValidationAndEndToEndImport()',
 }
 
 

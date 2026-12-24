@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-struct PDFDocumentRecord: Identifiable, Codable, Equatable {
+struct PDFDocumentRecord: Identifiable, Codable, Equatable, Hashable {
     let id: String
     let title: String
     let sha256: String
@@ -685,10 +685,42 @@ final class PDFLibraryStore {
     }
 }
 
+enum PDFShareValidationResult: Equatable {
+    case accepted(URL)
+    case rejected(String)
+}
+
+enum PDFShareImportRouter {
+    static let unsupportedMessage = "仅支持导入分享的 PDF 文件"
+    static let busyMessage = "另一份 PDF 正在导入，请完成后再试"
+
+    static func validateIncomingURL(_ url: URL) -> PDFShareValidationResult {
+        guard url.isFileURL else { return .rejected(unsupportedMessage) }
+        if url.pathExtension.lowercased() == "pdf" { return .accepted(url) }
+        if let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .pdf) {
+            return .accepted(url)
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        if let contentType = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType,
+           contentType.conforms(to: .pdf) {
+            return .accepted(url)
+        }
+        if let handle = try? FileHandle(forReadingFrom: url) {
+            defer { try? handle.close() }
+            if let header = try? handle.read(upToCount: 5), header == Data("%PDF-".utf8) {
+                return .accepted(url)
+            }
+        }
+        return .rejected(unsupportedMessage)
+    }
+}
+
 final class PDFLibraryModel: ObservableObject {
     @Published private(set) var records: [PDFDocumentRecord] = []
     @Published private(set) var status = "选择 PDF 后复制到本机并校验；不会修改原文件。"
     @Published private(set) var importing = false
+    @Published var activeRecord: PDFDocumentRecord?
     let store: PDFLibraryStore
 
     init(store: PDFLibraryStore = PDFLibraryStore()) {
@@ -705,8 +737,11 @@ final class PDFLibraryModel: ObservableObject {
         }
     }
 
-    func importPDF(_ url: URL) {
-        guard !importing else { return }
+    func importPDF(_ url: URL, openOnSuccess: Bool = false, completion: ((Result<PDFDocumentRecord, Error>) -> Void)? = nil) {
+        guard !importing else {
+            status = PDFShareImportRouter.busyMessage
+            return
+        }
         importing = true
         status = "正在复制、计算 SHA-256 并检查页数…"
         let scoped = url.startAccessingSecurityScopedResource()
@@ -719,11 +754,29 @@ final class PDFLibraryModel: ObservableObject {
                 switch result {
                 case .success(let record):
                     self.refresh(finalStatus: "已导入：\(record.pageCount) 页，SHA-256 \(record.sha256.prefix(12))…")
+                    if openOnSuccess { self.activeRecord = record }
                 case .failure(let failure):
                     self.status = (failure as? PDFImportFailure)?.message ?? PDFImportFailure.io.message
                     self.refreshKeepingFailure()
                 }
+                completion?(result)
             }
+        }
+    }
+
+    @discardableResult
+    func importSharedPDF(_ url: URL, completion: ((Result<PDFDocumentRecord, Error>) -> Void)? = nil) -> Bool {
+        guard !importing else {
+            status = PDFShareImportRouter.busyMessage
+            return false
+        }
+        switch PDFShareImportRouter.validateIncomingURL(url) {
+        case .accepted(let acceptedURL):
+            importPDF(acceptedURL, openOnSuccess: true, completion: completion)
+            return true
+        case .rejected(let message):
+            status = message
+            return false
         }
     }
 
@@ -737,11 +790,19 @@ final class PDFLibraryModel: ObservableObject {
 }
 
 struct PDFLibraryView: View {
-    @StateObject private var model: PDFLibraryModel
+    @ObservedObject private var model: PDFLibraryModel
+    @StateObject private var ownedModel: PDFLibraryModel
     @State private var picking = false
 
     init(store: PDFLibraryStore = PDFLibraryStore()) {
-        _model = StateObject(wrappedValue: PDFLibraryModel(store: store))
+        let instance = PDFLibraryModel(store: store)
+        _ownedModel = StateObject(wrappedValue: instance)
+        self.model = instance
+    }
+
+    init(model: PDFLibraryModel) {
+        _ownedModel = StateObject(wrappedValue: model)
+        self.model = model
     }
 
     var body: some View {
@@ -770,6 +831,9 @@ struct PDFLibraryView: View {
             }
         }
         .navigationTitle("PDF 笔记（internal）")
+        .navigationDestination(item: $model.activeRecord) { record in
+            PDFReaderView(record: record, store: model.store)
+        }
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.pdf]) { result in
             switch result {
             case .success(let url): model.importPDF(url)

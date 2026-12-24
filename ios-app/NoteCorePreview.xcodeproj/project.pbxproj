@@ -327,6 +327,8 @@
 				<string>$(TARGET_NAME)</string>
 				<key>GENERATE_INFOPLIST_FILE</key>
 				<string>YES</string>
+				<key>INFOPLIST_FILE</key>
+				<string>NoteCorePreview/Info.plist</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>NoteCore 预览</string>
 				<key>INFOPLIST_KEY_UILaunchScreen_Generation</key>
@@ -385,6 +387,8 @@
 				<string>$(TARGET_NAME)</string>
 				<key>GENERATE_INFOPLIST_FILE</key>
 				<string>YES</string>
+				<key>INFOPLIST_FILE</key>
+				<string>NoteCorePreview/Info.plist</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>NoteCore 预览</string>
 				<key>INFOPLIST_KEY_UILaunchScreen_Generation</key>

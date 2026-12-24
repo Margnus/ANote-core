@@ -37,28 +37,36 @@ struct NativeInkCanvas: UIViewRepresentable {
     let kind: BrushKind
     let tool: InkTool
     let finger: Bool
+    let readOnly: Bool
     let revision: Int64
     let viewportRequest: Int
     let viewportRatio: Double
     let changed: () -> Void
     let failed: (String) -> Void
+    var onZoomChanged: ((Double) -> Void)? = nil
+    var onBoundsChanged: ((CGSize) -> Void)? = nil
     var inputOwner: PreviewWindowState? = nil
     func makeUIView(context: Context) -> InkUIView {
         let view = InkUIView(note: note); view.renderModel = renderModel
         view.inputWindow = inputOwner
+        view.onZoomChanged = onZoomChanged
+        view.onBoundsChanged = onBoundsChanged
         inputOwner?.bindInput(view)
         view.lastViewportRequest = viewportRequest; return view
     }
     func updateUIView(_ view: InkUIView, context: Context) {
         view.inputWindow = inputOwner
+        view.onZoomChanged = onZoomChanged
+        view.onBoundsChanged = onBoundsChanged
         inputOwner?.bindInput(view)
-        if (!note.hasActiveStroke && view.hasInk) || view.fingerDrawing != finger || view.penColor != color || view.penWidth != width || view.penKind != kind || view.tool != tool { view.cancelInk() }
+        if (!note.hasActiveStroke && view.hasInk) || readOnly || view.fingerDrawing != finger || view.penColor != color || view.penWidth != width || view.penKind != kind || view.tool != tool { view.cancelInk() }
         view.refreshPage()
         view.penColor = color; view.penWidth = width; view.penKind = kind; view.fingerDrawing = finger; view.tool = tool
         if view.lastViewportRequest != viewportRequest {
             view.cancelInk(); view.lastViewportRequest = viewportRequest
             if viewportRatio == 0 { view.viewport.reset() }
             else { view.viewport.gesture(oldX: view.bounds.midX, oldY: view.bounds.midY, newX: view.bounds.midX, newY: view.bounds.midY, ratio: viewportRatio) }
+            view.notifyViewportZoom()
         }
         view.changed = changed; view.failed = failed; view.setNeedsDisplay()
     }
@@ -152,6 +160,8 @@ final class InkUIView: UIView {
     let surfaceIdentity = UUID()
     var changed: () -> Void = { }
     var failed: (String) -> Void = { _ in }
+    var onZoomChanged: ((Double) -> Void)?
+    var onBoundsChanged: ((CGSize) -> Void)?
     var penColor: Int32 = Int32(bitPattern: 0xff253247)
     var penWidth: Double = 2.5
     var penKind: BrushKind = .monoline
@@ -209,6 +219,12 @@ final class InkUIView: UIView {
     private func fingers(_ event: UIEvent?, excluding: Set<UITouch> = []) -> [UITouch] {
         Array((event?.allTouches ?? []).filter { $0.type == .direct && !excluding.contains($0) && $0.phase != .ended && $0.phase != .cancelled }).prefix(2).map { $0 }
     }
+    private func readOnlyTouches(_ event: UIEvent?, excluding: Set<UITouch> = []) -> [UITouch] {
+        Array((event?.allTouches ?? []).filter { ($0.type == .direct || $0.type == .pencil) && !excluding.contains($0) && $0.phase != .ended && $0.phase != .cancelled }).prefix(2).map { $0 }
+    }
+    func notifyViewportZoom() {
+        onZoomChanged?(viewport.zoom)
+    }
     private func navigate(_ fingers: [UITouch], moving: Bool) {
         guard !fingers.isEmpty else { navTouches = []; return }
         let points = fingers.map { $0.location(in: self) }
@@ -217,6 +233,7 @@ final class InkUIView: UIView {
         let ids = Set(fingers)
         if moving && ids == navTouches {
             viewport.gesture(oldX: navCenter.x, oldY: navCenter.y, newX: center.x, newY: center.y, ratio: span > 1 && navSpan > 1 ? span / navSpan : 1)
+            notifyViewportZoom()
         }
         navTouches = ids; navCenter = center; navSpan = span; setNeedsDisplay()
     }
@@ -230,6 +247,7 @@ final class InkUIView: UIView {
         if configuredPage != page.id.value || viewport.pageWidth != page.width || viewport.pageHeight != page.height {
             cancelInk(); viewport.configurePage(width: page.width, height: page.height); viewport.reset()
             configuredPage = page.id.value
+            notifyViewportZoom()
         }
         accessibilityValue = "\(note.strokeCount)笔"
     }
@@ -238,6 +256,8 @@ final class InkUIView: UIView {
         super.layoutSubviews()
         if oldBounds != .zero && oldBounds != bounds { cancelInk() }
         oldBounds = bounds; refreshPage(); viewport.resize(width: bounds.width, height: bounds.height)
+        if bounds.width > 0 && bounds.height > 0 { onBoundsChanged?(bounds.size) }
+        notifyViewportZoom()
     }
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -418,6 +438,10 @@ final class InkUIView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard scale > 0, !suppressSequence else { return }
         if active != nil && !ownsInput { cancelInk() }
+        if note.isReadOnly {
+            if !navigating { cancelInk(); navigating = true }
+            navigate(readOnlyTouches(event), moving: false); return
+        }
         if active?.type == .pencil { return }
         let direct = fingers(event)
         if navigating || direct.count >= 2 || (tool == .pen && !fingerDrawing && !direct.isEmpty) {
@@ -465,6 +489,7 @@ final class InkUIView: UIView {
         return true
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if note.isReadOnly { navigate(readOnlyTouches(event), moving: true); return }
         if navigating { navigate(fingers(event), moving: true); return }
         if tool != .pen {
             guard !suppressSequence, let touch = toolTouch, touches.contains(touch) else { return }
@@ -487,6 +512,11 @@ final class InkUIView: UIView {
         setNeedsDisplay()
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if note.isReadOnly {
+            let remaining = readOnlyTouches(event, excluding: touches)
+            if remaining.isEmpty { navigating = false; navTouches = [] } else { navigate(remaining, moving: false) }
+            return
+        }
         let remaining = fingers(event, excluding: touches)
         if navigating {
             if remaining.isEmpty { navigating = false; navTouches = [] } else { navigate(remaining, moving: false) }

@@ -3324,4 +3324,309 @@ extension PagedHostTests {
             try await eventually("owner retired") { owner.ownerRetirementStatus.phase == .retired }
         }
     }
+
+    @MainActor func testPageSizePresetsA4AndScreenRatioPersistAcrossReopen() async throws {
+        XCTAssertEqual(PageSizePresets.a4(landscape: false), CGSize(width: 595.0, height: 842.0))
+        XCTAssertEqual(PageSizePresets.a4(landscape: true), CGSize(width: 842.0, height: 595.0))
+        let screen = try XCTUnwrap(PageSizePresets.screen(viewportWidth: 390.0, viewportHeight: 844.0))
+        XCTAssertEqual(screen.width, 595.0, accuracy: 0.001)
+        XCTAssertEqual(screen.height, 844.0 / 390.0 * 595.0, accuracy: 0.001)
+        let landscapeScreen = try XCTUnwrap(PageSizePresets.screen(viewportWidth: 1024.0, viewportHeight: 768.0))
+        XCTAssertEqual(landscapeScreen.height, 595.0, accuracy: 0.001)
+        XCTAssertEqual(landscapeScreen.width, 1024.0 / 768.0 * 595.0, accuracy: 0.001)
+        XCTAssertNil(PageSizePresets.screen(viewportWidth: 0, viewportHeight: 800))
+        XCTAssertNil(PageSizePresets.screen(viewportWidth: 400, viewportHeight: -10))
+        XCTAssertNil(PageSizePresets.screen(viewportWidth: .nan, viewportHeight: 800))
+        XCTAssertNil(PageSizePresets.screen(viewportWidth: 1.0, viewportHeight: 100.0))
+
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let id = note.documentId
+        model.applyEdit(PreviewEditSetPaper(width: note.currentPage.width, height: note.currentPage.height, paper: .grid))
+        XCTAssertFalse(model.applyPageSize(nil))
+        XCTAssertEqual(model.status, "当前视口比例无效，未修改页面尺寸")
+        XCTAssertTrue(model.applyPageSize(PageSizePresets.a4(landscape: true)))
+        XCTAssertEqual(note.currentPage.width, 842.0, accuracy: 0.001)
+        XCTAssertEqual(note.currentPage.height, 595.0, accuracy: 0.001)
+        XCTAssertEqual(note.currentPage.paper, .grid)
+        XCTAssertTrue(model.applyPageSize(screen))
+        try await eventually("screen size saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+        model.close()
+
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(id)
+        try await eventually("reopened with screen ratio") { fresh.current != nil }
+        let reopened = try XCTUnwrap(fresh.current)
+        XCTAssertEqual(reopened.currentPage.width, screen.width, accuracy: 0.001)
+        XCTAssertEqual(reopened.currentPage.height, screen.height, accuracy: 0.001)
+        XCTAssertEqual(reopened.currentPage.paper, .grid)
+        fresh.close()
+        for owner in [model, fresh] {
+            XCTAssertEqual(owner.beginOwnerRetirement(), .started)
+            try await eventually("owner retired") { owner.ownerRetirementStatus.phase == .retired }
+        }
+    }
+
+    @MainActor func testViewportZoomRange25To400AndFormatter() async throws {
+        XCTAssertEqual(ViewportZoomFormatter.minZoom, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(ViewportZoomFormatter.maxZoom, 4.0, accuracy: 1e-9)
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: 0.1), "25%")
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: 0.25), "25%")
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: 1.0), "100%")
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: 4.0), "400%")
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: 9.0), "400%")
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: .nan), "100%")
+
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let view = InkUIView(note: note)
+        var observedZooms: [Double] = []
+        view.onZoomChanged = { observedZooms.append($0) }
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        XCTAssertEqual(view.viewport.zoom, 1.0, accuracy: 1e-6)
+        XCTAssertFalse(observedZooms.isEmpty)
+
+        for _ in 0..<8 {
+            view.viewport.gesture(oldX: 200, oldY: 300, newX: 200, newY: 300, ratio: 1.5)
+        }
+        view.notifyViewportZoom()
+        XCTAssertEqual(view.viewport.zoom, 4.0, accuracy: 1e-6)
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: view.viewport.zoom), "400%")
+
+        for _ in 0..<12 {
+            view.viewport.gesture(oldX: 200, oldY: 300, newX: 200, newY: 300, ratio: 1.0 / 1.5)
+        }
+        view.notifyViewportZoom()
+        XCTAssertEqual(view.viewport.zoom, 0.25, accuracy: 1e-6)
+        XCTAssertEqual(ViewportZoomFormatter.percentageText(zoom: view.viewport.zoom), "25%")
+
+        view.viewport.reset()
+        view.notifyViewportZoom()
+        XCTAssertEqual(view.viewport.zoom, 1.0, accuracy: 1e-6)
+        XCTAssertEqual(observedZooms.last ?? 0, 1.0, accuracy: 1e-6)
+
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("owner retired") { model.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testReadOnlyModeBlocksEditsAndAllowsNavigation() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        model.applyEdit(PreviewEditInsertPage.shared)
+        XCTAssertEqual(note.pageCount, 2)
+        let versionBefore = note.changeVersion
+
+        XCTAssertTrue(model.setReadOnly(true))
+        XCTAssertTrue(note.isReadOnly)
+        XCTAssertEqual(model.status, "阅读模式：单指拖动、双指缩放，不会修改笔迹")
+
+        model.applyEdit(PreviewEditInsertPage.shared)
+        XCTAssertEqual(note.pageCount, 2)
+        XCTAssertEqual(note.changeVersion, versionBefore)
+        XCTAssertEqual(model.status, "阅读模式不能修改笔记")
+
+        XCTAssertFalse(model.applyPageSize(PageSizePresets.a4(landscape: true)))
+        XCTAssertEqual(note.currentPage.width, 595.0, accuracy: 0.001)
+
+        let view = InkUIView(note: note)
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        view.layoutSubviews()
+        XCTAssertFalse(view.beginInkForTesting(at: CGPoint(x: 50, y: 50), time: 1000))
+        XCTAssertEqual(note.totalStrokeCount, 0)
+
+        // Navigation and page jump remain available in reading mode.
+        XCTAssertTrue(model.jumpToPage(input: "1"))
+        XCTAssertEqual(note.currentPageIndex, 0)
+        XCTAssertTrue(model.jumpToPage(input: "2"))
+        XCTAssertEqual(note.currentPageIndex, 1)
+
+        XCTAssertTrue(model.setReadOnly(false))
+        XCTAssertFalse(note.isReadOnly)
+        XCTAssertEqual(model.status, "已返回编辑模式，当前工具保持不变")
+        model.applyEdit(PreviewEditInsertPage.shared)
+        XCTAssertEqual(note.pageCount, 3)
+
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("owner retired") { model.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testPageJumpRulesAndNavigation() async throws {
+        XCTAssertEqual(PageJumpRules.index(input: "1", pageCount: 3), 0)
+        XCTAssertEqual(PageJumpRules.index(input: " 3 ", pageCount: 3), 2)
+        XCTAssertNil(PageJumpRules.index(input: "0", pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: "-1", pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: "4", pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: "abc", pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: "1.5", pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: "", pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: nil, pageCount: 3))
+        XCTAssertNil(PageJumpRules.index(input: "1", pageCount: 0))
+
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        model.applyEdit(PreviewEditInsertPage.shared)
+        model.applyEdit(PreviewEditInsertPage.shared)
+        XCTAssertEqual(note.pageCount, 3)
+        XCTAssertEqual(note.currentPageIndex, 2)
+
+        XCTAssertTrue(model.jumpToPage(input: "1"))
+        XCTAssertEqual(note.currentPageIndex, 0)
+        XCTAssertFalse(model.jumpToPage(input: "99"))
+        XCTAssertEqual(note.currentPageIndex, 0)
+        XCTAssertEqual(model.status, "请输入 1–3 的有效页码")
+        XCTAssertTrue(model.jumpToPage(input: " 2 "))
+        XCTAssertEqual(note.currentPageIndex, 1)
+
+        model.close()
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("owner retired") { model.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testPageDragReorderPreservesReadingPageAndPersists() async throws {
+        XCTAssertEqual(PageDragReorder.plan(pageIds: ["a", "b", "c"], sourceId: "a", targetId: "c"),
+                       PageDragMove(sourceId: "a", beforePageId: nil))
+        XCTAssertEqual(PageDragReorder.plan(pageIds: ["a", "b", "c"], sourceId: "a", targetId: "b"),
+                       PageDragMove(sourceId: "a", beforePageId: "c"))
+        XCTAssertEqual(PageDragReorder.plan(pageIds: ["a", "b", "c"], sourceId: "c", targetId: "a"),
+                       PageDragMove(sourceId: "c", beforePageId: "a"))
+        XCTAssertNil(PageDragReorder.plan(pageIds: ["a", "b", "c"], sourceId: "b", targetId: "b"))
+        XCTAssertNil(PageDragReorder.plan(pageIds: ["a", "b", "c"], sourceId: "x", targetId: "a"))
+
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let id = note.documentId
+        let p1 = note.currentPageId.value
+        XCTAssertTrue(note.beginStroke(x: 10, y: 10, pressure: 0.5, timeMicros: 1))
+        XCTAssertTrue(note.endStroke(x: 20, y: 20, pressure: 0.5, timeMicros: 2))
+
+        model.applyEdit(PreviewEditInsertPage.shared)
+        let p2 = note.currentPageId.value
+        for i in 0..<2 {
+            XCTAssertTrue(note.beginStroke(x: 30 + Double(i * 5), y: 30, pressure: 0.5, timeMicros: Int64(10 + i * 2)))
+            XCTAssertTrue(note.endStroke(x: 40 + Double(i * 5), y: 40, pressure: 0.5, timeMicros: Int64(11 + i * 2)))
+        }
+
+        model.applyEdit(PreviewEditInsertPage.shared)
+        let p3 = note.currentPageId.value
+
+        // Stay on p2 while dragging p1 after p3 -> [p2, p3, p1], reader stays on p2.
+        model.applyEdit(PreviewEditSelectPage(pageId: p2), content: false)
+        XCTAssertEqual(note.currentPageId.value, p2)
+
+        XCTAssertTrue(model.setReadOnly(true))
+        XCTAssertFalse(model.reorderPage(sourceId: p1, targetId: p3))
+        XCTAssertEqual(note.snapshot().pages().map { $0.id.value }, [p1, p2, p3])
+
+        XCTAssertTrue(model.setReadOnly(false))
+        XCTAssertTrue(model.reorderPage(sourceId: p1, targetId: p3))
+        XCTAssertEqual(note.snapshot().pages().map { $0.id.value }, [p2, p3, p1])
+        XCTAssertEqual(note.currentPageId.value, p2)
+        XCTAssertEqual(note.strokeCount, 2)
+
+        try await eventually("reordered pages saved") { model.ownerRetirementStatus.pendingWrites == 0 }
+        model.close()
+
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(id)
+        try await eventually("reopened reordered notebook") { fresh.current != nil }
+        let reopened = try XCTUnwrap(fresh.current)
+        XCTAssertEqual(reopened.snapshot().pages().map { $0.id.value }, [p2, p3, p1])
+        fresh.close()
+        for owner in [model, fresh] {
+            XCTAssertEqual(owner.beginOwnerRetirement(), .started)
+            try await eventually("owner retired") { owner.ownerRetirementStatus.phase == .retired }
+        }
+    }
+
+    @MainActor func testPDFShareImportValidationAndEndToEndImport() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        // Reject remote URL and plain text file.
+        let remoteURL = try XCTUnwrap(URL(string: "https://example.com/report.pdf"))
+        XCTAssertEqual(PDFShareImportRouter.validateIncomingURL(remoteURL),
+                       .rejected(PDFShareImportRouter.unsupportedMessage))
+
+        let textURL = dir.appendingPathComponent("notes.txt")
+        try Data("hello world".utf8).write(to: textURL)
+        XCTAssertEqual(PDFShareImportRouter.validateIncomingURL(textURL),
+                       .rejected(PDFShareImportRouter.unsupportedMessage))
+
+        // Build a valid 2-page PDF.
+        let pdfURL = dir.appendingPathComponent("shared-sample.pdf")
+        let pdfData = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 300)).pdfData { ctx in
+            ctx.beginPage()
+            ctx.beginPage()
+        }
+        try pdfData.write(to: pdfURL)
+        let originalData = try Data(contentsOf: pdfURL)
+        XCTAssertEqual(PDFShareImportRouter.validateIncomingURL(pdfURL), .accepted(pdfURL))
+
+        // Extensionless file with %PDF- magic header is also accepted.
+        let magicURL = dir.appendingPathComponent("shared-stream")
+        try pdfData.write(to: magicURL)
+        XCTAssertEqual(PDFShareImportRouter.validateIncomingURL(magicURL), .accepted(magicURL))
+
+        let storeDir = dir.appendingPathComponent("pdf-store", isDirectory: true)
+        let library = PDFLibraryModel(store: PDFLibraryStore(directory: storeDir))
+
+        // Reject non-PDF through library model.
+        XCTAssertFalse(library.importSharedPDF(textURL))
+        XCTAssertEqual(library.status, PDFShareImportRouter.unsupportedMessage)
+        XCTAssertTrue(library.records.isEmpty)
+
+        // Import valid shared PDF and verify automatic open target & source preservation.
+        let importedExpectation = expectation(description: "shared pdf imported")
+        var importedRecord: PDFDocumentRecord?
+        XCTAssertTrue(library.importSharedPDF(pdfURL) { result in
+            if case .success(let record) = result { importedRecord = record }
+            importedExpectation.fulfill()
+        })
+        await fulfillment(of: [importedExpectation], timeout: 10.0)
+        let record = try XCTUnwrap(importedRecord)
+        XCTAssertEqual(record.pageCount, 2)
+        XCTAssertEqual(library.records.count, 1)
+        XCTAssertEqual(library.activeRecord?.id, record.id)
+        XCTAssertEqual(try Data(contentsOf: pdfURL), originalData)
+
+        // Corrupt PDF fails cleanly without losing already-imported records.
+        let corruptURL = dir.appendingPathComponent("corrupt.pdf")
+        try Data("not-a-real-pdf".utf8).write(to: corruptURL)
+        let corruptExpectation = expectation(description: "corrupt pdf rejected")
+        var corruptFailed = false
+        XCTAssertTrue(library.importSharedPDF(corruptURL) { result in
+            if case .failure = result { corruptFailed = true }
+            corruptExpectation.fulfill()
+        })
+        await fulfillment(of: [corruptExpectation], timeout: 10.0)
+        XCTAssertTrue(corruptFailed)
+        XCTAssertEqual(library.records.count, 1)
+
+        // Verify app Info.plist declares PDF document type for system Open-In / Share.
+        let docTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]]
+        let supportsPDF = docTypes?.contains { entry in
+            (entry["LSItemContentTypes"] as? [String])?.contains("com.adobe.pdf") == true
+        } ?? false
+        XCTAssertTrue(supportsPDF, "App Info.plist must declare com.adobe.pdf in CFBundleDocumentTypes")
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "LSSupportsOpeningDocumentsInPlace") as? Bool, true)
+    }
 }
