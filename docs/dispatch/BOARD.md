@@ -11,7 +11,6 @@
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
-| PAGE04-SCHEMA-V2 | 执行中 | antigravity/7c1e6b83 | main | 2026-12-24T07:08:32Z | ADR-0026 Schema v2 本机阅读位置元数据表、原子升级与事务持久化 | — |
 
 ## 已完成或释放
 
@@ -68,6 +67,7 @@
 | PAGE03-ANDROID-THUMBNAILS | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page03-android-thumbnails | 2026-12-24T00:52:42Z | Android 页面缩略图与拖动排序 | https://github.com/Margnus/AI-Note/commit/debab68a219c9fd7aa9f0559d48f04c833d78e89<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
 | PAGE04-ANDROID-PAGE-JUMP | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page04-page-jump | 2026-12-24T00:52:47Z | Android 页码输入直接跳页 | https://github.com/Margnus/AI-Note/commit/c2eef12a219c9fd7aa9f0559d48f04c833d78e89<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
 | PAGE04-POSITION-CONTRACT | 已核销 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/page04-position-contract | 2026-12-24T06:48:41Z | 跨端阅读位置序列化、单调写回与恢复契约 | docs/当前开发状态.md<br>docs/当前开发状态.md |
+| PAGE04-SCHEMA-V2 | 已核销 | antigravity/7c1e6b83 | main | 2026-12-24T07:18:08Z | ADR-0026 Schema v2 本机阅读位置元数据表、原子升级与事务持久化 | docs/当前开发状态.md |
 | PAGE05-ZOOM-RANGE | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page05-zoom-range | 2026-12-24T00:52:52Z | 视口 25%–400% 缩放边界 | https://github.com/Margnus/AI-Note/commit/03d043c958e4b52ce4cacee1745944b3eaaf7ed4<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
 | PAGE06-ANDROID-READING-MODE | 已核销 | opencode/ses_d6301b296ffeu7il402qU3UUwF | feat/page06-reading-mode | 2026-12-24T00:52:57Z | Android 只读阅读模式与手指导航 | https://github.com/Margnus/AI-Note/commit/a22c89eb7b0a9a7a8136a1302029e7d6a162ea64<br>docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883 |
 | PHASE1-PLAN | 已核销 | codex/01a29e31-0846-78e2-9cb3-778977a5b4ba | codex/phase1-reliability | 2026-12-22T14:48:37Z | 首阶段收敛计划和派工规则，核对 A06–A08 | docs/开发执行计划.md |
