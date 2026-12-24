@@ -3,7 +3,7 @@
   "id": "PAGE04-ANDROID-PAGE-JUMP",
   "parent": "PAGE-04",
   "title": "Android 页码输入直接跳页",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "feat/page04-page-jump",
   "worktree": "H:/work/StudioProjects/ANote-core-lib10",
@@ -16,8 +16,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T06:33:04Z",
-  "updated_at": "2026-12-23T06:42:57Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T00:52:47Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-23T06:42:57Z",
@@ -28,9 +28,19 @@
       "at": "2026-12-23T06:42:57Z",
       "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
       "value": "https://github.com/Margnus/AI-Note/commit/c2eef12a219c9fd7aa9f0559d48f04c833d78e89"
+    },
+    {
+      "at": "2026-12-24T00:52:47Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T00:52:47Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
     }
   ],
-  "last_note": "Android页码跳转子范围完成，92项App测试、lint和assemble通过，待复核；耐久位置/大文档/iOS未验。",
+  "last_note": "独立复核仅核销 Android 子卡。API26 从第 2 页输入跳转至第 1 页，正文不变。耐久阅读位置另验。",
   "history": [
     {
       "at": "2026-12-23T06:33:04Z",
@@ -65,7 +75,27 @@
         "reports/page04-android-page-jump-20261223/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-24T00:52:47Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": true,
+      "commit": "acc00aa3",
+      "note": "独立复核仅核销 Android 子卡。API26 从第 2 页输入跳转至第 1 页，正文不变。耐久阅读位置另验。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/PageJumpRulesTest.kt",
+        "reports/page04-android-page-jump-20261223/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "bfaae084b325678d1aa039b650b0c4e0136cc60d"
+  "commit": "acc00aa3"
 }
