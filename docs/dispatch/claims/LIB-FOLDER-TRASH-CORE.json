@@ -3,7 +3,7 @@
   "id": "LIB-FOLDER-TRASH-CORE",
   "parent": "LIB-03",
   "title": "统一库非空目录整树移入回收站与整体恢复（零 Schema 变更）",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/34a607ac",
   "branch": "feat/lib-folder-trash-core",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-folder-trash-core",
@@ -12,6 +12,7 @@
     "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStoreCoordinator.kt",
     "shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt",
     "android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt",
+    "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
     "android-app/src/test/java/dev/notecore/app/storage/UnifiedStoreAndroidTest.kt",
     "docs/当前开发状态.md"
   ],
@@ -19,10 +20,21 @@
     "LIB-UNIFIED-ORG-CORE"
   ],
   "created_at": "2026-12-24T14:19:55Z",
-  "updated_at": "2026-12-24T14:19:55Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "零 ADR-0026 Schema v2 DDL 变更，在 UnifiedStoreCoordinator 与 UnifiedPreviewDatabase 实现非空目录整树回收（trashFolderTree）、整体恢复（restoreFolderTree，支持原父目录失效回根与 5 级深度整批拒恢）、回收目录组查询（listTrashedFolderGroups）及组内单笔记恢复拦截（GROUPED_NOTE）。",
+  "updated_at": "2026-12-24T14:25:37Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T14:25:37Z",
+      "owner": "antigravity/34a607ac",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T14:25:37Z",
+      "owner": "antigravity/34a607ac",
+      "value": "https://github.com/Margnus/ANote-core/commit/1fd0d3b2790cfefe32d77ab67a7db100159922ec"
+    }
+  ],
+  "last_note": "零 Schema/DDL 变更完成统一库非空目录整树回收/整体恢复/回收目录组查询与组内单笔 GROUPED_NOTE 拦截（范围补充 NoteStore.kt 以覆盖 LibraryOrgFailure 新增枚举分支）。canvas-core 292/292、shared-core 601/601、android-app 117/117、lintDebug、linkDebugFrameworkIosSimulatorArm64、verify --suite core、dispatch 7/7 + validate (66)、ci 131/131 与 git diff --check 均退出 0。",
   "history": [
     {
       "at": "2026-12-24T14:19:55Z",
@@ -37,6 +49,29 @@
       "branch": "feat/lib-folder-trash-core",
       "base": "eb1961f851fbe3c2572b5101fc304b982a1db887",
       "note": "零 ADR-0026 Schema v2 DDL 变更，在 UnifiedStoreCoordinator 与 UnifiedPreviewDatabase 实现非空目录整树回收（trashFolderTree）、整体恢复（restoreFolderTree，支持原父目录失效回根与 5 级深度整批拒恢）、回收目录组查询（listTrashedFolderGroups）及组内单笔记恢复拦截（GROUPED_NOTE）。"
+    },
+    {
+      "at": "2026-12-24T14:25:37Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/34a607ac",
+      "updated_by": "antigravity/34a607ac",
+      "forced": false,
+      "commit": "1fd0d3b2790cfefe32d77ab67a7db100159922ec",
+      "note": "零 Schema/DDL 变更完成统一库非空目录整树回收/整体恢复/回收目录组查询与组内单笔 GROUPED_NOTE 拦截（范围补充 NoteStore.kt 以覆盖 LibraryOrgFailure 新增枚举分支）。canvas-core 292/292、shared-core 601/601、android-app 117/117、lintDebug、linkDebugFrameworkIosSimulatorArm64、verify --suite core、dispatch 7/7 + validate (66)、ci 131/131 与 git diff --check 均退出 0。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/1fd0d3b2790cfefe32d77ab67a7db100159922ec"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStoreCoordinator.kt",
+        "shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt",
+        "android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/UnifiedStoreAndroidTest.kt",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "1fd0d3b2790cfefe32d77ab67a7db100159922ec"
 }
