@@ -3,7 +3,7 @@
   "id": "PAGE04-POSITION-CONTRACT",
   "parent": "DEV-045",
   "title": "跨端阅读位置序列化、单调写回与恢复契约",
-  "status": "running",
+  "status": "review",
   "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
   "branch": "codex/page04-position-contract",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -16,10 +16,16 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T06:45:15Z",
-  "updated_at": "2026-12-24T06:45:15Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "单写者比较版本，跨窗口重开与损坏拒绝，保持 ADR-0026 v1 和正文不变。",
+  "updated_at": "2026-12-24T06:48:34Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T06:48:34Z",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "候选已推送，复核失败场景和远端差异。",
   "history": [
     {
       "at": "2026-12-24T06:45:15Z",
@@ -34,6 +40,26 @@
       "branch": "codex/page04-position-contract",
       "base": "69562ab2c6891dcbdf0cd844163fe90bc717c91c",
       "note": "单写者比较版本，跨窗口重开与损坏拒绝，保持 ADR-0026 v1 和正文不变。"
+    },
+    {
+      "at": "2026-12-24T06:48:34Z",
+      "from": "running",
+      "status": "review",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "updated_by": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "forced": false,
+      "commit": "c103e217",
+      "note": "候选已推送，复核失败场景和远端差异。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/document/PreviewReadingPosition.kt",
+        "shared-core/src/commonMain/kotlin/dev/notecore/document/ReadingPositionRules.kt",
+        "shared-core/src/commonTest/kotlin/dev/notecore/document/ReadingPositionRulesTest.kt",
+        "docs/最后阅读位置规则.md"
+      ]
     }
-  ]
+  ],
+  "commit": "c103e217"
 }
