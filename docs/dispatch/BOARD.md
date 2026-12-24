@@ -9,7 +9,6 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
-| LIB-ANDROID-FOLDER-TRASH-UI | 执行中 | antigravity/34a607ac | feat/lib-android-folder-trash-ui | 2026-12-24T14:26:03Z | Android 普通应用接入非空目录整树移入回收站与整体恢复 UI | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
 
 ## 已完成或释放
@@ -63,6 +62,7 @@
 | F03-IMAGE-ZORDER-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-image-zorder-mvp | 2026-12-23T09:39:59Z | 双端图片插入、EXIF 与对象层级首通 | https://github.com/Margnus/ANote-core/commit/4e50b73 |
 | F03-TEXTBOX-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-textbox-mvp | 2026-12-23T09:17:17Z | 双端基础文本框与 IME 混排首通 | https://github.com/Margnus/ANote-core/commit/766872f<br>https://github.com/Margnus/ANote-core/commit/98756dc |
 | IOS-PARITY-PAGE-PDF | 已核销 | antigravity/75255c1e | feat/ios-parity-page-pdf | 2026-12-24T12:09:14Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/62b02d6dcab557c011a7eb81e44fc61fd3028e80 |
+| LIB-ANDROID-FOLDER-TRASH-UI | 已核销 | antigravity/34a607ac | feat/lib-android-folder-trash-ui | 2026-12-24T14:30:24Z | Android 普通应用接入非空目录整树移入回收站与整体恢复 UI | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/4f7735899ef2d1f11ca8b97a0b8e1da76cf5b6aa |
 | LIB-ANDROID-ORG-UI | 已核销 | antigravity/235d06ab | main | 2026-12-24T09:35:21Z | Android 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/d7fb252a3d2bcac27319ba3e5f52bf2cee35fd25 |
 | LIB-FOLDER-TRASH-CORE | 已核销 | antigravity/34a607ac | feat/lib-folder-trash-core | 2026-12-24T14:25:37Z | 统一库非空目录整树移入回收站与整体恢复（零 Schema 变更） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/1fd0d3b2790cfefe32d77ab67a7db100159922ec |
 | LIB-IOS-ORG-UI | 已核销 | antigravity/aa16a788 | feat/lib-ios-org-ui | 2026-12-24T14:08:53Z | iOS 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/5b4976c6c4799f90ce8663e02892127e2c4ca5c7 |

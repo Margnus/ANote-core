@@ -3,7 +3,7 @@
   "id": "LIB-ANDROID-FOLDER-TRASH-UI",
   "parent": "LIB-03",
   "title": "Android 普通应用接入非空目录整树移入回收站与整体恢复 UI",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/34a607ac",
   "branch": "feat/lib-android-folder-trash-ui",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-android-folder-trash-ui",
@@ -20,10 +20,21 @@
     "LIB-ANDROID-ORG-UI"
   ],
   "created_at": "2026-12-24T14:26:03Z",
-  "updated_at": "2026-12-24T14:26:03Z",
-  "revision": 1,
-  "evidence": [],
-  "last_note": "零 Schema/DDL 变更，将 UnifiedStoreCoordinator 的非空目录整树移入回收站、回收目录组列表与整体恢复接入 Android PreviewFileIO、NoteStore 与 MainActivity（含移入回收站确认、回收站目录组恢复入口及组内单笔记恢复提示），补齐 Android 单元测试。",
+  "updated_at": "2026-12-24T14:30:24Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-24T14:30:24Z",
+      "owner": "antigravity/34a607ac",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T14:30:24Z",
+      "owner": "antigravity/34a607ac",
+      "value": "https://github.com/Margnus/ANote-core/commit/4f7735899ef2d1f11ca8b97a0b8e1da76cf5b6aa"
+    }
+  ],
+  "last_note": "零 Schema/DDL 变更完成 Android 普通应用非空目录整树回收、回收站目录组整体恢复及组内单笔记 GROUPED_NOTE 拦截接线。android-app 118/118、lintDebug、assembleDebug (APK SHA-256 99bfc0c079d2478847dff18874b5b0aa45da8c5c0634449e91175fd45945e6eb)、verify --suite core、dispatch 7/7 + validate (67)、ci 131/131 与 git diff --check 均退出 0。",
   "history": [
     {
       "at": "2026-12-24T14:26:03Z",
@@ -38,6 +49,28 @@
       "branch": "feat/lib-android-folder-trash-ui",
       "base": "df737a1a3583f7623dc936e53500c0f694a75e58",
       "note": "零 Schema/DDL 变更，将 UnifiedStoreCoordinator 的非空目录整树移入回收站、回收目录组列表与整体恢复接入 Android PreviewFileIO、NoteStore 与 MainActivity（含移入回收站确认、回收站目录组恢复入口及组内单笔记恢复提示），补齐 Android 单元测试。"
+    },
+    {
+      "at": "2026-12-24T14:30:24Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/34a607ac",
+      "updated_by": "antigravity/34a607ac",
+      "forced": false,
+      "commit": "4f7735899ef2d1f11ca8b97a0b8e1da76cf5b6aa",
+      "note": "零 Schema/DDL 变更完成 Android 普通应用非空目录整树回收、回收站目录组整体恢复及组内单笔记 GROUPED_NOTE 拦截接线。android-app 118/118、lintDebug、assembleDebug (APK SHA-256 99bfc0c079d2478847dff18874b5b0aa45da8c5c0634449e91175fd45945e6eb)、verify --suite core、dispatch 7/7 + validate (67)、ci 131/131 与 git diff --check 均退出 0。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/4f7735899ef2d1f11ca8b97a0b8e1da76cf5b6aa"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/PreviewFileIO.kt",
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt",
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/test/java/dev/notecore/app/storage/LibraryOrganizationWiringTest.kt",
+        "docs/当前开发状态.md"
+      ]
     }
-  ]
+  ],
+  "commit": "4f7735899ef2d1f11ca8b97a0b8e1da76cf5b6aa"
 }
