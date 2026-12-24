@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "D04-PDF-EVIDENCE",
+  "parent": "D04-PDF-RESOURCE-UNIFY",
+  "title": "Apple 普通 UI 导出取证读取统一库并校验清单",
+  "status": "running",
+  "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+  "branch": "codex/d04-pdf-evidence",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
+  "base": "ccfe4e2a3cf81f22dfeab11865445de0fb27319b",
+  "scope": [
+    "ci/verify_apple_candidate.py",
+    "ci/test_apple_candidate_results.py"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-24T06:37:40Z",
+  "updated_at": "2026-12-24T06:37:40Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "保留旧件，禁止启删，核对归属、回滚与重试",
+  "history": [
+    {
+      "at": "2026-12-24T06:37:40Z",
+      "status": "open",
+      "note": "保留旧件，禁止启删，核对归属、回滚与重试"
+    },
+    {
+      "at": "2026-12-24T06:37:40Z",
+      "from": null,
+      "status": "running",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "branch": "codex/d04-pdf-evidence",
+      "base": "ccfe4e2a3cf81f22dfeab11865445de0fb27319b",
+      "note": "保留旧件，禁止启删，核对归属、回滚与重试"
+    }
+  ]
+}
