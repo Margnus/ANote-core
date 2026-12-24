@@ -17,16 +17,18 @@
     "docs/当前开发状态.md",
     "tools/verify_ios_host.py",
     "tools/package_ios_preview.py",
-    "tools/verify_apple_atomic_cut.py"
+    "tools/verify_apple_atomic_cut.py",
+    "ci/verify_apple_candidate.py",
+    "ci/test_apple_candidate_results.py"
   ],
   "depends_on": [
     "D02-UNIFIED-STORE-CORE"
   ],
   "created_at": "2026-12-23T07:01:07Z",
-  "updated_at": "2026-12-24T03:00:40Z",
-  "revision": 4,
+  "updated_at": "2026-12-24T03:02:44Z",
+  "revision": 5,
   "evidence": [],
-  "last_note": "首轮分页宿主 66/66。复核发现验收脚本仍读取旧 NCP 且未绑定 Storage 子目录，补齐现有 iOS 验证脚本、用例清单与进程切断观测。",
+  "last_note": "普通 UI 在进程重启前后的 CI 取证同样需校验 SQLite 分段和摘要，保留原件哈希检查，纳入同一 iOS 验收范围。",
   "history": [
     {
       "at": "2026-12-23T07:01:07Z",
@@ -81,6 +83,30 @@
         "tools/verify_ios_host.py",
         "tools/package_ios_preview.py",
         "tools/verify_apple_atomic_cut.py"
+      ]
+    },
+    {
+      "at": "2026-12-24T03:02:44Z",
+      "from": "running",
+      "status": "running",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "updated_by": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "forced": false,
+      "commit": null,
+      "note": "普通 UI 在进程重启前后的 CI 取证同样需校验 SQLite 分段和摘要，保留原件哈希检查，纳入同一 iOS 验收范围。",
+      "evidence": [],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/PreviewFileIO.swift",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreview/Storage/UnifiedSqliteDatabase.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "docs/当前开发状态.md",
+        "tools/verify_ios_host.py",
+        "tools/package_ios_preview.py",
+        "tools/verify_apple_atomic_cut.py",
+        "ci/verify_apple_candidate.py",
+        "ci/test_apple_candidate_results.py"
       ]
     }
   ]
