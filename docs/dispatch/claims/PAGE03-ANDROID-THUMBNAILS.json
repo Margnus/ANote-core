@@ -3,7 +3,7 @@
   "id": "PAGE03-ANDROID-THUMBNAILS",
   "parent": "PAGE-03",
   "title": "Android 页面缩略图与拖动排序",
-  "status": "review",
+  "status": "done",
   "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
   "branch": "feat/page03-android-thumbnails",
   "worktree": "H:/work/StudioProjects/ANote-core-lib10",
@@ -17,8 +17,8 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-23T05:50:02Z",
-  "updated_at": "2026-12-23T06:04:27Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T00:52:42Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-23T06:04:27Z",
@@ -29,9 +29,19 @@
       "at": "2026-12-23T06:04:27Z",
       "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
       "value": "https://github.com/Margnus/AI-Note/commit/debab68a219c9fd7aa9f0559d48f04c833d78e89"
+    },
+    {
+      "at": "2026-12-24T00:52:42Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T00:52:42Z",
+      "owner": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "value": "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
     }
   ],
-  "last_note": "Android 缩略图/拖动映射、86项App单测、lint、assemble、共享页面 authority 回归和差异自审完成；已入 main fd1d028，蓝图 debab68。待独立复核及真实拖动手势/iOS，不关闭 PAGE03。",
+  "last_note": "独立复核仅核销 Android 子卡。已返工，真实拖排后保持原阅读页 ID，页序落库，未验超大文档。",
   "history": [
     {
       "at": "2026-12-23T05:50:02Z",
@@ -67,7 +77,28 @@
         "reports/page03-android-thumbnails-20261223/**",
         "docs/当前开发状态.md"
       ]
+    },
+    {
+      "at": "2026-12-24T00:52:42Z",
+      "from": "review",
+      "status": "done",
+      "owner": "opencode/ses_d6301b296ffeu7il402qU3UUwF",
+      "updated_by": "codex/01a29e31-0846-78e2-9cb3-778977a5b4ba",
+      "forced": true,
+      "commit": "acc00aa3",
+      "note": "独立复核仅核销 Android 子卡。已返工，真实拖排后保持原阅读页 ID，页序落库，未验超大文档。",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/acc00aa3b8ac7de9354505b60918050f3a61f883"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+        "android-app/src/main/java/dev/notecore/app/PageThumbnailStrip.kt",
+        "android-app/src/test/java/dev/notecore/app/PageDragReorderTest.kt",
+        "reports/page03-android-thumbnails-20261223/**",
+        "docs/当前开发状态.md"
+      ]
     }
   ],
-  "commit": "fd1d02845a98f92f5fae74d58195b4944c080a0d"
+  "commit": "acc00aa3"
 }
