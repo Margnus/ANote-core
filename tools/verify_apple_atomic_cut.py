@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import sqlite3
 import subprocess
 import time
 import uuid
@@ -32,6 +33,28 @@ def sim(*values):
 
 def originals(container):
     return {p.name: sha(p) for p in sorted((container / 'Documents/PreviewNotes').glob('*.ncp'))}
+
+
+def checkpoint(fixture, old, boundary):
+    # The legacy source must never become the output of a save.
+    assert (fixture / 'pending-window.ncp').read_bytes() == old
+    db = sqlite3.connect((fixture / 'notecore.sqlite').as_uri() + '?mode=ro', uri=True)
+    try:
+        db.execute('BEGIN')
+        head = db.execute("SELECT head_descriptor FROM document WHERE id='pending-window'").fetchone()
+        if boundary == 'beforeAtomicWrite':
+            assert head is None
+            return old
+        segments = db.execute("SELECT ordinal,payload FROM checkpoint_segment "
+                              "WHERE document_id='pending-window' ORDER BY ordinal").fetchall()
+        assert [row[0] for row in segments] == list(range(len(segments)))
+        body = b''.join(row[1] for row in segments)
+        assert head == (b'S2CHUN1\0' + len(body).to_bytes(8, 'big') + hashlib.sha256(body).digest(),)
+        assert db.execute("SELECT payload FROM backup_segment WHERE document_id='pending-window' "
+                          "AND origin='app' ORDER BY ordinal").fetchall() == [(old,)]
+        return body
+    finally:
+        db.close()
 
 
 def main():
@@ -129,7 +152,7 @@ def main():
                 assert command == str(installed / 'NoteCorePreview'), command
                 os.kill(victim, 0)
                 old = (fixture / 'expected-old.txt').read_bytes(); pending = (fixture / 'expected-pending.txt').read_bytes()
-                base = (fixture / 'pending-window.ncp').read_bytes()
+                base = checkpoint(fixture, old, boundary)
                 assert old.startswith(b'NCPREVIEW') and pending.startswith(b'NCRECOVERY')
                 assert base == (old if boundary == 'beforeAtomicWrite' else pending)
                 for name, data in [('old.ncp', old), ('pending.ncp', pending), ('base-before-kill.ncp', base)]:
@@ -143,7 +166,7 @@ def main():
                     except ProcessLookupError: break
                     time.sleep(.05)
                 else: raise AssertionError('Observed original PID did not terminate')
-                assert (fixture / 'pending-window.ncp').read_bytes() == base
+                assert checkpoint(fixture, old, boundary) == base
                 process.wait(timeout=90)
                 assert process.returncode != 0, 'Killed prepare invocation must not pass'
             container = Path(sim('get_app_container', device_id, BUNDLE, 'data').strip())
@@ -204,8 +227,8 @@ def main():
               'original_files_preserved': len(before), 'ordinary_payload_restored': not args.isolated,
               'isolated_simulator': args.isolated, 'runtime': runtime,
               'source_and_artifact_sha256': dict(sorted(bindings.items())),
-              'decision': 'Retain original serial Data.write(.atomic) and original owner ACK. Before API entry the old file survives; after API return but before original owner ACK a new process recovers complete pending and commits once.',
-              'scope': 'Two exact observed original test-host SIGKILLs on Apple Simulator, with fresh original Model readers. The internal temporary write/sync/rename point inside Data.write is opaque and untested. No random internal interruption, power loss, directory fsync guarantee, physical M-1/heap/stylus or production DURABLE receipt.',
+              'decision': 'Before SQL entry the original survives. After SQLite commit but before original owner ACK a new process recovers complete pending and commits once.',
+              'scope': 'Two exact observed original test-host SIGKILLs on Apple Simulator, with fresh original Model readers. No kill inside SQLite COMMIT. No random internal interruption, power loss, directory fsync guarantee, physical M-1/heap/stylus or production DURABLE receipt.',
               'c1_gate_complete': False, 'production_sqlite_authorized': False}
     destination = folder / 'result.json' if args.isolated else ROOT / 'reports/apple-atomic-cut.json'
     destination.write_text(json.dumps(report, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

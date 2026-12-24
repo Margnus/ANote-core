@@ -1,4 +1,6 @@
 """Host-result retention and ordinary UI evidence checks."""
+import hashlib
+import sqlite3
 import json
 import plistlib
 from pathlib import Path
@@ -69,6 +71,26 @@ class CheckpointEvidenceTest(unittest.TestCase):
         self.note = self.notes / 'new.ncp'
         self.title = 'AppleUI-4D9236BA-B55C-4C6B-A9A1-B0D1C1D14B1A'
         self.note.write_bytes(('NCPREVIEW\t2\nD\tid\t' + self.title + '\n').encode())
+
+    def test_sql_checkpoint_ignores_legacy_and_rejects_equal_length_corruption(self):
+        data = self.note.read_bytes()
+        db = sqlite3.connect(self.notes / 'notecore.sqlite')
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE document(id,head_descriptor,kind,deleted_at,workspace_id);
+            CREATE TABLE checkpoint_segment(document_id,ordinal,payload);
+        """)
+        head = b'S2CHUN1\0' + len(data).to_bytes(8, 'big') + hashlib.sha256(data).digest()
+        db.execute("INSERT INTO document VALUES('id',?,'paged',NULL,'local')", (head,))
+        db.execute("INSERT INTO checkpoint_segment VALUES('id',0,?)", (data,))
+        db.commit()
+        name, retained = capture_before_termination(self.notes, {}, self.title, self.root)
+        self.assertEqual(name, 'id.ncp')
+        self.assertEqual(retained.read_bytes(), data)
+        db.execute('UPDATE checkpoint_segment SET payload=zeroblob(length(payload))')
+        db.commit()
+        with self.assertRaisesRegex(ValueError, 'digest'):
+            capture_before_termination(self.notes, {}, self.title, self.root)
 
     def test_acknowledge_only_after_copy_and_reject_changed_bytes_or_name(self):
         request = self.runner / 'a08-ready'

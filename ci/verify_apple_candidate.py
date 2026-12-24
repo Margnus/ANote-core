@@ -9,6 +9,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import uuid
@@ -147,11 +148,41 @@ def verify_ordinary_ui_tests(summary, tree, expected):
     assert summary['failedTests'] == summary['skippedTests'] == summary['expectedFailures'] == 0
 
 
+def sql_checkpoints(notes, output):
+    """Read one consistent DB snapshot into isolated evidence, never the app directory."""
+    database = notes / 'notecore.sqlite'
+    if not database.exists():
+        return notes
+    folder = output / ('checkpoints-' + uuid.uuid4().hex)
+    folder.mkdir()
+    db = sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)
+    try:
+        db.execute('BEGIN')
+        for identity, head in db.execute(
+                "SELECT id,head_descriptor FROM document WHERE kind='paged' AND deleted_at IS NULL AND workspace_id='local'"):
+            if not re.fullmatch(r'[a-zA-Z0-9-]{1,128}', identity):
+                raise ValueError('Invalid local identity')
+            body = bytearray()
+            for ordinal, payload in db.execute(
+                    'SELECT ordinal,payload FROM checkpoint_segment WHERE document_id=? ORDER BY ordinal', (identity,)):
+                if ordinal * 262144 != len(body) or not 0 < len(payload) <= 262144 or len(body) + len(payload) > 41943040:
+                    raise ValueError('Invalid segment')
+                body.extend(payload)
+            if not body or head != b'S2CHUN1\0' + len(body).to_bytes(8, 'big') + hashlib.sha256(body).digest():
+                raise ValueError('Invalid checkpoint digest')
+            if body.split(b'\n', 2)[1].split(b'\t')[1] != identity.encode():
+                raise ValueError('Wrong checkpoint identity')
+            (folder / (identity + '.ncp')).write_bytes(body)
+    finally:
+        db.close()
+    return folder
+
+
 def capture_before_termination(notes, originals, title, output):
     if not re.fullmatch(r'AppleUI-[0-9A-Fa-f-]{36}', title):
         raise ValueError('Unexpected UI checkpoint request')
     matching = []
-    for path in notes.glob('*.ncp'):
+    for path in sql_checkpoints(notes, output).glob('*.ncp'):
         if path.name in originals:
             continue
         data = path.read_bytes()
@@ -435,7 +466,8 @@ def main():
         report['stage'] = 'ordinary_app_ui_tests'
         container = Path(capture('xcrun', 'simctl', 'get_app_container', device, 'dev.notecore.preview', 'data').strip())
         notes = container / 'Documents/PreviewNotes'
-        originals = {p.name: sha(p) for p in notes.glob('*.ncp')}
+        legacy = {p.name: sha(p) for p in notes.glob('*.ncp')}
+        originals = {p.name: sha(p) for p in sql_checkpoints(notes, OUTPUT).glob('*.ncp')}
         ui_result = OUTPUT / 'ui.xcresult'
         ui_command = ['xcodebuild', '-quiet', '-project', 'ios-app/NoteCorePreview.xcodeproj',
             '-scheme', 'NoteCorePreview', '-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id=' + device,
@@ -467,7 +499,9 @@ def main():
         pdf_m3_evidence = collect_pdf_m3_evidence(
             container, ios_pdf_picker_backup_directory(device), OUTPUT, pdf_source_sha)
         notes = container / 'Documents/PreviewNotes'
-        after, added_notes = ordinary_ui_notes(notes, originals)
+        assert {p.name: sha(p) for p in notes.glob('*.ncp')} == legacy, 'Legacy NCP files changed'
+        assert (notes / 'notecore.sqlite').is_file(), 'Missing unified store'
+        after, added_notes = ordinary_ui_notes(sql_checkpoints(notes, OUTPUT), originals)
         actual_file, lines = added_notes['AppleUI']
         report['stage'] = 'ordinary_app_checkpoint_comparison'
         before_digest = verify_restart_snapshot(observer.result(), actual_file)

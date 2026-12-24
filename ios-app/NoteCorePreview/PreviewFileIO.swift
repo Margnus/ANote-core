@@ -1,3 +1,4 @@
+import SQLite3
 import Foundation
 import NoteCanvasPrototype
 
@@ -214,5 +215,223 @@ enum PreviewFileIO {
         }
         if let error = enumerationError { throw error }
         return urls
+    }
+}
+
+// Confined to the model's serial storage worker. A failed open never marks a
+// directory migrated. Every retry rechecks both generations inside the lock.
+final class PreviewStore {
+    typealias Schema = UnifiedStorageSchemaV1
+    let db: UnifiedSqliteDatabase
+    private let directory: URL
+    private var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+    private let invalid = CocoaError(.fileReadCorruptFile)
+
+    init(_ directory: URL) throws {
+        self.directory = directory
+        db = try UnifiedSqliteDatabase(url: directory.appendingPathComponent(Schema.databaseFileName))
+        try db.openAndInitialize()
+        try db.exec("INSERT OR IGNORE INTO workspace VALUES('local','local',NULL,0)")
+    }
+
+    private func text(_ row: OpaquePointer, _ column: Int32) throws -> String {
+        guard let bytes = sqlite3_column_text(row, column),
+              let value = String(bytes: UnsafeBufferPointer(start: bytes, count: Int(sqlite3_column_bytes(row, column))), encoding: .utf8)
+        else { throw invalid }
+        return value
+    }
+
+    func catalog() throws -> [LocalNote] {
+        var rows: [LocalNote] = []
+        var ids = Set<String>()
+        let limit = Int(PreviewCatalogBudget.shared.maxDiskRows)
+        try db.query("""
+            SELECT id,title,modified_at,deleted_at,revision FROM document
+            WHERE workspace_id='local' AND kind='paged' LIMIT \(limit + 1)
+            """) { row in
+            guard rows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+            let id = try text(row, 0)
+            guard PreviewFileIO.isLocalDocumentId(id) else { throw invalid }
+            ids.insert(id)
+            rows.append(LocalNote(id: id, title: try text(row, 1),
+                date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(row, 2)) / 1000),
+                trashed: sqlite3_column_type(row, 3) != SQLITE_NULL, version: sqlite3_column_int64(row, 4)))
+        }
+        for url in try PreviewFileIO.catalog(directory) {
+            let id = url.deletingPathExtension().lastPathComponent
+            guard !ids.contains(id) else { continue }
+            guard rows.count < limit else { throw CatalogCapacityRefusal.tooManyRows }
+            let header = try? PreviewRecoveryCodec.shared.header(text: PreviewFileIO.readHeaderUTF8(url))
+            let title = header.flatMap { $0.documentId == id ? $0.title : nil } ?? "待恢复的笔记"
+            let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            rows.append(LocalNote(id: id, title: title, date: date ?? .distantPast))
+        }
+        return rows
+    }
+
+    struct Generation {
+        let data: Data
+        let revision: Int64
+        let deleted: Bool
+    }
+
+    // Caller holds a transaction covering the descriptor and all segments.
+    func generation(_ id: String, backup: Bool = false) throws -> Generation? {
+        let head = backup
+            ? "SELECT head_descriptor,revision,NULL,manifest_digest FROM document_backup WHERE document_id=? AND origin='app'"
+            : "SELECT head_descriptor,revision,deleted_at,manifest_digest FROM document WHERE id=? AND kind='paged' AND format_version=1"
+        var result: Generation?
+        try db.query(head + " AND workspace_id='local'", [.text(id)]) { row in
+            guard sqlite3_column_bytes(row, 0) == 48, let pointer = sqlite3_column_blob(row, 0),
+                  try text(row, 3) == Schema.emptySha256Hex else { throw invalid }
+            let descriptor = Data(bytes: pointer, count: 48)
+            var data = Data()
+            let table = backup ? "backup_segment WHERE origin='app' AND" : "checkpoint_segment WHERE"
+            try db.query("SELECT ordinal,payload FROM \(table) document_id=? ORDER BY ordinal", [.text(id)]) { part in
+                let count = Int(sqlite3_column_bytes(part, 1))
+                guard data.count % Schema.chunkBytes == 0,
+                      sqlite3_column_int64(part, 0) == Int64(data.count / Schema.chunkBytes),
+                      (1...Schema.chunkBytes).contains(count), data.count + count <= Schema.maxBodyBytes,
+                      let bytes = sqlite3_column_blob(part, 1) else { throw invalid }
+                data.append(bytes.assumingMemoryBound(to: UInt8.self), count: count)
+            }
+            guard try UnifiedSqliteDatabase.encodeDescriptor(body: data).descriptor == descriptor else { throw invalid }
+            result = Generation(data: data, revision: sqlite3_column_int64(row, 1), deleted: sqlite3_column_type(row, 2) != SQLITE_NULL)
+        }
+        return result
+    }
+
+    private func decode(_ data: Data, id: String) throws -> LocalRecoveryRead {
+        guard let string = String(data: data, encoding: .utf8) else { return .refused(.invalidUTF8) }
+        let read = PreviewRecoveryCodec.shared.read(text: string)
+        guard let snapshot = read.snapshot else { return .refused(read.failure.map(LocalReadFailure.init) ?? .invalidFormat) }
+        return PreviewFileIO.acceptRecovery(snapshot, documentId: id)
+    }
+
+    private func record(_ id: String, _ revision: Int64, _ digest: String, _ kind: String) throws {
+        _ = try db.executeUpdate("""
+            INSERT INTO operation VALUES(?,'local',?,?,?,?,?,?,'committed','{}',?)
+            """, args: [.text(UUID().uuidString), .text(id), .integer(revision - 1), .integer(revision),
+                        .text(digest), .text(Schema.emptySha256Hex), .text(kind), .integer(now)])
+    }
+
+    private func put(_ id: String, title: String, body: Data, old: Generation?, origin: String, kind: String) throws {
+        let encoded = try UnifiedSqliteDatabase.encodeDescriptor(body: body)
+        let key = [UnifiedSqlValue.text(id)]
+        let revision: Int64
+        if let old {
+            guard !old.deleted, old.revision < Int64.max else { throw invalid }
+            // Never rotate a damaged previous generation out of the repair window.
+            if kind == "save" { _ = try generation(id, backup: true) }
+            if old.data == body && kind == "save" { return }
+            revision = old.revision + 1
+            _ = try db.executeUpdate("DELETE FROM backup_segment WHERE document_id=? AND origin='app'", args: key)
+            _ = try db.executeUpdate("""
+                INSERT OR REPLACE INTO document_backup
+                SELECT id,workspace_id,title,revision,modified_at,head_descriptor,manifest_digest,?,'app' FROM document WHERE id=?
+                """, args: [.integer(now)] + key)
+            _ = try db.executeUpdate("""
+                INSERT INTO backup_segment SELECT document_id,'app',ordinal,payload FROM checkpoint_segment WHERE document_id=?
+                """, args: key)
+            _ = try db.executeUpdate("DELETE FROM checkpoint_segment WHERE document_id=?", args: key)
+            _ = try db.executeUpdate("UPDATE document SET title=?,revision=?,modified_at=?,head_descriptor=? WHERE id=?",
+                args: [.text(title), .integer(revision), .integer(now), .blob(encoded.descriptor)] + key)
+        } else {
+            revision = 0
+            _ = try db.executeUpdate("""
+                INSERT INTO document(id,workspace_id,kind,title,revision,format_version,head_descriptor,manifest_digest,origin,created_at,modified_at)
+                VALUES(?,'local','paged',?,0,1,?,?,?,?,?)
+                """, args: [.text(id), .text(title), .blob(encoded.descriptor), .text(Schema.emptySha256Hex), .text(origin), .integer(now), .integer(now)])
+        }
+        for offset in stride(from: 0, to: body.count, by: Schema.chunkBytes) {
+            let chunk = body.subdata(in: offset..<min(body.count, offset + Schema.chunkBytes))
+            _ = try db.executeUpdate("INSERT INTO checkpoint_segment VALUES(?,?,?)",
+                args: [.text(id), .integer(Int64(offset / Schema.chunkBytes)), .blob(chunk)])
+        }
+        try record(id, revision, encoded.sha256Hex, kind)
+    }
+
+    // fileExists also returns false for access failures. Only ENOENT means absent.
+    private func exists(_ url: URL) throws -> Bool {
+        do { _ = try FileManager.default.attributesOfItem(atPath: url.path); return true }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return false }
+    }
+
+    private func migrate(_ id: String) throws -> LocalRecoveryRead {
+        let file = directory.appendingPathComponent(id + ".ncp")
+        let backup = file.appendingPathExtension("bak")
+        for url in [backup, file] {
+            if url == backup, try !exists(url) { continue }
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true else { throw invalid }
+            guard let size = values.fileSize, size <= PreviewFileIO.maxReadBytes else { return .refused(.byteCapacity) }
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            var source = Data()
+            while let part = try handle.read(upToCount: min(Schema.chunkBytes, size - source.count + 1)), !part.isEmpty {
+                guard source.count + part.count <= size else { throw invalid }
+                source.append(part)
+            }
+            guard source.count == size else { throw invalid }
+            let body = source.starts(with: [0xef,0xbb,0xbf]) ? Data(source.dropFirst(3)) : source
+            let reading = try decode(body, id: id)
+            guard case .opened(let snapshot) = reading else {
+                if url == backup { throw invalid }
+                return reading
+            }
+            let digest = UnifiedSqliteDatabase.sha256Hex(source)
+            let version = body.starts(with: "NCPREVIEW\t1".utf8) ? "ncp_v1" : "ncp_v2"
+            try put(id, title: snapshot.title, body: body, old: try generation(id), origin: "legacy_ncp", kind: "migrate_legacy")
+            _ = try db.executeUpdate("""
+                INSERT INTO legacy_source_archive VALUES(?,'local',?,?,?,?,'migrated','{}',?)
+                """, args: [.text(url.lastPathComponent), .text(id), .text(version), .text(digest), .integer(Int64(size)), .integer(now)])
+            if url == file { return reading }
+        }
+        throw invalid
+    }
+
+    func open(_ id: String) throws -> LocalRecoveryRead {
+        do {
+            return try db.inImmediateTransaction {
+                if let current = try generation(id) {
+                    guard !current.deleted else { throw invalid }
+                    return try decode(current.data, id: id)
+                }
+                let read = try migrate(id)
+                if case .refused(let failure) = read { throw failure }
+                return read
+            }
+        } catch let failure as LocalReadFailure { return .refused(failure) }
+    }
+
+    func save(_ id: String, title: String, body: Data, importing: Bool = false) throws {
+        try db.inImmediateTransaction {
+            var current = try generation(id)
+            guard PreviewFileIO.isLocalDocumentId(id), !importing || current == nil else { throw invalid }
+            let legacy = directory.appendingPathComponent(id + ".ncp")
+            if current == nil, try exists(legacy) || exists(legacy.appendingPathExtension("bak")) {
+                guard !importing, case .opened = try migrate(id) else { throw invalid }
+                current = try generation(id)
+            }
+            try put(id, title: title, body: body, old: current, origin: importing ? "backup_import" : "app", kind: "save")
+        }
+    }
+
+    enum Action { case trash, recover, previous }
+    func perform(_ action: Action, note: LocalNote) throws {
+        try db.inImmediateTransaction {
+            let id = note.id
+            guard let current = try generation(id), current.revision == note.version,
+                  current.deleted == (action == .recover), current.revision < Int64.max else { throw invalid }
+            if action == .previous {
+                guard let older = try generation(id, backup: true),
+                      case .opened(let snapshot) = try decode(older.data, id: id) else { throw invalid }
+                try put(id, title: snapshot.title, body: older.data, old: current, origin: "app", kind: "restore_backup")
+            } else {
+                _ = try db.executeUpdate("UPDATE document SET deleted_at=?,revision=revision+1,modified_at=? WHERE id=?",
+                    args: [action == .trash ? .integer(now) : .null, .integer(now), .text(id)])
+                try record(id, current.revision + 1, UnifiedSqliteDatabase.sha256Hex(current.data), action == .trash ? "trash" : "restore_trash")
+            }
+        }
     }
 }

@@ -37,7 +37,7 @@ private enum NotebookAdoptionFailure: Error {
     }
 }
 
-struct LocalNote: Identifiable { let id: String; let title: String; let date: Date }
+struct LocalNote: Identifiable { let id: String; let title: String; let date: Date; var trashed = false; var version: Int64? = nil }
 enum PreviewOwnerRetirementRequest { case started, alreadyRetiring, retired, inputPending, transferPending, saveRejected, windowPending }
 enum PreviewEditorDeparture { case detached, documentClosed, retryRequired, stale }
 enum PreviewOwnerPhase { case active, retiring, retired }
@@ -595,25 +595,40 @@ final class PreviewModel: ObservableObject {
             catalogError = false; catalogFailureStatus = nil
         }
     }
+    func changeLibrary(_ action: PreviewStore.Action, _ note: LocalNote) {
+        guard !ownerRetiring, current == nil, !transferBusy, ledger.latest(documentId: note.id) == nil else {
+            status = "请先完成保存并关闭笔记"; return
+        }
+        navigationEpoch += 1
+        transferBusy = true
+        request(input: (directory, action, note), bytes: PagedPreviewCodec.shared.maximumDecodingWorkByteCharge(), compute: { input in
+            try PreviewStore(input.0).perform(input.1, note: input.2)
+        }, rejected: { transferBusy = false; status = "后台队列繁忙，请重试" }) { result in
+            self.transferBusy = false
+            if case .succeeded = result { self.status = "笔记列表已更新" }
+            else { self.status = "操作未确认，请刷新列表并检查备份" }
+            self.refresh()
+        }
+    }
     func refresh() {
         guard !ownerRetiring else { return }
         let pathUnits = directory.path.utf16.count
         guard pathUnits <= Int32.max else { showCatalogFailure("列表路径超过预览容量，原列表仍保留"); return }
         request(input: directory, bytes: PreviewCatalogBudget.shared.workByteCharge(directoryPathCodeUnits: Int32(pathUnits)), compute: { root -> PreparedCatalog in
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let urls: [URL]
-            do { urls = try PreviewFileIO.catalog(root) }
+            do {
+                // Opening an empty library for a memory-only session must not create a database.
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                var failure: Error?
+                guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil,
+                    options: [.skipsSubdirectoryDescendants], errorHandler: { _, error in failure = error; return false })
+                else { throw CocoaError(.fileReadUnknown) }
+                if entries.nextObject() == nil {
+                    if let failure { throw failure }
+                    return .complete([])
+                }
+                return .complete(try PreviewStore(root).catalog())
+            }
             catch is CatalogCapacityRefusal { return .capacity }
-            return .complete(urls.map { url -> LocalNote in
-                let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                let id = url.deletingPathExtension().lastPathComponent
-                let title: String
-                if let encoded = try? PreviewFileIO.readHeaderUTF8(url),
-                   let header = try? PreviewRecoveryCodec.shared.header(text: encoded), header.documentId == id {
-                    title = header.title
-                } else { title = "待恢复的笔记" }
-                return LocalNote(id: id, title: title, date: date)
-            })
         }, rejected: { installCatalog(notes, failure: "后台队列繁忙，请重试读取笔记") }) { result in
             switch result {
             case .succeeded(let prepared):
@@ -651,7 +666,12 @@ final class PreviewModel: ObservableObject {
         request(input: (Self.file(id, directory: directory), id, retained, beforeOpenRead), bytes: workBytes, compute: { input in
             if let retained = input.2 as? PagedPreviewSnapshot { return PreviewFileIO.acceptRecovery(retained, documentId: input.1) }
             guard input.2 == nil else { throw CocoaError(.fileReadCorruptFile) }
-            return try PreviewFileIO.readRecovery(input.0, documentId: input.1, beforeRead: input.3)
+            do {
+                try input.3()
+                return try PreviewStore(input.0.deletingLastPathComponent()).open(input.1)
+            } catch let error as NSError where error.domain == NSCocoaErrorDomain || error.domain == NSPOSIXErrorDomain {
+                return .refused(.ioFailure)
+            }
         }, rejected: { status = "后台队列繁忙，请重新打开笔记" }) { result in
             guard self.navigationEpoch == navigation, self.current === previous, isRequested() else { return }
             let latest = self.ledger.latest(documentId: id)
@@ -756,7 +776,9 @@ final class PreviewModel: ObservableObject {
             let root = try PagedPreviewCodec.shared.doCopyAsNew(source: source, documentId: SceneId(value: input.3),
                 pageIds: pages, layerIds: layers, objectIds: objects)
             guard !FileManager.default.fileExists(atPath: input.2.path) else { throw CocoaError(.fileWriteFileExists) }
-            try PreviewFileIO.writeUTF8(PagedPreviewCodec.shared.encode(root: root), to: input.2)
+            let snapshot = try PagedPreviewSnapshot.companion.fromRoot(root: root)
+            try PreviewStore(input.2.deletingLastPathComponent()).save(input.3, title: snapshot.title,
+                body: Data(try snapshot.encode().utf8), importing: true)
             return .success(root)
         }, rejected: {
             if scoped { url.stopAccessingSecurityScopedResource() }
@@ -811,7 +833,14 @@ final class PreviewModel: ObservableObject {
             }
             let admission = try! executor.submit(input: (attempt, Self.file(attempt.snapshot.documentId, directory: directory), observeWriteBoundary),
                 chargedBytes: attempt.snapshot.encodingWorkByteCharge, compute: { input in
-                    try PreviewFileIO.writeSnapshot(input.0.snapshot, to: input.1, observeBoundary: input.2)
+                    let snapshot = input.0.snapshot
+                    input.2(.beforeEncoding)
+                    let encoded = try snapshot.encode()
+                    input.2(.afterEncoding)
+                    let body = Data(encoded.utf8)
+                    input.2(.beforeAtomicWrite)
+                    try PreviewStore(input.1.deletingLastPathComponent()).save(snapshot.documentId, title: snapshot.title, body: body)
+                    input.2(.afterAtomicWrite)
                     return true
                 }, receive: { input, result in
                     let success: Bool
@@ -1165,12 +1194,24 @@ struct PreviewRoot: View {
                         }
                         Section("本机笔记") {
                             if model.catalogError { Button("重新读取笔记") { model.refresh() } }
-                            ForEach(model.notes) { note in
+                            ForEach(model.notes.filter { !$0.trashed }) { note in
                                 Button { window.open(note.id) } label: {
                                     VStack(alignment: .leading) { Text(note.title).font(.headline); Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary) }
+                                }.contextMenu {
+                                    if note.version != nil {
+                                        Button("恢复上一版") { model.changeLibrary(.previous, note) }
+                                        Button("移入回收站", role: .destructive) { model.changeLibrary(.trash, note) }
+                                    }
                                 }
                             }
-                            if model.notes.isEmpty { Text(model.catalogError ? "暂时无法读取笔记，请稍后重试。" : "还没有笔记，写下第一个想法。").foregroundStyle(.secondary) }
+                            if !model.notes.contains(where: { !$0.trashed }) { Text(model.catalogError ? "暂时无法读取笔记，请稍后重试。" : "还没有笔记，写下第一个想法。").foregroundStyle(.secondary) }
+                        }
+                        if model.notes.contains(where: { $0.trashed }) {
+                            Section("回收站") {
+                                ForEach(model.notes.filter { $0.trashed }) { note in
+                                    Button("恢复 · " + note.title) { model.changeLibrary(.recover, note) }
+                                }
+                            }
                         }
                         if !model.status.isEmpty { Text(model.status).font(.caption) }
                     }.navigationTitle("NoteCore").refreshable { model.refresh() }

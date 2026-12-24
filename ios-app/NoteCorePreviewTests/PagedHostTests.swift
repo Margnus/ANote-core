@@ -24,7 +24,7 @@ final class PagedHostTests: XCTestCase {
             model.current == nil && model.ownerRetirementStatus.pendingWrites == 0
         }
         let file = dir.appendingPathComponent(note.documentId + ".ncp")
-        XCTAssertEqual(try PreviewFileIO.readUTF8(file), expected)
+        XCTAssertEqual(try storedText(file), expected)
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("original highlighter owner retires") { model.ownerRetirementStatus.phase == .retired }
         let fresh = PreviewModel(directory: dir)
@@ -41,7 +41,7 @@ final class PagedHostTests: XCTestCase {
         fresh.close()
         XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
         try await eventually("fresh highlighter owner retires") { fresh.ownerRetirementStatus.phase == .retired }
-        XCTAssertEqual(try Data(contentsOf: file), Data(expected.utf8))
+        XCTAssertEqual(try storedBytes(file), Data(expected.utf8))
     }
 
     @MainActor func testOriginalModelSourceCheckpointSurvivesSqliteRollback() async throws {
@@ -76,7 +76,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
         release.signal()
         try await eventually("source file receipt drains ledger") { model.ownerRetirementStatus.pendingWrites == 0 }
-        XCTAssertEqual(try Data(contentsOf: file), pendingBytes)
+        XCTAssertEqual(try storedBytes(file), pendingBytes)
         model.close()
         XCTAssertNil(model.current)
         XCTAssertFalse(source.retryPendingStroke())
@@ -84,7 +84,7 @@ final class PagedHostTests: XCTestCase {
         try await eventually("source owner retires before SQLite recovery") { model.ownerRetirementStatus.phase == .retired }
 
         func recoveredCanonical(_ nonce: String) throws -> Data {
-            let decoded = try PreviewRecoveryCodec.shared.decode(text: PreviewFileIO.readUTF8(file))
+            let decoded = try PreviewRecoveryCodec.shared.decode(text: storedText(file))
             let result = PagedPreviewNotebook.companion.openRecovery(snapshot: decoded, sessionNonce: nonce,
                 budget: try DocumentBudget(maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
                     journalEntries: 4096, journalBytes: 32 * 1024 * 1024, identityBytes: 4 * 1024 * 1024,
@@ -140,7 +140,7 @@ final class PagedHostTests: XCTestCase {
         try insertMigration()
         try execute("ROLLBACK")
         XCTAssertEqual(try scalar("SELECT count(*) FROM migration"), "0")
-        XCTAssertEqual(try Data(contentsOf: file), pendingBytes)
+        XCTAssertEqual(try storedBytes(file), pendingBytes)
         XCTAssertEqual(try recoveredCanonical("retry-after-sqlite-rollback"), canonicalBytes)
         try execute("BEGIN IMMEDIATE")
         try insertMigration()
@@ -153,7 +153,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(try scalar("SELECT lower(hex(canonical)) FROM migration WHERE op='source-import'"),
                        canonicalBytes.map { String(format: "%02x", $0) }.joined())
         XCTAssertEqual(try scalar("PRAGMA quick_check"), "ok")
-        XCTAssertEqual(try Data(contentsOf: file), pendingBytes)
+        XCTAssertEqual(try storedBytes(file), pendingBytes)
     }
 
     @MainActor func testInvalidLocalFileIdentityRefusesBeforeIOAndPreservesCurrentInput() async throws {
@@ -281,7 +281,7 @@ final class PagedHostTests: XCTestCase {
         let content = note.captureRecovery()
         XCTAssertTrue(model.save())
         try await eventually("fresh original owner confirms completed content") { model.ownerRetirementStatus.pendingWrites == 0 }
-        guard case .opened(let actual) = try PreviewFileIO.readRecovery(file, documentId: note.documentId, beforeRead: {}) else { throw CocoaError(.fileReadCorruptFile) }
+        guard case .opened(let actual) = try PreviewStore(dir).open(note.documentId) else { throw CocoaError(.fileReadCorruptFile) }
         XCTAssertNil(actual.pending); XCTAssertTrue(actual.sameContent(other: content))
         XCTAssertEqual(actual.root.scene.objectCount, recover ? 1 : 0)
         model.close(); XCTAssertNil(model.current); XCTAssertEqual(model.beginOwnerRetirement(), .started)
@@ -393,7 +393,7 @@ final class PagedHostTests: XCTestCase {
         let expected = try note.capture().encode()
         XCTAssertEqual(b.leave(), .documentClosed); XCTAssertNil(model.current)
         try await eventually("last window writes through original worker") { model.ownerRetirementStatus.pendingWrites == 0 }
-        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent(id + ".ncp"), encoding: .utf8), expected)
+        XCTAssertEqual(try storedText(dir.appendingPathComponent(id + ".ncp")), expected)
         a.open(id); try await eventually("requesting library window rejoins") { a.current != nil }
         let reopened = try XCTUnwrap(a.current)
         var inputView: InkUIView? = InkUIView(note: reopened)
@@ -442,7 +442,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertTrue(model.retryRetainedWrites())
         try await eventually("original pending write confirms") { model.ownerRetirementStatus.pendingWrites == 0 }
         let file = dir.appendingPathComponent(checkpoint.documentId + ".ncp")
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), try checkpoint.encode())
+        XCTAssertEqual(try storedText(file), try checkpoint.encode())
         XCTAssertEqual(b.leave(), .documentClosed); XCTAssertNil(model.current)
         let restored = PreviewModel(directory: dir), window = PreviewWindowState(model: restored)
         window.appear(); window.open(checkpoint.documentId)
@@ -453,7 +453,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(resumed.totalStrokeCount, 1); XCTAssertEqual(resumed.pointCount(index: 0), 3)
         XCTAssertEqual(window.leave(), .documentClosed)
         try await eventually("committed replacement writes") { restored.ownerRetirementStatus.pendingWrites == 0 }
-        let canonical = try PreviewRecoveryCodec.shared.decode(text: String(contentsOf: file, encoding: .utf8))
+        let canonical = try PreviewRecoveryCodec.shared.decode(text: storedText(file))
         XCTAssertNil(canonical.pending); XCTAssertEqual(canonical.root.scene.objectCount, 1)
         a.disappear(); b.disappear(); window.disappear()
         for owner in [model, restored] {
@@ -694,7 +694,7 @@ final class PagedHostTests: XCTestCase {
         try FileManager.default.removeItem(at: dir); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         XCTAssertTrue(model.retryRetainedWrites())
         try await eventually("pending checkpoint writes through original worker") { model.ownerRetirementStatus.pendingWrites == 0 }
-        XCTAssertEqual(try PreviewFileIO.readUTF8(file), try checkpoint.encode())
+        XCTAssertEqual(try storedText(file), try checkpoint.encode())
         model.close(); XCTAssertNil(model.current); XCTAssertFalse(note.retryPendingStroke())
         let reopened = PreviewModel(directory: dir); reopened.open("pending-swift")
         try await eventually("fresh default owner retains pending without automatic commit") { reopened.current?.hasPendingStroke == true }
@@ -706,12 +706,12 @@ final class PagedHostTests: XCTestCase {
         try FileManager.default.moveItem(at: dir, to: held); try Data("blocked".utf8).write(to: dir)
         XCTAssertTrue(reopened.save())
         try await eventually("actual failed IO remains in original ledger") { reopened.ownerRetirementStatus.retryRequired == 1 }
-        XCTAssertEqual(try PreviewFileIO.readUTF8(held.appendingPathComponent("pending-swift.ncp")), try checkpoint.encode())
+        XCTAssertEqual(try storedText(held.appendingPathComponent("pending-swift.ncp")), try checkpoint.encode())
         XCTAssertTrue(restored.totalStrokeCount == 1 && !restored.hasPendingStroke)
         try FileManager.default.removeItem(at: dir); try FileManager.default.moveItem(at: held, to: dir)
         XCTAssertTrue(reopened.retryRetainedWrites())
         try await eventually("repair writes canonical replacement") { reopened.ownerRetirementStatus.pendingWrites == 0 }
-        XCTAssertTrue(try PreviewFileIO.readUTF8(file).hasPrefix("NCPREVIEW\t2\n"))
+        XCTAssertTrue(try storedText(file).hasPrefix("NCPREVIEW\t2\n"))
         reopened.close(); XCTAssertNil(reopened.current)
         let final = PreviewModel(directory: dir); final.open("pending-swift")
         try await eventually("normal new owner reopens one committed stroke") { final.current?.totalStrokeCount == 1 }
@@ -719,7 +719,11 @@ final class PagedHostTests: XCTestCase {
         final.close()
         let signedOperation = encoded.replacingOccurrences(of: "\t\(operation)\n", with: "\t-001\(operation.dropFirst(4))\n")
         let signedLength = encoded.replacingOccurrences(of: "\n\(base.utf16.count)\t", with: "\n+\(base.utf16.count)\t")
-        let refused = PreviewModel(directory: dir)
+        let corruptDir = directory()
+        defer { try? FileManager.default.removeItem(at: corruptDir) }
+        try FileManager.default.createDirectory(at: corruptDir, withIntermediateDirectories: true)
+        let corruptFile = corruptDir.appendingPathComponent("pending-swift.ncp")
+        let refused = PreviewModel(directory: corruptDir)
         let refusedInputs: [(String, PreviewReadFailure)] = [
             (String(encoded.dropLast()), .invalidOrUnsupportedFormat), (signedOperation, .invalidOrUnsupportedFormat),
             (signedLength, .invalidOrUnsupportedFormat), (encoded.replacingOccurrences(of: "MONOLINE", with: "PRESSURE"), .unsupportedPreviewContent)]
@@ -727,10 +731,10 @@ final class PagedHostTests: XCTestCase {
             let reading = PreviewRecoveryCodec.shared.read(text: corrupt)
             XCTAssertNil(reading.snapshot); XCTAssertEqual(reading.failure, reason)
             XCTAssertThrowsError(try PreviewRecoveryCodec.shared.decode(text: corrupt))
-            try PreviewFileIO.writeUTF8(corrupt, to: file)
+            try PreviewFileIO.writeUTF8(corrupt, to: corruptFile)
             refused.open("pending-swift")
             try await eventually("malformed recovery refuses entire opening") { refused.status == (reason == .unsupportedPreviewContent ? LocalReadFailure.unsupportedContent.message : LocalReadFailure.invalidFormat.message) }
-            XCTAssertNil(refused.current); XCTAssertEqual(try PreviewFileIO.readUTF8(file), corrupt)
+            XCTAssertNil(refused.current); XCTAssertEqual(try PreviewFileIO.readUTF8(corruptFile), corrupt)
         }
     }
     private func androidViewWorkerFiles() throws -> (pending: Data, canonical: Data) {
@@ -812,7 +816,7 @@ final class PagedHostTests: XCTestCase {
                 XCTAssertTrue(model.status.hasPrefix("已打开"))
             }
             let file = dir.appendingPathComponent(snapshot.documentId + ".ncp")
-            XCTAssertEqual(try Data(contentsOf: file), Data(try snapshot.encode().utf8))
+            XCTAssertEqual(try storedBytes(file), Data(try snapshot.encode().utf8))
             XCTAssertEqual(model.beginOwnerRetirement(), .started)
             try await eventually("isolated owner retires") { model.ownerRetirementStatus.phase == .retired }
         }
@@ -917,12 +921,12 @@ final class PagedHostTests: XCTestCase {
         try await eventually("Apple confirms original worker canonical bytes") {
             exact.status.hasPrefix("已保存") && exact.ownerRetirementStatus.pendingWrites == 0
         }
-        XCTAssertEqual(try Data(contentsOf: file), canonicalBytes)
+        XCTAssertEqual(try storedBytes(file), canonicalBytes)
         XCTAssertTrue(note.retryPendingStroke()); XCTAssertTrue(exact.save())
         XCTAssertFalse(note.hasPendingStroke); XCTAssertEqual(note.inputReservedByteCharge, 0)
         XCTAssertEqual(note.totalStrokeCount, 1); XCTAssertEqual(note.changeVersion, 2)
         XCTAssertTrue(note.stroke(index: 0).samples === samples)
-        XCTAssertEqual(try Data(contentsOf: file), canonicalBytes)
+        XCTAssertEqual(try storedBytes(file), canonicalBytes)
         exact.close(); XCTAssertNil(exact.current)
         XCTAssertEqual(exact.beginOwnerRetirement(), .started)
         try await eventually("writer drains") { exact.ownerRetirementStatus.phase == .retired }
@@ -1020,7 +1024,7 @@ final class PagedHostTests: XCTestCase {
             model.status == "未提交笔迹已保存为恢复记录，请重试提交" &&
                 ledger.states().isEmpty && (try? worker.status().chargedBytes) == 0
         }
-        XCTAssertEqual(try Data(contentsOf: file), pendingBytes)
+        XCTAssertEqual(try storedBytes(file), pendingBytes)
         XCTAssertTrue(note.pendingStroke() === checkpoint.pending)
         model.close(); XCTAssertNil(model.current)
         XCTAssertFalse(note.retryPendingStroke())
@@ -1037,7 +1041,7 @@ final class PagedHostTests: XCTestCase {
         }
         XCTAssertTrue(restored.retryPendingStroke()); XCTAssertEqual(restored.changeVersion, 2)
         XCTAssertEqual(restored.totalStrokeCount, 1); XCTAssertEqual(restored.pointCount(index: 0), 4)
-        XCTAssertEqual(try Data(contentsOf: file), canonicalBytes)
+        XCTAssertEqual(try storedBytes(file), canonicalBytes)
         reopened.close(); XCTAssertNil(reopened.current)
         XCTAssertEqual(reopened.beginOwnerRetirement(), .started)
         try await eventually("replacement worker drains") { reopened.ownerRetirementStatus.phase == .retired }
@@ -1065,14 +1069,8 @@ final class PagedHostTests: XCTestCase {
     }
 
     private func longFileIdentity(_ url: URL) throws -> (bytes: Int, sha256: String) {
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        var digest = SHA256(), size = 0
-        while let bytes = try file.read(upToCount: 8192), !bytes.isEmpty {
-            size += bytes.count
-            digest.update(data: bytes)
-        }
-        return (size, digest.finalize().map { String(format: "%02x", $0) }.joined())
+        let body = try storedBytes(url)
+        return (body.count, UnifiedSqliteDatabase.sha256Hex(body))
     }
 
     @MainActor func testLongAndroidCheckpointThroughOriginalAppleWorkerAndBudget() async throws {
@@ -1377,7 +1375,7 @@ final class PagedHostTests: XCTestCase {
         }, .started)
         try await eventually("ninth document saves before owner retirement") { finished }
         for (id, expected) in accepted {
-            XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent(id + ".ncp"), encoding: .utf8), expected)
+            XCTAssertEqual(try storedText(dir.appendingPathComponent(id + ".ncp")), expected)
         }
     }
     @MainActor func testOwnerRetirementWritesAcceptedRootThenStopsAndReleasesOwner() async throws {
@@ -1399,7 +1397,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(model?.beginOwnerRetirement(), .alreadyRetiring)
         model = nil
         try await eventually("owner retirement completed") { finished && observer == nil }
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), expected)
+        XCTAssertEqual(try storedText(file), expected)
     }
     @MainActor func testOwnerReferenceDropKeepsFailedWriteUntilOriginalRetirement() async throws {
         let dir = directory(); try Data("blocked".utf8).write(to: dir)
@@ -1420,7 +1418,7 @@ final class PagedHostTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         XCTAssertEqual(model?.retryRetainedWrites(), true)
         try await eventually("original owner writes repaired file") { model?.ownerRetirementStatus.pendingWrites == 0 }
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), expected)
+        XCTAssertEqual(try storedText(file), expected)
         var finished = false
         XCTAssertEqual(model?.beginOwnerRetirement { status in
             XCTAssertTrue(status.workerStopped); XCTAssertEqual(status.pendingWrites, 0); finished = true
@@ -1448,7 +1446,7 @@ final class PagedHostTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         XCTAssertEqual(observer?.retryRetainedWrites(), true)
         try await eventually("repair releases the original owner") { finished && observer == nil }
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), expected)
+        XCTAssertEqual(try storedText(file), expected)
     }
     @MainActor func testOwnerRetirementRefusesActiveInputAndOutstandingExportWithoutCancellingThem() async throws {
         let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
@@ -1481,7 +1479,7 @@ final class PagedHostTests: XCTestCase {
         let original = try note.capture().encode()
         let savedIdentity = note.snapshot()
         defer { withExtendedLifetime(savedIdentity) {} }
-        try await eventually("initial saved marker") { model.status.hasPrefix("已保存") && (try? String(contentsOf: file, encoding: .utf8)) == original }
+        try await eventually("initial saved marker") { model.status.hasPrefix("已保存") && (try? storedText(file)) == original }
         try FileManager.default.moveItem(at: dir, to: moved)
         try Data("blocked directory".utf8).write(to: dir)
         XCTAssertTrue(model.save()); XCTAssertTrue(model.status.hasPrefix("已保存"))
@@ -1492,7 +1490,7 @@ final class PagedHostTests: XCTestCase {
         try FileManager.default.removeItem(at: dir)
         try FileManager.default.moveItem(at: moved, to: dir)
         XCTAssertTrue(model.save())
-        try await eventually("repair saves retained current root") { model.status.hasPrefix("已保存") && (try? String(contentsOf: file, encoding: .utf8)) == changed }
+        try await eventually("repair saves retained current root") { model.status.hasPrefix("已保存") && (try? storedText(file)) == changed }
         model.close(); XCTAssertNil(model.current)
         let reopened = PreviewModel(directory: dir); reopened.open(note.documentId)
         try await eventually("reopen adopts saved revision") { reopened.current != nil }
@@ -1540,11 +1538,11 @@ final class PagedHostTests: XCTestCase {
             XCTAssertTrue(model.save())
             try await eventually("source written before export capacity check") { model.status.hasPrefix("已保存") }
             let file = dir.appendingPathComponent("export-budget.ncp")
-            let original = try Data(contentsOf: file)
+            let original = try storedBytes(file)
             model.prepareExport()
             try await eventually("original worker export completes") { !model.transferBusy }
             XCTAssertTrue(model.current?.snapshot() === root)
-            XCTAssertEqual(try Data(contentsOf: file), original)
+            XCTAssertEqual(try storedBytes(file), original)
             if limit < charge {
                 XCTAssertNil(model.exportDocument); XCTAssertEqual(model.exportRetainedByteCharge, 0)
                 XCTAssertEqual(model.status, "备份超过预览导出容量，原笔记仍保留")
@@ -1677,10 +1675,10 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(model.ownerRetirementStatus.pendingWrites, 1)
         XCTAssertEqual(model.ownerRetirementStatus.inFlightWrites, 0)
         XCTAssertEqual(model.ownerRetirementStatus.retryRequired, 0)
-        XCTAssertEqual(try Data(contentsOf: file), original)
+        XCTAssertEqual(try storedBytes(file), original)
         model.finishExport()
         try await eventually("export release redispatches the save") { model.ownerRetirementStatus.pendingWrites == 0 }
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), edited)
+        XCTAssertEqual(try storedText(file), edited)
         XCTAssertTrue(model.status.hasPrefix("已保存"))
         model.close()
     }
@@ -1709,7 +1707,7 @@ final class PagedHostTests: XCTestCase {
         model.close()
         XCTAssertNil(model.exportDocument)
         let originalURL = dir.appendingPathComponent(originalId + ".ncp")
-        XCTAssertEqual(try String(contentsOf: originalURL, encoding: .utf8), originalBytes)
+        XCTAssertEqual(try storedText(originalURL), originalBytes)
     }
     @MainActor func testNativeScalarBatchBridgeValidatesLengthsAndCopiesAcceptedData() throws {
         func data<T>(_ values: [T]) -> NSData {
@@ -1756,9 +1754,9 @@ final class PagedHostTests: XCTestCase {
         model.applyEdit(PreviewEditRename(title: "合法😀")); model.applyEdit(PreviewEditInsertPage.shared)
         XCTAssertEqual(note.pageCount, 2); XCTAssertNil(note.lastFailure)
         let file = dir.appendingPathComponent(note.documentId + ".ncp"), expected = try note.capture().encode()
-        try await eventually("typed edits save through original ledger") { (try? String(contentsOf: file, encoding: .utf8)) == expected }
+        try await eventually("typed edits save through original ledger") { model.ownerRetirementStatus.pendingWrites == 0 && (try? storedText(file)) == expected }
         model.close(); XCTAssertNil(model.current)
-        let reopened = try PagedPreviewCodec.shared.decode(text: PreviewFileIO.readUTF8(file))
+        let reopened = try PagedPreviewCodec.shared.decode(text: storedText(file))
         XCTAssertEqual(reopened.title, "合法😀"); XCTAssertEqual(reopened.pageCount, 2); XCTAssertEqual(reopened.scene.objectCount, 1)
     }
     @MainActor func testAuthorityConstructionFailureIsRecoverableInSwift() throws {
@@ -1875,8 +1873,8 @@ final class PagedHostTests: XCTestCase {
         try await eventually("exported copy imported") { !model.transferBusy }
         let restored = try XCTUnwrap(model.current).snapshot()
         assertRemapped(copy, restored)
-        XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent(copy.id.value + ".ncp")), exported.data)
-        XCTAssertEqual(try PreviewFileIO.readUTF8(dir.appendingPathComponent(restored.id.value + ".ncp")),
+        XCTAssertEqual(try storedBytes(dir.appendingPathComponent(copy.id.value + ".ncp")), exported.data)
+        XCTAssertEqual(try storedText(dir.appendingPathComponent(restored.id.value + ".ncp")),
                        try PagedPreviewCodec.shared.encode(root: restored))
         XCTAssertEqual(try Data(contentsOf: backup), exported.data)
         XCTAssertEqual(try Data(contentsOf: sourceURL), original)
@@ -1890,7 +1888,7 @@ final class PagedHostTests: XCTestCase {
         try await eventually("actual Android return imported") { !model.transferBusy }
         let roundTrip = try XCTUnwrap(model.current).snapshot()
         assertRemapped(returnedRoot, roundTrip)
-        XCTAssertEqual(try PreviewFileIO.readUTF8(dir.appendingPathComponent(roundTrip.id.value + ".ncp")),
+        XCTAssertEqual(try storedText(dir.appendingPathComponent(roundTrip.id.value + ".ncp")),
                        try PagedPreviewCodec.shared.encode(root: roundTrip))
         XCTAssertEqual(try Data(contentsOf: returned), returnedBytes)
         model.close()
@@ -1953,8 +1951,9 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(model.editorCount, 0)
         let record = try XCTUnwrap(model.notes.first)
         let file = dir.appendingPathComponent(record.id + ".ncp")
-        XCTAssertEqual(try PreviewFileIO.catalog(dir), [file])
-        let bytes = try Data(contentsOf: file)
+        XCTAssertTrue(try PreviewFileIO.catalog(dir).isEmpty)
+        XCTAssertEqual(try PreviewStore(dir).catalog().map { $0.id }, [record.id])
+        let bytes = try storedBytes(file)
         let copy = try PagedPreviewCodec.shared.decode(text: String(decoding: bytes, as: UTF8.self))
         XCTAssertEqual(copy.id.value, record.id)
         XCTAssertNotEqual(copy.id.value, source.id.value)
@@ -1979,7 +1978,7 @@ final class PagedHostTests: XCTestCase {
         let active = try XCTUnwrap(model.current)
         try await eventually("import finishes alongside new note") { !model.transferBusy }
         XCTAssertTrue(model.current === active); XCTAssertEqual(active.pageCount, 1)
-        try await eventually("both documents saved") { (try? PreviewFileIO.catalog(dir).count) == 2 }
+        try await eventually("both documents saved") { model.ownerRetirementStatus.pendingWrites == 0 && (try? PreviewStore(dir).catalog().count) == 2 }
         model.close()
     }
     @MainActor func testLateOpenCannotReplaceNewActiveOwner() async throws {
@@ -2042,7 +2041,7 @@ final class PagedHostTests: XCTestCase {
         XCTAssertEqual(model.current?.documentId, "newer")
         XCTAssertEqual(lock.withLock { reads }, 2)
         let file = dir.appendingPathComponent(original.documentId + ".ncp")
-        XCTAssertEqual(try PreviewRecoveryCodec.shared.header(text: PreviewFileIO.readHeaderUTF8(file)).title,
+        XCTAssertEqual(try PreviewRecoveryCodec.shared.header(text: storedText(file)).title,
                        "Saved while opening")
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("model retires") { model.ownerRetirementStatus.phase == .retired }
@@ -2062,7 +2061,7 @@ final class PagedHostTests: XCTestCase {
         model.applyEdit(PreviewEditDeletePage.shared); XCTAssertEqual(note.totalStrokeCount, 2)
         model.applyEdit(PreviewEditUndo.shared); XCTAssertEqual(note.totalStrokeCount, 3)
         let encoded = try note.capture().encode(), file = dir.appendingPathComponent(id + ".ncp")
-        try await eventually("full root written") { (try? String(contentsOf: file, encoding: .utf8)) == encoded && model.status.hasPrefix("已保存") }
+        try await eventually("full root written") { model.ownerRetirementStatus.pendingWrites == 0 && (try? storedText(file)) == encoded && model.status.hasPrefix("已保存") }
         model.close(); XCTAssertNil(model.current)
         XCTAssertFalse(note.beginStroke(x: 1, y: 2, pressure: 0.5, timeMicros: 3))
         let reopened = PreviewModel(directory: dir); reopened.open(id)
@@ -2093,7 +2092,8 @@ final class PagedHostTests: XCTestCase {
         model.open("legacy-corner"); try await eventually("v1 reopens") { model.current != nil }
         model.applyEdit(PreviewEditInsertPage.shared)
         let expected = try XCTUnwrap(model.current).capture().encode()
-        try await eventually("first edit writes v2") { (try? String(contentsOf: file, encoding: .utf8)) == expected }
+        try await eventually("first edit writes v2") { model.ownerRetirementStatus.pendingWrites == 0 && (try? storedText(file)) == expected }
+        XCTAssertEqual(try PreviewFileIO.readUTF8(file), original)
         let root = try PagedPreviewCodec.shared.decode(text: expected)
         XCTAssertEqual(root.pageCount, 2)
         XCTAssertEqual(root.scene.objects().first?.samples.y(index: 1), 1399)
@@ -2114,7 +2114,7 @@ final class PagedHostTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         XCTAssertTrue(model.save())
         let file = dir.appendingPathComponent(id + ".ncp")
-        try await eventually("repaired retry writes exact root") { (try? String(contentsOf: file, encoding: .utf8)) == expected && model.status.hasPrefix("已保存") }
+        try await eventually("repaired retry writes exact root") { model.ownerRetirementStatus.pendingWrites == 0 && (try? storedText(file)) == expected && model.status.hasPrefix("已保存") }
         model.close()
     }
     @MainActor func testNativeRendererChangesPageCacheAndAppliesFullAffineDotWidth() throws {
@@ -2411,7 +2411,7 @@ final class PagedHostTests: XCTestCase {
         model.applyEdit(PreviewEditRedo.shared)
         XCTAssertEqual(note.stroke(index: 0).transform.tx, moved)
         let expected = try note.capture().encode(), file = dir.appendingPathComponent(id + ".ncp")
-        try await eventually("redone transform saved") { (try? String(contentsOf: file, encoding: .utf8)) == expected && model.status.hasPrefix("已保存") }
+        try await eventually("redone transform saved") { model.ownerRetirementStatus.pendingWrites == 0 && (try? storedText(file)) == expected && model.status.hasPrefix("已保存") }
         model.close(); XCTAssertNil(model.current)
         let reopened = PreviewModel(directory: dir); reopened.open(id)
         try await eventually("new owner receives lasso edit") { reopened.current != nil }
@@ -3197,5 +3197,105 @@ private final class SyntheticInkEvent: UIEvent {
     override func coalescedTouches(for touch: UITouch) -> [UITouch]? { real }
     override func predictedTouches(for touch: UITouch) -> [UITouch]? {
         predictionReads += 1; return [SyntheticInkTouch(199, 1)]
+    }
+}
+
+// A legacy URL identifies the same document, never a fallback for missing SQL rows.
+func storedBytes(_ url: URL) throws -> Data {
+    let store = try PreviewStore(url.deletingLastPathComponent())
+    let id = url.deletingPathExtension().lastPathComponent
+    return try store.db.inImmediateTransaction {
+        guard let current = try store.generation(id) else { throw CocoaError(.fileReadNoSuchFile) }
+        return current.data
+    }
+}
+
+func storedText(_ url: URL) throws -> String {
+    String(decoding: try storedBytes(url), as: UTF8.self)
+}
+
+extension PagedHostTests {
+    func testUnifiedMigrationRollbackRetryAndTrashABA() throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let id = "migrate"
+        let url = dir.appendingPathComponent(id + ".ncp")
+        let backup = url.appendingPathExtension("bak")
+        func body(_ title: String) -> Data {
+            Data("NCPREVIEW\t2\nD\tmigrate\t\(title)\t1\t0\t0\nG\tpage\tlayer\t595.0\t842.0\tBLANK\t0\nEND\n".utf8)
+        }
+        let old = body("Old"), latest = body("Latest")
+        try old.write(to: backup)
+        try latest.write(to: url)
+        try store.db.exec("""
+            CREATE TRIGGER fail_archive BEFORE INSERT ON legacy_source_archive
+            WHEN NEW.source_id='migrate.ncp' BEGIN SELECT RAISE(ABORT,'simulated failure'); END
+            """)
+        XCTAssertThrowsError(try store.open(id))
+        XCTAssertThrowsError(try store.save(id, title: "Unsafe", body: body("Unsafe")))
+        XCTAssertNil(try store.generation(id))
+        XCTAssertNil(try store.generation(id, backup: true))
+        try store.db.exec("DROP TRIGGER fail_archive")
+        guard case .opened = try store.open(id) else { return XCTFail("Migration retry failed") }
+        XCTAssertEqual(try store.generation(id)?.data, latest)
+        XCTAssertEqual(try store.generation(id, backup: true)?.data, old)
+        let first = try XCTUnwrap(store.catalog().first)
+        try store.perform(.previous, note: first)
+        XCTAssertEqual(try storedBytes(url), old)
+        XCTAssertEqual(try store.generation(id, backup: true)?.data, latest)
+        XCTAssertThrowsError(try store.perform(.previous, note: first))
+        let active = try XCTUnwrap(store.catalog().first)
+        try store.perform(.trash, note: active)
+        let trash = try XCTUnwrap(PreviewStore(dir).catalog().first)
+        XCTAssertTrue(trash.trashed)
+        XCTAssertThrowsError(try store.open(id))
+        XCTAssertThrowsError(try store.save(id, title: "Unsafe", body: body("Unsafe")))
+        try store.perform(.recover, note: trash)
+        XCTAssertThrowsError(try store.perform(.trash, note: active))
+        XCTAssertEqual(try storedBytes(url), old)
+        XCTAssertEqual(try Data(contentsOf: url), latest)
+        XCTAssertEqual(try Data(contentsOf: backup), old)
+        try store.db.exec("UPDATE checkpoint_segment SET payload=zeroblob(length(payload))")
+        XCTAssertThrowsError(try PreviewStore(dir).open(id))
+        XCTAssertThrowsError(try store.save(id, title: "Unsafe", body: latest))
+        XCTAssertEqual(try store.generation(id, backup: true)?.data, latest)
+    }
+
+    @MainActor func testUnifiedModelTransactionFailureKeepsLedgerAndBothGenerations() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let id = note.documentId
+        try await eventually("initial save") { model.status.hasPrefix("已保存") }
+        let store = try PreviewStore(dir)
+        let first = try XCTUnwrap(store.generation(id))
+        XCTAssertTrue(note.rename(value: "第二版"))
+        model.changed()
+        try await eventually("second save") { model.ownerRetirementStatus.pendingWrites == 0 }
+        let second = try XCTUnwrap(store.generation(id))
+        try store.db.exec("CREATE TRIGGER fail_commit BEFORE INSERT ON operation BEGIN SELECT RAISE(ABORT,'full'); END")
+        XCTAssertTrue(note.rename(value: "第三版"))
+        model.changed()
+        try await eventually("failed transaction") { model.ownerRetirementStatus.retryRequired == 1 }
+        XCTAssertFalse(model.status.hasPrefix("已保存"))
+        XCTAssertEqual(try store.generation(id)?.data, second.data)
+        XCTAssertEqual(try store.generation(id, backup: true)?.data, first.data)
+        try store.db.exec("DROP TRIGGER fail_commit")
+        XCTAssertTrue(model.retryRetainedWrites())
+        try await eventually("retry committed") { model.ownerRetirementStatus.pendingWrites == 0 }
+        XCTAssertEqual(try store.generation(id, backup: true)?.data, second.data)
+        XCTAssertTrue(try PreviewFileIO.catalog(dir).isEmpty)
+        model.close()
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(id)
+        try await eventually("fresh SQLite model") { fresh.current?.snapshot().title == "第三版" }
+        fresh.close()
+        for owner in [model, fresh] {
+            XCTAssertEqual(owner.beginOwnerRetirement(), .started)
+            try await eventually("owner retired") { owner.ownerRetirementStatus.phase == .retired }
+        }
     }
 }

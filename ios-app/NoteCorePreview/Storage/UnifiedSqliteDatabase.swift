@@ -3,8 +3,6 @@ import Foundation
 import SQLite3
 
 /// Minimal Swift C-API SQLite adapter aligned 1:1 with ADR-0026 schema v1 (12 tables).
-/// NOTE: Authored on Windows; requires macOS / Xcode XCTest compilation & verification before
-/// production switchover in D03-IOS-STORE-WIRE.
 enum UnifiedStorageSchemaV1 {
     static let schemaVersion: Int32 = 1
     static let databaseFileName = "notecore.sqlite"
@@ -227,7 +225,15 @@ final class UnifiedSqliteDatabase {
 
     func openAndInitialize() throws {
         try exec("PRAGMA busy_timeout = \(UnifiedStorageSchemaV1.busyTimeoutMs);")
-        try exec("PRAGMA journal_mode = WAL;")
+        let initial = try userVersion()
+        guard initial == 0 || initial == UnifiedStorageSchemaV1.schemaVersion else {
+            throw UnifiedStorageError.unsupportedSchema(initial)
+        }
+        var wal = false
+        try query("PRAGMA journal_mode = WAL;") { row in
+            if let mode = sqlite3_column_text(row, 0) { wal = String(cString: mode).lowercased() == "wal" }
+        }
+        guard wal else { throw UnifiedStorageError.repairRequired("WAL unavailable") }
         try exec("PRAGMA synchronous = FULL;")
         try exec("PRAGMA foreign_keys = ON;")
 
@@ -352,7 +358,7 @@ final class UnifiedSqliteDatabase {
             case .integer(let v):
                 rc = sqlite3_bind_int64(stmt, bindIdx, v)
             case .text(let s):
-                rc = sqlite3_bind_text(stmt, bindIdx, s, -1, sqliteTransient)
+                rc = sqlite3_bind_text(stmt, bindIdx, s, Int32(s.utf8.count), sqliteTransient)
             case .blob(let data):
                 rc = data.withUnsafeBytes { raw in
                     sqlite3_bind_blob(stmt, bindIdx, raw.baseAddress, Int32(raw.count), sqliteTransient)
@@ -370,5 +376,19 @@ final class UnifiedSqliteDatabase {
             return .repairRequired(msg)
         }
         return .sqliteFailure(code, msg)
+    }
+}
+
+extension UnifiedSqliteDatabase {
+    func query(_ sql: String, _ args: [UnifiedSqlValue] = [], row: (OpaquePointer) throws -> Void) throws {
+        let stmt = try prepare(sql)
+        defer { sqlite3_finalize(stmt) }
+        try bind(args, to: stmt)
+        while true {
+            let rc = sqlite3_step(stmt)
+            if rc == SQLITE_DONE { return }
+            guard rc == SQLITE_ROW else { throw lastError(code: rc) }
+            try row(stmt)
+        }
     }
 }

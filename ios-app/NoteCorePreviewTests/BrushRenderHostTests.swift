@@ -84,13 +84,13 @@ final class BrushRenderHostTests: XCTestCase {
         release.signal() // Let the original worker really write old, ACK it, then write latest.
         try await eventually { model.ownerRetirementStatus.pendingWrites == 0 }
         XCTAssertEqual(ledger.chargedBytes, 0)
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), latestBytes)
+        XCTAssertEqual(try storedText(file), latestBytes)
         XCTAssertEqual(model.ownerRetirementStatus.phase, .retiring); XCTAssertFalse(finished)
         XCTAssertFalse(model.ownerRetirementStatus.workerStopped); XCTAssertGreaterThan(model.inkChargedBytes, 0)
         provider = nil // The real provider callback, not elapsed time, permits native settlement.
         try await eventually { finished }
         XCTAssertEqual(model.inkChargedBytes, 0); XCTAssertTrue(model.ownerRetirementStatus.workerStopped)
-        let reopened = try PreviewRecoveryCodec.shared.decode(text: String(contentsOf: file, encoding: .utf8))
+        let reopened = try PreviewRecoveryCodec.shared.decode(text: storedText(file))
         XCTAssertTrue(reopened.sameContent(other: latest)); XCTAssertNil(reopened.pending)
         let trace: [String: Any] = ["trace_id": "c1-original-owner-overlap-v1", "max_objects": 2,
             "held_native_declared_bytes": nativeBytes, "active_input_declared_bytes": inputBytes,

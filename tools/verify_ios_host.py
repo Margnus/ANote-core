@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT/'ios-app/build/host-tests'
 EXPECTED = {
+    'testUnifiedMigrationRollbackRetryAndTrashABA()',
+    'testUnifiedModelTransactionFailureKeepsLedgerAndBothGenerations()',
     'testControlledMixedPressureToolsThroughOriginalPreviewModel()',
     'testControlledPressureInputMatchesActiveFallbackAndProvider()',
     'testHighlighterOriginalModelSavesAndFreshModelReopensCanonicalInk()',
@@ -149,7 +151,7 @@ def digest(path):
 
 
 def inputs():
-    files = [*ROOT.glob('shared-core/src/iosMain/**/*.kt'), *ROOT.glob('canvas-core/src/iosMain/**/*.kt'), *ROOT.glob('ios-app/NoteCorePreview/*.swift'), *ROOT.glob('ios-app/NoteCorePreviewTests/*.swift'),
+    files = [*ROOT.glob('shared-core/src/iosMain/**/*.kt'), *ROOT.glob('canvas-core/src/iosMain/**/*.kt'), *ROOT.glob('ios-app/NoteCorePreview/**/*.swift'), *ROOT.glob('ios-app/NoteCorePreviewTests/*.swift'),
              *ROOT.glob('shared-core/src/commonMain/**/*.kt'), *ROOT.glob('canvas-core/src/commonMain/**/*.kt'),
              ROOT/'ios-app/NoteCorePreview.xcodeproj/project.pbxproj',
              ROOT/'ios-app/NoteCorePreview.xcodeproj/xcshareddata/xcschemes/NoteCorePreview.xcscheme',
