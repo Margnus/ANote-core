@@ -83,6 +83,70 @@ class UnifiedStoreRealSqliteTest {
     }
 
     @Test
+    fun mixedLibraryKeepsSharedPdfHistoryAcrossRetriesAndReopen() {
+        var interrupt = false
+        withCoordinator(faultHook = { if (interrupt && it == SavePhase.BEFORE_OPERATION) error("cut") }) { dbFile, conn, db ->
+            db.openAndInitialize()
+            db.ensureWorkspace("local")
+            val hash = sha256Hex("shared".encodeToByteArray())
+            val source = PdfInspection(hash, 6, 4)
+            val codec = PdfAnnotationValidator { m, text ->
+                require(Json.parseToJsonElement(text).jsonObject.getValue("id").jsonPrimitive.content == m.id)
+            }
+            val count = 128
+            val big = "x".repeat(2 * UnifiedStorageSchema.CHUNK_BYTES)
+            fun pdf(i: Int, rev: Int): PdfCheckpoint {
+                val meta = PdfMetadata("pdf-$i", "PDF $i", hash, 6, 4, i.toLong())
+                val ink = if (i % 32 == 0) big else "ink"
+                return PdfCheckpoint(meta, """{"id":"pdf-$i","rev":$rev,"data":"$ink"}""")
+            }
+            repeat(count) { i ->
+                db.saveDocument(SaveDocumentRequest("n-$i", "local", "note-$i", title = "Note $i",
+                    expectedRevision = -1, targetRevision = 0, bodyBytes = makeBytes(512, i)))
+                repeat(3) { rev ->
+                    fun write() = db.savePdf("local", rev - 1L, pdf(i, rev), source, codec)
+                    if (i % 32 == 0 && rev == 2) {
+                        interrupt = true
+                        assertFailsWith<IllegalStateException> { write() }
+                        interrupt = false
+                        assertEquals(pdf(i, 1), db.loadPdf("local", "pdf-$i", source, codec)?.checkpoint)
+                    }
+                    assertEquals(rev.toLong(), write().revision)
+                    if (rev == 2) assertTrue(write().replayed)
+                }
+                if (i % 8 == 7) db.setTrashed("trash-$i", "local", "pdf-$i", true)
+            }
+            assertEquals(1L, scalar(conn, "SELECT COUNT(*) FROM resource"))
+            assertEquals(384L, scalar(conn, "SELECT COUNT(*) FROM resource_manifest"))
+            assertEquals(528L, scalar(conn, "SELECT COUNT(*) FROM operation"))
+            val other = PythonSqliteConnection(dbFile, json)
+            try {
+                val fresh = UnifiedStoreCoordinator(other, sha256, StorageClock { 5000 })
+                fresh.openAndInitialize()
+                assertEquals(128, fresh.listDocuments("local", kind = DocumentKind.PAGED).size)
+                assertEquals(112, fresh.listDocuments("local", kind = DocumentKind.PDF).size)
+                assertEquals(16, fresh.listDocuments("local", trashed = true, kind = DocumentKind.PDF).size)
+                repeat(count) { i ->
+                    assertContentEquals(makeBytes(512, i), fresh.loadDocument("local", "note-$i")?.bodyBytes)
+                    val head = fresh.loadDocument("local", "pdf-$i", includeTrashed = true)
+                    assertContentEquals(pdf(i, 2).encode(), head?.bodyBytes)
+                    assertContentEquals(pdf(i, 1).encode(), fresh.loadBackup("local", "pdf-$i", BackupOrigin.APP)?.bodyBytes)
+                }
+                fun audit() = fresh.auditResourceReferences("local", "local", hash, Long.MAX_VALUE)
+                val before = audit()
+                assertTrue(before.manifestsVerified)
+                assertEquals(384, before.manifestRows)
+                assertEquals(ResourceGcDecision.REJECT_INCOMPLETE_ENUMERATION, before.decision)
+                other.executeUpdate("DELETE FROM resource_manifest WHERE document_id='pdf-127' AND revision=0", emptyList())
+                assertFalse(audit().manifestsVerified)
+                assertEquals(1L, scalar(other, "SELECT COUNT(*) FROM resource WHERE state='promoted'"))
+            } finally {
+                other.close()
+            }
+        }
+    }
+
+    @Test
     fun pdfAtomicImportRetryAndColdRead() {
         var fail = true
         withCoordinator(faultHook = { if (fail && it == SavePhase.BEFORE_COMMIT) error("cut") }) { file, conn, db ->
