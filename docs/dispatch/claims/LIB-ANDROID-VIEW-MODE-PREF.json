@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "LIB-ANDROID-VIEW-MODE-PREF",
+  "parent": "LIB-05",
+  "title": "Android 资料库列表/网格视图切换与偏好持久化（LIB-05）",
+  "status": "running",
+  "owner": "antigravity/34a607ac",
+  "branch": "feat/lib-android-view-mode-pref",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-android-view-mode",
+  "base": "9562372529b4a5aa9b60388762bda0be17692c0a",
+  "scope": [
+    "android-app/src/main/java/dev/notecore/app/MainActivity.kt",
+    "android-app/src/test/java/dev/notecore/app/storage/LibraryOrganizationWiringTest.kt",
+    "docs/当前开发状态.md"
+  ],
+  "depends_on": [
+    "LIB-ANDROID-ORG-UI"
+  ],
+  "created_at": "2026-12-24T14:42:04Z",
+  "updated_at": "2026-12-24T14:42:04Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "按 LIB-05 要求在 Android MainActivity 资料库新增列表/网格视图切换（ListView / 2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，重开恢复偏好，非法存储值安全回退列表视图），补齐 Robolectric 回归测试。",
+  "history": [
+    {
+      "at": "2026-12-24T14:42:04Z",
+      "status": "open",
+      "note": "按 LIB-05 要求在 Android MainActivity 资料库新增列表/网格视图切换（ListView / 2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，重开恢复偏好，非法存储值安全回退列表视图），补齐 Robolectric 回归测试。"
+    },
+    {
+      "at": "2026-12-24T14:42:04Z",
+      "from": null,
+      "status": "running",
+      "owner": "antigravity/34a607ac",
+      "branch": "feat/lib-android-view-mode-pref",
+      "base": "9562372529b4a5aa9b60388762bda0be17692c0a",
+      "note": "按 LIB-05 要求在 Android MainActivity 资料库新增列表/网格视图切换（ListView / 2 列 GridView）与 SharedPreferences 偏好持久化（零 Schema/DDL 变更，重开恢复偏好，非法存储值安全回退列表视图），补齐 Robolectric 回归测试。"
+    }
+  ]
+}
