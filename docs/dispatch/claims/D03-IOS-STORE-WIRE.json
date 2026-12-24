@@ -3,7 +3,7 @@
   "id": "D03-IOS-STORE-WIRE",
   "parent": "DEV-041",
   "title": "iOS PreviewModel 接入统一 SQLite",
-  "status": "running",
+  "status": "review",
   "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
   "branch": "codex/d03-ios-sqlite",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -25,10 +25,16 @@
     "D02-UNIFIED-STORE-CORE"
   ],
   "created_at": "2026-12-23T07:01:07Z",
-  "updated_at": "2026-12-24T03:02:44Z",
-  "revision": 5,
-  "evidence": [],
-  "last_note": "普通 UI 在进程重启前后的 CI 取证同样需校验 SQLite 分段和摘要，保留原件哈希检查，纳入同一 iOS 验收范围。",
+  "updated_at": "2026-12-24T03:08:33Z",
+  "revision": 6,
+  "evidence": [
+    {
+      "at": "2026-12-24T03:08:33Z",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "value": "docs/当前开发状态.md"
+    }
+  ],
+  "last_note": "已合入，95 项宿主通过，强停两边界和双代恢复通过，复核写入边界及未验项。",
   "history": [
     {
       "at": "2026-12-23T07:01:07Z",
@@ -108,6 +114,33 @@
         "ci/verify_apple_candidate.py",
         "ci/test_apple_candidate_results.py"
       ]
+    },
+    {
+      "at": "2026-12-24T03:08:33Z",
+      "from": "running",
+      "status": "review",
+      "owner": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "updated_by": "codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb",
+      "forced": false,
+      "commit": "62fa1452",
+      "note": "已合入，95 项宿主通过，强停两边界和双代恢复通过，复核写入边界及未验项。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/PreviewFileIO.swift",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreview/Storage/UnifiedSqliteDatabase.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "docs/当前开发状态.md",
+        "tools/verify_ios_host.py",
+        "tools/package_ios_preview.py",
+        "tools/verify_apple_atomic_cut.py",
+        "ci/verify_apple_candidate.py",
+        "ci/test_apple_candidate_results.py"
+      ]
     }
-  ]
+  ],
+  "commit": "62fa1452"
 }
