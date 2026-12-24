@@ -3,7 +3,7 @@
   "id": "D04-PDF-IOS",
   "parent": "D04-PDF-RESOURCE-UNIFY",
   "title": "iOS PDF 统一事务与重开导出",
-  "status": "review",
+  "status": "done",
   "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
   "branch": "codex/d04-pdf-ios",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-phase1",
@@ -15,16 +15,21 @@
   ],
   "depends_on": [],
   "created_at": "2026-12-24T06:34:01Z",
-  "updated_at": "2026-12-24T06:42:56Z",
-  "revision": 2,
+  "updated_at": "2026-12-24T06:43:03Z",
+  "revision": 3,
   "evidence": [
     {
       "at": "2026-12-24T06:42:56Z",
       "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
       "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-24T06:43:03Z",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "value": "docs/当前开发状态.md"
     }
   ],
-  "last_note": "候选已推送，复核失败场景和远端差异。",
+  "last_note": "宿主95和真实Files进程重开、取消及导出通过，旧件不变。",
   "history": [
     {
       "at": "2026-12-24T06:34:01Z",
@@ -49,6 +54,24 @@
       "forced": false,
       "commit": "cfbb104e",
       "note": "候选已推送，复核失败场景和远端差异。",
+      "evidence": [
+        "docs/当前开发状态.md"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/PDFPreview.swift",
+        "ios-app/NoteCorePreview/PreviewFileIO.swift",
+        "ios-app/NoteCorePreviewTests/PagedHostTests.swift"
+      ]
+    },
+    {
+      "at": "2026-12-24T06:43:03Z",
+      "from": "review",
+      "status": "done",
+      "owner": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "updated_by": "codex/01a2a623-0949-7c32-ac16-6a39eead7569",
+      "forced": false,
+      "commit": "cfbb104e",
+      "note": "宿主95和真实Files进程重开、取消及导出通过，旧件不变。",
       "evidence": [
         "docs/当前开发状态.md"
       ],

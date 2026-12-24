@@ -10,7 +10,6 @@
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
 | D04-PDF-EVIDENCE | 执行中 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-evidence | 2026-12-24T06:37:40Z | Apple 普通 UI 导出取证读取统一库并校验清单 | — |
-| D04-PDF-IOS | 待复核 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-ios | 2026-12-24T06:42:56Z | iOS PDF 统一事务与重开导出 | docs/当前开发状态.md |
 | D04-PDF-RESOURCE-UNIFY | 执行中 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-unify | 2026-12-24T03:41:36Z | PDF 资料库与批注并入统一资源事务 | — |
 | IOS-PARITY-PAGE-PDF | 可领取 | — | — | 2026-12-23T07:02:13Z | iOS 拉齐 Android 6 项页面与 PDF 分享导入 | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
@@ -57,6 +56,7 @@
 | D03-IOS-STORE-WIRE | 已核销 | codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb | codex/d03-ios-sqlite | 2026-12-24T03:08:59Z | iOS PreviewModel 接入统一 SQLite | docs/当前开发状态.md<br>docs/当前开发状态.md |
 | D04-PDF-ANDROID | 已核销 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-android | 2026-12-24T06:33:44Z | Android PDF 迁入与批注重开 | docs/当前开发状态.md<br>docs/当前开发状态.md |
 | D04-PDF-CONTRACT | 已核销 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-android | 2026-12-24T06:33:56Z | PDF 来源与批注原子提交契约 | docs/当前开发状态.md<br>docs/当前开发状态.md<br>docs/当前开发状态.md |
+| D04-PDF-IOS | 已核销 | codex/01a2a623-0949-7c32-ac16-6a39eead7569 | codex/d04-pdf-ios | 2026-12-24T06:43:03Z | iOS PDF 统一事务与重开导出 | docs/当前开发状态.md<br>docs/当前开发状态.md |
 | D04-REFERENCE-AUDIT | 已核销 | codex/01a2a5f8-dae3-7560-89d5-b4f932c233eb | codex/d04-reference-audit | 2026-12-24T03:13:17Z | D04 共享层资源引用完整性只读审计 | docs/当前开发状态.md<br>docs/当前开发状态.md |
 | DISPATCH-001 | 已核销 | ses_d672c81d3ffdNLA4CW42Tsz4ef | chore/task-claims-d672 | 2026-12-21T14:13:19Z | 多会话任务领取、心跳与核销防重机制 | docs/当前开发状态.md<br>docs/dispatch/test_dispatch.py |
 | F03-IMAGE-ZORDER-MVP | 已核销 | antigravity/5616d7e1 | feat/f03-image-zorder-mvp | 2026-12-23T09:39:59Z | 双端图片插入、EXIF 与对象层级首通 | https://github.com/Margnus/ANote-core/commit/4e50b73 |
