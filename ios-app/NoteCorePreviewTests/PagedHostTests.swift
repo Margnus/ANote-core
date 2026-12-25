@@ -1,6 +1,9 @@
 import CryptoKit
+import ImageIO
 import PDFKit
+import PhotosUI
 import SQLite3
+import UniformTypeIdentifiers
 import XCTest
 import UIKit
 import SwiftUI
@@ -5558,5 +5561,282 @@ extension PagedHostTests {
         canvas.cancelInk()
         XCTAssertFalse(note.hasActiveStroke)
         XCTAssertEqual(note.totalStrokeCount, 1)
+    }
+
+    private func makeQuadrantCGImage(width: Int = 240, height: Int = 120) -> CGImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let img = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { ctx in
+            let hw = CGFloat(width) / 2
+            let hh = CGFloat(height) / 2
+            // Top-left: Red, Top-right: Green, Bottom-left: Blue, Bottom-right: Yellow
+            UIColor(red: 1, green: 0, blue: 0, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: hw, height: hh))
+            UIColor(red: 0, green: 1, blue: 0, alpha: 1).setFill()
+            ctx.fill(CGRect(x: hw, y: 0, width: hw, height: hh))
+            UIColor(red: 0, green: 0, blue: 1, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: hh, width: hw, height: hh))
+            UIColor(red: 1, green: 1, blue: 0, alpha: 1).setFill()
+            ctx.fill(CGRect(x: hw, y: hh, width: hw, height: hh))
+        }
+        return img.cgImage!
+    }
+
+    private func encodeImage(_ cgImage: CGImage, type: UTType, orientation: Int? = nil) throws -> Data {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
+            throw NSError(domain: "T04Test", code: 1)
+        }
+        var props: [CFString: Any] = [:]
+        if let orientation {
+            props[kCGImagePropertyOrientation] = orientation
+        }
+        CGImageDestinationAddImage(dest, cgImage, props.isEmpty ? nil : props as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else {
+            throw NSError(domain: "T04Test", code: 2)
+        }
+        return data as Data
+    }
+
+    private func sampleRGBA(_ image: UIImage, x: Int, y: Int) -> (r: Int, g: Int, b: Int, a: Int) {
+        let cg = image.cgImage!
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let ctx = CGContext(
+            data: &pixel,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        ctx.draw(cg, in: CGRect(x: -x, y: -(cg.height - 1 - y), width: cg.width, height: cg.height))
+        return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]), Int(pixel[3]))
+    }
+
+    @MainActor func testImageImportPngAndExifJpegThroughPreviewModelAndReopen() async throws {
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let tempDir = directory(); defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        let cg = makeQuadrantCGImage(width: 240, height: 120)
+        let pngData = try encodeImage(cg, type: .png)
+        let jpeg6Data = try encodeImage(cg, type: .jpeg, orientation: 6) // 90 deg CW: 240x120 raw -> 120x240 display
+        let jpeg3Data = try encodeImage(cg, type: .jpeg, orientation: 3) // 180 deg
+        let jpeg8Data = try encodeImage(cg, type: .jpeg, orientation: 8) // 270 deg CW: 240x120 raw -> 120x240 display
+
+        let pngURL = tempDir.appendingPathComponent("sample.png")
+        let jpeg6URL = tempDir.appendingPathComponent("sample-exif6.jpg")
+        let jpeg3URL = tempDir.appendingPathComponent("sample-exif3.jpg")
+        let jpeg8URL = tempDir.appendingPathComponent("sample-exif8.jpg")
+        try pngData.write(to: pngURL)
+        try jpeg6Data.write(to: jpeg6URL)
+        try jpeg3Data.write(to: jpeg3URL)
+        try jpeg8Data.write(to: jpeg8URL)
+
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+
+        let pngRes = try model.insertImage(from: pngURL, targetNote: note, topLeft: CGPoint(x: 20, y: 20), maxDisplayWidth: 240).get()
+        let j6Res = try model.insertImage(from: jpeg6URL, targetNote: note, topLeft: CGPoint(x: 300, y: 20), maxDisplayWidth: 240).get()
+        let j3Res = try model.insertImage(from: jpeg3URL, targetNote: note, topLeft: CGPoint(x: 20, y: 200), maxDisplayWidth: 240).get()
+        let j8Res = try model.insertImage(from: jpeg8URL, targetNote: note, topLeft: CGPoint(x: 300, y: 300), maxDisplayWidth: 240).get()
+
+        XCTAssertEqual(pngRes.meta.format, .png)
+        XCTAssertEqual(pngRes.meta.exifOrientation, 1)
+        XCTAssertEqual(pngRes.meta.pixelWidth, 240)
+        XCTAssertEqual(pngRes.meta.pixelHeight, 120)
+        XCTAssertEqual(pngRes.meta.sha256, ImageResourceStore.sha256Hex(pngData))
+        XCTAssertEqual(try Data(contentsOf: model.imageStore.resourceURL(sha256: pngRes.meta.sha256)), pngData)
+
+        XCTAssertEqual(j6Res.meta.format, .jpeg)
+        XCTAssertEqual(j6Res.meta.exifOrientation, 6)
+        XCTAssertEqual(j6Res.meta.sha256, ImageResourceStore.sha256Hex(jpeg6Data))
+        XCTAssertEqual(try Data(contentsOf: model.imageStore.resourceURL(sha256: j6Res.meta.sha256)), jpeg6Data)
+
+        XCTAssertEqual(j3Res.meta.exifOrientation, 3)
+        XCTAssertEqual(j8Res.meta.exifOrientation, 8)
+
+        // Subsampled decode must remain in raw unrotated coordinates (width > height) so transform applies EXIF strictly once.
+        let sub6 = try XCTUnwrap(model.imageStore.decodeSubsampled(
+            sha256: j6Res.meta.sha256,
+            pixelWidth: 240,
+            pixelHeight: 120,
+            exifOrientation: 6,
+            requiredWidth: 60,
+            requiredHeight: 120
+        ))
+        let sub6CG = try XCTUnwrap(sub6.cgImage)
+        XCTAssertGreaterThan(sub6CG.width, sub6CG.height)
+        XCTAssertLessThanOrEqual(sub6CG.width, 120)
+        XCTAssertLessThanOrEqual(sub6CG.height, 60)
+
+        // Verify exact rendered pixel orientation through real InkUIView draw(_:).
+        let canvas = InkUIView(note: note)
+        canvas.imageStore = model.imageStore
+        canvas.frame = CGRect(x: 0, y: 0, width: 600, height: 600)
+        canvas.layoutSubviews()
+        let pageBounds = canvas.viewport.pageWidth > 0 ? canvas.bounds : CGRect(x: 0, y: 0, width: 600, height: 600)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        let rendered = UIGraphicsImageRenderer(size: pageBounds.size, format: format).image { _ in
+            canvas.draw(pageBounds)
+        }
+        let j6ViewModel = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: j6Res.id))
+        XCTAssertEqual(j6ViewModel.bounds.right - j6ViewModel.bounds.left, 120, accuracy: 0.5)
+        XCTAssertEqual(j6ViewModel.bounds.bottom - j6ViewModel.bounds.top, 240, accuracy: 0.5)
+
+        // Helper mapping page coordinates to view pixels on rendered InkUIView snapshot.
+        func samplePage(_ px: CGFloat, _ py: CGFloat) -> (r: Int, g: Int, b: Int, a: Int) {
+            let v = canvas.viewport.toView(x: Double(px), y: Double(py))
+            return sampleRGBA(rendered, x: Int(round(v.x)), y: Int(round(v.y)))
+        }
+        // PNG (orientation 1) at (20,20) size 240x120: TL=Red, TR=Green, BL=Blue, BR=Yellow
+        let pTL = samplePage(50, 50), pTR = samplePage(230, 50), pBL = samplePage(50, 110), pBR = samplePage(230, 110)
+        XCTAssertGreaterThan(pTL.r, 180); XCTAssertLessThan(pTL.g, 80); XCTAssertLessThan(pTL.b, 80)
+        XCTAssertGreaterThan(pTR.g, 180); XCTAssertLessThan(pTR.r, 80)
+        XCTAssertGreaterThan(pBL.b, 180); XCTAssertLessThan(pBL.r, 80)
+        XCTAssertGreaterThan(pBR.r, 180); XCTAssertGreaterThan(pBR.g, 180); XCTAssertLessThan(pBR.b, 80)
+
+        // JPEG EXIF 6 (90 deg CW) at (300,20) display 120x240:
+        // Raw TL(Red)->Display TR, Raw TR(Green)->Display BR, Raw BL(Blue)->Display TL, Raw BR(Yellow)->Display BL
+        let j6TL = samplePage(330, 50), j6TR = samplePage(390, 50), j6BL = samplePage(330, 230), j6BR = samplePage(390, 230)
+        XCTAssertGreaterThan(j6TL.b, 180); XCTAssertLessThan(j6TL.r, 80)
+        XCTAssertGreaterThan(j6TR.r, 180); XCTAssertLessThan(j6TR.g, 80)
+        XCTAssertGreaterThan(j6BL.r, 180); XCTAssertGreaterThan(j6BL.g, 180); XCTAssertLessThan(j6BL.b, 80)
+        XCTAssertGreaterThan(j6BR.g, 180); XCTAssertLessThan(j6BR.r, 80)
+
+        // Save, retire owner, and reopen in a brand-new PreviewModel backed by SQLite.
+        model.close()
+        try await eventually("t04 images saved") {
+            model.current == nil && model.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("t04 model retired") { model.ownerRetirementStatus.phase == .retired }
+
+        let reopenedModel = PreviewModel(directory: dir)
+        reopenedModel.open(docId)
+        try await eventually("t04 reopened note") { reopenedModel.current?.documentId == docId }
+        let reopenedNote = try XCTUnwrap(reopenedModel.current)
+        let reopenedImages = ImageOrderSessionFacade.shared.listImages(notebook: reopenedNote)
+        XCTAssertEqual(reopenedImages.count, 4)
+
+        let reopenedCanvas = InkUIView(note: reopenedNote)
+        reopenedCanvas.imageStore = reopenedModel.imageStore
+        reopenedCanvas.frame = CGRect(x: 0, y: 0, width: 600, height: 600)
+        reopenedCanvas.layoutSubviews()
+        let diags = reopenedCanvas.imageRenderDiagnostics()
+        XCTAssertEqual(diags.count, 4)
+        for d in diags {
+            XCTAssertTrue(d.decodedAvailable)
+            XCTAssertNotNil(d.decodedPixelSize)
+        }
+        let reopenedJ6 = try XCTUnwrap(reopenedImages.first { $0.id == j6Res.id })
+        XCTAssertEqual(reopenedJ6.sha256, j6Res.meta.sha256)
+        XCTAssertEqual(reopenedJ6.byteCount, Int64(jpeg6Data.count))
+        XCTAssertEqual(reopenedJ6.format, .jpeg)
+        XCTAssertEqual(reopenedJ6.exifOrientation, 6)
+        XCTAssertEqual(reopenedJ6.pixelWidth, 240)
+        XCTAssertEqual(reopenedJ6.pixelHeight, 120)
+
+        let reopenedJ3 = try XCTUnwrap(reopenedImages.first { $0.id == j3Res.id })
+        XCTAssertEqual(reopenedJ3.exifOrientation, 3)
+        let reopenedJ8 = try XCTUnwrap(reopenedImages.first { $0.id == j8Res.id })
+        XCTAssertEqual(reopenedJ8.exifOrientation, 8)
+        let reopenedPng = try XCTUnwrap(reopenedImages.first { $0.id == pngRes.id })
+        XCTAssertEqual(reopenedPng.sha256, pngRes.meta.sha256)
+        XCTAssertEqual(reopenedPng.format, .png)
+
+        reopenedModel.close()
+        try await eventually("t04 reopened closed") {
+            reopenedModel.current == nil && reopenedModel.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(reopenedModel.beginOwnerRetirement(), .started)
+        try await eventually("t04 reopened retired") { reopenedModel.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testImageImportRejectsCorruptCancelOversizedAndReadOnlyWithoutHalfObject() async throws {
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let tempDir = directory(); defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let baselineVersion = note.changeVersion
+
+        // Empty / invalid magic bytes.
+        XCTAssertThrowsError(try model.insertImageData(Data(), targetNote: note).get())
+        XCTAssertThrowsError(try model.insertImageData(Data("fake-png-bytes".utf8), targetNote: note).get())
+
+        // Truncated valid PNG and JPEG headers must be rejected before creating object or resource file.
+        let cg = makeQuadrantCGImage(width: 120, height: 80)
+        let fullPng = try encodeImage(cg, type: .png)
+        let truncatedPng = fullPng.prefix(max(16, fullPng.count / 3))
+        XCTAssertThrowsError(try model.insertImageData(Data(truncatedPng), targetNote: note).get())
+
+        let fullJpeg = try encodeImage(cg, type: .jpeg, orientation: 6)
+        let truncatedJpeg = fullJpeg.prefix(max(16, fullJpeg.count / 3))
+        XCTAssertThrowsError(try model.insertImageData(Data(truncatedJpeg), targetNote: note).get())
+
+        // Oversized bounded file read rejects without reading unbounded memory.
+        let smallStore = ImageResourceStore(baseDirectory: tempDir, maxBytes: 64)
+        let bigFile = tempDir.appendingPathComponent("big.png")
+        try fullPng.write(to: bigFile)
+        XCTAssertThrowsError(try smallStore.importFromFileURL(bigFile)) { err in
+            XCTAssertEqual(err as? ImageResourceError, .oversized(maxBytes: 64))
+        }
+
+        // Existing resource digest mismatch must refuse silent reuse.
+        let expectedSha = ImageResourceStore.sha256Hex(fullPng)
+        let mismatchDir = tempDir.appendingPathComponent("mismatch", isDirectory: true)
+        let mismatchStore = ImageResourceStore(baseDirectory: mismatchDir)
+        let targetURL = mismatchStore.resourceURL(sha256: expectedSha)
+        try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("corrupted-existing-blob".utf8).write(to: targetURL)
+        XCTAssertThrowsError(try mismatchStore.importData(fullPng)) { err in
+            XCTAssertEqual(err as? ImageResourceError, .existingDigestMismatch)
+        }
+
+        // Read-only mode refuses image insertion with zero object/resource mutation.
+        XCTAssertTrue(note.setReadOnly(value: true))
+        XCTAssertThrowsError(try model.insertImageData(fullPng, targetNote: note).get())
+        XCTAssertTrue(note.setReadOnly(value: false))
+
+        // Verify system pickers configuration and cancel callbacks leave zero half-objects.
+        var docCancelled = false
+        let docPicker = SystemImageDocumentPicker(onPick: { _ in XCTFail("unexpected pick") }, onCancel: { docCancelled = true })
+        let docCoord = docPicker.makeCoordinator()
+        let docVC = docPicker.makeConfiguredController(delegate: docCoord)
+        XCTAssertFalse(docVC.allowsMultipleSelection)
+        docCoord.documentPickerWasCancelled(docVC)
+        XCTAssertTrue(docCancelled)
+
+        var photosCancelled = false
+        let photosPicker = SystemPhotoLibraryPicker(maxBytes: 1024 * 1024, onResult: { _ in XCTFail("unexpected pick") }, onCancel: { photosCancelled = true })
+        let photosCoord = photosPicker.makeCoordinator()
+        let photosVC = photosPicker.makeConfiguredController(delegate: photosCoord)
+        XCTAssertEqual(photosVC.configuration.selectionLimit, 1)
+        XCTAssertEqual(photosVC.configuration.preferredAssetRepresentationMode, .current)
+        photosCoord.picker(photosVC, didFinishPicking: [])
+        XCTAssertTrue(photosCancelled)
+
+        // Confirm zero objects inserted, zero resources created, and version untouched across all rejections.
+        XCTAssertTrue(ImageOrderSessionFacade.shared.listImages(notebook: note).isEmpty)
+        XCTAssertEqual(note.changeVersion, baselineVersion)
+        let resDir = dir.appendingPathComponent("resources", isDirectory: true)
+        let storedFiles = (try? FileManager.default.contentsOfDirectory(atPath: resDir.path)) ?? []
+        XCTAssertTrue(storedFiles.isEmpty)
+
+        // Stale targetNote rejection after closing note.
+        model.close()
+        try await eventually("t04 neg closed") {
+            model.current == nil && model.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertThrowsError(try model.insertImageData(fullPng, targetNote: note).get())
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("t04 neg retired") { model.ownerRetirementStatus.phase == .retired }
     }
 }

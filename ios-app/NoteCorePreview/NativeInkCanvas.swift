@@ -45,6 +45,7 @@ struct NativeInkCanvas: UIViewRepresentable {
     let failed: (String) -> Void
     var editingTextBoxId: String? = nil
     var editingTextBoxActive: Bool = false
+    var imageStore: ImageResourceStore? = nil
     var onTextCanvasTap: ((CGPoint) -> Void)? = nil
     var onZoomChanged: ((Double) -> Void)? = nil
     var onBoundsChanged: ((CGSize) -> Void)? = nil
@@ -55,6 +56,7 @@ struct NativeInkCanvas: UIViewRepresentable {
         view.inputWindow = inputOwner
         view.editingTextBoxId = editingTextBoxId
         view.editingTextBoxActive = editingTextBoxActive
+        view.imageStore = imageStore
         view.onTextCanvasTap = onTextCanvasTap
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
@@ -88,6 +90,7 @@ struct NativeInkCanvas: UIViewRepresentable {
         view.inputWindow = inputOwner
         view.editingTextBoxId = editingTextBoxId
         view.editingTextBoxActive = editingTextBoxActive
+        view.imageStore = imageStore
         view.onTextCanvasTap = onTextCanvasTap
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
@@ -199,6 +202,7 @@ final class InkUIView: UIView {
     var failed: (String) -> Void = { _ in }
     var editingTextBoxId: String?
     var editingTextBoxActive = false
+    var imageStore: ImageResourceStore?
     var onTextCanvasTap: ((CGPoint) -> Void)?
     var onZoomChanged: ((Double) -> Void)?
     var onBoundsChanged: ((CGSize) -> Void)?
@@ -401,7 +405,7 @@ final class InkUIView: UIView {
             }
         }
         if committedFrameDrawn { renderModel?.drawCommittedAppends(in: c) }
-        drawTextBoxes(in: c)
+        drawMixedOverlays(in: c)
         if ownsInput, let path = path {
             if penKind == .pressure {
                 let frame = pressurePreview.update(note: note)
@@ -738,79 +742,172 @@ final class InkUIView: UIView {
         }
     }
 
-    private func drawTextBoxes(in c: CGContext) {
+    struct ImageRenderDiagnostic {
+        let id: String
+        let sha256: String
+        let format: ImageFormatKind
+        let exifOrientation: Int
+        let sourcePixelSize: CGSize
+        let decodedPixelSize: CGSize?
+        let bounds: CGRect
+        let transform: CGAffineTransform
+        let decodedAvailable: Bool
+    }
+
+    func imageRenderDiagnostics() -> [ImageRenderDiagnostic] {
+        let images = ImageOrderSessionFacade.shared.listImages(notebook: note)
+        return images.map { box in
+            let rect = CGRect(
+                x: box.bounds.left,
+                y: box.bounds.top,
+                width: box.bounds.right - box.bounds.left,
+                height: box.bounds.bottom - box.bounds.top
+            )
+            let reqW = max(64, min(2048, Int(rect.width * max(scale, 0.25))))
+            let reqH = max(64, min(2048, Int(rect.height * max(scale, 0.25))))
+            let decoded = imageStore?.decodeSubsampled(
+                sha256: box.sha256,
+                pixelWidth: Int(box.pixelWidth),
+                pixelHeight: Int(box.pixelHeight),
+                exifOrientation: Int(box.exifOrientation),
+                requiredWidth: reqW,
+                requiredHeight: reqH
+            )
+            let decodedSize = decoded?.cgImage.map { CGSize(width: $0.width, height: $0.height) }
+            let m = box.transform
+            return ImageRenderDiagnostic(
+                id: box.id,
+                sha256: box.sha256,
+                format: box.format,
+                exifOrientation: Int(box.exifOrientation),
+                sourcePixelSize: CGSize(width: Int(box.pixelWidth), height: Int(box.pixelHeight)),
+                decodedPixelSize: decodedSize,
+                bounds: rect,
+                transform: CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty),
+                decodedAvailable: decoded != nil
+            )
+        }
+    }
+
+    private func drawMixedOverlays(in c: CGContext) {
         let boxes = TextBoxSessionFacade.shared.listTextBoxes(
             notebook: note,
             availableFonts: Set<String>(),
             fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
         )
-        guard !boxes.isEmpty else { return }
+        let images = ImageOrderSessionFacade.shared.listImages(notebook: note)
+        guard !boxes.isEmpty || !images.isEmpty else { return }
+        let boxById = Dictionary(uniqueKeysWithValues: boxes.map { ($0.id, $0) })
+        let imageById = Dictionary(uniqueKeysWithValues: images.map { ($0.id, $0) })
+        let order = ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note)
         UIGraphicsPushContext(c)
         defer { UIGraphicsPopContext() }
-        for box in boxes {
-            let rect = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
-            let isSelected = editingTextBoxId == box.id
-            let metrics = TextBoxOverlayView.measureLayout(
-                text: box.text,
-                style: .fromSharedStyle(box.style),
-                logicalBoxSize: rect.size
-            )
-            let hasWarning = metrics.resolvedFont.substituted || metrics.isOverflowing
-            let border = UIBezierPath(roundedRect: rect, cornerRadius: 4)
-            let borderColor: UIColor = isSelected
-                ? .systemBlue
-                : (hasWarning ? .systemOrange : UIColor.systemGray4.withAlphaComponent(0.5))
-            borderColor.setStroke()
-            border.lineWidth = (isSelected || hasWarning ? 1.5 : 0.75) / max(scale, 0.25)
-            if hasWarning && !isSelected {
-                border.setLineDash([5, 3], count: 2, phase: 0)
+        for objectId in order {
+            if let img = imageById[objectId] {
+                drawSingleImage(img, in: c)
+            } else if let box = boxById[objectId] {
+                drawSingleTextBox(box, in: c)
             }
+        }
+    }
+
+    private func drawSingleImage(_ box: ImageBoxViewModel, in c: CGContext) {
+        let rect = CGRect(
+            x: box.bounds.left,
+            y: box.bounds.top,
+            width: box.bounds.right - box.bounds.left,
+            height: box.bounds.bottom - box.bounds.top
+        )
+        let reqW = max(64, min(2048, Int(rect.width * max(scale, 0.25))))
+        let reqH = max(64, min(2048, Int(rect.height * max(scale, 0.25))))
+        let decoded = imageStore?.decodeSubsampled(
+            sha256: box.sha256,
+            pixelWidth: Int(box.pixelWidth),
+            pixelHeight: Int(box.pixelHeight),
+            exifOrientation: Int(box.exifOrientation),
+            requiredWidth: reqW,
+            requiredHeight: reqH
+        )
+        c.saveGState()
+        if let decoded {
+            let m = box.transform
+            c.concatenate(CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty))
+            decoded.draw(in: CGRect(x: 0, y: 0, width: Int(box.pixelWidth), height: Int(box.pixelHeight)))
+        } else {
+            UIColor.systemGray5.setFill()
+            UIBezierPath(rect: rect).fill()
+            UIColor.systemOrange.setStroke()
+            let border = UIBezierPath(rect: rect)
+            border.lineWidth = 1.5 / max(scale, 0.25)
+            border.setLineDash([5, 3], count: 2, phase: 0)
             border.stroke()
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineBreakMode = .byWordWrapping
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: metrics.resolvedFont.font,
-                .foregroundColor: inkColor(box.style.argb),
-                .paragraphStyle: paragraph,
-            ]
-            let insetRect = rect.insetBy(dx: 4, dy: 4)
-            c.saveGState()
-            c.clip(to: insetRect)
-            (box.text as NSString).draw(
-                with: insetRect,
-                options: [.usesLineFragmentOrigin, .usesFontLeading],
-                attributes: attributes,
-                context: nil
-            )
-            c.restoreGState()
-            if hasWarning {
-                let badgeText: String
-                if metrics.resolvedFont.substituted && metrics.isOverflowing {
-                    badgeText = "替·溢出"
-                } else if metrics.resolvedFont.substituted {
-                    badgeText = "替"
-                } else {
-                    badgeText = "溢出"
-                }
-                let badgeFont = UIFont.boldSystemFont(ofSize: 10)
-                let badgeAttrs: [NSAttributedString.Key: Any] = [
-                    .font: badgeFont,
-                    .foregroundColor: UIColor.white,
-                ]
-                let textSize = (badgeText as NSString).size(withAttributes: badgeAttrs)
-                let badgeRect = CGRect(
-                    x: max(rect.minX, rect.maxX - textSize.width - 8),
-                    y: max(rect.minY, rect.maxY - textSize.height - 4),
-                    width: textSize.width + 8,
-                    height: textSize.height + 4
-                )
-                UIColor.systemOrange.setFill()
-                UIBezierPath(roundedRect: badgeRect, cornerRadius: 3).fill()
-                (badgeText as NSString).draw(
-                    at: CGPoint(x: badgeRect.minX + 4, y: badgeRect.minY + 2),
-                    withAttributes: badgeAttrs
-                )
+        }
+        c.restoreGState()
+    }
+
+    private func drawSingleTextBox(_ box: TextBoxViewModel, in c: CGContext) {
+        let rect = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+        let isSelected = editingTextBoxId == box.id
+        let metrics = TextBoxOverlayView.measureLayout(
+            text: box.text,
+            style: .fromSharedStyle(box.style),
+            logicalBoxSize: rect.size
+        )
+        let hasWarning = metrics.resolvedFont.substituted || metrics.isOverflowing
+        let border = UIBezierPath(roundedRect: rect, cornerRadius: 4)
+        let borderColor: UIColor = isSelected
+            ? .systemBlue
+            : (hasWarning ? .systemOrange : UIColor.systemGray4.withAlphaComponent(0.5))
+        borderColor.setStroke()
+        border.lineWidth = (isSelected || hasWarning ? 1.5 : 0.75) / max(scale, 0.25)
+        if hasWarning && !isSelected {
+            border.setLineDash([5, 3], count: 2, phase: 0)
+        }
+        border.stroke()
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: metrics.resolvedFont.font,
+            .foregroundColor: inkColor(box.style.argb),
+            .paragraphStyle: paragraph,
+        ]
+        let insetRect = rect.insetBy(dx: 4, dy: 4)
+        c.saveGState()
+        c.clip(to: insetRect)
+        (box.text as NSString).draw(
+            with: insetRect,
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: attributes,
+            context: nil
+        )
+        c.restoreGState()
+        if hasWarning {
+            let badgeText: String
+            if metrics.resolvedFont.substituted && metrics.isOverflowing {
+                badgeText = "替·溢出"
+            } else if metrics.resolvedFont.substituted {
+                badgeText = "替"
+            } else {
+                badgeText = "溢出"
             }
+            let badgeFont = UIFont.boldSystemFont(ofSize: 10)
+            let badgeAttrs: [NSAttributedString.Key: Any] = [
+                .font: badgeFont,
+                .foregroundColor: UIColor.white,
+            ]
+            let textSize = (badgeText as NSString).size(withAttributes: badgeAttrs)
+            let badgeRect = CGRect(
+                x: max(rect.minX, rect.maxX - textSize.width - 8),
+                y: max(rect.minY, rect.maxY - textSize.height - 4),
+                width: textSize.width + 8,
+                height: textSize.height + 4
+            )
+            UIColor.systemOrange.setFill()
+            UIBezierPath(roundedRect: badgeRect, cornerRadius: 3).fill()
+            (badgeText as NSString).draw(
+                at: CGPoint(x: badgeRect.minX + 4, y: badgeRect.minY + 2),
+                withAttributes: badgeAttrs
+            )
         }
     }
     private func clearToolGesture() {

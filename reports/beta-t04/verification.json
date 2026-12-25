@@ -1,0 +1,94 @@
+{
+  "card": "T04",
+  "parent": "F03",
+  "requirements": [
+    "OBJ-03"
+  ],
+  "status": "passed",
+  "observed_at": "2026-12-25T14:20:44.780568+00:00",
+  "platform": "macOS arm64 / Xcode 27.3 (27C47) / iOS 27.0 Simulator arm64",
+  "device": {
+    "name": "NoteCorePreview",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "state": "Booted"
+  },
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "buildversion": "24A434",
+    "supportedArchitectures": [
+      "arm64"
+    ]
+  },
+  "source_sha256": {
+    "ios-app/NoteCorePreview/ImageResourceStore.swift": "8dd6f73e9ff5f99e052fd689cedd36f6bec610644571dcef8c19abfc90223f60",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "f4da720f1719cf6113b66f9beb245dc0a32d4b9a5afe8b069dfa2741d73b63ef",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "a06d8189656f94f360229f6d580dbec18a507823cf99e70910284af2ba0e9f77",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "081ff0dfe8f4dfc8afb9f00dfcc26d144d1990f1e81ed929c74e5f5469b3fc55",
+    "tools/verify_ios_host.py": "239165b8c45371609996b7390080f10531d380c13cbee8660289ff9662a14042"
+  },
+  "ordinary_app_build": {
+    "bundle": "dev.notecore.preview",
+    "artifact": "dist/NoteCore-0.1.0-preview-ios-simulator-arm64.app.zip",
+    "artifact_bytes": 3872081,
+    "artifact_sha256": "9f29f76378c817251d004aa71ca370c111d44c59bd00d8d317ad31941271c10f",
+    "xcode": "Xcode 27.3\nBuild version 27C47",
+    "installed_payload_sha256": {
+      "NoteCorePreview": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+      "__preview.dylib": "47390de687fbad78610de177c0e86e8cc0569ea8e7bfe4e62a93ed013a649282",
+      "NoteCorePreview.debug.dylib": "bfd4a3530b4aeb8a9c71d701fcd7b6da450e529468d7882a1c2e3de4072f01fc",
+      "Info.plist": "10ed04379fc05821caec5e9f662b7bb7d344dcf774dc7044d6c50e3447be7cd9",
+      "PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0"
+    }
+  },
+  "host_tests": {
+    "status": "passed",
+    "total_passed": 126,
+    "failed": 0,
+    "skipped": 0,
+    "s2_window_cases_excluded_by_design": 11,
+    "new_cases": [
+      "testImageImportPngAndExifJpegThroughPreviewModelAndReopen()",
+      "testImageImportRejectsCorruptCancelOversizedAndReadOnlyWithoutHalfObject()"
+    ],
+    "verified_scenarios": [
+      "PNG and EXIF orientation 6/3/8 JPEGs imported via bounded file reader into content-addressed resources/<sha256>.bin with exact byte preservation and SHA-256 verification",
+      "ImageResourceStore decodes subsampled raw source orientation (width > height for 240x120 EXIF-6 JPEG) via ImageOrderSessionFacade.planDecodeSampleSize with kCGImageSourceCreateThumbnailWithTransform = false",
+      "Real InkUIView draw(_:) renders quadrant colors verifying EXIF orientation 6 applies strictly once without vertical flip or double rotation",
+      "Save, close, explicit owner retirement, and fresh PreviewModel SQLite reopen preserve all 4 ImageSceneObjects with identical sha256, byteCount, format, pixel dimensions, EXIF orientation, and decodable diagnostics",
+      "Empty, invalid magic bytes, truncated PNG (missing IEND/bad chunk framing), truncated JPEG (missing EOI 0xFF 0xD9), oversized bounded reads, existing resource digest mismatch, read-only mode, stale targetNote, and picker cancel callbacks leave zero half-objects and zero resource files"
+    ]
+  },
+  "ordinary_app_restore": {
+    "status": "passed",
+    "ordinary_package_restored_after_host_tests": true,
+    "no_xctest_plugin": true,
+    "data_deleted": false
+  },
+  "runtime_launch_smoke": {
+    "status": "passed",
+    "checks": [
+      "dedicated_device_and_runtime",
+      "install",
+      "installed_executable_matches_build",
+      "installed_payload_matches_build",
+      "launch",
+      "process_alive_after_screenshot",
+      "screenshot_capture"
+    ],
+    "pid": 38535,
+    "executable_sha256": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+    "screenshot_sha256": "05180ae1465b588da75d294e262d1ae3236ee7e8d3b157315bde16028bf5dea6"
+  },
+  "repo_checks": {
+    "verify_core_suite": "passed (exit 0; check_architecture 89 files / 114 imports)",
+    "dispatch_unit_tests": "7/7 passed (exit 0)",
+    "dispatch_validate": "119 records valid (exit 0)",
+    "ci_python_tests": "131/131 passed (exit 0)"
+  },
+  "unverified_scope": [
+    "Verified via iOS Simulator ARM64 app-host XCTest (including direct coordinator cancel & controller config checks) and ordinary app launch smoke; live Photos/Files system dialog tapping belongs to T07 ordinary-app acceptance.",
+    "Image transform, rotate, scale, Z-order front/back, delete undo/redo belong to T05.",
+    "Physical iPhone/iPad devices, Apple Pencil, and C1-Perf remain unverified."
+  ]
+}

@@ -135,6 +135,8 @@ EXPECTED = {
     'testTextBoxConfirmSaveAndFreshModelReopenExactUnicodeAndStyle()',
     'testTextBoxMissingFontSubstitutionOverflowNoticeAndPreservationAcrossMoveZoomReopen()',
     'testTextBoxOverflowLiveToggleAndWritingEditingMutexRoundTrip()',
+    'testImageImportPngAndExifJpegThroughPreviewModelAndReopen()',
+    'testImageImportRejectsCorruptCancelOversizedAndReadOnlyWithoutHalfObject()',
 }
 
 

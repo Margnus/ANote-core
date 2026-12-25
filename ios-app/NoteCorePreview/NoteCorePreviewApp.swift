@@ -234,6 +234,7 @@ final class PreviewModel: ObservableObject {
     }
     @Published var transferBusy = false
     private let directory: URL
+    private(set) lazy var imageStore = ImageResourceStore(baseDirectory: directory)
     private let beforeInkCompute: () throws -> Void
     private let inkReleaseBoundary: (Bool) throws -> Void
     private let ledger = PreviewSaveLedger(maxDocuments: 8, byteBudget: 32 * 1024 * 1024,
@@ -1696,6 +1697,79 @@ final class PreviewModel: ObservableObject {
         }
     }
     func changed() { revision = current?.changeVersion ?? 0; save() }
+    @discardableResult
+    func insertImageData(
+        _ data: Data,
+        targetNote: PagedPreviewNotebook,
+        topLeft: CGPoint = CGPoint(x: 40, y: 40),
+        maxDisplayWidth: Double = 280.0
+    ) -> Result<(id: String, meta: ImageResourceStore.StoredMeta), Error> {
+        precondition(Thread.isMainThread)
+        guard current === targetNote else {
+            let err = ImageResourceError.readFailed("当前笔记已切换，未插入图片")
+            status = err.localizedDescription
+            return .failure(err)
+        }
+        guard !targetNote.isReadOnly else {
+            let err = ImageResourceError.readFailed("阅读模式不能插入图片")
+            status = err.localizedDescription
+            return .failure(err)
+        }
+        if targetNote.hasActiveStroke {
+            targetNote.cancelStroke()
+        }
+        guard !targetNote.hasActiveStroke else {
+            let err = ImageResourceError.readFailed("请先完成当前笔画再插入图片")
+            status = err.localizedDescription
+            return .failure(err)
+        }
+        let receipt: ImageResourceStore.ImportReceipt
+        do {
+            receipt = try imageStore.importDataWithReceipt(data)
+        } catch {
+            status = error.localizedDescription
+            return .failure(error)
+        }
+        let meta = receipt.meta
+        let insertedId = ImageOrderSessionFacade.shared.insertImage(
+            notebook: targetNote,
+            sha256: meta.sha256,
+            byteCount: Int64(meta.byteCount),
+            format: meta.format == .png ? .png : .jpeg,
+            pixelWidth: Int32(meta.pixelWidth),
+            pixelHeight: Int32(meta.pixelHeight),
+            exifOrientation: Int32(meta.exifOrientation),
+            topLeftX: Double(topLeft.x),
+            topLeftY: Double(topLeft.y),
+            maxDisplayWidth: maxDisplayWidth
+        )
+        guard let insertedId else {
+            if receipt.createdNewResource {
+                imageStore.removeUnreferencedNewResource(sha256: meta.sha256)
+            }
+            let msg = previewFailureMessage(targetNote.lastFailure)
+            status = msg
+            return .failure(ImageResourceError.readFailed(msg))
+        }
+        changed()
+        return .success((id: insertedId, meta: meta))
+    }
+    @discardableResult
+    func insertImage(
+        from url: URL,
+        targetNote: PagedPreviewNotebook,
+        topLeft: CGPoint = CGPoint(x: 40, y: 40),
+        maxDisplayWidth: Double = 280.0
+    ) -> Result<(id: String, meta: ImageResourceStore.StoredMeta), Error> {
+        precondition(Thread.isMainThread)
+        do {
+            let data = try ImageResourceStore.readBoundedData(from: url, maxBytes: imageStore.maxBytes)
+            return insertImageData(data, targetNote: targetNote, topLeft: topLeft, maxDisplayWidth: maxDisplayWidth)
+        } catch {
+            status = error.localizedDescription
+            return .failure(error)
+        }
+    }
     func prepareExport(editor: UUID? = nil) {
         guard !ownerRetiring, !transferBusy, exportDocument == nil, let note = current, !note.isMixedMemoryPreview else { return }
         if let editor {
@@ -2822,6 +2896,9 @@ struct PreviewRoot: View {
     @State private var searchDraft = ""
     @State private var textBoxSession: TextBoxOverlaySession?
     @State private var textBoxOverlayRef = TextBoxOverlayRef()
+    @State private var pickingImageFromFiles = false
+    @State private var pickingImageFromPhotos = false
+    @State private var imagePickerTargetNote: PagedPreviewNotebook?
     private let penStore = PenSlotStore()
     private let colorControls: [(raw: UInt32, id: String)] = [
         (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
@@ -2984,6 +3061,26 @@ struct PreviewRoot: View {
                         Spacer()
                         Button(tool == .text ? "文本✓" : "文本") { window.cancelInput(); tool = .text }.accessibilityLabel("文本工具").accessibilityIdentifier("tool-text").disabled(note.isReadOnly)
                         Spacer()
+                        Menu("插图") {
+                            Button("从文件插图") {
+                                dismissTextBoxForSwitch()
+                                window.cancelInput()
+                                imagePickerTargetNote = note
+                                pickingImageFromFiles = true
+                            }
+                            .accessibilityIdentifier("insert-image-files")
+                            Button("从相册插图") {
+                                dismissTextBoxForSwitch()
+                                window.cancelInput()
+                                imagePickerTargetNote = note
+                                pickingImageFromPhotos = true
+                            }
+                            .accessibilityIdentifier("insert-image-photos")
+                        }
+                        .accessibilityLabel("插入图片")
+                        .accessibilityIdentifier("insert-image-menu")
+                        .disabled(note.isReadOnly || model.transferBusy)
+                        Spacer()
                         Button("删选") { model.applyEdit(PreviewEditDeleteSelection.shared) }.accessibilityLabel("删除选区").disabled(note.isReadOnly)
                     }.padding(.horizontal)
                     HStack(spacing: 16) {
@@ -3076,7 +3173,16 @@ struct PreviewRoot: View {
                             }
                         )
                     }
-                    Text(model.status).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("note-status")
+                    let pageImageCount = ImageOrderSessionFacade.shared.listImages(notebook: note).count
+                    HStack(spacing: 8) {
+                        Text(model.status).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("note-status")
+                        if pageImageCount > 0 {
+                            Text("图片 \(pageImageCount)")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("page-image-count")
+                        }
+                    }
                     if let activeTextSession = textBoxSession {
                         TextBoxOverlayHost(
                             session: activeTextSession,
@@ -3139,6 +3245,7 @@ struct PreviewRoot: View {
                         changed: { model.changed() }, failed: { model.status = $0 },
                         editingTextBoxId: textBoxSession?.boxId,
                         editingTextBoxActive: textBoxSession != nil,
+                        imageStore: model.imageStore,
                         onTextCanvasTap: { point in handleTextCanvasTap(point, note: note) },
                         onZoomChanged: { zoom in
                             if abs(viewportZoom - zoom) > 0.0005 { viewportZoom = zoom }
@@ -3619,6 +3726,42 @@ struct PreviewRoot: View {
             }
             showSharedPDFSheet = true
             _ = pdfLibrary.importSharedPDF(url)
+        }
+        .sheet(isPresented: $pickingImageFromFiles) {
+            SystemImageDocumentPicker(
+                onPick: { url in
+                    pickingImageFromFiles = false
+                    guard let target = imagePickerTargetNote else { return }
+                    imagePickerTargetNote = nil
+                    _ = model.insertImage(from: url, targetNote: target)
+                },
+                onCancel: {
+                    pickingImageFromFiles = false
+                    imagePickerTargetNote = nil
+                    model.status = "已取消插入图片，原笔记未更改"
+                }
+            )
+        }
+        .sheet(isPresented: $pickingImageFromPhotos) {
+            SystemPhotoLibraryPicker(
+                maxBytes: model.imageStore.maxBytes,
+                onResult: { result in
+                    pickingImageFromPhotos = false
+                    guard let target = imagePickerTargetNote else { return }
+                    imagePickerTargetNote = nil
+                    switch result {
+                    case .success(let data):
+                        _ = model.insertImageData(data, targetNote: target)
+                    case .failure(let error):
+                        model.status = error.localizedDescription
+                    }
+                },
+                onCancel: {
+                    pickingImageFromPhotos = false
+                    imagePickerTargetNote = nil
+                    model.status = "已取消插入图片，原笔记未更改"
+                }
+            )
         }
         .onAppear { window.appear() }
         .onDisappear { window.disappear() }
