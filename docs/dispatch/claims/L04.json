@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "L04",
+  "parent": "E02",
+  "title": "[中] 最近打开的持久化决策（前置 PAGE04-SCHEMA-V2）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-l04/**",
+    "docs/decisions/L04.md",
+    "fixtures/transfer/l04/**"
+  ],
+  "depends_on": [
+    "PAGE04-SCHEMA-V2"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "E02 · LIB-04。核对现有字段能否区分打开与修改。明确同秒顺序、多窗口、旧数据和只读失败语义，给出升级与回退样本。需改 Schema 先评审，不改 DDL。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l04/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "E02 · LIB-04。核对现有字段能否区分打开与修改。明确同秒顺序、多窗口、旧数据和只读失败语义，给出升级与回退样本。需改 Schema 先评审，不改 DDL。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l04/**。"
+    }
+  ]
+}

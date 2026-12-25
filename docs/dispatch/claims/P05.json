@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "P05",
+  "parent": "F06",
+  "title": "[高] 主动笔 Android 平板采集（前置 A01-FOLLOWUP-2）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-p05/**"
+  ],
+  "depends_on": [
+    "A01-FOLLOWUP-2"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F06 · PERF-01/04/05/06/08。排除正由 elish 卡占用的设备与复现任务。记录真实落笔、掌触、旋转、视口、保存延迟与并发内存，同场核点数和回退。换机通过不关闭 elish。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-p05/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F06 · PERF-01/04/05/06/08。排除正由 elish 卡占用的设备与复现任务。记录真实落笔、掌触、旋转、视口、保存延迟与并发内存，同场核点数和回退。换机通过不关闭 elish。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-p05/**。"
+    }
+  ]
+}

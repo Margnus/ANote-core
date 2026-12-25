@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "P03",
+  "parent": "F06",
+  "title": "[高] 4 GB Android 真机采集（前置 A01-FOLLOWUP-2）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-p03/**"
+  ],
+  "depends_on": [
+    "A01-FOLLOWUP-2"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F06 · PERF-01/04/05/06/08。设备可用才领。按 M-1 固定候选、刷新率、S1/S2/S9 和获准真实样本，分开报告输入、帧、保存 P95 与总内存，缺窗口只记部分，不重复 elish 排障。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-p03/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F06 · PERF-01/04/05/06/08。设备可用才领。按 M-1 固定候选、刷新率、S1/S2/S9 和获准真实样本，分开报告输入、帧、保存 P95 与总内存，缺窗口只记部分，不重复 elish 排障。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-p03/**。"
+    }
+  ]
+}

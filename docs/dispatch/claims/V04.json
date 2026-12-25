@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "V04",
+  "parent": "F06",
+  "title": "[中] 离线候选两周试用（前置 V01、V02、N07、N08、K03、U01、U02、P01、P02）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-v04/**"
+  ],
+  "depends_on": [
+    "V01",
+    "V02",
+    "N07",
+    "N08",
+    "K03",
+    "U01",
+    "U02",
+    "P01",
+    "P02"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F06 · DATA-06/07/08 PERF-10。仅在已授权内部范围，同候选双端用 10–20 本获准大 PDF 与多页混排笔记连续 14 天。每日记录保存重开、跨端还原、崩溃分母和缺陷，阻断修复后重新计有效窗口。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-v04/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F06 · DATA-06/07/08 PERF-10。仅在已授权内部范围，同候选双端用 10–20 本获准大 PDF 与多页混排笔记连续 14 天。每日记录保存重开、跨端还原、崩溃分母和缺陷，阻断修复后重新计有效窗口。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-v04/**。"
+    }
+  ]
+}

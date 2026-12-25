@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "T06",
+  "parent": "F03",
+  "title": "[高] Android 混排普通 App 验收（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP、D03-ANDROID-E2E）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "android-app/src/test/java/dev/notecore/app/**",
+    "android-app/src/androidTest/java/dev/notecore/app/**",
+    "reports/beta-t06/**"
+  ],
+  "depends_on": [
+    "F03-TEXTBOX-MVP",
+    "F03-IMAGE-ZORDER-MVP",
+    "D03-ANDROID-E2E"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F03 · OBJ-01/02/03/05。按混排样本 M 验真实中文组合、图片方向、遮挡次序和重启。缺字体与取消插图各验一次。记录首个差异及复现步骤，未通过不得核销。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t06/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F03 · OBJ-01/02/03/05。按混排样本 M 验真实中文组合、图片方向、遮挡次序和重启。缺字体与取消插图各验一次。记录首个差异及复现步骤，未通过不得核销。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t06/**。"
+    }
+  ]
+}

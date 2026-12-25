@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "K02",
+  "parent": "D04",
+  "title": "[高] 隔离库回收竞态与恢复（前置 K01、N04）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/**",
+    "reports/beta-k02/**"
+  ],
+  "depends_on": [
+    "K01",
+    "N04"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "D04 · DATA-08。一次性夹具库中模拟选中后新增引用、读者占用、事务回滚、隔离后崩溃。重开能恢复仍有引用的原件，重复回收幂等。不得启用真实用户库删除。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-k02/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "D04 · DATA-08。一次性夹具库中模拟选中后新增引用、读者占用、事务回滚、隔离后崩溃。重开能恢复仍有引用的原件，重复回收幂等。不得启用真实用户库删除。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-k02/**。"
+    }
+  ]
+}

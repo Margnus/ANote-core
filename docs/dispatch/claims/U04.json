@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "U04",
+  "parent": "E02",
+  "title": "[中] iOS 书签导航（前置 PAGE04-IOS-POSITION-WIRE）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+    "ios-app/NoteCorePreview/Storage/**",
+    "ios-app/NoteCorePreview/*Library*.swift",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+    "ios-app/NoteCorePreviewTests/**",
+    "ios-app/NoteCorePreviewUITests/**",
+    "tools/verify_ios_host.py",
+    "reports/beta-u04/**",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift"
+  ],
+  "depends_on": [
+    "PAGE04-IOS-POSITION-WIRE"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "E02 · PAGE-06。同 U03 样本，核 iPhone 与 iPad 跳转、重排、删页、重启及只读模式切换。书签不得写入渲染令牌。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-u04/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "E02 · PAGE-06。同 U03 样本，核 iPhone 与 iPad 跳转、重排、删页、重启及只读模式切换。书签不得写入渲染令牌。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-u04/**。"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "V05",
+  "parent": "F06",
+  "title": "[中] Beta 与 M3 分别评审（前置 V03、V04、A06）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-v05/**",
+    "docs/离线候选评审.md"
+  ],
+  "depends_on": [
+    "V03",
+    "V04",
+    "A06"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F06 · M3 P0。核对 Apple 最终输入、故障反例、83 项 P0 证据索引和第二宿主。分别列 Beta 与 M3 结论、残余阻断及负责人。评审完成不自动放行或发布。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-v05/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F06 · M3 P0。核对 Apple 最终输入、故障反例、83 项 P0 证据索引和第二宿主。分别列 Beta 与 M3 结论、残余阻断及负责人。评审完成不自动放行或发布。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-v05/**。"
+    }
+  ]
+}

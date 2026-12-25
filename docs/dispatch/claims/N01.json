@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "N01",
+  "parent": "D04",
+  "title": "[高] 冻结离线交换最小契约（前置 D04-PDF-CONTRACT、D04-REFERENCE-AUDIT）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-n01/**",
+    "docs/decisions/N01.md",
+    "fixtures/transfer/n01/**"
+  ],
+  "depends_on": [
+    "D04-PDF-CONTRACT",
+    "D04-REFERENCE-AUDIT"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "D04 · DATA-06。对照蓝图 05 提交 .ncore 版本、范围、ID 冲突、未知字段、大小预算与兼容矩阵。给出一份完整和三份拒绝样本的期望结果。取得格式决策记录后才核销，不自定永久格式。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n01/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "D04 · DATA-06。对照蓝图 05 提交 .ncore 版本、范围、ID 冲突、未知字段、大小预算与兼容矩阵。给出一份完整和三份拒绝样本的期望结果。取得格式决策记录后才核销，不自定永久格式。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n01/**。"
+    }
+  ]
+}

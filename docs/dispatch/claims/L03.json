@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "L03",
+  "parent": "E02",
+  "title": "[中] iOS 分页与异步封面（前置 L01）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+    "ios-app/NoteCorePreview/Storage/**",
+    "ios-app/NoteCorePreview/*Library*.swift",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+    "ios-app/NoteCorePreviewTests/**",
+    "ios-app/NoteCorePreviewUITests/**",
+    "tools/verify_ios_host.py",
+    "reports/beta-l03/**"
+  ],
+  "depends_on": [
+    "L01"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "E02 · LIB-09。同 L02 的万条样本，切网格、文件夹和搜索无漏重、定位可恢复，异步封面按身份交付。保留读取量和 P95。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l03/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "E02 · LIB-09。同 L02 的万条样本，切网格、文件夹和搜索无漏重、定位可恢复，异步封面按身份交付。保留读取量和 P95。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l03/**。"
+    }
+  ]
+}

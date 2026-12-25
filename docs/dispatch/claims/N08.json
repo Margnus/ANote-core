@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "N08",
+  "parent": "D04",
+  "title": "[高] 长任务中断恢复（前置 N04）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/**",
+    "reports/beta-n08/**"
+  ],
+  "depends_on": [
+    "N04"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "D04 · DATA-07。持久化备份或还原任务及进度，强停后恢复或明确可重试。取消后无半成品，重复启动不重复导入，后台受限可见。两端入口在 N07 复核。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n08/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "D04 · DATA-07。持久化备份或还原任务及进度，强停后恢复或明确可重试。取消后无半成品，重复启动不重复导入，后台受限可见。两端入口在 N07 复核。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n08/**。"
+    }
+  ]
+}

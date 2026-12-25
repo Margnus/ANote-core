@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "S01",
+  "parent": "F03",
+  "title": "[中] 正文增量索引（前置 T08）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/library/**",
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/*Index*",
+    "shared-core/src/commonTest/kotlin/dev/notecore/**",
+    "reports/beta-s01/**"
+  ],
+  "depends_on": [
+    "T08"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F03 · SEARCH-02。仅索引已确认用户文本。编辑、删除、恢复、重建后结果一致，迟到任务不能覆盖新版本。索引失败不阻塞保存，20 万字记录耗时。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-s01/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F03 · SEARCH-02。仅索引已确认用户文本。编辑、删除、恢复、重建后结果一致，迟到任务不能覆盖新版本。索引失败不阻塞保存，20 万字记录耗时。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-s01/**。"
+    }
+  ]
+}

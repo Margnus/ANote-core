@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "L08",
+  "parent": "E02",
+  "title": "[中] 最近打开元数据落地（前置 L04）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/**",
+    "reports/beta-l08/**"
+  ],
+  "depends_on": [
+    "L04"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "E02 · LIB-04。仅按 L04 批准方案接入共享存储。验证升级前后旧记录、并列时间、回滚与未知版本拒写。无需变表时给出现有契约的复用证据。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l08/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "E02 · LIB-04。仅按 L04 批准方案接入共享存储。验证升级前后旧记录、并列时间、回滚与未知版本拒写。无需变表时给出现有契约的复用证据。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l08/**。"
+    }
+  ]
+}

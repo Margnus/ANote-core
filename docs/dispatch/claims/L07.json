@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "L07",
+  "parent": "E02",
+  "title": "[中] 双端清空回收站验收（前置 LIB-IOS-TRASH-PURGE-UI、LIB-ANDROID-TRASH-PURGE-UI）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "reports/beta-l07/**"
+  ],
+  "depends_on": [
+    "LIB-IOS-TRASH-PURGE-UI",
+    "LIB-ANDROID-TRASH-PURGE-UI"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "E02 · LIB-08。仅在合成库用真实 UI 走范围预览、取消、确认前新增项目、确认与重开。范围漂移必须拒绝，活动笔记、共用原件仍可读，禁止清理用户库。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l07/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "E02 · LIB-08。仅在合成库用真实 UI 走范围预览、取消、确认前新增项目、确认与重开。范围漂移必须拒绝，活动笔记、共用原件仍可读，禁止清理用户库。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-l07/**。"
+    }
+  ]
+}

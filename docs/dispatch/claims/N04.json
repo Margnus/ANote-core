@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "N04",
+  "parent": "D04",
+  "title": "[高] 原子还原和重试（前置 N02、N03）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/**",
+    "shared-core/src/commonTest/kotlin/dev/notecore/**",
+    "reports/beta-n04/**"
+  ],
+  "depends_on": [
+    "N02",
+    "N03"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "D04 · DATA-06/07。空库还原 N，新连接比对目录与正文。非空库同名不覆盖，注入资源发布后事务失败及提交后回执丢失，重试只产生一份可见结果。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n04/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "D04 · DATA-06/07。空库还原 N，新连接比对目录与正文。非空库同名不覆盖，注入资源发布后事务失败及提交后回执丢失，重试只产生一份可见结果。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n04/**。"
+    }
+  ]
+}

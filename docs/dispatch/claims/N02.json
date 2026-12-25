@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "N02",
+  "parent": "D04",
+  "title": "[高] 导出一致快照（前置 N01）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/*Backup*",
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/*Archive*",
+    "shared-core/src/commonTest/kotlin/dev/notecore/**",
+    "reports/beta-n02/**",
+    "fixtures/transfer/n02/**"
+  ],
+  "depends_on": [
+    "N01"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "D04 · DATA-06。从已确认修订构建样本 N，原件按摘要去重，导出中编辑不得混入新修订。缺原件或取消不得发布成品，读者保护及时释放。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n02/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "D04 · DATA-06。从已确认修订构建样本 N，原件按摘要去重，导出中编辑不得混入新修订。缺原件或取消不得发布成品，读者保护及时释放。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-n02/**。"
+    }
+  ]
+}

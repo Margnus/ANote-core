@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "T04",
+  "parent": "F03",
+  "title": "[高] iOS 原图导入与重开（前置 T01）",
+  "status": "open",
+  "owner": null,
+  "branch": null,
+  "worktree": null,
+  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "scope": [
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+    "ios-app/NoteCorePreview/ImageResourceStore.swift",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift",
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+    "ios-app/NoteCorePreviewTests/**",
+    "ios-app/NoteCorePreviewUITests/**",
+    "tools/verify_ios_host.py",
+    "reports/beta-t04/**"
+  ],
+  "depends_on": [
+    "T01"
+  ],
+  "created_at": "2026-12-25T11:45:35Z",
+  "updated_at": "2026-12-25T11:45:35Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "F03 · OBJ-03。PNG 和带方向 JPEG 从系统入口插入，核原图摘要、缩略解码尺寸与方向。取消、损坏不产生半个对象，确认后重启能显示。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t04/**。",
+  "history": [
+    {
+      "at": "2026-12-25T11:45:35Z",
+      "status": "open",
+      "note": "F03 · OBJ-03。PNG 和带方向 JPEG 从系统入口插入，核原图摘要、缩略解码尺寸与方向。取消、损坏不产生半个对象，确认后重启能显示。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t04/**。"
+    }
+  ]
+}
