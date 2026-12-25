@@ -7,7 +7,7 @@ import UIKit
 /// Strictly distinguishes active IME marked text (`textView.markedTextRange != nil`) from confirmed
 /// text; never writes unconfirmed composing text into the canonical document authority, and never
 /// mutates canonical text on cancel.
-final class TextBoxOverlayView: UIView {
+final class TextBoxOverlayView: UIView, UITextViewDelegate {
     struct Style: Equatable {
         var sizePoints: Double = 18
         var argb: UInt32 = 0xff253247
@@ -37,6 +37,55 @@ final class TextBoxOverlayView: UIView {
         let font: UIFont
         let substituted: Bool
         let notice: String?
+    }
+
+    struct LayoutMetrics {
+        let resolvedFont: ResolvedFont
+        let contentHeight: CGFloat
+        let availableHeight: CGFloat
+        let isOverflowing: Bool
+        let overflowNotice: String?
+
+        var combinedNotice: String? {
+            let parts = [resolvedFont.notice, overflowNotice].compactMap { $0 }.filter { !$0.isEmpty }
+            return parts.isEmpty ? nil : parts.joined(separator: "\n")
+        }
+    }
+
+    static func measureLayout(text: String, style: Style, logicalBoxSize: CGSize) -> LayoutMetrics {
+        let resolved = resolveFont(
+            requested: style.fontRequest,
+            size: CGFloat(style.sizePoints),
+            bold: style.bold
+        )
+        let availableWidth = max(1, logicalBoxSize.width - 8)
+        let availableHeight = max(1, logicalBoxSize.height - 8)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byWordWrapping
+        let measuredHeight: CGFloat
+        if text.isEmpty {
+            measuredHeight = 0
+        } else {
+            let rect = (text as NSString).boundingRect(
+                with: CGSize(width: availableWidth, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [
+                    .font: resolved.font,
+                    .paragraphStyle: paragraph,
+                ],
+                context: nil
+            )
+            measuredHeight = ceil(rect.height)
+        }
+        let overflowing = !text.isEmpty && measuredHeight > availableHeight + 0.5
+        let overflowNotice = overflowing ? "文本超出逻辑框（原正文与字号已保留，未裁剪或缩字）" : nil
+        return LayoutMetrics(
+            resolvedFont: resolved,
+            contentHeight: measuredHeight,
+            availableHeight: availableHeight,
+            isOverflowing: overflowing,
+            overflowNotice: overflowNotice
+        )
     }
 
     static let sizePresets: [Double] = [14, 18, 26]
@@ -70,6 +119,11 @@ final class TextBoxOverlayView: UIView {
 
     private(set) var currentBoxId: String?
     private(set) var draftOrigin: CGPoint?
+    private(set) var logicalBoxSize = CGSize(
+        width: TextBoxSessionFacade.shared.DEFAULT_WIDTH,
+        height: TextBoxSessionFacade.shared.DEFAULT_HEIGHT
+    )
+    private(set) var lastLayoutMetrics: LayoutMetrics?
     private var activeStyle = Style()
     private var committing = false
 
@@ -84,6 +138,9 @@ final class TextBoxOverlayView: UIView {
     var isOpen: Bool { (currentBoxId != nil || draftOrigin != nil) && !isHidden }
     var isCreatingNew: Bool { currentBoxId == nil && draftOrigin != nil }
     var isCompositionConfirmed: Bool { textView.markedTextRange == nil }
+    var isOverflowing: Bool { lastLayoutMetrics?.isOverflowing == true }
+    var isFontSubstituted: Bool { lastLayoutMetrics?.resolvedFont.substituted == true }
+    var visibleNoticeText: String? { noticeLabel.isHidden ? nil : noticeLabel.text }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -101,6 +158,7 @@ final class TextBoxOverlayView: UIView {
         noticeLabel.accessibilityIdentifier = "textbox-font-notice"
 
         textView.font = .systemFont(ofSize: 18)
+        textView.delegate = self
         textView.isEditable = true
         textView.isSelectable = true
         textView.allowsEditingTextAttributes = false
@@ -241,9 +299,17 @@ final class TextBoxOverlayView: UIView {
         return true
     }
 
-    func openForCreate(at origin: CGPoint, style: Style = Style()) {
+    func openForCreate(
+        at origin: CGPoint,
+        style: Style = Style(),
+        logicalBoxSize: CGSize = CGSize(
+            width: TextBoxSessionFacade.shared.DEFAULT_WIDTH,
+            height: TextBoxSessionFacade.shared.DEFAULT_HEIGHT
+        )
+    ) {
         currentBoxId = nil
         draftOrigin = origin
+        self.logicalBoxSize = logicalBoxSize
         activeStyle = style
         textView.text = ""
         deleteButton?.isHidden = true
@@ -252,15 +318,39 @@ final class TextBoxOverlayView: UIView {
         textView.becomeFirstResponder()
     }
 
-    func openFor(id: String, text: String, style: Style) {
+    func openFor(
+        id: String,
+        text: String,
+        style: Style,
+        logicalBoxSize: CGSize = CGSize(
+            width: TextBoxSessionFacade.shared.DEFAULT_WIDTH,
+            height: TextBoxSessionFacade.shared.DEFAULT_HEIGHT
+        )
+    ) {
         currentBoxId = id
         draftOrigin = nil
+        self.logicalBoxSize = logicalBoxSize
         activeStyle = style
         textView.text = text
         deleteButton?.isHidden = false
         applyStyle()
         isHidden = false
         textView.becomeFirstResponder()
+    }
+
+    func textViewDidChange(_ textView: UITextView) {
+        refreshLayoutNotices()
+    }
+
+    func refreshLayoutNotices() {
+        let metrics = Self.measureLayout(
+            text: textView.text ?? "",
+            style: activeStyle,
+            logicalBoxSize: logicalBoxSize
+        )
+        lastLayoutMetrics = metrics
+        noticeLabel.text = metrics.combinedNotice
+        noticeLabel.isHidden = metrics.combinedNotice == nil
     }
 
     func commitCurrent(forceFinish: Bool = false) -> Bool {
@@ -309,15 +399,16 @@ final class TextBoxOverlayView: UIView {
     }
 
     private func applyStyle() {
-        let resolved = Self.resolveFont(
-            requested: activeStyle.fontRequest,
-            size: CGFloat(activeStyle.sizePoints),
-            bold: activeStyle.bold
+        let metrics = Self.measureLayout(
+            text: textView.text ?? "",
+            style: activeStyle,
+            logicalBoxSize: logicalBoxSize
         )
-        textView.font = resolved.font
+        lastLayoutMetrics = metrics
+        textView.font = metrics.resolvedFont.font
         textView.textColor = Self.uiColor(from: activeStyle.argb)
-        noticeLabel.text = resolved.notice
-        noticeLabel.isHidden = resolved.notice == nil
+        noticeLabel.text = metrics.combinedNotice
+        noticeLabel.isHidden = metrics.combinedNotice == nil
 
         for (size, button) in sizeButtons {
             let label = activeStyle.sizePoints == size ? "\(Int(size))✓" : "\(Int(size))"
@@ -387,10 +478,11 @@ struct TextBoxOverlayHost: UIViewRepresentable {
             if view.isOpen { view.cancelCurrent() }
             return
         }
+        let boxSize = CGSize(width: session.width, height: session.height)
         if let boxId = session.boxId {
-            view.openFor(id: boxId, text: session.initialText, style: session.initialStyle)
+            view.openFor(id: boxId, text: session.initialText, style: session.initialStyle, logicalBoxSize: boxSize)
         } else {
-            view.openForCreate(at: CGPoint(x: session.x, y: session.y), style: session.initialStyle)
+            view.openForCreate(at: CGPoint(x: session.x, y: session.y), style: session.initialStyle, logicalBoxSize: boxSize)
         }
     }
 

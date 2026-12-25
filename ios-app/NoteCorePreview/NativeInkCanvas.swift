@@ -707,6 +707,37 @@ final class InkUIView: UIView {
         }
         return true
     }
+    struct TextBoxRenderDiagnostic {
+        let id: String
+        let substituted: Bool
+        let overflowing: Bool
+        let logicalRect: CGRect
+        let fontRequest: String?
+    }
+
+    func textBoxRenderDiagnostics() -> [TextBoxRenderDiagnostic] {
+        let boxes = TextBoxSessionFacade.shared.listTextBoxes(
+            notebook: note,
+            availableFonts: Set<String>(),
+            fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
+        )
+        return boxes.map { box in
+            let rect = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+            let metrics = TextBoxOverlayView.measureLayout(
+                text: box.text,
+                style: .fromSharedStyle(box.style),
+                logicalBoxSize: rect.size
+            )
+            return TextBoxRenderDiagnostic(
+                id: box.id,
+                substituted: metrics.resolvedFont.substituted,
+                overflowing: metrics.isOverflowing,
+                logicalRect: rect,
+                fontRequest: box.style.fontRequest
+            )
+        }
+    }
+
     private func drawTextBoxes(in c: CGContext) {
         let boxes = TextBoxSessionFacade.shared.listTextBoxes(
             notebook: note,
@@ -719,29 +750,67 @@ final class InkUIView: UIView {
         for box in boxes {
             let rect = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
             let isSelected = editingTextBoxId == box.id
-            let border = UIBezierPath(roundedRect: rect, cornerRadius: 4)
-            (isSelected ? UIColor.systemBlue : UIColor.systemGray4.withAlphaComponent(0.5)).setStroke()
-            border.lineWidth = (isSelected ? 1.5 : 0.75) / max(scale, 0.25)
-            border.stroke()
-            let resolved = TextBoxOverlayView.resolveFont(
-                requested: box.style.fontRequest,
-                size: CGFloat(box.style.sizePoints),
-                bold: box.style.bold
+            let metrics = TextBoxOverlayView.measureLayout(
+                text: box.text,
+                style: .fromSharedStyle(box.style),
+                logicalBoxSize: rect.size
             )
+            let hasWarning = metrics.resolvedFont.substituted || metrics.isOverflowing
+            let border = UIBezierPath(roundedRect: rect, cornerRadius: 4)
+            let borderColor: UIColor = isSelected
+                ? .systemBlue
+                : (hasWarning ? .systemOrange : UIColor.systemGray4.withAlphaComponent(0.5))
+            borderColor.setStroke()
+            border.lineWidth = (isSelected || hasWarning ? 1.5 : 0.75) / max(scale, 0.25)
+            if hasWarning && !isSelected {
+                border.setLineDash([5, 3], count: 2, phase: 0)
+            }
+            border.stroke()
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byWordWrapping
             let attributes: [NSAttributedString.Key: Any] = [
-                .font: resolved.font,
+                .font: metrics.resolvedFont.font,
                 .foregroundColor: inkColor(box.style.argb),
                 .paragraphStyle: paragraph,
             ]
             let insetRect = rect.insetBy(dx: 4, dy: 4)
+            c.saveGState()
+            c.clip(to: insetRect)
             (box.text as NSString).draw(
                 with: insetRect,
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
                 attributes: attributes,
                 context: nil
             )
+            c.restoreGState()
+            if hasWarning {
+                let badgeText: String
+                if metrics.resolvedFont.substituted && metrics.isOverflowing {
+                    badgeText = "替·溢出"
+                } else if metrics.resolvedFont.substituted {
+                    badgeText = "替"
+                } else {
+                    badgeText = "溢出"
+                }
+                let badgeFont = UIFont.boldSystemFont(ofSize: 10)
+                let badgeAttrs: [NSAttributedString.Key: Any] = [
+                    .font: badgeFont,
+                    .foregroundColor: UIColor.white,
+                ]
+                let textSize = (badgeText as NSString).size(withAttributes: badgeAttrs)
+                let badgeRect = CGRect(
+                    x: max(rect.minX, rect.maxX - textSize.width - 8),
+                    y: max(rect.minY, rect.maxY - textSize.height - 4),
+                    width: textSize.width + 8,
+                    height: textSize.height + 4
+                )
+                UIColor.systemOrange.setFill()
+                UIBezierPath(roundedRect: badgeRect, cornerRadius: 3).fill()
+                (badgeText as NSString).draw(
+                    at: CGPoint(x: badgeRect.minX + 4, y: badgeRect.minY + 2),
+                    withAttributes: badgeAttrs
+                )
+            }
         }
     }
     private func clearToolGesture() {

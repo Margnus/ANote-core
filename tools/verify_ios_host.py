@@ -133,6 +133,8 @@ EXPECTED = {
     'testMixedMediaAppTargetTypesAndSharedExportsCompiledFromApp()',
     'testTextBoxTapCreateChineseImeGestureMutexCancelAndUndo()',
     'testTextBoxConfirmSaveAndFreshModelReopenExactUnicodeAndStyle()',
+    'testTextBoxMissingFontSubstitutionOverflowNoticeAndPreservationAcrossMoveZoomReopen()',
+    'testTextBoxOverflowLiveToggleAndWritingEditingMutexRoundTrip()',
 }
 
 

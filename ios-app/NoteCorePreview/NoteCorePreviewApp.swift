@@ -2855,6 +2855,13 @@ struct PreviewRoot: View {
             return
         }
         guard tool == .text, !note.isReadOnly else { return }
+        if note.hasActiveStroke {
+            window.cancelInput()
+        }
+        guard !note.hasActiveStroke else {
+            model.status = "请先完成当前笔画再编辑文本框"
+            return
+        }
         if let hit = TextBoxSessionFacade.shared.hitTestTextBox(
             notebook: note,
             sceneX: Double(point.x),

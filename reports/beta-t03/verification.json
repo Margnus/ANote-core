@@ -1,0 +1,96 @@
+{
+  "card": "T03",
+  "parent": "F03",
+  "requirements": [
+    "OBJ-02"
+  ],
+  "status": "passed",
+  "observed_at": "2026-12-25T14:04:31.606491+00:00",
+  "platform": "macOS arm64 / Xcode 27.3 (27C47) / iOS 27.0 Simulator arm64",
+  "device": {
+    "name": "NoteCorePreview",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "state": "Booted"
+  },
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "buildversion": "24A434",
+    "supportedArchitectures": [
+      "arm64"
+    ]
+  },
+  "source_sha256": {
+    "ios-app/NoteCorePreview/TextBoxOverlay.swift": "1983ecaed09a1ccf4b711ff8c7f3ca351514976c74a74787d0c05724bfd51751",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "67a5db5a99912b9c07c1e3e890ef90df2ab16bf56c527703eec7d783c06f77e6",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "4369293828cf3d2d3affe4152cefcde971fb362059f2187590bac84ef94ffe87",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "8b6999abc58f2f8f11b09777391f803d338072256b20a68b37c7a70540f45c9a",
+    "tools/verify_ios_host.py": "9239dfd5a889cead3ca3a160b89a4582dce490bb52cfce09924f036693680936"
+  },
+  "ordinary_app_build": {
+    "bundle": "dev.notecore.preview",
+    "artifact": "dist/NoteCore-0.1.0-preview-ios-simulator-arm64.app.zip",
+    "artifact_bytes": 3809147,
+    "artifact_sha256": "270f0fd80ad32ddc3c908109a9939fd488d5526a2bb696cd4f5f838bd38910a3",
+    "xcode": "Xcode 27.3\nBuild version 27C47",
+    "installed_payload_sha256": {
+      "NoteCorePreview": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+      "__preview.dylib": "47390de687fbad78610de177c0e86e8cc0569ea8e7bfe4e62a93ed013a649282",
+      "NoteCorePreview.debug.dylib": "f7fe6a02525b87fa404dcbed68b027cc90ca0b1d071a3ea2d29dd19160e212a1",
+      "Info.plist": "10ed04379fc05821caec5e9f662b7bb7d344dcf774dc7044d6c50e3447be7cd9",
+      "PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0"
+    }
+  },
+  "host_tests": {
+    "status": "passed",
+    "total_passed": 124,
+    "failed": 0,
+    "skipped": 0,
+    "s2_window_cases_excluded_by_design": 11,
+    "new_cases": [
+      "testTextBoxMissingFontSubstitutionOverflowNoticeAndPreservationAcrossMoveZoomReopen()",
+      "testTextBoxOverflowLiveToggleAndWritingEditingMutexRoundTrip()"
+    ],
+    "verified_scenarios": [
+      "Missing font request triggers visible substitution notice in TextBoxOverlayView and orange badge on InkUIView without mutating fontRequest or logicalBox",
+      "Derived layout detects text overflow against bound logicalBox without shrinking font size or truncating canonical text",
+      "Live text changes toggle overflow notice cleanly in TextBoxOverlayView",
+      "Moving textbox updates only (x, y) while preserving logicalBox size, text, style, and fontRequest",
+      "Viewport zooming in/out renders cleanly and never mutates canonical text, logicalBox, or fontRequest",
+      "Save, close, owner retire, and fresh PreviewModel SQLite reopen preserve exact text, fontRequest, logicalBox, style, and re-derive substitution/overflow diagnostics",
+      "Bidirectional writing/editing mutex: canvas touches blocked while editing textbox; closing textbox restores pen strokes; active ink stroke cancels cleanly before entering text mode"
+    ]
+  },
+  "ordinary_app_restore": {
+    "status": "passed",
+    "ordinary_package_restored_after_host_tests": true,
+    "no_xctest_plugin": true,
+    "data_deleted": false
+  },
+  "runtime_launch_smoke": {
+    "status": "passed",
+    "checks": [
+      "dedicated_device_and_runtime",
+      "install",
+      "installed_executable_matches_build",
+      "installed_payload_matches_build",
+      "launch",
+      "process_alive_after_screenshot",
+      "screenshot_capture"
+    ],
+    "pid": 33329,
+    "executable_sha256": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+    "screenshot_sha256": "98095cff034c8ef97d432687deaf79397ba765b4af90cdca2c53675163e092bc"
+  },
+  "repo_checks": {
+    "verify_core_suite": "passed (exit 0; check_architecture 89 files / 114 imports)",
+    "dispatch_unit_tests": "7/7 passed (exit 0)",
+    "dispatch_validate": "119 records valid (exit 0)",
+    "ci_python_tests": "131/131 passed (exit 0)"
+  },
+  "unverified_scope": [
+    "Verified via iOS Simulator ARM64 app-host XCTest and ordinary app launch smoke; no physical device visual inspection.",
+    "Image import/EXIF/transform/Z-order belong to T04-T05; ordinary Apple mixed-media acceptance belongs to T07.",
+    "Physical device, Apple Pencil, and C1-Perf remain unverified."
+  ]
+}

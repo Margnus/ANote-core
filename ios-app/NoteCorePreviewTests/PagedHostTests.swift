@@ -5381,4 +5381,182 @@ extension PagedHostTests {
         XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
         try await eventually("fresh model retired") { fresh.ownerRetirementStatus.phase == .retired }
     }
+
+    @MainActor func testTextBoxMissingFontSubstitutionOverflowNoticeAndPreservationAcrossMoveZoomReopen() async throws {
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let missingFont = "NoteCoreMissingCJKFont_T03"
+        let longText = "第一行缺失字体样本\n第二行超长溢出文本 ABCDEFGHIJKLMNOPQRSTUVWXYZ\n第三行必须原样保留不能截断或缩字"
+
+        let first = PreviewModel(directory: dir)
+        first.create()
+        let note = try XCTUnwrap(first.current)
+        let style = TextBoxOverlayView.Style(sizePoints: 26, argb: 0xff253247, bold: true, fontRequest: missingFont)
+        let boxId = try XCTUnwrap(TextBoxSessionFacade.shared.createTextBox(
+            notebook: note,
+            x: 32,
+            y: 48,
+            width: 120,
+            height: 40,
+            text: longText,
+            style: style.toSharedStyle(),
+            compositionConfirmed: true
+        ))
+
+        // 1. Verify visible font substitution + overflow notice in TextBoxOverlayView without shrinking or truncating.
+        let overlay = TextBoxOverlayView(frame: CGRect(x: 0, y: 0, width: 360, height: 200))
+        overlay.openFor(id: boxId, text: longText, style: style, logicalBoxSize: CGSize(width: 120, height: 40))
+        XCTAssertTrue(overlay.isFontSubstituted)
+        XCTAssertTrue(overlay.isOverflowing)
+        let notice = try XCTUnwrap(overlay.visibleNoticeText)
+        XCTAssertTrue(notice.contains(missingFont), notice)
+        XCTAssertTrue(notice.contains("超出逻辑框"), notice)
+        XCTAssertEqual(overlay.currentStyle.fontRequest, missingFont)
+        XCTAssertEqual(overlay.currentStyle.sizePoints, 26)
+        XCTAssertEqual(overlay.textView.text, longText)
+        overlay.cancelCurrent()
+
+        // 2. Verify canvas diagnostics and offscreen rendering with fallback/overflow badge.
+        let canvas = InkUIView(note: note)
+        canvas.frame = CGRect(x: 0, y: 0, width: 420, height: 640)
+        canvas.layoutSubviews()
+        let initialDiag = try XCTUnwrap(canvas.textBoxRenderDiagnostics().first)
+        XCTAssertEqual(initialDiag.id, boxId)
+        XCTAssertTrue(initialDiag.substituted)
+        XCTAssertTrue(initialDiag.overflowing)
+        XCTAssertEqual(initialDiag.logicalRect, CGRect(x: 32, y: 48, width: 120, height: 40))
+        XCTAssertEqual(initialDiag.fontRequest, missingFont)
+
+        // 3. Move textbox: updates transform (x, y) while preserving logical box size, text, and fontRequest.
+        XCTAssertTrue(TextBoxSessionFacade.shared.moveTextBox(notebook: note, id: boxId, newX: 110, newY: 145))
+        let afterMove = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: boxId, availableFonts: Set<String>()))
+        XCTAssertEqual(afterMove.x, 110)
+        XCTAssertEqual(afterMove.y, 145)
+        XCTAssertEqual(afterMove.width, 120)
+        XCTAssertEqual(afterMove.height, 40)
+        XCTAssertEqual(afterMove.text, longText)
+        XCTAssertEqual(afterMove.style.fontRequest, missingFont)
+        XCTAssertEqual(afterMove.style.sizePoints, 26)
+        XCTAssertTrue(afterMove.style.bold)
+
+        // 4. Viewport zoom in/out renders cleanly and never mutates canonical text, logicalBox, or fontRequest.
+        let midX = canvas.bounds.midX
+        let midY = canvas.bounds.midY
+        canvas.viewport.gesture(oldX: midX, oldY: midY, newX: midX, newY: midY, ratio: 2.0)
+        XCTAssertGreaterThan(canvas.viewport.zoom, 1.5)
+        let zoomedInImage = UIGraphicsImageRenderer(size: canvas.bounds.size).image { _ in
+            canvas.draw(canvas.bounds)
+        }
+        XCTAssertGreaterThan(zoomedInImage.size.width, 0)
+        canvas.viewport.gesture(oldX: midX, oldY: midY, newX: midX, newY: midY, ratio: 0.35)
+        let zoomedOutImage = UIGraphicsImageRenderer(size: canvas.bounds.size).image { _ in
+            canvas.draw(canvas.bounds)
+        }
+        XCTAssertGreaterThan(zoomedOutImage.size.height, 0)
+        let afterZoom = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: boxId, availableFonts: Set<String>()))
+        XCTAssertEqual(afterZoom.text, longText)
+        XCTAssertEqual(afterZoom.style.fontRequest, missingFont)
+        XCTAssertEqual(afterZoom.width, 120)
+        XCTAssertEqual(afterZoom.height, 40)
+
+        // 5. Save, close, retire, and reopen in a fresh PreviewModel: exact preservation & diagnostics.
+        let docId = note.documentId
+        first.changed()
+        first.close()
+        try await eventually("t03 write acknowledged") {
+            first.current == nil && first.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(first.beginOwnerRetirement(), .started)
+        try await eventually("t03 first model retired") { first.ownerRetirementStatus.phase == .retired }
+
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(docId)
+        try await eventually("t03 fresh model reopened") { fresh.current != nil }
+        let reopened = try XCTUnwrap(fresh.current)
+        let reopenedBox = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: reopened, id: boxId, availableFonts: Set<String>()))
+        XCTAssertEqual(reopenedBox.text, longText)
+        XCTAssertEqual(reopenedBox.style.fontRequest, missingFont)
+        XCTAssertEqual(reopenedBox.style.sizePoints, 26)
+        XCTAssertTrue(reopenedBox.style.bold)
+        XCTAssertEqual(reopenedBox.x, 110)
+        XCTAssertEqual(reopenedBox.y, 145)
+        XCTAssertEqual(reopenedBox.width, 120)
+        XCTAssertEqual(reopenedBox.height, 40)
+        XCTAssertTrue(reopenedBox.resolvedFont.substituted)
+
+        let freshCanvas = InkUIView(note: reopened)
+        freshCanvas.frame = CGRect(x: 0, y: 0, width: 420, height: 640)
+        freshCanvas.layoutSubviews()
+        let reopenedDiag = try XCTUnwrap(freshCanvas.textBoxRenderDiagnostics().first)
+        XCTAssertTrue(reopenedDiag.substituted)
+        XCTAssertTrue(reopenedDiag.overflowing)
+        XCTAssertEqual(reopenedDiag.logicalRect, CGRect(x: 110, y: 145, width: 120, height: 40))
+        XCTAssertEqual(reopenedDiag.fontRequest, missingFont)
+
+        fresh.close()
+        try await eventually("t03 fresh model closed") { fresh.current == nil && fresh.ownerRetirementStatus.pendingWrites == 0 }
+        XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
+        try await eventually("t03 fresh model retired") { fresh.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testTextBoxOverflowLiveToggleAndWritingEditingMutexRoundTrip() throws {
+        let note = try PagedPreviewNotebook.companion.create(
+            documentId: "t03-overflow-mutex",
+            title: "T03 Mutex",
+            sessionNonce: "t03-mutex-nonce"
+        )
+        let overlay = TextBoxOverlayView(frame: CGRect(x: 0, y: 0, width: 340, height: 190))
+        let smallBox = CGSize(width: 110, height: 36)
+        overlay.openForCreate(at: CGPoint(x: 20, y: 20), style: TextBoxOverlayView.Style(sizePoints: 18, argb: 0xff253247, bold: false, fontRequest: nil), logicalBoxSize: smallBox)
+
+        // Short text does not overflow.
+        overlay.textView.text = "短"
+        overlay.textViewDidChange(overlay.textView)
+        XCTAssertFalse(overlay.isOverflowing)
+        XCTAssertNil(overlay.visibleNoticeText)
+
+        // Long text triggers visible overflow notice without altering font size or text.
+        let overflowingText = "这是一段明显超出110x36逻辑框的中文长文本内容，用于验证实时溢出检测"
+        overlay.textView.text = overflowingText
+        overlay.textViewDidChange(overlay.textView)
+        XCTAssertTrue(overlay.isOverflowing)
+        XCTAssertTrue(overlay.visibleNoticeText?.contains("超出逻辑框") == true)
+        XCTAssertEqual(overlay.currentStyle.sizePoints, 18)
+        XCTAssertEqual(overlay.textView.text, overflowingText)
+
+        // Shortening text clears overflow notice.
+        overlay.textView.text = "短"
+        overlay.textViewDidChange(overlay.textView)
+        XCTAssertFalse(overlay.isOverflowing)
+        XCTAssertNil(overlay.visibleNoticeText)
+        overlay.cancelCurrent()
+
+        // Bidirectional writing/editing mutex on real InkUIView.
+        let canvas = InkUIView(note: note)
+        canvas.frame = CGRect(x: 0, y: 0, width: 500, height: 700)
+        canvas.layoutSubviews()
+        canvas.tool = .pen
+        canvas.editingTextBoxActive = true
+
+        let blockedTouch = SyntheticInkTouch(150, 200)
+        canvas.touchesBegan([blockedTouch], with: nil)
+        canvas.touchesMoved([blockedTouch], with: nil)
+        canvas.touchesEnded([blockedTouch], with: nil)
+        XCTAssertEqual(note.totalStrokeCount, 0)
+        XCTAssertFalse(note.hasActiveStroke)
+
+        // Exiting textbox editing restores normal pen writing cleanly.
+        canvas.editingTextBoxActive = false
+        XCTAssertTrue(canvas.beginInkForTesting(at: CGPoint(x: 80, y: 90), time: 1_000))
+        canvas.moveInkForTesting(to: CGPoint(x: 140, y: 150), time: 2_000)
+        canvas.endInkForTesting(at: CGPoint(x: 180, y: 190), time: 3_000)
+        XCTAssertEqual(note.totalStrokeCount, 1)
+        XCTAssertFalse(note.hasActiveStroke)
+
+        // Active ink stroke cancelled cleanly when switching to text tool.
+        XCTAssertTrue(canvas.beginInkForTesting(at: CGPoint(x: 100, y: 100), time: 4_000))
+        XCTAssertTrue(note.hasActiveStroke)
+        canvas.cancelInk()
+        XCTAssertFalse(note.hasActiveStroke)
+        XCTAssertEqual(note.totalStrokeCount, 1)
+    }
 }
