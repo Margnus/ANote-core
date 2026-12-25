@@ -1,0 +1,95 @@
+{
+  "card": "T05",
+  "parent": "F03",
+  "requirements": [
+    "OBJ-03",
+    "OBJ-05"
+  ],
+  "status": "passed",
+  "observed_at": "2026-12-25T14:26:26.166746+00:00",
+  "platform": "macOS arm64 / Xcode 27.3 (27C47) / iOS 27.0 Simulator arm64",
+  "device": {
+    "name": "NoteCorePreview",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "state": "Booted"
+  },
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "buildversion": "24A434",
+    "supportedArchitectures": [
+      "arm64"
+    ]
+  },
+  "source_sha256": {
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "600458909c9e3e05727c87fb60521807a2d1cbe003eb8d0d410a607ba00e818b",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "922ef68aada58ee43130ae37a49429ea3aa6b41b847a8a3edeb845ed98354f21",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "483724a2220edc8b57021e67c077d3d32e7e468b417832a81fcfac2c2213ace6",
+    "tools/verify_ios_host.py": "7c6492fd7093822d6ea3054c1945ed58e8bd84cec11e1801cb02e8d59d70d90c"
+  },
+  "ordinary_app_build": {
+    "bundle": "dev.notecore.preview",
+    "artifact": "dist/NoteCore-0.1.0-preview-ios-simulator-arm64.app.zip",
+    "artifact_bytes": 3908277,
+    "artifact_sha256": "9af3207dc3f6b62b7d797144a7d9d16d63ba901981bbcefdb5d09b790bc8981b",
+    "xcode": "Xcode 27.3\nBuild version 27C47",
+    "installed_payload_sha256": {
+      "NoteCorePreview": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+      "__preview.dylib": "47390de687fbad78610de177c0e86e8cc0569ea8e7bfe4e62a93ed013a649282",
+      "NoteCorePreview.debug.dylib": "d5e0b10b24126beb160ce03c03e478416455a251e2d5ed4fb399a95d0ca188ac",
+      "Info.plist": "10ed04379fc05821caec5e9f662b7bb7d344dcf774dc7044d6c50e3447be7cd9",
+      "PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0"
+    }
+  },
+  "host_tests": {
+    "status": "passed",
+    "total_passed": 128,
+    "failed": 0,
+    "skipped": 0,
+    "s2_window_cases_excluded_by_design": 11,
+    "new_cases": [
+      "testImageMoveScaleRotateZOrderDeleteStepwiseUndoRedoAndReopen()",
+      "testImageSelectionRejectsBackgroundReadOnlyAndCancelledDrag()"
+    ],
+    "verified_scenarios": [
+      "Tapping empty paper background never selects background and clears any active image selection",
+      "Dragging an image via real InkUIView touch handlers in .image tool mode moves image over overlapping ink and text",
+      "Uniform scale (1.25x) preserves aspect ratio and 90-degree rotation swaps width/height around center",
+      "Unified canonical pageDrawOrder rendering verified at pixel level: sendToBack draws blue ink over red image; bringToFront draws red image over blue ink",
+      "Delete removes image and stepwise undo/redo reverses all 6 operations (delete, bringToFront, sendToBack, rotate, scale, move) individually",
+      "Save, close, explicit owner retirement, and fresh PreviewModel SQLite reopen preserve exact pageDrawOrder, all 6 affine transform components, bounds, byteCount, and original SHA-256",
+      "Cancelled mid-gesture drag does not mutate geometry or invoke onImageMoved; read-only mode rejects selection, move, scale, rotate, z-order, and delete"
+    ]
+  },
+  "ordinary_app_restore": {
+    "status": "passed",
+    "ordinary_package_restored_after_host_tests": true,
+    "no_xctest_plugin": true,
+    "data_deleted": false
+  },
+  "runtime_launch_smoke": {
+    "status": "passed",
+    "checks": [
+      "dedicated_device_and_runtime",
+      "install",
+      "installed_executable_matches_build",
+      "installed_payload_matches_build",
+      "launch",
+      "process_alive_after_screenshot",
+      "screenshot_capture"
+    ],
+    "pid": 42489,
+    "executable_sha256": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+    "screenshot_sha256": "1e76ef695aa7292f0cd5a3c0cb2ce00ee383c22724073103efd2a9600757dca9"
+  },
+  "repo_checks": {
+    "verify_core_suite": "passed (exit 0; check_architecture 89 files / 114 imports)",
+    "dispatch_unit_tests": "7/7 passed (exit 0)",
+    "dispatch_validate": "119 records valid (exit 0)",
+    "ci_python_tests": "131/131 passed (exit 0)"
+  },
+  "unverified_scope": [
+    "Verified via iOS Simulator ARM64 app-host XCTest (including pixel Z-order assertions) and ordinary app launch smoke; full iPhone + iPad ordinary-app mixed-media UI acceptance belongs to T07.",
+    "Physical iPhone/iPad devices, Apple Pencil, and C1-Perf remain unverified."
+  ]
+}

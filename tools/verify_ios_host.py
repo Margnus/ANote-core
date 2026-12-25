@@ -137,6 +137,8 @@ EXPECTED = {
     'testTextBoxOverflowLiveToggleAndWritingEditingMutexRoundTrip()',
     'testImageImportPngAndExifJpegThroughPreviewModelAndReopen()',
     'testImageImportRejectsCorruptCancelOversizedAndReadOnlyWithoutHalfObject()',
+    'testImageMoveScaleRotateZOrderDeleteStepwiseUndoRedoAndReopen()',
+    'testImageSelectionRejectsBackgroundReadOnlyAndCancelledDrag()',
 }
 
 

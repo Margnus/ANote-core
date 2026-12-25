@@ -26,8 +26,8 @@ func previewFailureMessage(_ failure: PreviewSessionFailure?) -> String {
     }
 }
 
-/** Preview tool routing: pen strokes, whole-stroke eraser gestures, lasso selection, or text boxes. */
-enum InkTool { case pen, eraser, lasso, text }
+/** Preview tool routing: pen strokes, whole-stroke eraser gestures, lasso selection, text boxes, or image selection/move. */
+enum InkTool { case pen, eraser, lasso, text, image }
 
 struct NativeInkCanvas: UIViewRepresentable {
     let note: PagedPreviewNotebook
@@ -45,8 +45,11 @@ struct NativeInkCanvas: UIViewRepresentable {
     let failed: (String) -> Void
     var editingTextBoxId: String? = nil
     var editingTextBoxActive: Bool = false
+    var selectedImageId: String? = nil
     var imageStore: ImageResourceStore? = nil
     var onTextCanvasTap: ((CGPoint) -> Void)? = nil
+    var onImageSelected: ((ImageBoxViewModel?) -> Void)? = nil
+    var onImageMoved: ((String, Double, Double) -> Void)? = nil
     var onZoomChanged: ((Double) -> Void)? = nil
     var onBoundsChanged: ((CGSize) -> Void)? = nil
     var onViewportSettled: (() -> Void)? = nil
@@ -56,8 +59,11 @@ struct NativeInkCanvas: UIViewRepresentable {
         view.inputWindow = inputOwner
         view.editingTextBoxId = editingTextBoxId
         view.editingTextBoxActive = editingTextBoxActive
+        view.selectedImageId = selectedImageId
         view.imageStore = imageStore
         view.onTextCanvasTap = onTextCanvasTap
+        view.onImageSelected = onImageSelected
+        view.onImageMoved = onImageMoved
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
         view.onViewportGestureSettled = onViewportSettled
@@ -90,8 +96,11 @@ struct NativeInkCanvas: UIViewRepresentable {
         view.inputWindow = inputOwner
         view.editingTextBoxId = editingTextBoxId
         view.editingTextBoxActive = editingTextBoxActive
+        view.selectedImageId = selectedImageId
         view.imageStore = imageStore
         view.onTextCanvasTap = onTextCanvasTap
+        view.onImageSelected = onImageSelected
+        view.onImageMoved = onImageMoved
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
         view.onViewportGestureSettled = onViewportSettled
@@ -202,8 +211,11 @@ final class InkUIView: UIView {
     var failed: (String) -> Void = { _ in }
     var editingTextBoxId: String?
     var editingTextBoxActive = false
+    var selectedImageId: String?
     var imageStore: ImageResourceStore?
     var onTextCanvasTap: ((CGPoint) -> Void)?
+    var onImageSelected: ((ImageBoxViewModel?) -> Void)?
+    var onImageMoved: ((String, Double, Double) -> Void)?
     var onZoomChanged: ((Double) -> Void)?
     var onBoundsChanged: ((CGSize) -> Void)?
     var onViewportReady: ((CGSize, CGSize) -> Void)?
@@ -216,6 +228,11 @@ final class InkUIView: UIView {
     private var toolTouch: UITouch?
     private var textTapTouch: UITouch?
     private var textTapPoint: CGPoint?
+    private var imageTouch: UITouch?
+    private var imageDragTarget: ImageBoxViewModel?
+    private var imageDragStart: CGPoint?
+    private var imageDragCurrent: CGPoint?
+    private var imageMoved = false
     // Same point ceiling as shared EraserRules/LassoRules, before native retention.
     private let maxToolPathPoints = 4096
     private var eraserPoints: [CGPoint] = []
@@ -250,6 +267,7 @@ final class InkUIView: UIView {
         case mixed(SceneObject)
     }
     private var cached: [CachedObject] = []
+    private var cachedStrokesById: [String: CachedStroke] = [:]
     private var cachedPage = ""
     private var configuredPage = ""
     private var cachedVersion: Int64 = -1
@@ -355,12 +373,19 @@ final class InkUIView: UIView {
                 }
             }
         }
-        let committedFrameDrawn = renderModel?.drawCommittedInk(c, note: note, view: self) ?? false
+        let textBoxes = TextBoxSessionFacade.shared.listTextBoxes(
+            notebook: note,
+            availableFonts: Set<String>(),
+            fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
+        )
+        let images = ImageOrderSessionFacade.shared.listImages(notebook: note)
+        let hasMixedOverlays = !note.isMixedMemoryPreview && (!textBoxes.isEmpty || !images.isEmpty)
+        let committedFrameDrawn = hasMixedOverlays ? false : (renderModel?.drawCommittedInk(c, note: note, view: self) ?? false)
         let stagedPressure = ControlledMixedToolSession.shared.requiresStagedPressure(note: note)
-        if stagedPressure && !cached.isEmpty { cached.removeAll(); cachedVersion = -1 }
+        if stagedPressure && !cached.isEmpty { cached.removeAll(); cachedStrokesById.removeAll(); cachedVersion = -1 }
         if !committedFrameDrawn && !stagedPressure {
             if cachedVersion != note.changeVersion || cachedPage != page.id.value {
-                func cacheStroke(_ stroke: StrokeObject) -> CachedObject {
+                func cacheStroke(_ stroke: StrokeObject) -> CachedStroke {
                     let samples = stroke.samples, m = stroke.transform
                     let p = UIBezierPath(); p.lineCapStyle = .round; p.lineJoinStyle = .round
                     let start = CGPoint(x: samples.x(index: 0), y: samples.y(index: 0))
@@ -370,9 +395,10 @@ final class InkUIView: UIView {
                         let next = CGPoint(x: samples.x(index: point), y: samples.y(index: point))
                         p.addLine(to: next); moved = moved || next != start
                     }
-                    return .stroke(CachedStroke(path: p, color: inkColor(BrushDisplayRules.shared.displayArgb(brush: stroke.brush)), width: stroke.brush.width,
-                        transform: CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty), dot: moved ? nil : start))
+                    return CachedStroke(path: p, color: inkColor(BrushDisplayRules.shared.displayArgb(brush: stroke.brush)), width: stroke.brush.width,
+                        transform: CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty), dot: moved ? nil : start)
                 }
+                cachedStrokesById.removeAll(keepingCapacity: true)
                 if note.isMixedMemoryPreview {
                     cached.removeAll(keepingCapacity: true)
                     note.forEachVisibleObject { [self] object in
@@ -381,31 +407,42 @@ final class InkUIView: UIView {
                                 if let plans = ControlledMixedToolSession.shared.committedPressurePlans(stroke: stroke) {
                                     cached.append(.pressure(NativeBrushRenderer(plans: plans)))
                                 }
-                            } else { cached.append(cacheStroke(stroke)) }
+                            } else {
+                                let cs = cacheStroke(stroke)
+                                cachedStrokesById[stroke.id.value] = cs
+                                cached.append(.stroke(cs))
+                            }
                         } else { cached.append(.mixed(object)) }
                     }
                 } else {
-                    cached = (0..<note.strokeCount).map { cacheStroke(note.stroke(index: $0)) }
+                    cached = (0..<note.strokeCount).map { idx in
+                        let stroke = note.stroke(index: idx)
+                        let cs = cacheStroke(stroke)
+                        cachedStrokesById[stroke.id.value] = cs
+                        return .stroke(cs)
+                    }
                 }
                 cachedVersion = note.changeVersion; cachedPage = page.id.value
                 accessibilityValue = "\(note.strokeCount)笔"
             }
-            for object in cached {
-                guard case .stroke(let stroke) = object else {
-                    if case .mixed(let mixed) = object { renderModel?.drawMixedFallback(mixed, in: c, note: note) }
-                    if case .pressure(let renderer) = object { renderer.draw(in: c) }
-                    continue
+            if hasMixedOverlays {
+                drawMixedScene(textBoxes: textBoxes, images: images, in: c)
+            } else {
+                for object in cached {
+                    guard case .stroke(let stroke) = object else {
+                        if case .mixed(let mixed) = object { renderModel?.drawMixedFallback(mixed, in: c, note: note) }
+                        if case .pressure(let renderer) = object { renderer.draw(in: c) }
+                        continue
+                    }
+                    drawCachedStroke(stroke, in: c)
                 }
-                c.saveGState(); c.concatenate(stroke.transform)
-                if let dot = stroke.dot {
-                    stroke.color.setFill()
-                    c.fillEllipse(in: CGRect(x: dot.x - stroke.width / 2, y: dot.y - stroke.width / 2, width: stroke.width, height: stroke.width))
-                } else { stroke.color.setStroke(); stroke.path.lineWidth = stroke.width; stroke.path.stroke() }
-                c.restoreGState()
             }
         }
-        if committedFrameDrawn { renderModel?.drawCommittedAppends(in: c) }
-        drawMixedOverlays(in: c)
+        if committedFrameDrawn {
+            renderModel?.drawCommittedAppends(in: c)
+        } else if !hasMixedOverlays && note.isMixedMemoryPreview && (!textBoxes.isEmpty || !images.isEmpty) {
+            drawMixedScene(textBoxes: textBoxes, images: images, in: c)
+        }
         if ownsInput, let path = path {
             if penKind == .pressure {
                 let frame = pressurePreview.update(note: note)
@@ -512,6 +549,26 @@ final class InkUIView: UIView {
             if !navigating { cancelInk(); navigating = true }
             navigate(direct, moving: false); return
         }
+        if tool == .image && !editingTextBoxActive {
+            guard imageTouch == nil else { return }
+            guard !note.hasActiveStroke else { failed("其他画布正在输入，请完成后重试"); return }
+            guard let touch = touches.first(where: { $0.type == .pencil || $0.type == .direct }) else { return }
+            guard let point = pagePoint(touch) else { return }
+            let hit = ImageOrderSessionFacade.shared.hitTestImage(
+                notebook: note,
+                sceneX: Double(point.x),
+                sceneY: Double(point.y)
+            )
+            imageTouch = touch
+            imageDragTarget = hit
+            imageDragStart = point
+            imageDragCurrent = point
+            imageMoved = false
+            selectedImageId = hit?.id
+            onImageSelected?(hit)
+            setNeedsDisplay()
+            return
+        }
         if editingTextBoxActive || tool == .text {
             guard textTapTouch == nil else { return }
             guard let touch = touches.first(where: { $0.type == .pencil || $0.type == .direct }) else { return }
@@ -566,7 +623,37 @@ final class InkUIView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         if note.isReadOnly { navigate(readOnlyTouches(event), moving: true); return }
         if navigating { navigate(fingers(event), moving: true); return }
+        if let imgTouch = imageTouch, touches.contains(imgTouch) {
+            guard let point = pagePoint(imgTouch), let start = imageDragStart else { return }
+            imageDragCurrent = point
+            if hypot(point.x - start.x, point.y - start.y) > 2.0 {
+                imageMoved = true
+            }
+            if imageDragTarget != nil { setNeedsDisplay() }
+            return
+        }
+        if tool == .image && !editingTextBoxActive { return }
         if let tapTouch = textTapTouch, touches.contains(tapTouch) { return }
+        if tool == .image && !editingTextBoxActive {
+            guard imageTouch == nil else { return }
+            guard !note.hasActiveStroke else { failed("其他画布正在输入，请完成后重试"); return }
+            guard let touch = touches.first(where: { $0.type == .pencil || $0.type == .direct }) else { return }
+            guard let point = pagePoint(touch) else { return }
+            let hit = ImageOrderSessionFacade.shared.hitTestImage(
+                notebook: note,
+                sceneX: Double(point.x),
+                sceneY: Double(point.y)
+            )
+            imageTouch = touch
+            imageDragTarget = hit
+            imageDragStart = point
+            imageDragCurrent = point
+            imageMoved = false
+            selectedImageId = hit?.id
+            onImageSelected?(hit)
+            setNeedsDisplay()
+            return
+        }
         if editingTextBoxActive || tool == .text { return }
         if tool != .pen {
             guard !suppressSequence, let touch = toolTouch, touches.contains(touch) else { return }
@@ -607,10 +694,43 @@ final class InkUIView: UIView {
             } else { navigate(remaining, moving: false) }
             return
         }
+        if let imgTouch = imageTouch, touches.contains(imgTouch) {
+            let point = pagePoint(imgTouch) ?? imageDragCurrent
+            let target = imageDragTarget
+            let start = imageDragStart
+            let moved = imageMoved
+            imageTouch = nil; imageDragTarget = nil; imageDragStart = nil; imageDragCurrent = nil; imageMoved = false
+            if let target, moved, let start, let point {
+                onImageMoved?(target.id, Double(point.x - start.x), Double(point.y - start.y))
+            }
+            setNeedsDisplay()
+            return
+        }
+        if tool == .image && !editingTextBoxActive { return }
         if let tapTouch = textTapTouch, touches.contains(tapTouch) {
             let point = pagePoint(tapTouch) ?? textTapPoint
             textTapTouch = nil; textTapPoint = nil
             if let point { onTextCanvasTap?(point) }
+            return
+        }
+        if tool == .image && !editingTextBoxActive {
+            guard imageTouch == nil else { return }
+            guard !note.hasActiveStroke else { failed("其他画布正在输入，请完成后重试"); return }
+            guard let touch = touches.first(where: { $0.type == .pencil || $0.type == .direct }) else { return }
+            guard let point = pagePoint(touch) else { return }
+            let hit = ImageOrderSessionFacade.shared.hitTestImage(
+                notebook: note,
+                sceneX: Double(point.x),
+                sceneY: Double(point.y)
+            )
+            imageTouch = touch
+            imageDragTarget = hit
+            imageDragStart = point
+            imageDragCurrent = point
+            imageMoved = false
+            selectedImageId = hit?.id
+            onImageSelected?(hit)
+            setNeedsDisplay()
             return
         }
         if editingTextBoxActive || tool == .text { return }
@@ -674,6 +794,9 @@ final class InkUIView: UIView {
     }
     #endif
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let imgTouch = imageTouch, touches.contains(imgTouch) {
+            clearToolGesture(); setNeedsDisplay(); return
+        }
         if let toolTouch, !touches.contains(toolTouch) { return }
         cancelInk()
     }
@@ -789,21 +912,25 @@ final class InkUIView: UIView {
         }
     }
 
-    private func drawMixedOverlays(in c: CGContext) {
-        let boxes = TextBoxSessionFacade.shared.listTextBoxes(
-            notebook: note,
-            availableFonts: Set<String>(),
-            fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
-        )
-        let images = ImageOrderSessionFacade.shared.listImages(notebook: note)
-        guard !boxes.isEmpty || !images.isEmpty else { return }
-        let boxById = Dictionary(uniqueKeysWithValues: boxes.map { ($0.id, $0) })
+    private func drawCachedStroke(_ stroke: CachedStroke, in c: CGContext) {
+        c.saveGState(); c.concatenate(stroke.transform)
+        if let dot = stroke.dot {
+            stroke.color.setFill()
+            c.fillEllipse(in: CGRect(x: dot.x - stroke.width / 2, y: dot.y - stroke.width / 2, width: stroke.width, height: stroke.width))
+        } else { stroke.color.setStroke(); stroke.path.lineWidth = stroke.width; stroke.path.stroke() }
+        c.restoreGState()
+    }
+
+    private func drawMixedScene(textBoxes: [TextBoxViewModel], images: [ImageBoxViewModel], in c: CGContext) {
+        let boxById = Dictionary(uniqueKeysWithValues: textBoxes.map { ($0.id, $0) })
         let imageById = Dictionary(uniqueKeysWithValues: images.map { ($0.id, $0) })
         let order = ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note)
         UIGraphicsPushContext(c)
         defer { UIGraphicsPopContext() }
         for objectId in order {
-            if let img = imageById[objectId] {
+            if let stroke = cachedStrokesById[objectId] {
+                drawCachedStroke(stroke, in: c)
+            } else if let img = imageById[objectId] {
                 drawSingleImage(img, in: c)
             } else if let box = boxById[objectId] {
                 drawSingleTextBox(box, in: c)
@@ -818,6 +945,15 @@ final class InkUIView: UIView {
             width: box.bounds.right - box.bounds.left,
             height: box.bounds.bottom - box.bounds.top
         )
+        let dx: CGFloat
+        let dy: CGFloat
+        if imageDragTarget?.id == box.id, imageMoved, let start = imageDragStart, let current = imageDragCurrent {
+            dx = current.x - start.x
+            dy = current.y - start.y
+        } else {
+            dx = 0
+            dy = 0
+        }
         let reqW = max(64, min(2048, Int(rect.width * max(scale, 0.25))))
         let reqH = max(64, min(2048, Int(rect.height * max(scale, 0.25))))
         let decoded = imageStore?.decodeSubsampled(
@@ -829,10 +965,15 @@ final class InkUIView: UIView {
             requiredHeight: reqH
         )
         c.saveGState()
+        if dx != 0 || dy != 0 {
+            c.translateBy(x: dx, y: dy)
+        }
         if let decoded {
+            c.saveGState()
             let m = box.transform
             c.concatenate(CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty))
             decoded.draw(in: CGRect(x: 0, y: 0, width: Int(box.pixelWidth), height: Int(box.pixelHeight)))
+            c.restoreGState()
         } else {
             UIColor.systemGray5.setFill()
             UIBezierPath(rect: rect).fill()
@@ -841,6 +982,12 @@ final class InkUIView: UIView {
             border.lineWidth = 1.5 / max(scale, 0.25)
             border.setLineDash([5, 3], count: 2, phase: 0)
             border.stroke()
+        }
+        if selectedImageId == box.id {
+            let selection = UIBezierPath(rect: rect)
+            UIColor.systemBlue.setStroke()
+            selection.lineWidth = 2.0 / max(scale, 0.25)
+            selection.stroke()
         }
         c.restoreGState()
     }
@@ -911,7 +1058,9 @@ final class InkUIView: UIView {
         }
     }
     private func clearToolGesture() {
-        toolTouch = nil; textTapTouch = nil; textTapPoint = nil; eraserPoints = []; eraserPath = nil
+        toolTouch = nil; textTapTouch = nil; textTapPoint = nil
+        imageTouch = nil; imageDragTarget = nil; imageDragStart = nil; imageDragCurrent = nil; imageMoved = false
+        eraserPoints = []; eraserPath = nil
         lassoPolygon = []; lassoPath = nil; lassoDragStart = nil; lassoDragCurrent = nil
     }
     /// Page-space union bounds of the current lasso selection; nil when nothing is selected.

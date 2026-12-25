@@ -2899,6 +2899,12 @@ struct PreviewRoot: View {
     @State private var pickingImageFromFiles = false
     @State private var pickingImageFromPhotos = false
     @State private var imagePickerTargetNote: PagedPreviewNotebook?
+    @State private var selectedImageId: String?
+    private func reconcileSelectedImage(note: PagedPreviewNotebook) {
+        if let sel = selectedImageId, ImageOrderSessionFacade.shared.findImage(notebook: note, id: sel) == nil {
+            selectedImageId = nil
+        }
+    }
     private let penStore = PenSlotStore()
     private let colorControls: [(raw: UInt32, id: String)] = [
         (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
@@ -2989,7 +2995,7 @@ struct PreviewRoot: View {
             if let note = window.current {
                 VStack(spacing: 8) {
                     HStack {
-                        Button("返回") { dismissTextBoxForSwitch(); window.leave() }
+                        Button("返回") { dismissTextBoxForSwitch(); selectedImageId = nil; window.leave() }
                         Spacer()
                         Button(note.title) { window.cancelInput(); title = note.title; renaming = true }
                             .font(.headline).lineLimit(1).disabled(note.isReadOnly)
@@ -2998,8 +3004,8 @@ struct PreviewRoot: View {
                         Button("导出") { window.prepareExport() }.disabled(model.transferBusy)
                     }.padding(.horizontal)
                     HStack {
-                        Button("撤销") { dismissTextBoxForSwitch(); model.applyEdit(PreviewEditUndo.shared) }.disabled(!note.canUndo || note.isReadOnly)
-                        Button("重做") { dismissTextBoxForSwitch(); model.applyEdit(PreviewEditRedo.shared) }.disabled(!note.canRedo || note.isReadOnly)
+                        Button("撤销") { dismissTextBoxForSwitch(); model.applyEdit(PreviewEditUndo.shared); reconcileSelectedImage(note: note) }.disabled(!note.canUndo || note.isReadOnly)
+                        Button("重做") { dismissTextBoxForSwitch(); model.applyEdit(PreviewEditRedo.shared); reconcileSelectedImage(note: note) }.disabled(!note.canRedo || note.isReadOnly)
                         Spacer()
                         Button(note.isReadOnly ? "退出阅读" : "阅读模式") {
                             dismissTextBoxForSwitch()
@@ -3052,37 +3058,35 @@ struct PreviewRoot: View {
                         }.padding(.horizontal)
                     }.frame(height: 36)
                     .accessibilityIdentifier("pen-slots")
-                    HStack {
-                        Button(tool == .pen ? "钢笔✓" : "钢笔") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .pen }.accessibilityLabel("钢笔工具").disabled(note.isReadOnly)
-                        Spacer()
-                        Button(tool == .eraser ? "橡皮✓" : "橡皮") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .eraser }.accessibilityLabel("橡皮工具").disabled(note.isReadOnly)
-                        Spacer()
-                        Button(tool == .lasso ? "套索✓" : "套索") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .lasso }.accessibilityLabel("套索工具").disabled(note.isReadOnly)
-                        Spacer()
-                        Button(tool == .text ? "文本✓" : "文本") { window.cancelInput(); tool = .text }.accessibilityLabel("文本工具").accessibilityIdentifier("tool-text").disabled(note.isReadOnly)
-                        Spacer()
-                        Menu("插图") {
-                            Button("从文件插图") {
-                                dismissTextBoxForSwitch()
-                                window.cancelInput()
-                                imagePickerTargetNote = note
-                                pickingImageFromFiles = true
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 16) {
+                            Button(tool == .pen ? "钢笔✓" : "钢笔") { dismissTextBoxForSwitch(); window.cancelInput(); selectedImageId = nil; tool = .pen }.accessibilityLabel("钢笔工具").disabled(note.isReadOnly)
+                            Button(tool == .eraser ? "橡皮✓" : "橡皮") { dismissTextBoxForSwitch(); window.cancelInput(); selectedImageId = nil; tool = .eraser }.accessibilityLabel("橡皮工具").disabled(note.isReadOnly)
+                            Button(tool == .lasso ? "套索✓" : "套索") { dismissTextBoxForSwitch(); window.cancelInput(); selectedImageId = nil; tool = .lasso }.accessibilityLabel("套索工具").disabled(note.isReadOnly)
+                            Button(tool == .text ? "文本✓" : "文本") { window.cancelInput(); selectedImageId = nil; tool = .text }.accessibilityLabel("文本工具").accessibilityIdentifier("tool-text").disabled(note.isReadOnly)
+                            Button(tool == .image ? "图片✓" : "图片") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .image }.accessibilityLabel("图片工具").accessibilityIdentifier("tool-image").disabled(note.isReadOnly)
+                            Menu("插图") {
+                                Button("从文件插图") {
+                                    dismissTextBoxForSwitch()
+                                    window.cancelInput()
+                                    imagePickerTargetNote = note
+                                    pickingImageFromFiles = true
+                                }
+                                .accessibilityIdentifier("insert-image-files")
+                                Button("从相册插图") {
+                                    dismissTextBoxForSwitch()
+                                    window.cancelInput()
+                                    imagePickerTargetNote = note
+                                    pickingImageFromPhotos = true
+                                }
+                                .accessibilityIdentifier("insert-image-photos")
                             }
-                            .accessibilityIdentifier("insert-image-files")
-                            Button("从相册插图") {
-                                dismissTextBoxForSwitch()
-                                window.cancelInput()
-                                imagePickerTargetNote = note
-                                pickingImageFromPhotos = true
-                            }
-                            .accessibilityIdentifier("insert-image-photos")
-                        }
-                        .accessibilityLabel("插入图片")
-                        .accessibilityIdentifier("insert-image-menu")
-                        .disabled(note.isReadOnly || model.transferBusy)
-                        Spacer()
-                        Button("删选") { model.applyEdit(PreviewEditDeleteSelection.shared) }.accessibilityLabel("删除选区").disabled(note.isReadOnly)
-                    }.padding(.horizontal)
+                            .accessibilityLabel("插入图片")
+                            .accessibilityIdentifier("insert-image-menu")
+                            .disabled(note.isReadOnly || model.transferBusy)
+                            Button("删选") { model.applyEdit(PreviewEditDeleteSelection.shared) }.accessibilityLabel("删除选区").disabled(note.isReadOnly)
+                        }.padding(.horizontal)
+                    }
                     HStack(spacing: 16) {
                         Button("缩小") { viewportRatio = 1.0 / 1.5; viewportRequest += 1 }
                             .accessibilityIdentifier("viewport-zoom-out")
@@ -3173,6 +3177,71 @@ struct PreviewRoot: View {
                             }
                         )
                     }
+                    if selectedImageId != nil || textBoxSession?.boxId != nil {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                Button("置顶") {
+                                    guard let targetId = selectedImageId ?? textBoxSession?.boxId else { return }
+                                    if ImageOrderSessionFacade.shared.bringToFront(notebook: note, id: targetId) {
+                                        model.changed()
+                                    } else {
+                                        model.status = previewFailureMessage(note.lastFailure)
+                                    }
+                                }
+                                .accessibilityIdentifier("object-bring-front")
+                                .disabled(note.isReadOnly)
+                                Button("置底") {
+                                    guard let targetId = selectedImageId ?? textBoxSession?.boxId else { return }
+                                    if ImageOrderSessionFacade.shared.sendToBack(notebook: note, id: targetId) {
+                                        model.changed()
+                                    } else {
+                                        model.status = previewFailureMessage(note.lastFailure)
+                                    }
+                                }
+                                .accessibilityIdentifier("object-send-back")
+                                .disabled(note.isReadOnly)
+                                if let imageId = selectedImageId {
+                                    Button("图+") {
+                                        if ImageOrderSessionFacade.shared.scaleImage(notebook: note, id: imageId, scaleFactor: 1.25) {
+                                            model.changed()
+                                        } else {
+                                            model.status = previewFailureMessage(note.lastFailure)
+                                        }
+                                    }
+                                    .accessibilityIdentifier("image-scale-up")
+                                    .disabled(note.isReadOnly)
+                                    Button("图-") {
+                                        if ImageOrderSessionFacade.shared.scaleImage(notebook: note, id: imageId, scaleFactor: 0.8) {
+                                            model.changed()
+                                        } else {
+                                            model.status = previewFailureMessage(note.lastFailure)
+                                        }
+                                    }
+                                    .accessibilityIdentifier("image-scale-down")
+                                    .disabled(note.isReadOnly)
+                                    Button("旋90°") {
+                                        if ImageOrderSessionFacade.shared.rotateImage(notebook: note, id: imageId, rotationDegrees: 90.0) {
+                                            model.changed()
+                                        } else {
+                                            model.status = previewFailureMessage(note.lastFailure)
+                                        }
+                                    }
+                                    .accessibilityIdentifier("image-rotate-90")
+                                    .disabled(note.isReadOnly)
+                                    Button("删图") {
+                                        if ImageOrderSessionFacade.shared.deleteImage(notebook: note, id: imageId) {
+                                            selectedImageId = nil
+                                            model.changed()
+                                        } else {
+                                            model.status = previewFailureMessage(note.lastFailure)
+                                        }
+                                    }
+                                    .accessibilityIdentifier("image-delete")
+                                    .disabled(note.isReadOnly)
+                                }
+                            }.padding(.horizontal)
+                        }.frame(minHeight: 34)
+                    }
                     let pageImageCount = ImageOrderSessionFacade.shared.listImages(notebook: note).count
                     HStack(spacing: 8) {
                         Text(model.status).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("note-status")
@@ -3245,8 +3314,20 @@ struct PreviewRoot: View {
                         changed: { model.changed() }, failed: { model.status = $0 },
                         editingTextBoxId: textBoxSession?.boxId,
                         editingTextBoxActive: textBoxSession != nil,
+                        selectedImageId: selectedImageId,
                         imageStore: model.imageStore,
                         onTextCanvasTap: { point in handleTextCanvasTap(point, note: note) },
+                        onImageSelected: { hit in
+                            selectedImageId = hit?.id
+                            if hit != nil { textBoxSession = nil }
+                        },
+                        onImageMoved: { id, dx, dy in
+                            if ImageOrderSessionFacade.shared.moveImage(notebook: note, id: id, dx: dx, dy: dy) {
+                                model.changed()
+                            } else {
+                                model.status = previewFailureMessage(note.lastFailure)
+                            }
+                        },
                         onZoomChanged: { zoom in
                             if abs(viewportZoom - zoom) > 0.0005 { viewportZoom = zoom }
                         },
@@ -3733,7 +3814,10 @@ struct PreviewRoot: View {
                     pickingImageFromFiles = false
                     guard let target = imagePickerTargetNote else { return }
                     imagePickerTargetNote = nil
-                    _ = model.insertImage(from: url, targetNote: target)
+                    if case .success(let inserted) = model.insertImage(from: url, targetNote: target) {
+                        selectedImageId = inserted.id
+                        tool = .image
+                    }
                 },
                 onCancel: {
                     pickingImageFromFiles = false
@@ -3751,7 +3835,10 @@ struct PreviewRoot: View {
                     imagePickerTargetNote = nil
                     switch result {
                     case .success(let data):
-                        _ = model.insertImageData(data, targetNote: target)
+                        if case .success(let inserted) = model.insertImageData(data, targetNote: target) {
+                            selectedImageId = inserted.id
+                            tool = .image
+                        }
                     case .failure(let error):
                         model.status = error.localizedDescription
                     }

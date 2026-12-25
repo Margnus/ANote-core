@@ -5839,4 +5839,260 @@ extension PagedHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("t04 neg retired") { model.ownerRetirementStatus.phase == .retired }
     }
+
+    @MainActor func testImageMoveScaleRotateZOrderDeleteStepwiseUndoRedoAndReopen() async throws {
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let docId = note.documentId
+
+        // Create overlapping ink stroke (blue, thick) and text box ("重叠文字") first.
+        XCTAssertTrue(note.selectPen(argb: Int32(bitPattern: 0xff0000ff), width: 14, kind: .monoline))
+        XCTAssertTrue(note.beginStroke(x: 80, y: 120, pressure: 0.5, timeMicros: 1))
+        XCTAssertTrue(note.endStroke(x: 240, y: 120, pressure: 0.5, timeMicros: 2))
+        let strokeId = note.stroke(index: 0).id.value
+
+        let textId = try XCTUnwrap(TextBoxSessionFacade.shared.createTextBox(
+            notebook: note,
+            x: 80,
+            y: 80,
+            width: 180,
+            height: 80,
+            text: "重叠文字 Hello",
+            style: TextBoxStyle(sizePoints: 20, argb: Int32(bitPattern: 0xff008000), bold: true, fontRequest: nil),
+            compositionConfirmed: true
+        ))
+
+        // Insert opaque solid red 160x80 PNG image overlapping ink & text.
+        let redFmt = UIGraphicsImageRendererFormat(); redFmt.scale = 1; redFmt.opaque = true
+        let redPng = UIGraphicsImageRenderer(size: CGSize(width: 160, height: 80), format: redFmt).pngData { ctx in
+            UIColor(red: 1, green: 0, blue: 0, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 160, height: 80))
+        }
+        let imgRes = try model.insertImageData(redPng, targetNote: note, topLeft: CGPoint(x: 100, y: 80), maxDisplayWidth: 160).get()
+        let imgId = imgRes.id
+        let initialImg = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note), [strokeId, textId, imgId])
+
+        // Wire real InkUIView for drag move & pixel Z-order checks.
+        let canvas = InkUIView(note: note)
+        canvas.imageStore = model.imageStore
+        canvas.frame = CGRect(x: 0, y: 0, width: 600, height: 600)
+        canvas.layoutSubviews()
+        canvas.tool = .image
+        var lastSelected: String? = "unset"
+        canvas.onImageSelected = { hit in lastSelected = hit?.id }
+        canvas.onImageMoved = { id, dx, dy in
+            XCTAssertTrue(ImageOrderSessionFacade.shared.moveImage(notebook: note, id: id, dx: dx, dy: dy))
+        }
+
+        // 1. Tapping empty paper background must NOT select anything.
+        let bgViewPt = canvas.viewport.toView(x: 450, y: 450)
+        let bgTouch = SyntheticInkTouch(bgViewPt.x, 1.0)
+        bgTouch.position = CGPoint(x: bgViewPt.x, y: bgViewPt.y)
+        canvas.touchesBegan([bgTouch], with: nil)
+        canvas.touchesEnded([bgTouch], with: nil)
+        XCTAssertNil(lastSelected)
+        XCTAssertNil(canvas.selectedImageId)
+
+        // 2. Drag move image by (+20, +10) in page coordinates through real InkUIView touch handlers.
+        let startView = canvas.viewport.toView(x: 150, y: 120)
+        let endView = canvas.viewport.toView(x: 170, y: 130)
+        let dragTouch = SyntheticInkTouch(startView.x, 2.0)
+        dragTouch.position = CGPoint(x: startView.x, y: startView.y)
+        canvas.touchesBegan([dragTouch], with: nil)
+        XCTAssertEqual(canvas.selectedImageId, imgId)
+        XCTAssertEqual(lastSelected, imgId)
+        dragTouch.position = CGPoint(x: endView.x, y: endView.y)
+        dragTouch.seconds = 2.1
+        canvas.touchesMoved([dragTouch], with: nil)
+        dragTouch.seconds = 2.2
+        canvas.touchesEnded([dragTouch], with: nil)
+
+        let afterMove = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        XCTAssertEqual(afterMove.bounds.left, initialImg.bounds.left + 20, accuracy: 0.75)
+        XCTAssertEqual(afterMove.bounds.top, initialImg.bounds.top + 10, accuracy: 0.75)
+
+        // 3. Uniform scale (1.25x): aspect ratio preserved.
+        XCTAssertTrue(ImageOrderSessionFacade.shared.scaleImage(notebook: note, id: imgId, scaleFactor: 1.25))
+        let afterScale = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        let scaledW = afterScale.bounds.right - afterScale.bounds.left
+        let scaledH = afterScale.bounds.bottom - afterScale.bounds.top
+        XCTAssertEqual(scaledW, 160 * 1.25, accuracy: 0.5)
+        XCTAssertEqual(scaledH, 80 * 1.25, accuracy: 0.5)
+        XCTAssertEqual(scaledW / scaledH, 2.0, accuracy: 0.01)
+
+        // 4. Rotate 90 degrees around center: width and height swap.
+        XCTAssertTrue(ImageOrderSessionFacade.shared.rotateImage(notebook: note, id: imgId, rotationDegrees: 90.0))
+        let afterRotate = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        let rotW = afterRotate.bounds.right - afterRotate.bounds.left
+        let rotH = afterRotate.bounds.bottom - afterRotate.bounds.top
+        XCTAssertEqual(rotW, scaledH, accuracy: 0.5)
+        XCTAssertEqual(rotH, scaledW, accuracy: 0.5)
+
+        // Helper: render InkUIView and sample the blue ink overlap point (200, 120).
+        func sampleInkOverlap() -> (r: Int, g: Int, b: Int, a: Int) {
+            let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
+            let img = UIGraphicsImageRenderer(size: canvas.bounds.size, format: fmt).image { _ in
+                canvas.draw(canvas.bounds)
+            }
+            let vp = canvas.viewport.toView(x: 200, y: 120)
+            return sampleRGBA(img, x: Int(round(vp.x)), y: Int(round(vp.y)))
+        }
+
+        // 5. Send image to back -> ink draws ON TOP of image (blue pixel visible over red image).
+        XCTAssertTrue(ImageOrderSessionFacade.shared.sendToBack(notebook: note, id: imgId))
+        let afterBackOrder = ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note)
+        XCTAssertEqual(afterBackOrder, [imgId, strokeId, textId])
+        let backPixel = sampleInkOverlap()
+        XCTAssertGreaterThan(backPixel.b, 180)
+        XCTAssertLessThan(backPixel.r, 80)
+
+        // 6. Bring image to front -> image draws ON TOP of ink (red pixel covers blue ink).
+        XCTAssertTrue(ImageOrderSessionFacade.shared.bringToFront(notebook: note, id: imgId))
+        let afterFrontOrder = ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note)
+        XCTAssertEqual(afterFrontOrder, [strokeId, textId, imgId])
+        let frontPixel = sampleInkOverlap()
+        XCTAssertGreaterThan(frontPixel.r, 180)
+        XCTAssertLessThan(frontPixel.b, 80)
+
+        // 7. Delete image.
+        XCTAssertTrue(ImageOrderSessionFacade.shared.deleteImage(notebook: note, id: imgId))
+        XCTAssertNil(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+
+        // 8. Stepwise undo all 6 steps back to initial insert.
+        XCTAssertTrue(note.edit(request: PreviewEditUndo.shared).accepted) // undo delete
+        XCTAssertNotNil(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note), [strokeId, textId, imgId])
+
+        XCTAssertTrue(note.edit(request: PreviewEditUndo.shared).accepted) // undo bringToFront
+        XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note), [imgId, strokeId, textId])
+
+        XCTAssertTrue(note.edit(request: PreviewEditUndo.shared).accepted) // undo sendToBack
+        XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note), [strokeId, textId, imgId])
+
+        XCTAssertTrue(note.edit(request: PreviewEditUndo.shared).accepted) // undo rotate
+        let undoRotate = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        XCTAssertEqual(undoRotate.bounds.right - undoRotate.bounds.left, scaledW, accuracy: 0.5)
+
+        XCTAssertTrue(note.edit(request: PreviewEditUndo.shared).accepted) // undo scale
+        let undoScale = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        XCTAssertEqual(undoScale.bounds.left, afterMove.bounds.left, accuracy: 0.5)
+
+        XCTAssertTrue(note.edit(request: PreviewEditUndo.shared).accepted) // undo move
+        let undoMove = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        XCTAssertEqual(undoMove.bounds.left, initialImg.bounds.left, accuracy: 0.5)
+        XCTAssertEqual(undoMove.bounds.top, initialImg.bounds.top, accuracy: 0.5)
+
+        // 9. Stepwise redo move -> scale -> rotate -> sendToBack (keep image behind ink & text for reopen verification).
+        XCTAssertTrue(note.edit(request: PreviewEditRedo.shared).accepted) // redo move
+        XCTAssertTrue(note.edit(request: PreviewEditRedo.shared).accepted) // redo scale
+        XCTAssertTrue(note.edit(request: PreviewEditRedo.shared).accepted) // redo rotate
+        XCTAssertTrue(note.edit(request: PreviewEditRedo.shared).accepted) // redo sendToBack
+        let expectedBeforeSave = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: imgId))
+        let expectedOrder = ImageOrderSessionFacade.shared.pageDrawOrder(notebook: note)
+        XCTAssertEqual(expectedOrder, [imgId, strokeId, textId])
+
+        // 10. Save, close, retire owner, and reopen in fresh PreviewModel to verify order, affine geometry, and SHA-256.
+        model.changed()
+        model.close()
+        try await eventually("t05 saved") {
+            model.current == nil && model.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("t05 retired") { model.ownerRetirementStatus.phase == .retired }
+
+        let reopenedModel = PreviewModel(directory: dir)
+        reopenedModel.open(docId)
+        try await eventually("t05 reopened") { reopenedModel.current?.documentId == docId }
+        let reopenedNote = try XCTUnwrap(reopenedModel.current)
+        XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: reopenedNote), expectedOrder)
+        let reopenedImg = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: reopenedNote, id: imgId))
+        XCTAssertEqual(reopenedImg.sha256, imgRes.meta.sha256)
+        XCTAssertEqual(reopenedImg.byteCount, Int64(redPng.count))
+        XCTAssertEqual(reopenedImg.transform.a, expectedBeforeSave.transform.a, accuracy: 1e-6)
+        XCTAssertEqual(reopenedImg.transform.b, expectedBeforeSave.transform.b, accuracy: 1e-6)
+        XCTAssertEqual(reopenedImg.transform.c, expectedBeforeSave.transform.c, accuracy: 1e-6)
+        XCTAssertEqual(reopenedImg.transform.d, expectedBeforeSave.transform.d, accuracy: 1e-6)
+        XCTAssertEqual(reopenedImg.transform.tx, expectedBeforeSave.transform.tx, accuracy: 1e-6)
+        XCTAssertEqual(reopenedImg.transform.ty, expectedBeforeSave.transform.ty, accuracy: 1e-6)
+        XCTAssertEqual(reopenedImg.bounds.left, expectedBeforeSave.bounds.left, accuracy: 1e-4)
+        XCTAssertEqual(reopenedImg.bounds.top, expectedBeforeSave.bounds.top, accuracy: 1e-4)
+        XCTAssertEqual(reopenedImg.bounds.right, expectedBeforeSave.bounds.right, accuracy: 1e-4)
+        XCTAssertEqual(reopenedImg.bounds.bottom, expectedBeforeSave.bounds.bottom, accuracy: 1e-4)
+
+        reopenedModel.close()
+        try await eventually("t05 reopened closed") {
+            reopenedModel.current == nil && reopenedModel.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(reopenedModel.beginOwnerRetirement(), .started)
+        try await eventually("t05 reopened retired") { reopenedModel.ownerRetirementStatus.phase == .retired }
+    }
+
+    @MainActor func testImageSelectionRejectsBackgroundReadOnlyAndCancelledDrag() async throws {
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let model = PreviewModel(directory: dir)
+        model.create()
+        let note = try XCTUnwrap(model.current)
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100), format: fmt).pngData { ctx in
+            UIColor.systemTeal.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+        }
+        let res = try model.insertImageData(png, targetNote: note, topLeft: CGPoint(x: 50, y: 50), maxDisplayWidth: 100).get()
+        let before = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: res.id))
+
+        let canvas = InkUIView(note: note)
+        canvas.imageStore = model.imageStore
+        canvas.frame = CGRect(x: 0, y: 0, width: 600, height: 600)
+        canvas.layoutSubviews()
+        canvas.tool = .image
+        var movedCalls = 0
+        canvas.onImageMoved = { _, _, _ in movedCalls += 1 }
+
+        // Select image, then cancel drag mid-gesture: must not invoke onImageMoved or mutate geometry.
+        let p0 = canvas.viewport.toView(x: 80, y: 80)
+        let p1 = canvas.viewport.toView(x: 160, y: 140)
+        let drag = SyntheticInkTouch(p0.x, 1.0)
+        drag.position = CGPoint(x: p0.x, y: p0.y)
+        canvas.touchesBegan([drag], with: nil)
+        XCTAssertEqual(canvas.selectedImageId, res.id)
+        drag.position = CGPoint(x: p1.x, y: p1.y)
+        drag.seconds = 1.1
+        canvas.touchesMoved([drag], with: nil)
+        drag.seconds = 1.2
+        canvas.touchesCancelled([drag], with: nil)
+        XCTAssertEqual(movedCalls, 0)
+        let afterCancel = try XCTUnwrap(ImageOrderSessionFacade.shared.findImage(notebook: note, id: res.id))
+        XCTAssertEqual(afterCancel.bounds.left, before.bounds.left, accuracy: 1e-6)
+
+        // Tap background clears selection without mutating anything.
+        let bg = canvas.viewport.toView(x: 400, y: 400)
+        let bgTouch = SyntheticInkTouch(bg.x, 2.0)
+        bgTouch.position = CGPoint(x: bg.x, y: bg.y)
+        canvas.touchesBegan([bgTouch], with: nil)
+        canvas.touchesEnded([bgTouch], with: nil)
+        XCTAssertNil(canvas.selectedImageId)
+
+        // Read-only mode blocks selection, transform, z-order, and delete.
+        XCTAssertTrue(note.setReadOnly(value: true))
+        let roTouch = SyntheticInkTouch(p0.x, 3.0)
+        roTouch.position = CGPoint(x: p0.x, y: p0.y)
+        canvas.touchesBegan([roTouch], with: nil)
+        canvas.touchesEnded([roTouch], with: nil)
+        XCTAssertNil(canvas.selectedImageId)
+        XCTAssertFalse(ImageOrderSessionFacade.shared.moveImage(notebook: note, id: res.id, dx: 10, dy: 10))
+        XCTAssertFalse(ImageOrderSessionFacade.shared.scaleImage(notebook: note, id: res.id, scaleFactor: 1.5))
+        XCTAssertFalse(ImageOrderSessionFacade.shared.rotateImage(notebook: note, id: res.id, rotationDegrees: 90))
+        XCTAssertFalse(ImageOrderSessionFacade.shared.sendToBack(notebook: note, id: res.id))
+        XCTAssertFalse(ImageOrderSessionFacade.shared.deleteImage(notebook: note, id: res.id))
+
+        model.close()
+        try await eventually("t05 neg closed") {
+            model.current == nil && model.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("t05 neg retired") { model.ownerRetirementStatus.phase == .retired }
+    }
 }
