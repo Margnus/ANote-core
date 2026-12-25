@@ -3,7 +3,7 @@
   "id": "LIB-ANDROID-TRASH-PURGE-UI",
   "parent": null,
   "title": "Android 普通应用回收站接入两步范围预览与安全清空 UI（LIB-08）",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/456fa0f6",
   "branch": "feat/lib-android-trash-purge-ui",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-android-trash-purge-ui",
@@ -15,9 +15,20 @@
     "LIB-TRASH-PURGE-CORE"
   ],
   "created_at": "2026-12-25T11:26:03Z",
-  "updated_at": "2026-12-25T11:26:03Z",
-  "revision": 1,
-  "evidence": [],
+  "updated_at": "2026-12-25T11:31:58Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-25T11:31:58Z",
+      "owner": "antigravity/456fa0f6",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-25T11:31:58Z",
+      "owner": "antigravity/456fa0f6",
+      "value": "https://github.com/Margnus/ANote-core/commit/ff196aa36a55e150222521686982ab06c49703f1"
+    }
+  ],
   "last_note": "",
   "history": [
     {
@@ -33,6 +44,23 @@
       "branch": "feat/lib-android-trash-purge-ui",
       "base": "bc9e7731c174d0fb8dabe88cbbaa86ad3711e764",
       "note": "claimed new card"
+    },
+    {
+      "at": "2026-12-25T11:31:58Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/456fa0f6",
+      "updated_by": "antigravity/456fa0f6",
+      "forced": false,
+      "commit": null,
+      "note": "",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/ff196aa36a55e150222521686982ab06c49703f1"
+      ],
+      "scope": [
+        "android-app/src/main/java/dev/notecore/app/NoteStore.kt,android-app/src/main/java/dev/notecore/app/MainActivity.kt,android-app/src/test/java/dev/notecore/app/storage/LibraryOrganizationWiringTest.kt,docs/当前开发状态.md"
+      ]
     }
   ]
 }
