@@ -4898,4 +4898,135 @@ extension PagedHostTests {
         XCTAssertEqual(m3.beginOwnerRetirement(), .started)
         try await eventually("m3 retired") { m3.ownerRetirementStatus.phase == .retired }
     }
+
+    @MainActor func testLibraryManualTrashPurgeInspectDriftPinProtectionAndConfirm() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try PreviewStore(dir)
+        let budget = try DocumentBudget(
+            maxPages: 128, maxObjects: 5000, liveBytes: 8 * 1024 * 1024,
+            journalEntries: 128, journalBytes: 8 * 1024 * 1024, identityBytes: 2 * 1024 * 1024,
+            historyEntries: 128, historyBytes: 8 * 1024 * 1024, inputBytes: 2 * 1024 * 1024
+        )
+
+        // Empty trash rejects purge.
+        let emptySnap = try store.inspectTrashPurge()
+        XCTAssertTrue(emptySnap.isEmpty)
+        XCTAssertEqual(try store.purgeTrash(expectedSnapshotToken: emptySnap.snapshotToken), .rejected(.emptyTrash))
+        XCTAssertEqual(try store.purgeTrash(expectedSnapshotToken: "bad-token"), .rejected(.invalidId))
+
+        // Active note + empty trashed folder group + nested trashed folder tree with note + standalone trashed note.
+        func encodeBody(_ id: String, _ title: String) throws -> Data {
+            Data(try PagedPreviewNotebook.companion.createValidated(
+                documentId: id, title: title, sessionNonce: "s1",
+                width: 595, height: 842, paper: .blank, budget: budget, ownerCheck: {}
+            ).notebook!.captureRecovery().encode().utf8)
+        }
+        try store.save("doc-keep", title: "保留笔记", body: try encodeBody("doc-keep", "保留笔记"))
+        guard case .committed = try store.createFolder(id: "f-empty", name: "空目录组") else {
+            return XCTFail("create f-empty failed")
+        }
+        guard case .trashed = try store.trashFolderTree(id: "f-empty") else {
+            return XCTFail("trash f-empty failed")
+        }
+        let onlyEmptyGroup = try store.inspectTrashPurge()
+        XCTAssertFalse(onlyEmptyGroup.isEmpty)
+        XCTAssertEqual(onlyEmptyGroup.folderCount, 1)
+        XCTAssertEqual(onlyEmptyGroup.emptyFolderGroupCount, 1)
+        XCTAssertEqual(onlyEmptyGroup.documentCount, 0)
+
+        guard case .committed = try store.createFolder(id: "f-root", name: "项目") else {
+            return XCTFail("create f-root failed")
+        }
+        guard case .committed = try store.createFolder(id: "f-child", name: "子目录", parentId: "f-root") else {
+            return XCTFail("create f-child failed")
+        }
+        try store.save("doc-grouped", title: "组内笔记", body: try encodeBody("doc-grouped", "组内笔记"), folderId: "f-child")
+        guard case .trashed = try store.trashFolderTree(id: "f-root") else {
+            return XCTFail("trash f-root failed")
+        }
+
+        try store.save("doc-solo", title: "独立笔记v0", body: try encodeBody("doc-solo", "独立笔记v0"))
+        try store.save("doc-solo", title: "独立笔记v1", body: try encodeBody("doc-solo", "独立笔记v1"))
+        let soloRow = try XCTUnwrap(try store.catalog().first(where: { $0.id == "doc-solo" }))
+        try store.perform(.trash, note: soloRow)
+
+        // Drift check: old token from onlyEmptyGroup is rejected with zero rows deleted.
+        XCTAssertEqual(try store.purgeTrash(expectedSnapshotToken: onlyEmptyGroup.snapshotToken), .rejected(.staleSnapshot))
+
+        // Insert a trashed PDF with resource + active reader_pin to verify fail-closed protection.
+        let db = try UnifiedSqliteDatabase(url: dir.appendingPathComponent("notecore.sqlite"))
+        let pdfSha = UnifiedSqliteDatabase.sha256Hex(Data("pdf-bytes".utf8))
+        let desc = Data(repeating: 0, count: 48)
+        let emptySha = UnifiedSqliteDatabase.sha256Hex(Data())
+        _ = try db.executeUpdate(
+            "INSERT INTO resource VALUES('local', ?, 9, 'application/pdf', 'promoted', 100, 100)",
+            args: [UnifiedSqlValue.text(pdfSha)]
+        )
+        _ = try db.executeUpdate(
+            "INSERT INTO document VALUES('doc-pdf', 'local', NULL, 'pdf', '回收PDF', 0, 1, ?, ?, 'pdf_import', 100, 100, 999999, 0)",
+            args: [UnifiedSqlValue.blob(desc), UnifiedSqlValue.text(emptySha)]
+        )
+        _ = try db.executeUpdate(
+            "INSERT INTO resource_manifest VALUES('doc-pdf', 0, 0, 'local', ?, 9, 'pdf_source')",
+            args: [UnifiedSqlValue.text(pdfSha)]
+        )
+        _ = try db.executeUpdate(
+            "INSERT INTO reader_pin VALUES('pin-1', 'local', ?, 'pdf_renderer', 'viewer', 'dom', NULL, 100)",
+            args: [UnifiedSqlValue.text(pdfSha)]
+        )
+
+        let pinnedSnap = try store.inspectTrashPurge()
+        XCTAssertEqual(pinnedSnap.folderCount, 3)
+        XCTAssertEqual(pinnedSnap.folderGroupCount, 2)
+        XCTAssertEqual(pinnedSnap.emptyFolderGroupCount, 1)
+        XCTAssertEqual(pinnedSnap.pagedNoteCount, 2)
+        XCTAssertEqual(pinnedSnap.pdfDocumentCount, 1)
+        XCTAssertEqual(try store.purgeTrash(expectedSnapshotToken: pinnedSnap.snapshotToken), .rejected(.blockedByActiveReader))
+
+        // Release pin and test PreviewModel two-step inspect -> impact message -> purge.
+        _ = try db.executeUpdate("DELETE FROM reader_pin WHERE pin_id='pin-1'", args: [])
+
+        let model = PreviewModel(directory: dir)
+        try await eventually("loaded trash groups") { model.trashedFolderGroups.count == 2 }
+
+        var inspected: LocalTrashPurgeSnapshot?
+        var inspectDone = false
+        model.inspectTrashPurge { snap in inspected = snap; inspectDone = true }
+        try await eventually("inspect done") { inspectDone }
+        let snap = try XCTUnwrap(inspected)
+        let msg = model.trashPurgeImpactMessage(for: snap)
+        XCTAssertTrue(msg.contains("3 个（2 个回收目录组，含 1 个空目录组）"), msg)
+        XCTAssertTrue(msg.contains("3 份（手写笔记 2 份、PDF 1 份）"), msg)
+        XCTAssertTrue(msg.contains("永久清空后无法从回收站恢复"), msg)
+
+        var purgeOutcome: LocalTrashPurgeResult?
+        var purgeDone = false
+        model.purgeTrash(expectedSnapshotToken: snap.snapshotToken) { res in purgeOutcome = res; purgeDone = true }
+        try await eventually("purge done") { purgeDone }
+        guard case .purged(_, let folderIds, let docIds, 2, 2, 1) = purgeOutcome else {
+            return XCTFail("expected purged outcome, got \(String(describing: purgeOutcome))")
+        }
+        XCTAssertEqual(folderIds, ["f-child", "f-empty", "f-root"])
+        XCTAssertEqual(docIds, ["doc-grouped", "doc-pdf", "doc-solo"])
+
+        try await eventually("trash refreshed empty") {
+            model.trashedFolderGroups.isEmpty && model.notes.map(\.id) == ["doc-keep"]
+        }
+
+        // Resource row and app backup remain preserved.
+        var resCount: Int64 = 0
+        try db.query("SELECT COUNT(*) FROM resource WHERE workspace_id='local' AND sha256=? AND state='promoted'", [UnifiedSqlValue.text(pdfSha)]) { row in
+            resCount = sqlite3_column_int64(row, 0)
+        }
+        XCTAssertEqual(resCount, 1)
+        var backupCount: Int64 = 0
+        try db.query("SELECT COUNT(*) FROM document_backup WHERE workspace_id='local' AND document_id='doc-solo'", []) { row in
+            backupCount = sqlite3_column_int64(row, 0)
+        }
+        XCTAssertEqual(backupCount, 1)
+
+        XCTAssertEqual(model.beginOwnerRetirement(), .started)
+        try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
+    }
 }

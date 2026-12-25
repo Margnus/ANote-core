@@ -129,6 +129,7 @@ EXPECTED = {
     'testLibraryFolderTreeTrashAndRestoreThroughPreviewModelAndSearchIsolation()',
     'testLibrarySearchFolderHitsOrderingScopeAndNavigation()',
     'testLibraryViewModePreferencePersistsAndFallsBackOnInvalidRawValue()',
+    'testLibraryManualTrashPurgeInspectDriftPinProtectionAndConfirm()',
 }
 
 

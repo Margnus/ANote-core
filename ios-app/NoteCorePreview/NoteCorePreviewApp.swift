@@ -1396,6 +1396,106 @@ final class PreviewModel: ObservableObject {
         }
     }
 
+    func inspectTrashPurge(
+        completion: ((LocalTrashPurgeSnapshot?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, !transferBusy else {
+            status = "请先完成当前操作后再查看清空范围"
+            completion?(nil)
+            return
+        }
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: directory, bytes: Self.libraryOrgWorkBytes, compute: { dir -> LocalTrashPurgeSnapshot in
+            try PreviewStore(dir).inspectTrashPurge()
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，无法统计回收站影响范围，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let snapshot):
+                if snapshot.isEmpty {
+                    self.status = "回收站是空的，无需清空"
+                    completion?(nil)
+                } else {
+                    completion?(snapshot)
+                }
+            case .outcomeUnknown:
+                self.status = "统计回收站影响范围失败，原资料库未改动"
+                completion?(nil)
+            }
+        }
+    }
+
+    func purgeTrash(
+        expectedSnapshotToken: String,
+        completion: ((LocalTrashPurgeResult?) -> Void)? = nil
+    ) {
+        precondition(Thread.isMainThread)
+        guard !ownerRetiring, current == nil, !transferBusy, ledger.states().isEmpty else {
+            status = "请先保存并关闭全部笔记，再清空回收站"
+            completion?(nil)
+            return
+        }
+        navigationEpoch += 1
+        let epoch = navigationEpoch
+        transferBusy = true
+        request(input: (directory, expectedSnapshotToken), bytes: Self.libraryOrgWorkBytes, compute: { input -> LocalTrashPurgeResult in
+            try PreviewStore(input.0).purgeTrash(expectedSnapshotToken: input.1)
+        }, rejected: {
+            self.transferBusy = false
+            self.status = "后台队列繁忙，回收站未清空，请重试"
+            completion?(nil)
+        }) { result in
+            self.transferBusy = false
+            guard self.navigationEpoch == epoch else { completion?(nil); return }
+            switch result {
+            case .succeeded(let outcome):
+                switch outcome {
+                case .purged(_, let folderIds, let docIds, _, _, _):
+                    self.status = "已清空回收站：\(folderIds.count) 个目录、\(docIds.count) 份文档"
+                    self.refresh()
+                case .rejected(let reason):
+                    self.status = reason.message
+                    self.refresh()
+                }
+                completion?(outcome)
+            case .outcomeUnknown:
+                self.status = "无法确认回收站清空是否已提交，请刷新列表核对"
+                self.refresh()
+                completion?(nil)
+            }
+        }
+    }
+
+    func trashPurgeImpactMessage(for snapshot: LocalTrashPurgeSnapshot) -> String {
+        var lines: [String] = ["将永久删除以下回收站内容："]
+        var folderLine = "• 文件夹：\(snapshot.folderCount) 个（\(snapshot.folderGroupCount) 个回收目录组"
+        if snapshot.emptyFolderGroupCount > 0 {
+            folderLine += "，含 \(snapshot.emptyFolderGroupCount) 个空目录组"
+        }
+        folderLine += "）"
+        lines.append(folderLine)
+        lines.append("• 笔记与文档：\(snapshot.documentCount) 份（手写笔记 \(snapshot.pagedNoteCount) 份、PDF \(snapshot.pdfDocumentCount) 份）")
+        if !snapshot.folderGroups.isEmpty {
+            let names = snapshot.folderGroups.prefix(5).map(\.rootFolder.name).joined(separator: "、")
+            let suffix = snapshot.folderGroups.count > 5 ? " 等共 \(snapshot.folderGroups.count) 组" : ""
+            lines.append("• 涉及目录组：\(names)\(suffix)")
+        }
+        if !snapshot.trashedDocuments.isEmpty {
+            let titles = snapshot.trashedDocuments.prefix(5).map(\.title).joined(separator: "、")
+            let suffix = snapshot.trashedDocuments.count > 5 ? " 等共 \(snapshot.trashedDocuments.count) 份" : ""
+            lines.append("• 涉及文档：\(titles)\(suffix)")
+        }
+        lines.append("")
+        lines.append("永久清空后无法从回收站恢复；历史备份与底层资源仍受安全回收策略保护。")
+        return lines.joined(separator: "\n")
+    }
+
     func changeLibrary(_ action: PreviewStore.Action, _ note: LocalNote) {
         guard !ownerRetiring, current == nil, !transferBusy, ledger.latest(documentId: note.id) == nil else {
             status = "请先完成保存并关闭笔记"; return
@@ -2716,6 +2816,7 @@ struct PreviewRoot: View {
     @State private var deletingFolder: LocalFolder?
     @State private var trashingFolder: LocalFolder?
     @State private var restoringFolderGroup: LocalTrashedFolderGroup?
+    @State private var pendingTrashPurge: LocalTrashPurgeSnapshot?
     @State private var movingFolder: LocalFolder?
     @State private var movingNote: LocalNote?
     @State private var searchDraft = ""
@@ -3188,6 +3289,12 @@ struct PreviewRoot: View {
                         }
                         if !model.trashedFolderGroups.isEmpty || model.notes.contains(where: { $0.trashed }) {
                             Section("回收站") {
+                                Button("清空回收站", role: .destructive) {
+                                    model.inspectTrashPurge { snapshot in
+                                        pendingTrashPurge = snapshot
+                                    }
+                                }
+                                .accessibilityIdentifier("trash-empty-button")
                                 ForEach(model.trashedFolderGroups) { group in
                                     Button("恢复目录：\(group.rootFolder.name)（\(group.folders.count) 目录 · \(group.documentIds.count) 笔记）") {
                                         restoringFolderGroup = group
@@ -3295,6 +3402,22 @@ struct PreviewRoot: View {
         } message: {
             if let group = restoringFolderGroup {
                 Text("将恢复「\(group.rootFolder.name)」（共 \(group.folders.count) 个目录、\(group.documentIds.count) 篇笔记）；若原上级目录已不在，将恢复到根目录。")
+            }
+        }
+        .alert("清空回收站", isPresented: Binding(
+            get: { pendingTrashPurge != nil },
+            set: { if !$0 { pendingTrashPurge = nil } }
+        )) {
+            Button("取消", role: .cancel) { pendingTrashPurge = nil }
+            Button("确认永久清空", role: .destructive) {
+                if let snapshot = pendingTrashPurge {
+                    model.purgeTrash(expectedSnapshotToken: snapshot.snapshotToken)
+                }
+                pendingTrashPurge = nil
+            }
+        } message: {
+            if let snapshot = pendingTrashPurge {
+                Text(model.trashPurgeImpactMessage(for: snapshot))
             }
         }
         .sheet(item: $movingFolder) { folder in

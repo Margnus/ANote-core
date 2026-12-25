@@ -110,6 +110,59 @@ enum LocalFolderTreeTrashResult: Equatable {
     case rejected(LocalLibraryOrgFailure)
 }
 
+struct LocalTrashPurgeDocumentItem: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let kind: String
+    let folderId: String?
+    let revision: Int64
+    let deletedAt: Int64
+}
+
+struct LocalTrashPurgeSnapshot: Equatable {
+    let workspaceId: String
+    let snapshotToken: String
+    let folderGroups: [LocalTrashedFolderGroup]
+    let trashedFolders: [LocalFolder]
+    let trashedDocuments: [LocalTrashPurgeDocumentItem]
+    let pagedNoteCount: Int
+    let pdfDocumentCount: Int
+    let emptyFolderGroupCount: Int
+
+    var folderCount: Int { trashedFolders.count }
+    var folderGroupCount: Int { folderGroups.count }
+    var documentCount: Int { trashedDocuments.count }
+    var isEmpty: Bool { trashedFolders.isEmpty && trashedDocuments.isEmpty }
+}
+
+enum LocalTrashPurgeFailure: Equatable {
+    case invalidId
+    case emptyTrash
+    case staleSnapshot
+    case blockedByActiveReader
+
+    var message: String {
+        switch self {
+        case .invalidId: return "清空请求校验无效，请刷新后重试"
+        case .emptyTrash: return "回收站已为空，无需清空"
+        case .staleSnapshot: return "回收站内容已变化，请重新查看影响范围后再确认清空"
+        case .blockedByActiveReader: return "有回收资源正在被读取或任务占用，暂不能清空，请稍后重试"
+        }
+    }
+}
+
+enum LocalTrashPurgeResult: Equatable {
+    case purged(
+        snapshotToken: String,
+        purgedFolderIds: [String],
+        purgedDocumentIds: [String],
+        purgedFolderGroupCount: Int,
+        purgedPagedNoteCount: Int,
+        purgedPdfDocumentCount: Int
+    )
+    case rejected(LocalTrashPurgeFailure)
+}
+
 enum LocalTrashActionFailure: Error, Equatable {
     case groupedNote
 }
@@ -1071,6 +1124,218 @@ final class PreviewStore {
                 restoredFolderIds: subtree.map(\.0.id).sorted(),
                 restoredDocumentIds: groupedDocIds,
                 fellBackToRoot: fellBackToRoot
+            )
+        }
+    }
+
+    private func isValidSha256Hex(_ value: String) -> Bool {
+        guard value.count == 64 else { return false }
+        for scalar in value.unicodeScalars {
+            let v = scalar.value
+            let isHex = (v >= 0x30 && v <= 0x39) || (v >= 0x61 && v <= 0x66) || (v >= 0x41 && v <= 0x46)
+            if !isHex { return false }
+        }
+        return true
+    }
+
+    private func computeTrashPurgeSnapshot(workspaceId: String) throws -> LocalTrashPurgeSnapshot {
+        var trashedFolders: [LocalFolder] = []
+        try db.query("""
+            SELECT id,workspace_id,parent_id,name,depth,created_at,modified_at,deleted_at
+            FROM folder
+            WHERE workspace_id=? AND deleted_at IS NOT NULL
+            ORDER BY deleted_at ASC, depth ASC, id ASC
+            """, [.text(workspaceId)]) { row in
+            trashedFolders.append(try readFolderRow(row))
+        }
+        var trashedDocs: [LocalTrashPurgeDocumentItem] = []
+        var docModifiedById: [String: Int64] = [:]
+        try db.query("""
+            SELECT id,title,kind,folder_id,revision,deleted_at,modified_at
+            FROM document
+            WHERE workspace_id=? AND deleted_at IS NOT NULL
+            ORDER BY id ASC
+            """, [.text(workspaceId)]) { row in
+            let id = try text(row, 0)
+            trashedDocs.append(LocalTrashPurgeDocumentItem(
+                id: id,
+                title: try text(row, 1),
+                kind: try text(row, 2),
+                folderId: sqlite3_column_type(row, 3) == SQLITE_NULL ? nil : try text(row, 3),
+                revision: sqlite3_column_int64(row, 4),
+                deletedAt: sqlite3_column_int64(row, 5)
+            ))
+            docModifiedById[id] = sqlite3_column_int64(row, 6)
+        }
+        let foldersByDeletedAt = Dictionary(grouping: trashedFolders, by: { $0.deletedAt! })
+        let docsByDeletedAt = Dictionary(grouping: trashedDocs, by: \.deletedAt)
+        var groups: [LocalTrashedFolderGroup] = []
+        for (deletedAt, bucketList) in foldersByDeletedAt {
+            let bucketMap = Dictionary(uniqueKeysWithValues: bucketList.map { ($0.id, $0) })
+            let childrenByParent = Dictionary(grouping: bucketList, by: \.parentId)
+            let roots = bucketList.filter { $0.parentId == nil || bucketMap[$0.parentId!] == nil }
+            let bucketDocs = docsByDeletedAt[deletedAt] ?? []
+            for root in roots {
+                var subtree: [LocalFolder] = []
+                var visited: Set<String> = [root.id]
+                var queue: [LocalFolder] = [root]
+                var head = 0
+                while head < queue.count {
+                    let node = queue[head]; head += 1
+                    subtree.append(node)
+                    for child in childrenByParent[node.id] ?? [] {
+                        if visited.insert(child.id).inserted { queue.append(child) }
+                    }
+                }
+                subtree.sort {
+                    if $0.depth != $1.depth { return $0.depth < $1.depth }
+                    if $0.name != $1.name { return $0.name < $1.name }
+                    return $0.id < $1.id
+                }
+                let folderIds = Set(subtree.map(\.id))
+                let docIds = bucketDocs.filter { doc in
+                    guard let fid = doc.folderId else { return false }
+                    return folderIds.contains(fid)
+                }.map(\.id).sorted()
+                groups.append(LocalTrashedFolderGroup(rootFolder: root, folders: subtree, documentIds: docIds, deletedAt: deletedAt))
+            }
+        }
+        groups.sort {
+            if $0.deletedAt != $1.deletedAt { return $0.deletedAt > $1.deletedAt }
+            return $0.rootFolder.id < $1.rootFolder.id
+        }
+        let pagedCount = trashedDocs.filter { $0.kind == "paged" }.count
+        let pdfCount = trashedDocs.filter { $0.kind == "pdf" }.count
+        let emptyGroupCount = groups.filter { $0.documentIds.isEmpty }.count
+
+        var canonical = "trash-purge-v1|ws=\(workspaceId.count):\(workspaceId)|folders=\(trashedFolders.count)|docs=\(trashedDocs.count)\n"
+        for f in trashedFolders {
+            let pid = f.parentId ?? ""
+            canonical += "F|\(f.id.count):\(f.id)|\(pid.count):\(pid)|\(f.depth)|\(f.deletedAt!)|\(f.modifiedAt)|\(f.name.count):\(f.name)\n"
+        }
+        for d in trashedDocs {
+            let fid = d.folderId ?? ""
+            let mod = docModifiedById[d.id] ?? 0
+            canonical += "D|\(d.id.count):\(d.id)|\(d.kind)|\(fid.count):\(fid)|\(d.revision)|\(d.deletedAt)|\(mod)|\(d.title.count):\(d.title)\n"
+        }
+        let token = UnifiedSqliteDatabase.sha256Hex(Data(canonical.utf8))
+        return LocalTrashPurgeSnapshot(
+            workspaceId: workspaceId,
+            snapshotToken: token,
+            folderGroups: groups,
+            trashedFolders: trashedFolders,
+            trashedDocuments: trashedDocs,
+            pagedNoteCount: pagedCount,
+            pdfDocumentCount: pdfCount,
+            emptyFolderGroupCount: emptyGroupCount
+        )
+    }
+
+    private func hasActiveTaskHoldingResource(workspaceId: String, sha256: String) throws -> Bool {
+        var held = false
+        try db.query("""
+            SELECT held_resources_json FROM storage_task
+            WHERE workspace_id=? AND state IN ('running', 'cancel_requested')
+            """, [.text(workspaceId)]) { row in
+            guard !held else { return }
+            let raw = try text(row, 0)
+            guard let data = raw.data(using: .utf8),
+                  let list = try? JSONSerialization.jsonObject(with: data) as? [String] else {
+                // Fail closed on malformed active storage_task payload.
+                held = true
+                return
+            }
+            if list.contains(sha256) {
+                held = true
+            }
+        }
+        return held
+    }
+
+    func inspectTrashPurge(workspaceId: String = defaultWorkspaceId) throws -> LocalTrashPurgeSnapshot {
+        precondition(isValidOrgId(workspaceId), "Invalid workspaceId: \(workspaceId)")
+        return try computeTrashPurgeSnapshot(workspaceId: workspaceId)
+    }
+
+    func purgeTrash(
+        expectedSnapshotToken: String,
+        workspaceId: String = defaultWorkspaceId,
+        beforeCommit: (() throws -> Void)? = nil
+    ) throws -> LocalTrashPurgeResult {
+        guard isValidOrgId(workspaceId), isValidSha256Hex(expectedSnapshotToken) else {
+            return .rejected(.invalidId)
+        }
+        return try db.inImmediateTransaction {
+            let current = try computeTrashPurgeSnapshot(workspaceId: workspaceId)
+            if current.isEmpty {
+                return .rejected(.emptyTrash)
+            }
+            if current.snapshotToken != expectedSnapshotToken {
+                return .rejected(.staleSnapshot)
+            }
+            var referencedResources: [String] = []
+            var seenResources: Set<String> = []
+            for doc in current.trashedDocuments {
+                try db.query("""
+                    SELECT DISTINCT sha256 FROM resource_manifest
+                    WHERE workspace_id=? AND document_id=?
+                    ORDER BY sha256 ASC
+                    """, [.text(workspaceId), .text(doc.id)]) { row in
+                    let sha = try text(row, 0)
+                    if seenResources.insert(sha).inserted {
+                        referencedResources.append(sha)
+                    }
+                }
+            }
+            for sha in referencedResources {
+                var pinCount: Int64 = 0
+                try db.query(
+                    "SELECT COUNT(*) FROM reader_pin WHERE workspace_id=? AND sha256=?",
+                    [.text(workspaceId), .text(sha)]
+                ) { row in
+                    pinCount = sqlite3_column_int64(row, 0)
+                }
+                let heldByTask = try hasActiveTaskHoldingResource(workspaceId: workspaceId, sha256: sha)
+                if pinCount > 0 || heldByTask {
+                    return .rejected(.blockedByActiveReader)
+                }
+            }
+            for doc in current.trashedDocuments {
+                _ = try db.executeUpdate(
+                    "DELETE FROM reading_position WHERE workspace_id=? AND document_id=?",
+                    args: [.text(workspaceId), .text(doc.id)]
+                )
+                _ = try db.executeUpdate(
+                    "DELETE FROM resource_manifest WHERE workspace_id=? AND document_id=?",
+                    args: [.text(workspaceId), .text(doc.id)]
+                )
+                _ = try db.executeUpdate(
+                    "DELETE FROM checkpoint_segment WHERE document_id=?",
+                    args: [.text(doc.id)]
+                )
+                _ = try db.executeUpdate(
+                    "DELETE FROM document WHERE workspace_id=? AND id=? AND deleted_at IS NOT NULL",
+                    args: [.text(workspaceId), .text(doc.id)]
+                )
+            }
+            let foldersBottomUp = current.trashedFolders.sorted {
+                if $0.depth != $1.depth { return $0.depth > $1.depth }
+                return $0.id > $1.id
+            }
+            for folder in foldersBottomUp {
+                _ = try db.executeUpdate(
+                    "DELETE FROM folder WHERE workspace_id=? AND id=? AND deleted_at IS NOT NULL",
+                    args: [.text(workspaceId), .text(folder.id)]
+                )
+            }
+            try beforeCommit?()
+            return .purged(
+                snapshotToken: current.snapshotToken,
+                purgedFolderIds: current.trashedFolders.map(\.id).sorted(),
+                purgedDocumentIds: current.trashedDocuments.map(\.id).sorted(),
+                purgedFolderGroupCount: current.folderGroupCount,
+                purgedPagedNoteCount: current.pagedNoteCount,
+                purgedPdfDocumentCount: current.pdfDocumentCount
             )
         }
     }
