@@ -3,7 +3,7 @@
   "id": "T03",
   "parent": "F03",
   "title": "[高] iOS 字体替代与溢出（前置 T02）",
-  "status": "review",
+  "status": "done",
   "owner": "antigravity/0d0a1ead",
   "branch": "feat/t03-ios-font-fallback-overflow",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t03",
@@ -22,16 +22,26 @@
     "T02"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T14:04:37Z",
-  "revision": 3,
+  "updated_at": "2026-12-25T14:05:09Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-25T14:04:37Z",
       "owner": "antigravity/0d0a1ead",
       "value": "reports/beta-t03/verification.json"
+    },
+    {
+      "at": "2026-12-25T14:05:09Z",
+      "owner": "antigravity/0d0a1ead",
+      "value": "reports/beta-t03/verification.json"
+    },
+    {
+      "at": "2026-12-25T14:05:09Z",
+      "owner": "antigravity/0d0a1ead",
+      "value": "https://github.com/Margnus/ANote-core/commit/4ac79decf427fd515791e622d63a393cfb953498"
     }
   ],
-  "last_note": "已完成 iOS 文本框缺失字体可见替代（保留原 fontRequest 与逻辑框）、派生布局溢出检测与画布/覆盖层可见提示（不缩字号不删字）、移动/缩放/SQLite 重开保真及双向书写编辑互斥，124/124 宿主测试、普通 App 恢复与启动冒烟及 core/dispatch/ci 校验全过，待合并推送 main。",
+  "last_note": "已合入并推送 main（4ac79decf427fd515791e622d63a393cfb953498）。完成 iOS 文本框缺失字体可见替代（保留原 fontRequest 与逻辑框）、派生布局溢出检测与画布/覆盖层可见提示（不缩字号不删字）、移动/缩放/SQLite 重开保真及双向书写编辑互斥，124/124 iOS 宿主测试、普通 App 恢复与启动冒烟及 core/dispatch/ci 校验全过。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -69,7 +79,31 @@
         "tools/verify_ios_host.py",
         "reports/beta-t03/**"
       ]
+    },
+    {
+      "at": "2026-12-25T14:05:09Z",
+      "from": "review",
+      "status": "done",
+      "owner": "antigravity/0d0a1ead",
+      "updated_by": "antigravity/0d0a1ead",
+      "forced": false,
+      "commit": "4ac79decf427fd515791e622d63a393cfb953498",
+      "note": "已合入并推送 main（4ac79decf427fd515791e622d63a393cfb953498）。完成 iOS 文本框缺失字体可见替代（保留原 fontRequest 与逻辑框）、派生布局溢出检测与画布/覆盖层可见提示（不缩字号不删字）、移动/缩放/SQLite 重开保真及双向书写编辑互斥，124/124 iOS 宿主测试、普通 App 恢复与启动冒烟及 core/dispatch/ci 校验全过。",
+      "evidence": [
+        "reports/beta-t03/verification.json",
+        "https://github.com/Margnus/ANote-core/commit/4ac79decf427fd515791e622d63a393cfb953498"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/TextBoxOverlay.swift",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t03/**"
+      ]
     }
   ],
-  "commit": "ab8084bf1d6579a72e2f9d4b00d3c1929f8099b7"
+  "commit": "4ac79decf427fd515791e622d63a393cfb953498"
 }

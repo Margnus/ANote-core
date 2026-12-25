@@ -37,7 +37,6 @@
 | S01 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] 正文增量索引（前置 T08） | — |
 | S02 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] Android 正文搜索定位（前置 S01） | — |
 | S03 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] iOS 正文搜索定位（前置 S01） | — |
-| T03 | 待复核 | antigravity/0d0a1ead | feat/t03-ios-font-fallback-overflow | 2026-12-25T14:04:37Z | [高] iOS 字体替代与溢出（前置 T02） | reports/beta-t03/verification.json |
 | T04 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] iOS 原图导入与重开（前置 T01） | — |
 | T05 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] iOS 图片变换与层级（前置 T04、T02） | — |
 | T06 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] Android 混排普通 App 验收（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP、D03-ANDROID-E2E） | — |
@@ -132,6 +131,7 @@
 | SEARCH-01-IOS-TITLE-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-ios-title-search | 2026-12-24T14:18:01Z | iOS 普通应用资料库标题搜索与目录/收藏/排序筛选联动 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/8d880a69bacf6454dd548fe7bc2752de642229d8 |
 | T01 | 已核销 | antigravity/0d0a1ead | feat/t01-ios-mixed-compile | 2026-12-25T12:01:18Z | [高] iOS 混排编译接线（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP） | reports/beta-t01/verification.json<br>reports/beta-t01/verification.json<br>https://github.com/Margnus/ANote-core/commit/a9202f4c9b3de83596c85999073df7e6328adab2 |
 | T02 | 已核销 | antigravity/0d0a1ead | feat/t02-ios-chinese-textbox | 2026-12-25T12:10:45Z | [高] iOS 中文输入与编辑（前置 T01） | reports/beta-t02/verification.json<br>reports/beta-t02/verification.json<br>https://github.com/Margnus/ANote-core/commit/e12081b8a060276385eeae3c4ce8caa2823a7009 |
+| T03 | 已核销 | antigravity/0d0a1ead | feat/t03-ios-font-fallback-overflow | 2026-12-25T14:05:09Z | [高] iOS 字体替代与溢出（前置 T02） | reports/beta-t03/verification.json<br>reports/beta-t03/verification.json<br>https://github.com/Margnus/ANote-core/commit/4ac79decf427fd515791e622d63a393cfb953498 |
 
 常用命令（在任意 NoteCore worktree 中执行）：
 
