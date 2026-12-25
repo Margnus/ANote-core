@@ -3,7 +3,7 @@
   "id": "T01",
   "parent": "F03",
   "title": "[高] iOS 混排编译接线（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP）",
-  "status": "review",
+  "status": "done",
   "owner": "antigravity/0d0a1ead",
   "branch": "feat/t01-ios-mixed-compile",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t01",
@@ -22,16 +22,26 @@
     "F03-IMAGE-ZORDER-MVP"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T12:00:34Z",
-  "revision": 3,
+  "updated_at": "2026-12-25T12:01:18Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-25T12:00:34Z",
       "owner": "antigravity/0d0a1ead",
       "value": "reports/beta-t01/verification.json"
+    },
+    {
+      "at": "2026-12-25T12:01:18Z",
+      "owner": "antigravity/0d0a1ead",
+      "value": "reports/beta-t01/verification.json"
+    },
+    {
+      "at": "2026-12-25T12:01:18Z",
+      "owner": "antigravity/0d0a1ead",
+      "value": "https://github.com/Margnus/ANote-core/commit/a9202f4c9b3de83596c85999073df7e6328adab2"
     }
   ],
-  "last_note": "已将 TextBoxOverlay.swift 与 ImageResourceStore.swift 纳入 NoteCorePreview App target，核对 NoteCanvasPrototype.framework 混排共享导出与二进制符号，干净构建并启动 NoteCorePreview 模拟器，120/120 宿主测试、core/dispatch/ci 套件全过，待合并推送 main。",
+  "last_note": "已合入并推送 main（a9202f4c9b3de83596c85999073df7e6328adab2）。TextBoxOverlay.swift 与 ImageResourceStore.swift 已纳入 NoteCorePreview App target 并核对 NoteCanvasPrototype.framework 混排共享导出；干净构建、120/120 iOS 宿主测试、普通 App 恢复、模拟器启动冒烟及 core/dispatch/ci 校验全部通过。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -68,7 +78,30 @@
         "tools/verify_ios_host.py",
         "reports/beta-t01/**"
       ]
+    },
+    {
+      "at": "2026-12-25T12:01:18Z",
+      "from": "review",
+      "status": "done",
+      "owner": "antigravity/0d0a1ead",
+      "updated_by": "antigravity/0d0a1ead",
+      "forced": false,
+      "commit": "a9202f4c9b3de83596c85999073df7e6328adab2",
+      "note": "已合入并推送 main（a9202f4c9b3de83596c85999073df7e6328adab2）。TextBoxOverlay.swift 与 ImageResourceStore.swift 已纳入 NoteCorePreview App target 并核对 NoteCanvasPrototype.framework 混排共享导出；干净构建、120/120 iOS 宿主测试、普通 App 恢复、模拟器启动冒烟及 core/dispatch/ci 校验全部通过。",
+      "evidence": [
+        "reports/beta-t01/verification.json",
+        "https://github.com/Margnus/ANote-core/commit/a9202f4c9b3de83596c85999073df7e6328adab2"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreview/TextBoxOverlay.swift",
+        "ios-app/NoteCorePreview/ImageResourceStore.swift",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t01/**"
+      ]
     }
   ],
-  "commit": "03f322e3c37c51274fcc4786c0a8fe8ce8f3d4b8"
+  "commit": "a9202f4c9b3de83596c85999073df7e6328adab2"
 }

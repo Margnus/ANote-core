@@ -37,7 +37,6 @@
 | S01 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] 正文增量索引（前置 T08） | — |
 | S02 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] Android 正文搜索定位（前置 S01） | — |
 | S03 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] iOS 正文搜索定位（前置 S01） | — |
-| T01 | 待复核 | antigravity/0d0a1ead | feat/t01-ios-mixed-compile | 2026-12-25T12:00:34Z | [高] iOS 混排编译接线（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP） | reports/beta-t01/verification.json |
 | T02 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] iOS 中文输入与编辑（前置 T01） | — |
 | T03 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] iOS 字体替代与溢出（前置 T02） | — |
 | T04 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] iOS 原图导入与重开（前置 T01） | — |
@@ -132,6 +131,7 @@
 | SEARCH-01-ANDROID-FOLDER-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-android-folder-search | 2026-12-24T14:39:02Z | Android 资料库搜索支持文件夹名称命中与点击打开目录导航 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/e85aead27dd17b72dc2d8b2c5ce464df638fae7c |
 | SEARCH-01-IOS-FOLDER-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-ios-folder-search | 2026-12-24T14:36:12Z | iOS 资料库搜索支持文件夹名称命中与点击打开目录导航 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/10bb3079f40c1a53165bb9d0f218c43cc861ea67 |
 | SEARCH-01-IOS-TITLE-SEARCH | 已核销 | antigravity/34a607ac | feat/search01-ios-title-search | 2026-12-24T14:18:01Z | iOS 普通应用资料库标题搜索与目录/收藏/排序筛选联动 | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/8d880a69bacf6454dd548fe7bc2752de642229d8 |
+| T01 | 已核销 | antigravity/0d0a1ead | feat/t01-ios-mixed-compile | 2026-12-25T12:01:18Z | [高] iOS 混排编译接线（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP） | reports/beta-t01/verification.json<br>reports/beta-t01/verification.json<br>https://github.com/Margnus/ANote-core/commit/a9202f4c9b3de83596c85999073df7e6328adab2 |
 
 常用命令（在任意 NoteCore worktree 中执行）：
 
