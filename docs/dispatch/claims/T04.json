@@ -3,7 +3,7 @@
   "id": "T04",
   "parent": "F03",
   "title": "[高] iOS 原图导入与重开（前置 T01）",
-  "status": "running",
+  "status": "review",
   "owner": "antigravity/a6c2a4f8",
   "branch": "feat/t04-ios-image-import",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t04",
@@ -22,10 +22,16 @@
     "T01"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T14:12:39Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "F03 · OBJ-03：在 iOS 普通 App 接入 PNG 与带 EXIF 方向 JPEG 系统入口插入（Photos/Files），核对原图 SHA-256、缩略解码尺寸与方向；取消与损坏输入不产生半个对象；确认保存并重开后正确显示。证据归档至 reports/beta-t04/。",
+  "updated_at": "2026-12-25T14:21:00Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-25T14:21:00Z",
+      "owner": "antigravity/a6c2a4f8",
+      "value": "reports/beta-t04/verification.json"
+    }
+  ],
+  "last_note": "已完成 PNG/EXIF JPEG 系统入口（Photos/Files）与内容寻址资源存储、容器完整性/摘要/超限校验、原始方向缩略解码渲染及 SQLite 重开验证；126/126 iOS 宿主测试、普通 App 恢复/启动冒烟、core/dispatch/ci 校验全过。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -40,6 +46,30 @@
       "branch": "feat/t04-ios-image-import",
       "base": "ec9d358583cc492cac610abbb1c703b0bac46baf",
       "note": "F03 · OBJ-03：在 iOS 普通 App 接入 PNG 与带 EXIF 方向 JPEG 系统入口插入（Photos/Files），核对原图 SHA-256、缩略解码尺寸与方向；取消与损坏输入不产生半个对象；确认保存并重开后正确显示。证据归档至 reports/beta-t04/。"
+    },
+    {
+      "at": "2026-12-25T14:21:00Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/a6c2a4f8",
+      "updated_by": "antigravity/a6c2a4f8",
+      "forced": false,
+      "commit": "b7e2442a6ba7e0ddeb495455c7c5e6f4731d47d6",
+      "note": "已完成 PNG/EXIF JPEG 系统入口（Photos/Files）与内容寻址资源存储、容器完整性/摘要/超限校验、原始方向缩略解码渲染及 SQLite 重开验证；126/126 iOS 宿主测试、普通 App 恢复/启动冒烟、core/dispatch/ci 校验全过。",
+      "evidence": [
+        "reports/beta-t04/verification.json"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/ImageResourceStore.swift",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t04/**"
+      ]
     }
-  ]
+  ],
+  "commit": "b7e2442a6ba7e0ddeb495455c7c5e6f4731d47d6"
 }
