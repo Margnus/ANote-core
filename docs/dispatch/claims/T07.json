@@ -3,11 +3,11 @@
   "id": "T07",
   "parent": "F03",
   "title": "[高] Apple 混排普通 App 验收（前置 T03、T05、D03-IOS-STORE-WIRE）",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "status": "running",
+  "owner": "antigravity/a6c2a4f8",
+  "branch": "feat/t07-apple-mixed-acceptance",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-t07",
+  "base": "7b19df9d94a403da871d190180f6cf0bae690782",
   "scope": [
     "ios-app/NoteCorePreviewTests/**",
     "ios-app/NoteCorePreviewUITests/**",
@@ -20,15 +20,24 @@
     "D03-IOS-STORE-WIRE"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T11:45:35Z",
-  "revision": 1,
+  "updated_at": "2026-12-25T14:27:19Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "F03 · OBJ-01/02/03/05。按样本 M 在 iPhone 与 iPad 分别验键盘遮挡、前后台和强停重开。比对文本、图片、笔迹和层次，不能只跑宿主测试。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t07/**。",
+  "last_note": "F03 · OBJ-01/02/03/05：按样本 M 在 iPhone 与 iPad 模拟器分别以普通 App 真实 UI 验收混排两页笔记（笔迹/中英混合文本/透明 PNG + 第二页 EXIF JPEG）、键盘遮挡、撤销重做、切页、前后台与强停重开，并比对 SQLite 清单/对象顺序/逻辑框/资源 SHA-256 与屏幕截图。证据归档至 reports/beta-t07/。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
       "status": "open",
       "note": "F03 · OBJ-01/02/03/05。按样本 M 在 iPhone 与 iPad 分别验键盘遮挡、前后台和强停重开。比对文本、图片、笔迹和层次，不能只跑宿主测试。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t07/**。"
+    },
+    {
+      "at": "2026-12-25T14:27:19Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/a6c2a4f8",
+      "branch": "feat/t07-apple-mixed-acceptance",
+      "base": "7b19df9d94a403da871d190180f6cf0bae690782",
+      "note": "F03 · OBJ-01/02/03/05：按样本 M 在 iPhone 与 iPad 模拟器分别以普通 App 真实 UI 验收混排两页笔记（笔迹/中英混合文本/透明 PNG + 第二页 EXIF JPEG）、键盘遮挡、撤销重做、切页、前后台与强停重开，并比对 SQLite 清单/对象顺序/逻辑框/资源 SHA-256 与屏幕截图。证据归档至 reports/beta-t07/。"
     }
   ]
 }
