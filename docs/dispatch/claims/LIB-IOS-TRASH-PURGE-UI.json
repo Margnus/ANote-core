@@ -3,7 +3,7 @@
   "id": "LIB-IOS-TRASH-PURGE-UI",
   "parent": null,
   "title": "iOS 普通应用回收站接入两步范围预览与安全清空 UI（LIB-08）",
-  "status": "running",
+  "status": "done",
   "owner": "antigravity/456fa0f6",
   "branch": "feat/lib-ios-trash-purge-ui",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-ios-trash-purge-ui",
@@ -15,9 +15,20 @@
     "LIB-TRASH-PURGE-CORE"
   ],
   "created_at": "2026-12-25T11:32:08Z",
-  "updated_at": "2026-12-25T11:32:08Z",
-  "revision": 1,
-  "evidence": [],
+  "updated_at": "2026-12-25T11:42:32Z",
+  "revision": 2,
+  "evidence": [
+    {
+      "at": "2026-12-25T11:42:32Z",
+      "owner": "antigravity/456fa0f6",
+      "value": "docs/当前开发状态.md"
+    },
+    {
+      "at": "2026-12-25T11:42:32Z",
+      "owner": "antigravity/456fa0f6",
+      "value": "https://github.com/Margnus/ANote-core/commit/a23affffdf67e4f2709c066fa5dc6ba73b8e1a2a"
+    }
+  ],
   "last_note": "",
   "history": [
     {
@@ -33,6 +44,23 @@
       "branch": "feat/lib-ios-trash-purge-ui",
       "base": "a92664549645fe3090adc6667defdd3beab089f5",
       "note": "claimed new card"
+    },
+    {
+      "at": "2026-12-25T11:42:32Z",
+      "from": "running",
+      "status": "done",
+      "owner": "antigravity/456fa0f6",
+      "updated_by": "antigravity/456fa0f6",
+      "forced": false,
+      "commit": null,
+      "note": "",
+      "evidence": [
+        "docs/当前开发状态.md",
+        "https://github.com/Margnus/ANote-core/commit/a23affffdf67e4f2709c066fa5dc6ba73b8e1a2a"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift,ios-app/NoteCorePreview/UnifiedSqliteStore.swift,ios-app/NoteCorePreviewTests/PagedHostTests.swift,tools/verify_ios_host.py,docs/当前开发状态.md"
+      ]
     }
   ]
 }

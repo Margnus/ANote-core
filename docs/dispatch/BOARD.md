@@ -9,7 +9,6 @@
 | 卡号 | 状态 | 负责人 | 分支 | 更新时间 UTC | 标题 | 最近证据 |
 |---|---|---|---|---|---|---|
 | A06 | 阻塞 | opencode | fix/a06-xcresult-diagnostics | 2026-12-22T12:31:00Z | A06 父卡：Apple 选择器与导出旅程收口（勿重复接管） | reports/a06-apple-journey-20261222/final-main-runs.json<br>https://github.com/Margnus/ANote-core/actions/runs/51054058904<br>https://github.com/Margnus/ANote-core/actions/runs/51054058273 |
-| LIB-IOS-TRASH-PURGE-UI | 执行中 | antigravity/456fa0f6 | feat/lib-ios-trash-purge-ui | 2026-12-25T11:32:08Z | iOS 普通应用回收站接入两步范围预览与安全清空 UI（LIB-08） | — |
 | M1-ELISH-CRASH-AND-BASELINE | 阻塞 | opencode/ses_d6301b296ffeu7il402qU3UUwF | m1/elish-crash-baseline | 2026-12-23T08:13:33Z | 定位 Xiaomi elish S2 崩溃并采首份真机基线 | reports/m1-elish-crash-20261223/verification.json |
 
 ## 已完成或释放
@@ -70,6 +69,7 @@
 | LIB-FOLDER-TRASH-CORE | 已核销 | antigravity/34a607ac | feat/lib-folder-trash-core | 2026-12-24T14:25:37Z | 统一库非空目录整树移入回收站与整体恢复（零 Schema 变更） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/1fd0d3b2790cfefe32d77ab67a7db100159922ec |
 | LIB-IOS-FOLDER-TRASH-UI | 已核销 | antigravity/34a607ac | feat/lib-ios-folder-trash-ui | 2026-12-24T14:33:39Z | iOS 普通应用接入非空目录整树移入回收站与整体恢复 UI | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/dac14ce1b7fc4889f8c24a750a69ef53b247d7c9 |
 | LIB-IOS-ORG-UI | 已核销 | antigravity/aa16a788 | feat/lib-ios-org-ui | 2026-12-24T14:08:53Z | iOS 普通应用资料库组织 UI 与串行存储接线（文件夹/移动/收藏/排序） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/5b4976c6c4799f90ce8663e02892127e2c4ca5c7 |
+| LIB-IOS-TRASH-PURGE-UI | 已核销 | antigravity/456fa0f6 | feat/lib-ios-trash-purge-ui | 2026-12-25T11:42:32Z | iOS 普通应用回收站接入两步范围预览与安全清空 UI（LIB-08） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/a23affffdf67e4f2709c066fa5dc6ba73b8e1a2a |
 | LIB-IOS-VIEW-MODE-PREF | 已核销 | antigravity/34a607ac | feat/lib-ios-view-mode-pref | 2026-12-24T14:41:51Z | iOS 资料库列表/网格视图切换与偏好持久化（LIB-05） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/872311c85f7dbbbbe97102920031cb5d0e2cc070 |
 | LIB-TRASH-PURGE-CORE | 已核销 | antigravity/456fa0f6 | feat/lib-trash-purge-core | 2026-12-25T11:25:30Z | 统一库手动清空回收站两步范围预览与安全清空（零 Schema 变更） | docs/当前开发状态.md<br>https://github.com/Margnus/ANote-core/commit/1337340d093691f964d14407fb73b6133a27a8cf |
 | LIB-UNIFIED-ORG-CORE | 已核销 | antigravity/bd1aa8e0 | main | 2026-12-24T08:56:28Z | 统一库资料库组织契约与协调器（文件夹/移动/收藏/排序） | docs/当前开发状态.md |
