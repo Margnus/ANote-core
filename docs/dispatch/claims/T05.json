@@ -3,7 +3,7 @@
   "id": "T05",
   "parent": "F03",
   "title": "[高] iOS 图片变换与层级（前置 T04、T02）",
-  "status": "running",
+  "status": "review",
   "owner": "antigravity/a6c2a4f8",
   "branch": "feat/t05-ios-image-transform-zorder",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t05",
@@ -23,10 +23,16 @@
     "T02"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T14:22:03Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "F03 · OBJ-03/05：在 iOS 普通 App 接入图片选择（背景不可误选）、拖拽移动、等比缩放、旋转、置顶/置底与删除，支持逐步撤销重做，全对象（笔迹/文本/图片）按规范绘制顺序渲染，重开核对顺序、几何变换与原图摘要。证据归档至 reports/beta-t05/。",
+  "updated_at": "2026-12-25T14:26:32Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-25T14:26:32Z",
+      "owner": "antigravity/a6c2a4f8",
+      "value": "reports/beta-t05/verification.json"
+    }
+  ],
+  "last_note": "已完成 iOS 图片工具/拖拽/等比缩放/旋转/置顶置底/删除、全对象 pageDrawOrder 像素层级渲染、背景防误选、逐步撤销重做及 SQLite 重开验证；128/128 宿主测试、普通 App 恢复/启动冒烟、core/dispatch/ci 全过。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -41,6 +47,30 @@
       "branch": "feat/t05-ios-image-transform-zorder",
       "base": "8f8e378f42e18a6844abc89c4209518a054c6727",
       "note": "F03 · OBJ-03/05：在 iOS 普通 App 接入图片选择（背景不可误选）、拖拽移动、等比缩放、旋转、置顶/置底与删除，支持逐步撤销重做，全对象（笔迹/文本/图片）按规范绘制顺序渲染，重开核对顺序、几何变换与原图摘要。证据归档至 reports/beta-t05/。"
+    },
+    {
+      "at": "2026-12-25T14:26:32Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/a6c2a4f8",
+      "updated_by": "antigravity/a6c2a4f8",
+      "forced": false,
+      "commit": "1688aee409ee9e93d7d9e3eb7661ad323465d317",
+      "note": "已完成 iOS 图片工具/拖拽/等比缩放/旋转/置顶置底/删除、全对象 pageDrawOrder 像素层级渲染、背景防误选、逐步撤销重做及 SQLite 重开验证；128/128 宿主测试、普通 App 恢复/启动冒烟、core/dispatch/ci 全过。",
+      "evidence": [
+        "reports/beta-t05/verification.json"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/ImageResourceStore.swift",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t05/**"
+      ]
     }
-  ]
+  ],
+  "commit": "1688aee409ee9e93d7d9e3eb7661ad323465d317"
 }
