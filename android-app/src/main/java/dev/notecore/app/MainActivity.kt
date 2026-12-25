@@ -21,6 +21,7 @@ import dev.notecore.document.*
 import dev.notecore.storage.FolderFilter
 import dev.notecore.storage.FolderRowSummary
 import dev.notecore.storage.LibraryDocumentSort
+import dev.notecore.storage.TrashPurgeSnapshot
 import dev.notecore.storage.TrashedFolderGroupSummary
 import java.io.File
 
@@ -207,6 +208,11 @@ class MainActivity : Activity() {
             libraryScope = if (libraryScope == NoteListScope.ACTIVE) NoteListScope.TRASH else NoteListScope.ACTIVE
             libraryQuery = ""; library()
         })
+        if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.TRASH) {
+            libraryTools.addView(button("清空回收站") {
+                confirmEmptyTrash(generation)
+            })
+        }
         root.addView(libraryTools)
         val orgNavContainer = if (store.libraryOrganizationEnabled && libraryScope == NoteListScope.ACTIVE) {
             val orgTools = row()
@@ -636,6 +642,65 @@ class MainActivity : Activity() {
                 library()
             }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(20), 0, dp(20), dp(6)) })
         }
+    }
+
+    private fun confirmEmptyTrash(generation: Long) {
+        if (!isCurrentLibraryView(generation)) return
+        store.inspectTrashPurge { snapshot, failure ->
+            if (!isCurrentLibraryView(generation)) return@inspectTrashPurge
+            if (failure != null) {
+                showError(failure)
+                return@inspectTrashPurge
+            }
+            if (snapshot == null || snapshot.isEmpty) {
+                showError("回收站是空的，无需清空")
+                return@inspectTrashPurge
+            }
+            val message = buildTrashPurgeImpactMessage(snapshot)
+            AlertDialog.Builder(this)
+                .setTitle("清空回收站")
+                .setMessage(message)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("确认永久清空") { _, _ ->
+                    if (!isCurrentLibraryView(generation)) return@setPositiveButton
+                    store.purgeTrash(snapshot.snapshotToken) { purged, purgeFailure ->
+                        if (!isCurrentLibraryView(generation)) return@purgeTrash
+                        if (purgeFailure != null || purged == null) {
+                            showError(purgeFailure ?: "清空回收站失败")
+                            refreshLibraryAfterStorageAck(generation)
+                            return@purgeTrash
+                        }
+                        refreshLibraryAfterStorageAck(generation)
+                        status?.text = "已清空回收站：${purged.purgedFolderIds.size} 个目录、${purged.purgedDocumentIds.size} 份文档"
+                    }
+                }
+                .show()
+        }
+    }
+
+    private fun buildTrashPurgeImpactMessage(snapshot: TrashPurgeSnapshot): String = buildString {
+        append("将永久删除以下回收站内容：\n")
+        append("• 文件夹：").append(snapshot.folderCount).append(" 个（")
+            .append(snapshot.folderGroupCount).append(" 个回收目录组")
+        if (snapshot.emptyFolderGroupCount > 0) {
+            append("，含 ").append(snapshot.emptyFolderGroupCount).append(" 个空目录组")
+        }
+        append("）\n")
+        append("• 笔记与文档：").append(snapshot.documentCount).append(" 份（手写笔记 ")
+            .append(snapshot.pagedNoteCount).append(" 份、PDF ").append(snapshot.pdfDocumentCount).append(" 份）\n")
+        if (snapshot.folderGroups.isNotEmpty()) {
+            val previewGroups = snapshot.folderGroups.take(5).joinToString("、") { it.rootFolder.name }
+            append("• 涉及目录组：").append(previewGroups)
+            if (snapshot.folderGroups.size > 5) append(" 等共 ").append(snapshot.folderGroups.size).append(" 组")
+            append('\n')
+        }
+        if (snapshot.trashedDocuments.isNotEmpty()) {
+            val previewDocs = snapshot.trashedDocuments.take(5).joinToString("、") { it.title }
+            append("• 涉及文档：").append(previewDocs)
+            if (snapshot.trashedDocuments.size > 5) append(" 等共 ").append(snapshot.trashedDocuments.size).append(" 份")
+            append('\n')
+        }
+        append("\n永久清空后无法从回收站恢复；历史备份与底层资源仍受安全回收策略保护。")
     }
 
     private fun renderTrashedFolderGroups(

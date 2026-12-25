@@ -18,6 +18,9 @@ import dev.notecore.storage.LibraryDocumentSort
 import dev.notecore.storage.LibraryOrgFailure
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteOutcome
+import dev.notecore.storage.TrashPurgeFailure
+import dev.notecore.storage.TrashPurgeResult
+import dev.notecore.storage.TrashPurgeSnapshot
 import dev.notecore.storage.TrashedFolderGroupSummary
 import java.util.UUID
 import java.io.File
@@ -1255,6 +1258,60 @@ class NoteStore private constructor(context: Context, private val directory: Fil
                 }
                 is WorkResult.NotExecuted -> callback(null, "恢复目录未执行，原资料库未改动，请重试")
                 is WorkResult.OutcomeUnknown -> callback(null, "无法确认目录恢复是否已提交，请刷新列表核对")
+            }
+        }
+    }
+
+    internal fun inspectTrashPurge(
+        callback: (TrashPurgeSnapshot?, String?) -> Unit,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(null, "当前存储模式不支持清空回收站") }; return
+        }
+        if (ownerRetiring) {
+            notifyUi { callback(null, "当前会话已结束，请重新打开应用") }; return
+        }
+        request(io, READ_WORK_BYTES, { storage ->
+            storage.inspectTrashPurge()
+        }, { callback(null, "后台队列繁忙，无法统计回收站影响范围，请重试") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> callback(result.value, null)
+                is WorkResult.NotExecuted -> callback(null, "统计回收站影响范围未执行，请重试")
+                is WorkResult.OutcomeUnknown -> callback(null, "统计回收站影响范围失败，原资料库未改动")
+            }
+        }
+    }
+
+    internal fun purgeTrash(
+        expectedSnapshotToken: String,
+        callback: (TrashPurgeResult.Purged?, String?) -> Unit,
+    ) {
+        executor.checkOwnerThread()
+        if (!useUnifiedSqlite) {
+            notifyUi { callback(null, "当前存储模式不支持清空回收站") }; return
+        }
+        if (ownerRetiring || activeNotebook != null || editors.isNotEmpty() || ledger.states().isNotEmpty()) {
+            notifyUi { callback(null, "请先关闭并保存全部笔记，再清空回收站") }; return
+        }
+        request(expectedSnapshotToken to io, READ_WORK_BYTES, { input ->
+            input.second.purgeTrash(input.first)
+        }, { callback(null, "后台队列繁忙，回收站未清空，请重试") }) { result ->
+            when (result) {
+                is WorkResult.Succeeded -> when (val value = result.value) {
+                    is TrashPurgeResult.Purged -> callback(value, null)
+                    is TrashPurgeResult.Rejected -> callback(
+                        null,
+                        when (value.reason) {
+                            TrashPurgeFailure.EMPTY_TRASH -> "回收站已为空，无需清空"
+                            TrashPurgeFailure.STALE_SNAPSHOT -> "回收站内容已变化，请重新查看影响范围后再确认清空"
+                            TrashPurgeFailure.BLOCKED_BY_ACTIVE_READER -> "有回收资源正在被读取或任务占用，暂不能清空，请稍后重试"
+                            TrashPurgeFailure.INVALID_ID -> "清空请求校验无效，请刷新后重试"
+                        }
+                    )
+                }
+                is WorkResult.NotExecuted -> callback(null, "清空回收站未执行，原资料库未改动，请重试")
+                is WorkResult.OutcomeUnknown -> callback(null, "无法确认回收站清空是否已提交，请刷新列表核对")
             }
         }
     }

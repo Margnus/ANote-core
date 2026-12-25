@@ -16,6 +16,8 @@ import dev.notecore.storage.LibraryOrgFailure
 import dev.notecore.storage.ReadingPositionReadResult
 import dev.notecore.storage.ReadingPositionWriteResult
 import dev.notecore.storage.StorageFailure
+import dev.notecore.storage.TrashPurgeResult
+import dev.notecore.storage.TrashPurgeSnapshot
 import dev.notecore.storage.TrashedFolderGroupSummary
 import dev.notecore.storage.UnifiedStorageException
 import java.io.BufferedOutputStream
@@ -257,6 +259,12 @@ internal class PreviewFileIO(private val directory: File, private val resolver: 
 
     fun listTrashedFolderGroups(limit: Int = PreviewCatalogBudget.maxDiskRows): List<TrashedFolderGroupSummary> =
         checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }.listTrashedFolderGroups(limit)
+
+    fun inspectTrashPurge(): TrashPurgeSnapshot =
+        checkNotNull(unifiedSqlite) { "Trash purge requires unified SQLite" }.inspectTrashPurge()
+
+    fun purgeTrash(expectedSnapshotToken: String): TrashPurgeResult =
+        checkNotNull(unifiedSqlite) { "Trash purge requires unified SQLite" }.purgeTrash(expectedSnapshotToken)
 
     fun moveDocumentToFolder(id: String, folderId: String?): DocumentMetadataMutationResult {
         val db = checkNotNull(unifiedSqlite) { "Folder organization requires unified SQLite" }

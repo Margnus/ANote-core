@@ -27,7 +27,9 @@ import dev.notecore.document.PreviewEdit
 import dev.notecore.storage.FolderFilter
 import dev.notecore.storage.FolderRowSummary
 import dev.notecore.storage.LibraryDocumentSort
+import dev.notecore.storage.TrashedFolderGroupSummary
 import dev.notecore.storage.UnifiedStorageSchema
+import org.robolectric.Shadows
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -1045,6 +1047,104 @@ class LibraryOrganizationWiringTest {
             closeCleanly(store)
         } finally {
             prefs.edit().clear().commit()
+            setSingleton(null)
+            cleanupStore(store)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun trashPurgeShowsScopeAndImpactCancelsSafelyRejectsDriftAndPurgesConfirmed() {
+        val dir = Files.createTempDirectory("org-trash-purge-ui-").toFile()
+        val store = NoteStore.isolated(context, dir, useUnifiedSqlite = true)
+        try {
+            val activeId = createSavedNote(store, "保留活动笔记")
+            val soloTrashId = createSavedNote(store, "独立回收笔记")
+            val groupedNoteId = createSavedNote(store, "目录内回收笔记")
+            val driftNoteId = createSavedNote(store, "漂移测试笔记")
+
+            var emptyGroupId: String? = null
+            var treeRootId: String? = null
+            var done = false
+            store.createFolder("空目录组") { f, err -> assertNull(err); emptyGroupId = f?.id; done = true }
+            await { done }
+            done = false
+            store.createFolder("项目目录") { f, err -> assertNull(err); treeRootId = f?.id; done = true }
+            await { done }
+
+            done = false
+            store.moveDocumentToFolder(groupedNoteId, assertNotNull(treeRootId)) { err -> assertNull(err); done = true }
+            await { done }
+            done = false
+            store.trashFolderTree(assertNotNull(emptyGroupId)) { _, err -> assertNull(err); done = true }
+            await { done }
+            done = false
+            store.trashFolderTree(assertNotNull(treeRootId)) { _, err -> assertNull(err); done = true }
+            await { done }
+            done = false
+            store.setTrashed(soloTrashId, true) { err -> assertNull(err); done = true }
+            await { done }
+
+            setSingleton(store)
+            val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            val activity = controller.get()
+            awaitIdle(store)
+
+            // Switch to Trash scope.
+            findButton(activity, "回收站").performClick()
+            awaitIdle(store)
+            assertNotNull(findButton(activity, "清空回收站"))
+
+            // Step 1: Open confirmation dialog, verify scope & impact details, and cancel safely.
+            findButton(activity, "清空回收站").performClick()
+            awaitIdle(store)
+            val cancelDialog = assertNotNull(ShadowAlertDialog.getLatestAlertDialog())
+            val cancelMsg = Shadows.shadowOf(cancelDialog).message.toString()
+            assertTrue(cancelMsg.contains("2 个（2 个回收目录组，含 1 个空目录组）"), cancelMsg)
+            assertTrue(cancelMsg.contains("2 份（手写笔记 2 份、PDF 0 份）"), cancelMsg)
+            assertTrue(cancelMsg.contains("永久清空后无法从回收站恢复"), cancelMsg)
+            cancelDialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+            awaitIdle(store)
+            assertEquals(2, adapterNotes(activity).size)
+
+            // Step 2: Open dialog, then mutate trash before confirming -> must reject stale snapshot with zero purge.
+            findButton(activity, "清空回收站").performClick()
+            awaitIdle(store)
+            val driftDialog = assertNotNull(ShadowAlertDialog.getLatestAlertDialog())
+            done = false
+            store.setTrashed(driftNoteId, true) { err -> assertNull(err); done = true }
+            await { done }
+            driftDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            awaitIdle(store)
+            var groupsAfterDrift: List<TrashedFolderGroupSummary>? = null
+            store.listTrashedFolderGroups { g, err -> assertNull(err); groupsAfterDrift = g }
+            await { groupsAfterDrift != null }
+            assertEquals(2, groupsAfterDrift!!.size)
+            assertEquals(3, adapterNotes(activity).size)
+
+            // Step 3: Re-inspect fresh snapshot (now 3 docs, 2 folder groups) and confirm purge.
+            findButton(activity, "清空回收站").performClick()
+            awaitIdle(store)
+            val confirmDialog = assertNotNull(ShadowAlertDialog.getLatestAlertDialog())
+            val confirmMsg = Shadows.shadowOf(confirmDialog).message.toString()
+            assertTrue(confirmMsg.contains("3 份（手写笔记 3 份、PDF 0 份）"), confirmMsg)
+            confirmDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            awaitIdle(store)
+
+            assertTrue(adapterNotes(activity).isEmpty())
+            var groupsAfterPurge: List<TrashedFolderGroupSummary>? = null
+            store.listTrashedFolderGroups { g, err -> assertNull(err); groupsAfterPurge = g }
+            await { groupsAfterPurge != null }
+            assertTrue(groupsAfterPurge!!.isEmpty())
+
+            // Active note remains intact.
+            findButton(activity, "返回笔记").performClick()
+            awaitIdle(store)
+            assertEquals(listOf(activeId), adapterNotes(activity).map { it.id })
+
+            controller.pause().stop().destroy()
+            closeCleanly(store)
+        } finally {
             setSingleton(null)
             cleanupStore(store)
             dir.deleteRecursively()
