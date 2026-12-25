@@ -3,11 +3,11 @@
   "id": "T05",
   "parent": "F03",
   "title": "[高] iOS 图片变换与层级（前置 T04、T02）",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "status": "running",
+  "owner": "antigravity/a6c2a4f8",
+  "branch": "feat/t05-ios-image-transform-zorder",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-t05",
+  "base": "8f8e378f42e18a6844abc89c4209518a054c6727",
   "scope": [
     "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
     "ios-app/NoteCorePreview/ImageResourceStore.swift",
@@ -23,15 +23,24 @@
     "T02"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T11:45:35Z",
-  "revision": 1,
+  "updated_at": "2026-12-25T14:22:03Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "F03 · OBJ-03/05。在文字与笔迹上移动、等比缩放、旋转图片，置顶置底和删除逐步撤销重做。重开核对象顺序、几何与原图摘要，背景不可误选。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t05/**。",
+  "last_note": "F03 · OBJ-03/05：在 iOS 普通 App 接入图片选择（背景不可误选）、拖拽移动、等比缩放、旋转、置顶/置底与删除，支持逐步撤销重做，全对象（笔迹/文本/图片）按规范绘制顺序渲染，重开核对顺序、几何变换与原图摘要。证据归档至 reports/beta-t05/。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
       "status": "open",
       "note": "F03 · OBJ-03/05。在文字与笔迹上移动、等比缩放、旋转图片，置顶置底和删除逐步撤销重做。重开核对象顺序、几何与原图摘要，背景不可误选。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t05/**。"
+    },
+    {
+      "at": "2026-12-25T14:22:03Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/a6c2a4f8",
+      "branch": "feat/t05-ios-image-transform-zorder",
+      "base": "8f8e378f42e18a6844abc89c4209518a054c6727",
+      "note": "F03 · OBJ-03/05：在 iOS 普通 App 接入图片选择（背景不可误选）、拖拽移动、等比缩放、旋转、置顶/置底与删除，支持逐步撤销重做，全对象（笔迹/文本/图片）按规范绘制顺序渲染，重开核对顺序、几何变换与原图摘要。证据归档至 reports/beta-t05/。"
     }
   ]
 }
