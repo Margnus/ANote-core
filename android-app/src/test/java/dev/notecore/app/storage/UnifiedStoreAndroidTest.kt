@@ -336,4 +336,52 @@ class UnifiedStoreAndroidTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun androidManualTrashPurgePersistsAcrossReopenAndPreservesActiveNotes() {
+        val dir = Files.createTempDirectory("android-unified-trash-purge-").toFile()
+        val body = ByteArray(512) { ((it * 7 + 3) and 0xFF).toByte() }
+        val preview = UnifiedPreviewDatabase(dir)
+        try {
+            assertTrue(preview.save("doc-active", "保留笔记", 0L, body))
+            assertTrue(preview.createFolder("f-trash", "待清目录") is dev.notecore.storage.FolderMutationResult.Committed)
+            assertTrue(preview.save("doc-in-folder", "目录内笔记", 0L, body))
+            assertTrue(preview.moveDocumentToFolder("doc-in-folder", "f-trash") is dev.notecore.storage.DocumentMetadataMutationResult.Committed)
+            assertTrue(preview.trashFolderTree("f-trash") is dev.notecore.storage.FolderTreeTrashResult.Trashed)
+
+            val snap = preview.inspectTrashPurge()
+            assertFalse(snap.isEmpty)
+            assertEquals(1, snap.folderCount)
+            assertEquals(1, snap.folderGroupCount)
+            assertEquals(1, snap.pagedNoteCount)
+
+            // Drift check: trashing another note invalidates old token.
+            assertTrue(preview.save("doc-extra", "新增待清", 0L, body))
+            preview.setDeleted("doc-extra", deleted = true)
+            assertEquals(
+                dev.notecore.storage.TrashPurgeResult.Rejected(dev.notecore.storage.TrashPurgeFailure.STALE_SNAPSHOT),
+                preview.purgeTrash(snap.snapshotToken)
+            )
+
+            val updatedSnap = preview.inspectTrashPurge()
+            assertEquals(2, updatedSnap.pagedNoteCount)
+            val purged = preview.purgeTrash(updatedSnap.snapshotToken) as dev.notecore.storage.TrashPurgeResult.Purged
+            assertEquals(listOf("f-trash"), purged.purgedFolderIds)
+            assertEquals(listOf("doc-extra", "doc-in-folder"), purged.purgedDocumentIds)
+        } finally {
+            preview.close()
+        }
+
+        val reopened = UnifiedPreviewDatabase(dir)
+        try {
+            assertTrue(reopened.inspectTrashPurge().isEmpty)
+            assertTrue(reopened.listTrashedFolderGroups().isEmpty())
+            assertTrue(reopened.listDocuments(dev.notecore.app.NoteListScope.TRASH).isEmpty())
+            assertEquals(listOf("doc-active"), reopened.listDocuments(dev.notecore.app.NoteListScope.ACTIVE).map { it.id })
+            assertContentEquals(body, assertNotNull(reopened.load("doc-active")).checkpoint)
+        } finally {
+            reopened.close()
+            dir.deleteRecursively()
+        }
+    }
 }

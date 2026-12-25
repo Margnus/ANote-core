@@ -245,6 +245,12 @@ internal class UnifiedPreviewDatabase(
     fun listTrashedFolderGroups(limit: Int = 200): List<dev.notecore.storage.TrashedFolderGroupSummary> =
         ensureOpen().listTrashedFolderGroups(WORKSPACE_ID, limit)
 
+    fun inspectTrashPurge(): dev.notecore.storage.TrashPurgeSnapshot =
+        ensureOpen().inspectTrashPurge(WORKSPACE_ID)
+
+    fun purgeTrash(expectedSnapshotToken: String): dev.notecore.storage.TrashPurgeResult =
+        ensureOpen().purgeTrash(WORKSPACE_ID, expectedSnapshotToken)
+
     fun moveDocumentToFolder(id: String, folderId: String?): DocumentMetadataMutationResult =
         ensureOpen().moveDocumentToFolder(WORKSPACE_ID, id, folderId)
 

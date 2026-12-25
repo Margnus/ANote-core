@@ -1536,6 +1536,158 @@ class UnifiedStoreRealSqliteTest {
         }
     }
 
+    @Test
+    fun manualTrashPurgeInspectsScopeRejectsDriftAndActivePinsAndPreservesResourcesAndBackups() {
+        var now = 1_000L
+        var failBeforeCommit = false
+        withCoordinator(
+            clock = { now += 10L; now },
+            faultHook = { phase -> if (failBeforeCommit && phase == SavePhase.BEFORE_COMMIT) error("injected purge commit failure") }
+        ) { _, conn, store ->
+            store.openAndInitialize()
+            store.ensureWorkspace("local")
+            store.ensureWorkspace("other")
+
+            // Empty trash rejects purge.
+            val emptySnap = store.inspectTrashPurge("local")
+            assertTrue(emptySnap.isEmpty)
+            assertEquals(TrashPurgeResult.Rejected(TrashPurgeFailure.EMPTY_TRASH), store.purgeTrash("local", emptySnap.snapshotToken))
+            assertEquals(TrashPurgeResult.Rejected(TrashPurgeFailure.INVALID_ID), store.purgeTrash("local", "not-a-sha"))
+
+            // Active folder + active note + trashed item in another workspace must never be affected.
+            assertTrue(store.createFolder("local", "f-active", "保留目录") is FolderMutationResult.Committed)
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-keep", workspaceId = "local", documentId = "doc-keep", folderId = "f-active",
+                    title = "保留笔记", expectedRevision = -1L, targetRevision = 0L, bodyBytes = "keep".encodeToByteArray()
+                )
+            )
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-other", workspaceId = "other", documentId = "doc-other",
+                    title = "他空间回收笔记", expectedRevision = -1L, targetRevision = 0L, bodyBytes = "other".encodeToByteArray()
+                )
+            )
+            store.setTrashed("op-other-trash", "other", "doc-other", trashed = true)
+
+            // Empty trashed folder group (0 docs) is NOT considered empty trash.
+            assertTrue(store.createFolder("local", "f-empty-grp", "空目录组") is FolderMutationResult.Committed)
+            assertTrue(store.trashFolderTree("local", "f-empty-grp") is FolderTreeTrashResult.Trashed)
+            val onlyEmptyGroup = store.inspectTrashPurge("local")
+            assertFalse(onlyEmptyGroup.isEmpty)
+            assertEquals(1, onlyEmptyGroup.folderCount)
+            assertEquals(1, onlyEmptyGroup.folderGroupCount)
+            assertEquals(1, onlyEmptyGroup.emptyFolderGroupCount)
+            assertEquals(0, onlyEmptyGroup.documentCount)
+
+            // Nested folder tree with paged note + standalone trashed note (with backup & reading position) + trashed PDF (with resource).
+            assertTrue(store.createFolder("local", "f-tree-root", "项目") is FolderMutationResult.Committed)
+            assertTrue(store.createFolder("local", "f-tree-child", "子目录", "f-tree-root") is FolderMutationResult.Committed)
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-grouped", workspaceId = "local", documentId = "doc-grouped", folderId = "f-tree-child",
+                    title = "组内笔记", expectedRevision = -1L, targetRevision = 0L, bodyBytes = "grouped".encodeToByteArray()
+                )
+            )
+            assertTrue(store.trashFolderTree("local", "f-tree-root") is FolderTreeTrashResult.Trashed)
+
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-solo-0", workspaceId = "local", documentId = "doc-solo",
+                    title = "独立笔记v0", expectedRevision = -1L, targetRevision = 0L, bodyBytes = "solo0".encodeToByteArray()
+                )
+            )
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-solo-1", workspaceId = "local", documentId = "doc-solo",
+                    title = "独立笔记v1", expectedRevision = 0L, targetRevision = 1L, bodyBytes = "solo1".encodeToByteArray(),
+                    backupPrevious = true
+                )
+            )
+            val soloPage = PageDescriptor(PageId("p1"), LayerId("l1"), 1000.0, 1400.0)
+            val soloNote = PagedPreviewNotebook(DocumentRoot.compose("Solo", SceneSnapshot.empty(SceneId("doc-solo")), listOf(soloPage)), "solo-pos")
+            val soloView = PreviewViewport().apply { resize(1000.0, 1400.0) }
+            val soloPos = assertNotNull(PreviewReadingPosition.capture("local", soloNote, soloView, previous = null))
+            assertEquals(
+                ReadingPositionWriteOutcome.SAVED,
+                store.saveReadingPosition("local", "doc-solo", soloPos).outcome
+            )
+            store.setTrashed("op-solo-trash", "local", "doc-solo", trashed = true)
+
+            val pdfResBytes = "pdf-source-payload".encodeToByteArray()
+            val pdfSha = sha256Hex(pdfResBytes)
+            store.registerResource("local", pdfSha, pdfResBytes.size.toLong(), "application/pdf")
+            store.saveDocument(
+                SaveDocumentRequest(
+                    opId = "op-pdf-0", workspaceId = "local", documentId = "doc-pdf", documentKind = DocumentKind.PDF,
+                    title = "回收PDF", expectedRevision = -1L, targetRevision = 0L, bodyBytes = "pdf-meta".encodeToByteArray(),
+                    manifest = listOf(ManifestEntry(0, "local", pdfSha, pdfResBytes.size.toLong(), ResourceRole.PDF_SOURCE))
+                )
+            )
+            store.setTrashed("op-pdf-trash", "local", "doc-pdf", trashed = true)
+
+            // Drift check: old token from onlyEmptyGroup is rejected with zero rows deleted.
+            assertEquals(
+                TrashPurgeResult.Rejected(TrashPurgeFailure.STALE_SNAPSHOT),
+                store.purgeTrash("local", onlyEmptyGroup.snapshotToken)
+            )
+
+            val fullSnap = store.inspectTrashPurge("local")
+            assertFalse(fullSnap.isEmpty)
+            assertEquals(3, fullSnap.folderCount)
+            assertEquals(2, fullSnap.folderGroupCount)
+            assertEquals(1, fullSnap.emptyFolderGroupCount)
+            assertEquals(2, fullSnap.pagedNoteCount)
+            assertEquals(1, fullSnap.pdfDocumentCount)
+            assertEquals(3, fullSnap.documentCount)
+
+            // Active reader pin on trashed PDF's resource blocks purge fail-closed.
+            store.acquireReaderPin("pin-pdf", "local", pdfSha, ReaderOwnerKind.PDF_RENDERER, "viewer-1", "dom")
+            assertEquals(
+                TrashPurgeResult.Rejected(TrashPurgeFailure.BLOCKED_BY_ACTIVE_READER),
+                store.purgeTrash("local", fullSnap.snapshotToken)
+            )
+            assertEquals(3, store.inspectTrashPurge("local").documentCount)
+            assertTrue(store.releaseReaderPin("pin-pdf", "local", pdfSha, ReaderOwnerKind.PDF_RENDERER, "viewer-1"))
+
+            // Active storage task holding resource also blocks purge fail-closed.
+            conn.executeUpdate(
+                "INSERT INTO storage_task VALUES('task-hold','local','export_pdf','att-1','running',?,100,100)",
+                listOf(SqlValue.Text("""["$pdfSha"]"""))
+            )
+            assertEquals(
+                TrashPurgeResult.Rejected(TrashPurgeFailure.BLOCKED_BY_ACTIVE_READER),
+                store.purgeTrash("local", fullSnap.snapshotToken)
+            )
+            conn.executeUpdate("UPDATE storage_task SET state = 'completed' WHERE task_id = 'task-hold'")
+
+            // Fault before commit rolls back atomically.
+            failBeforeCommit = true
+            assertFailsWith<IllegalStateException> { store.purgeTrash("local", fullSnap.snapshotToken) }
+            failBeforeCommit = false
+            assertEquals(fullSnap.snapshotToken, store.inspectTrashPurge("local").snapshotToken)
+
+            // Confirmed purge succeeds.
+            val purged = store.purgeTrash("local", fullSnap.snapshotToken) as TrashPurgeResult.Purged
+            assertEquals(listOf("f-empty-grp", "f-tree-child", "f-tree-root"), purged.purgedFolderIds)
+            assertEquals(listOf("doc-grouped", "doc-pdf", "doc-solo"), purged.purgedDocumentIds)
+            assertEquals(2, purged.purgedFolderGroupCount)
+            assertEquals(2, purged.purgedPagedNoteCount)
+            assertEquals(1, purged.purgedPdfDocumentCount)
+            assertTrue(store.inspectTrashPurge("local").isEmpty)
+
+            // Active data, other workspace trash, resource row, backup row, and operation audit remain intact.
+            assertNotNull(store.loadDocument("local", "doc-keep"))
+            assertEquals(listOf("f-active"), store.listFolders("local").map { it.id })
+            assertNotNull(store.loadDocument("other", "doc-other", includeTrashed = true))
+            assertEquals(1L, scalar(conn, "SELECT COUNT(*) FROM resource WHERE workspace_id='local' AND sha256='$pdfSha' AND state='promoted'"))
+            assertEquals(0L, scalar(conn, "SELECT COUNT(*) FROM resource_manifest WHERE workspace_id='local' AND document_id='doc-pdf'"))
+            assertEquals(0L, scalar(conn, "SELECT COUNT(*) FROM reading_position WHERE workspace_id='local' AND document_id='doc-solo'"))
+            assertNotNull(store.loadBackup("local", "doc-solo", BackupOrigin.APP))
+            assertTrue(scalar(conn, "SELECT COUNT(*) FROM operation WHERE workspace_id='local'") >= 4L)
+        }
+    }
+
     private fun scalar(conn: PythonSqliteConnection, sql: String): Long =
         conn.query(sql).use { rs -> assertTrue(rs.next()); rs.row.getLong(0) }
 

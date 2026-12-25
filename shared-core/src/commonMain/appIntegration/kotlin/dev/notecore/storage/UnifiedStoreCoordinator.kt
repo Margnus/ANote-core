@@ -147,6 +147,50 @@ sealed interface FolderTreeTrashResult {
     data class Rejected(val reason: LibraryOrgFailure) : FolderTreeTrashResult
 }
 
+data class TrashPurgeDocumentItem(
+    val id: String,
+    val title: String,
+    val kind: DocumentKind,
+    val folderId: String?,
+    val revision: Long,
+    val deletedAt: Long
+)
+
+data class TrashPurgeSnapshot(
+    val workspaceId: String,
+    val snapshotToken: String,
+    val folderGroups: List<TrashedFolderGroupSummary>,
+    val trashedFolders: List<FolderRowSummary>,
+    val trashedDocuments: List<TrashPurgeDocumentItem>,
+    val pagedNoteCount: Int,
+    val pdfDocumentCount: Int,
+    val emptyFolderGroupCount: Int
+) {
+    val folderCount: Int get() = trashedFolders.size
+    val folderGroupCount: Int get() = folderGroups.size
+    val documentCount: Int get() = trashedDocuments.size
+    val isEmpty: Boolean get() = trashedFolders.isEmpty() && trashedDocuments.isEmpty()
+}
+
+enum class TrashPurgeFailure {
+    INVALID_ID,
+    EMPTY_TRASH,
+    STALE_SNAPSHOT,
+    BLOCKED_BY_ACTIVE_READER
+}
+
+sealed interface TrashPurgeResult {
+    data class Purged(
+        val snapshotToken: String,
+        val purgedFolderIds: List<String>,
+        val purgedDocumentIds: List<String>,
+        val purgedFolderGroupCount: Int,
+        val purgedPagedNoteCount: Int,
+        val purgedPdfDocumentCount: Int
+    ) : TrashPurgeResult
+    data class Rejected(val reason: TrashPurgeFailure) : TrashPurgeResult
+}
+
 sealed interface FolderMutationResult {
     data class Committed(val folder: FolderRowSummary) : FolderMutationResult
     data class Deleted(val folderId: String) : FolderMutationResult
@@ -1683,6 +1727,231 @@ class UnifiedStoreCoordinator(
                 fellBackToRoot = fellBackToRoot
             )
         }
+    }
+
+    /**
+     * Step 1 of two-step manual trash purge (LIB-08): inspects all trashed folder groups
+     * (including empty folder groups) and trashed documents (paged notes + PDFs) in [workspaceId],
+     * returning a deterministic [TrashPurgeSnapshot.snapshotToken] bound to every trashed row.
+     */
+    fun inspectTrashPurge(workspaceId: String): TrashPurgeSnapshot {
+        requireInitialized()
+        require(isValidOrgId(workspaceId)) { "Invalid workspaceId: $workspaceId" }
+        return connection.inReadSnapshot {
+            computeTrashPurgeSnapshot(workspaceId)
+        }
+    }
+
+    /**
+     * Step 2 of two-step manual trash purge (LIB-08): atomically purges all trashed folders and
+     * documents in [workspaceId] ONLY when [expectedSnapshotToken] still matches the current
+     * trash state and no trashed document's referenced resource is pinned by an active reader or
+     * held by an active storage task.
+     *
+     * Never deletes `resource` rows/files, `document_backup`, `backup_segment`, `operation`, or
+     * `legacy_source_archive`, preserving fail-closed GC and audit boundaries.
+     */
+    fun purgeTrash(
+        workspaceId: String,
+        expectedSnapshotToken: String
+    ): TrashPurgeResult {
+        requireInitialized()
+        if (!isValidOrgId(workspaceId) || !isValidSha256Hex(expectedSnapshotToken)) {
+            return TrashPurgeResult.Rejected(TrashPurgeFailure.INVALID_ID)
+        }
+        return connection.inImmediateTransaction {
+            val current = computeTrashPurgeSnapshot(workspaceId)
+            if (current.isEmpty) {
+                return@inImmediateTransaction TrashPurgeResult.Rejected(TrashPurgeFailure.EMPTY_TRASH)
+            }
+            if (current.snapshotToken != expectedSnapshotToken) {
+                return@inImmediateTransaction TrashPurgeResult.Rejected(TrashPurgeFailure.STALE_SNAPSHOT)
+            }
+            val referencedResources = LinkedHashSet<String>()
+            for (doc in current.trashedDocuments) {
+                connection.query(
+                    """
+                    SELECT DISTINCT sha256 FROM ${UnifiedStorageSchema.Tables.RESOURCE_MANIFEST}
+                    WHERE workspace_id = ? AND document_id = ?
+                    ORDER BY sha256 ASC
+                    """.trimIndent(),
+                    listOf(SqlValue.Text(workspaceId), SqlValue.Text(doc.id))
+                ).use { rs ->
+                    while (rs.next()) {
+                        referencedResources.add(rs.row.getString(0))
+                    }
+                }
+            }
+            for (sha256 in referencedResources) {
+                val pinCount = countScalar(
+                    "SELECT COUNT(*) FROM ${UnifiedStorageSchema.Tables.READER_PIN} WHERE workspace_id = ? AND sha256 = ?",
+                    listOf(SqlValue.Text(workspaceId), SqlValue.Text(sha256))
+                )
+                if (pinCount > 0 || countActiveTaskReferences(workspaceId, sha256) > 0) {
+                    return@inImmediateTransaction TrashPurgeResult.Rejected(TrashPurgeFailure.BLOCKED_BY_ACTIVE_READER)
+                }
+            }
+            for (doc in current.trashedDocuments) {
+                connection.executeUpdate(
+                    "DELETE FROM ${UnifiedStorageSchema.Tables.READING_POSITION} WHERE workspace_id = ? AND document_id = ?",
+                    listOf(SqlValue.Text(workspaceId), SqlValue.Text(doc.id))
+                )
+                connection.executeUpdate(
+                    "DELETE FROM ${UnifiedStorageSchema.Tables.RESOURCE_MANIFEST} WHERE workspace_id = ? AND document_id = ?",
+                    listOf(SqlValue.Text(workspaceId), SqlValue.Text(doc.id))
+                )
+                connection.executeUpdate(
+                    "DELETE FROM ${UnifiedStorageSchema.Tables.CHECKPOINT_SEGMENT} WHERE document_id = ?",
+                    listOf(SqlValue.Text(doc.id))
+                )
+                connection.executeUpdate(
+                    "DELETE FROM ${UnifiedStorageSchema.Tables.DOCUMENT} WHERE workspace_id = ? AND id = ? AND deleted_at IS NOT NULL",
+                    listOf(SqlValue.Text(workspaceId), SqlValue.Text(doc.id))
+                )
+            }
+            val foldersBottomUp = current.trashedFolders.sortedWith(
+                compareByDescending<FolderRowSummary> { it.depth }.thenByDescending { it.id }
+            )
+            for (folder in foldersBottomUp) {
+                connection.executeUpdate(
+                    "DELETE FROM ${UnifiedStorageSchema.Tables.FOLDER} WHERE workspace_id = ? AND id = ? AND deleted_at IS NOT NULL",
+                    listOf(SqlValue.Text(workspaceId), SqlValue.Text(folder.id))
+                )
+            }
+            faultHook(SavePhase.BEFORE_COMMIT)
+            TrashPurgeResult.Purged(
+                snapshotToken = current.snapshotToken,
+                purgedFolderIds = current.trashedFolders.map { it.id }.sorted(),
+                purgedDocumentIds = current.trashedDocuments.map { it.id }.sorted(),
+                purgedFolderGroupCount = current.folderGroupCount,
+                purgedPagedNoteCount = current.pagedNoteCount,
+                purgedPdfDocumentCount = current.pdfDocumentCount
+            )
+        }
+    }
+
+    private fun computeTrashPurgeSnapshot(workspaceId: String): TrashPurgeSnapshot {
+        val trashedFolders = ArrayList<FolderRowSummary>()
+        connection.query(
+            """
+            SELECT id, workspace_id, parent_id, name, depth, created_at, modified_at, deleted_at
+            FROM ${UnifiedStorageSchema.Tables.FOLDER}
+            WHERE workspace_id = ? AND deleted_at IS NOT NULL
+            ORDER BY deleted_at ASC, depth ASC, id ASC
+            """.trimIndent(),
+            listOf(SqlValue.Text(workspaceId))
+        ).use { rs ->
+            while (rs.next()) {
+                val r = rs.row
+                trashedFolders.add(
+                    FolderRowSummary(
+                        id = r.getString(0),
+                        workspaceId = r.getString(1),
+                        parentId = if (r.isNull(2)) null else r.getString(2),
+                        name = r.getString(3),
+                        depth = r.getLong(4).toInt(),
+                        createdAt = r.getLong(5),
+                        modifiedAt = r.getLong(6),
+                        deletedAt = r.getLong(7)
+                    )
+                )
+            }
+        }
+        val trashedDocs = ArrayList<TrashPurgeDocumentItem>()
+        val docModifiedById = HashMap<String, Long>()
+        connection.query(
+            """
+            SELECT id, title, kind, folder_id, revision, deleted_at, modified_at
+            FROM ${UnifiedStorageSchema.Tables.DOCUMENT}
+            WHERE workspace_id = ? AND deleted_at IS NOT NULL
+            ORDER BY id ASC
+            """.trimIndent(),
+            listOf(SqlValue.Text(workspaceId))
+        ).use { rs ->
+            while (rs.next()) {
+                val r = rs.row
+                val id = r.getString(0)
+                trashedDocs.add(
+                    TrashPurgeDocumentItem(
+                        id = id,
+                        title = r.getString(1),
+                        kind = DocumentKind.fromSql(r.getString(2)),
+                        folderId = if (r.isNull(3)) null else r.getString(3),
+                        revision = r.getLong(4),
+                        deletedAt = r.getLong(5)
+                    )
+                )
+                docModifiedById[id] = r.getLong(6)
+            }
+        }
+        val groups = ArrayList<TrashedFolderGroupSummary>()
+        val docsByDeletedAt = trashedDocs.groupBy { it.deletedAt }
+        for ((deletedAt, bucketList) in trashedFolders.groupBy { it.deletedAt!! }) {
+            val bucketMap = bucketList.associateBy { it.id }
+            val childrenByParent = bucketList.groupBy { it.parentId }
+            val roots = bucketList.filter { it.parentId == null || !bucketMap.containsKey(it.parentId) }
+            val bucketDocs = docsByDeletedAt[deletedAt].orEmpty()
+            for (root in roots) {
+                val subtree = ArrayList<FolderRowSummary>()
+                val visited = HashSet<String>()
+                val queue = ArrayDeque<FolderRowSummary>()
+                queue.addLast(root)
+                visited.add(root.id)
+                while (queue.isNotEmpty()) {
+                    val node = queue.removeFirst()
+                    subtree.add(node)
+                    for (child in childrenByParent[node.id].orEmpty()) {
+                        if (visited.add(child.id)) queue.addLast(child)
+                    }
+                }
+                subtree.sortWith(compareBy<FolderRowSummary>({ it.depth }, { it.name }, { it.id }))
+                val folderIds = subtree.map { it.id }.toSet()
+                val docIds = bucketDocs.filter { it.folderId != null && it.folderId in folderIds }
+                    .map { it.id }
+                    .sorted()
+                groups.add(TrashedFolderGroupSummary(root, subtree, docIds, deletedAt))
+            }
+        }
+        groups.sortWith(compareByDescending<TrashedFolderGroupSummary> { it.deletedAt }.thenBy { it.rootFolder.id })
+        val pagedCount = trashedDocs.count { it.kind == DocumentKind.PAGED }
+        val pdfCount = trashedDocs.count { it.kind == DocumentKind.PDF }
+        val emptyGroupCount = groups.count { it.documentIds.isEmpty() }
+
+        val canonical = buildString {
+            append("trash-purge-v1|ws=").append(workspaceId.length).append(':').append(workspaceId)
+            append("|folders=").append(trashedFolders.size)
+            append("|docs=").append(trashedDocs.size).append('\n')
+            for (f in trashedFolders) {
+                val pid = f.parentId.orEmpty()
+                append("F|").append(f.id.length).append(':').append(f.id)
+                append('|').append(pid.length).append(':').append(pid)
+                append('|').append(f.depth)
+                append('|').append(f.deletedAt)
+                append('|').append(f.modifiedAt)
+                append('|').append(f.name.length).append(':').append(f.name).append('\n')
+            }
+            for (d in trashedDocs) {
+                val fid = d.folderId.orEmpty()
+                append("D|").append(d.id.length).append(':').append(d.id)
+                append('|').append(d.kind.sqlValue)
+                append('|').append(fid.length).append(':').append(fid)
+                append('|').append(d.revision)
+                append('|').append(d.deletedAt)
+                append('|').append(docModifiedById[d.id] ?: 0L)
+                append('|').append(d.title.length).append(':').append(d.title).append('\n')
+            }
+        }
+        val token = hasher.sha256Hex(canonical.encodeToByteArray())
+        return TrashPurgeSnapshot(
+            workspaceId = workspaceId,
+            snapshotToken = token,
+            folderGroups = groups,
+            trashedFolders = trashedFolders,
+            trashedDocuments = trashedDocs,
+            pagedNoteCount = pagedCount,
+            pdfDocumentCount = pdfCount,
+            emptyFolderGroupCount = emptyGroupCount
+        )
     }
 
     fun moveDocumentToFolder(
