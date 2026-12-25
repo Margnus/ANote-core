@@ -130,6 +130,7 @@ EXPECTED = {
     'testLibrarySearchFolderHitsOrderingScopeAndNavigation()',
     'testLibraryViewModePreferencePersistsAndFallsBackOnInvalidRawValue()',
     'testLibraryManualTrashPurgeInspectDriftPinProtectionAndConfirm()',
+    'testMixedMediaAppTargetTypesAndSharedExportsCompiledFromApp()',
 }
 
 

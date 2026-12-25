@@ -5029,4 +5029,118 @@ extension PagedHostTests {
         XCTAssertEqual(model.beginOwnerRetirement(), .started)
         try await eventually("model retired") { model.ownerRetirementStatus.phase == .retired }
     }
+
+    @MainActor func testMixedMediaAppTargetTypesAndSharedExportsCompiledFromApp() throws {
+        // Prove both types are compiled in the ordinary NoteCorePreview app target, not test doubles.
+        XCTAssertEqual(String(reflecting: TextBoxOverlayView.self), "NoteCorePreview.TextBoxOverlayView")
+        XCTAssertEqual(String(reflecting: ImageResourceStore.self), "NoteCorePreview.ImageResourceStore")
+        let appBundle = Bundle.main
+        let testBundle = Bundle(for: PagedHostTests.self)
+        XCTAssertEqual(appBundle.bundleIdentifier, "dev.notecore.preview")
+        XCTAssertEqual(Bundle(for: TextBoxOverlayView.self), appBundle)
+        XCTAssertEqual(Bundle(for: ImageResourceStore.self), appBundle)
+        XCTAssertNotEqual(Bundle(for: TextBoxOverlayView.self), testBundle)
+        XCTAssertNotEqual(Bundle(for: ImageResourceStore.self), testBundle)
+
+        // Verify real TextBoxOverlayView compilation, font substitution notice, and commit callback.
+        let overlay = TextBoxOverlayView(frame: CGRect(x: 0, y: 0, width: 320, height: 140))
+        XCTAssertTrue(overlay.isHidden)
+        XCTAssertFalse(overlay.isOpen)
+        let defaultFont = TextBoxOverlayView.resolveFont(requested: nil, size: 18, bold: false)
+        XCTAssertFalse(defaultFont.substituted)
+        XCTAssertNil(defaultFont.notice)
+        let missingFont = TextBoxOverlayView.resolveFont(requested: "NoteCoreMissingFont_T01", size: 20, bold: true)
+        XCTAssertTrue(missingFont.substituted)
+        XCTAssertTrue(missingFont.notice?.contains("NoteCoreMissingFont_T01") == true)
+
+        var committed: (String, String, Double, Bool, Bool)?
+        overlay.onCommit = { id, text, style, confirmed in
+            committed = (id, text, style.sizePoints, style.bold, confirmed)
+            return true
+        }
+        overlay.openFor(
+            id: "tb-t01",
+            text: "混排测试 Hello",
+            style: TextBoxOverlayView.Style(sizePoints: 20, argb: 0xff253247, bold: true, fontRequest: "NoteCoreMissingFont_T01")
+        )
+        XCTAssertTrue(overlay.isOpen)
+        XCTAssertEqual(overlay.currentBoxId, "tb-t01")
+        XCTAssertTrue(overlay.commitCurrent(forceFinish: true))
+        XCTAssertEqual(committed?.0, "tb-t01")
+        XCTAssertEqual(committed?.1, "混排测试 Hello")
+        XCTAssertEqual(committed?.2, 20)
+        XCTAssertEqual(committed?.3, true)
+        XCTAssertEqual(committed?.4, true)
+
+        // Verify real ImageResourceStore negative rejections, immutable PNG storage, and subsampled decode.
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = ImageResourceStore(baseDirectory: dir)
+        XCTAssertThrowsError(try store.importData(Data()))
+        XCTAssertThrowsError(try store.importData(Data("not-a-valid-image".utf8)))
+
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4), format: {
+            let fmt = UIGraphicsImageRendererFormat()
+            fmt.scale = 1
+            return fmt
+        }())
+        let pngData = renderer.pngData { ctx in
+            UIColor.systemBlue.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+        let meta = try store.importData(pngData)
+        XCTAssertEqual(meta.format, .png)
+        XCTAssertEqual(meta.pixelWidth, 4)
+        XCTAssertEqual(meta.pixelHeight, 4)
+        XCTAssertEqual(meta.exifOrientation, 1)
+        XCTAssertEqual(meta.byteCount, pngData.count)
+        let storedBytes = try Data(contentsOf: store.resourceURL(sha256: meta.sha256))
+        XCTAssertEqual(storedBytes, pngData)
+        let expectedSha = SHA256.hash(data: pngData).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(meta.sha256, expectedSha)
+        let decoded = try XCTUnwrap(store.decodeSubsampled(sha256: meta.sha256, maxPixelSize: 4))
+        XCTAssertGreaterThan(decoded.size.width, 0)
+        XCTAssertGreaterThan(decoded.size.height, 0)
+        XCTAssertNil(store.decodeSubsampled(sha256: String(repeating: "0", count: 64), maxPixelSize: 4))
+
+        // Verify shared-core NoteCanvasPrototype mixed-media exports compile and execute from Swift.
+        let sharedFont = TextBoxFontRules.shared.resolve(
+            requested: "NoteCoreMissingFont_T01",
+            availableFonts: Set<String>(),
+            fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
+        )
+        XCTAssertTrue(sharedFont.substituted)
+        XCTAssertEqual(sharedFont.requested, "NoteCoreMissingFont_T01")
+
+        let notebook = try PagedPreviewNotebook.companion.create(
+            documentId: "t01-mixed-compile",
+            title: "T01",
+            sessionNonce: "t01-nonce"
+        )
+        let textId = try XCTUnwrap(TextBoxSessionFacade.shared.createTextBox(
+            notebook: notebook,
+            x: 16,
+            y: 24,
+            width: TextBoxSessionFacade.shared.DEFAULT_WIDTH,
+            height: TextBoxSessionFacade.shared.DEFAULT_HEIGHT,
+            text: "混排测试 Hello",
+            style: TextBoxStyle(sizePoints: 20, argb: Int32(bitPattern: 0xff253247), bold: true, fontRequest: "NoteCoreMissingFont_T01"),
+            compositionConfirmed: true
+        ))
+        let imageId = try XCTUnwrap(ImageOrderSessionFacade.shared.insertImage(
+            notebook: notebook,
+            sha256: meta.sha256,
+            byteCount: Int64(meta.byteCount),
+            format: .png,
+            pixelWidth: Int32(meta.pixelWidth),
+            pixelHeight: Int32(meta.pixelHeight),
+            exifOrientation: Int32(meta.exifOrientation),
+            topLeftX: 40,
+            topLeftY: 60,
+            maxDisplayWidth: 280
+        ))
+        let order = ImageOrderSessionFacade.shared.pageDrawOrder(notebook: notebook)
+        XCTAssertEqual(order, [textId, imageId])
+        XCTAssertTrue(ImageOrderSessionFacade.shared.sendToBack(notebook: notebook, id: imageId))
+        XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: notebook), [imageId, textId])
+    }
 }

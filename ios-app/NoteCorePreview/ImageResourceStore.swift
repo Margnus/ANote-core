@@ -3,10 +3,9 @@ import Foundation
 import ImageIO
 import UIKit
 
-/// Parallel iOS immutable content-addressed PNG/JPEG store (OBJ-03/05 MVP).
+/// Parallel iOS immutable content-addressed PNG/JPEG store (OBJ-03/05 MVP), compiled in `NoteCorePreview`.
 /// Decodes subsampled thumbnails with `kCGImageSourceCreateThumbnailWithTransform = false`
 /// so `ImageSceneObject.transform` applies EXIF orientation strictly once.
-/// NOTE: Authored on Windows; requires macOS / Xcode compilation & `project.pbxproj` registration.
 final class ImageResourceStore {
     enum Format: String { case png = "PNG", jpeg = "JPEG" }
 

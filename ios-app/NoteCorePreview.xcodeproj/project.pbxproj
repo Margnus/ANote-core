@@ -92,6 +92,8 @@
 				<string>0000000000000000000000E8</string>
 				<string>000000000000000000000050</string>
 				<string>A10000000000000000000001</string>
+				<string>A10000000000000000000007</string>
+				<string>A10000000000000000000009</string>
 			</array>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
@@ -180,6 +182,8 @@
 				<string>0000000000000000000000E9</string>
 				<string>000000000000000000000051</string>
 				<string>A10000000000000000000002</string>
+				<string>A10000000000000000000008</string>
+				<string>A1000000000000000000000A</string>
 			</array>
 			<key>runOnlyForDeploymentPostprocessing</key>
 			<integer>0</integer>
@@ -822,6 +826,42 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>A10000000000000000000001</string>
+		</dict>
+		<key>A10000000000000000000007</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>TextBoxOverlay.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>A10000000000000000000008</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>A10000000000000000000007</string>
+		</dict>
+		<key>A10000000000000000000009</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>ImageResourceStore.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>A1000000000000000000000A</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>A10000000000000000000009</string>
 		</dict>
 		<key>000000000000000000000052</key>
 		<dict>

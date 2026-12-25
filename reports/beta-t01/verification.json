@@ -1,0 +1,122 @@
+{
+  "card": "T01",
+  "parent": "F03",
+  "requirements": [
+    "OBJ-01",
+    "OBJ-03"
+  ],
+  "status": "passed",
+  "observed_at": "2026-12-25T12:00:06.034381+00:00",
+  "platform": "macOS arm64 / Xcode 27.3 (27C47) / iOS 27.0 Simulator arm64",
+  "device": {
+    "name": "NoteCorePreview",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "state": "Booted"
+  },
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "buildversion": "24A434",
+    "supportedArchitectures": [
+      "arm64"
+    ]
+  },
+  "source_sha256": {
+    "ios-app/NoteCorePreview.xcodeproj/project.pbxproj": "d389ab607348c31a9e8f49ce094b831a73a367635d351e4780838a92407305de",
+    "ios-app/NoteCorePreview/TextBoxOverlay.swift": "4e50684af3140b5b5b61196693b6311ac2a5dd6c629f774da7ecec39fc9bfdb4",
+    "ios-app/NoteCorePreview/ImageResourceStore.swift": "97b49ff1dc6669a95d03f07acbbf901381822cd85e7998bc01abbd26aea91c8d",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "f3ffda98bae114753b2b83ad0df9f4d4f431072aa76b9c5f6c4a9e7c414d931d",
+    "tools/verify_ios_host.py": "ec42366f71a7d5973f8888b389f27ec881a9608658aa69ddcd806961bfbd4348"
+  },
+  "framework_binary_sha256": "c75d1ca165d47588db1a46e07e38d9d38f0e37046cd26300069fd573c00e54e9",
+  "shared_mixed_media_exports": [
+    "NCPImageBoxViewModel",
+    "NCPImageDecodeSizing",
+    "NCPImageFormatKind",
+    "NCPImageOrderSessionFacade",
+    "NCPResolvedTextFont",
+    "NCPTextBoxFontRules",
+    "NCPTextBoxSessionFacade",
+    "NCPTextBoxStyle",
+    "NCPTextBoxViewModel"
+  ],
+  "ordinary_app_build": {
+    "bundle": "dev.notecore.preview",
+    "artifact": "dist/NoteCore-0.1.0-preview-ios-simulator-arm64.app.zip",
+    "artifact_bytes": 3726868,
+    "artifact_sha256": "27848d297751c44ca3a3b1f3732eb7a000bda7f8ae498ab91739143df942dc90",
+    "xcode": "Xcode 27.3\nBuild version 27C47",
+    "installed_payload_sha256": {
+      "NoteCorePreview": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+      "__preview.dylib": "47390de687fbad78610de177c0e86e8cc0569ea8e7bfe4e62a93ed013a649282",
+      "NoteCorePreview.debug.dylib": "2797cba19f2444db2b3ef9bb1d7396a0ead33cb7206b7f9cb25b904d7addfd50",
+      "Info.plist": "10ed04379fc05821caec5e9f662b7bb7d344dcf774dc7044d6c50e3447be7cd9",
+      "PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0"
+    },
+    "app_binary_textbox_symbol_count": 82,
+    "app_binary_image_store_symbol_count": 39,
+    "app_binary_sample_symbols": [
+      "_$s15NoteCorePreview18TextBoxOverlayViewC04textG0So06UITextG0Cvg",
+      "_$s15NoteCorePreview18TextBoxOverlayViewC04textG0So06UITextG0CvpMV",
+      "_$s15NoteCorePreview18TextBoxOverlayViewC04textG0So06UITextG0CvpWvd",
+      "_$s15NoteCorePreview18TextBoxOverlayViewC04textG0So06UITextG0Cvpfi",
+      "_$s15NoteCorePreview18ImageResourceStoreC10StoredMetaV10pixelWidthSivg",
+      "_$s15NoteCorePreview18ImageResourceStoreC10StoredMetaV10pixelWidthSivpMV",
+      "_$s15NoteCorePreview18ImageResourceStoreC10StoredMetaV11pixelHeightSivg",
+      "_$s15NoteCorePreview18ImageResourceStoreC10StoredMetaV11pixelHeightSivpMV"
+    ]
+  },
+  "host_tests": {
+    "status": "passed",
+    "total_passed": 120,
+    "failed": 0,
+    "skipped": 0,
+    "s2_window_cases_excluded_by_design": 11,
+    "new_case": "testMixedMediaAppTargetTypesAndSharedExportsCompiledFromApp()",
+    "verified_assertions": [
+      "String(reflecting: TextBoxOverlayView.self) == NoteCorePreview.TextBoxOverlayView",
+      "String(reflecting: ImageResourceStore.self) == NoteCorePreview.ImageResourceStore",
+      "Bundle(for: TextBoxOverlayView.self) == Bundle.main (dev.notecore.preview) != testBundle",
+      "Bundle(for: ImageResourceStore.self) == Bundle.main (dev.notecore.preview) != testBundle",
+      "TextBoxOverlayView.resolveFont default & missing-font substitution notice",
+      "TextBoxOverlayView.openFor & commitCurrent callback without test doubles",
+      "ImageResourceStore rejects empty data and non-image bytes",
+      "ImageResourceStore stores immutable PNG by SHA-256 and decodes subsampled UIImage",
+      "ImageResourceStore returns nil for unknown SHA-256",
+      "NoteCanvasPrototype TextBoxFontRules, TextBoxSessionFacade, ImageOrderSessionFacade callable from Swift"
+    ]
+  },
+  "ordinary_app_restore": {
+    "status": "passed",
+    "ordinary_package_restored_after_host_tests": true,
+    "no_xctest_plugin": true,
+    "data_deleted": false
+  },
+  "runtime_launch_smoke": {
+    "status": "passed",
+    "checks": [
+      "dedicated_device_and_runtime",
+      "install",
+      "installed_executable_matches_build",
+      "installed_payload_matches_build",
+      "launch",
+      "process_alive_after_screenshot",
+      "screenshot_capture"
+    ],
+    "pid": 20629,
+    "executable_sha256": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+    "screenshot_sha256": "885e6d23885414144a026890f399b19b15cf7c505882426ee80417bec56ebc83"
+  },
+  "repo_checks": {
+    "plutil_lint_pbxproj": "passed (exit 0)",
+    "verify_core_suite": "passed (exit 0; check_architecture 89 files / 114 imports)",
+    "dispatch_unit_tests": "7/7 passed (exit 0)",
+    "dispatch_validate": "119 records valid (exit 0)",
+    "ci_python_tests": "131/131 passed (exit 0)"
+  },
+  "unverified_scope": [
+    "T01 only verifies compilation wiring into NoteCorePreview app target, shared framework exports, real app-target type provenance, and clean simulator launch.",
+    "Interactive Chinese IME editing, font fallback UI, image import/EXIF/transform/Z-order UI, and ordinary mixed-media save/reopen remain for T02-T05 and T07.",
+    "Physical device, Apple Pencil, and C1-Perf remain unverified."
+  ]
+}

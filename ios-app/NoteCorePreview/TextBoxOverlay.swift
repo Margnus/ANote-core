@@ -1,9 +1,7 @@
 import NoteCanvasPrototype
 import UIKit
 
-/// Parallel iOS textbox editor overlay (OBJ-01/02 MVP).
-/// NOTE: Authored on Windows; requires macOS / Xcode compilation & `project.pbxproj` registration
-/// alongside `D03-IOS-STORE-WIRE` / `F03-TEXTBOX-MVP` Apple verification.
+/// Parallel iOS textbox editor overlay (OBJ-01/02 MVP), compiled in the `NoteCorePreview` app target.
 final class TextBoxOverlayView: UIView {
     struct Style {
         var sizePoints: Double = 18
