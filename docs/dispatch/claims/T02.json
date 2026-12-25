@@ -3,11 +3,11 @@
   "id": "T02",
   "parent": "F03",
   "title": "[高] iOS 中文输入与编辑（前置 T01）",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "status": "running",
+  "owner": "antigravity/0d0a1ead",
+  "branch": "feat/t02-ios-chinese-textbox",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-t02",
+  "base": "50b992d79160a6fc17aa95aa57ca92fa1d8a4340",
   "scope": [
     "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
     "ios-app/NoteCorePreview/TextBoxOverlay.swift",
@@ -22,15 +22,24 @@
     "T01"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T11:45:35Z",
-  "revision": 1,
+  "updated_at": "2026-12-25T12:02:42Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "F03 · OBJ-01。在笔记页点按新建文本框，中文组合中切换手势不重复入字，选区复制粘贴、字号颜色加粗可撤销。取消不改原文，确认重启后逐字一致。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t02/**。",
+  "last_note": "实现 iOS 笔记页文本框点按新建/编辑、中文 IME 组合防重入与手势互斥、选区复制粘贴、字号/颜色/加粗与取消不改原文、一次撤销及确认保存重开逐字一致，证据归档至 reports/beta-t02/。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
       "status": "open",
       "note": "F03 · OBJ-01。在笔记页点按新建文本框，中文组合中切换手势不重复入字，选区复制粘贴、字号颜色加粗可撤销。取消不改原文，确认重启后逐字一致。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t02/**。"
+    },
+    {
+      "at": "2026-12-25T12:02:42Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/0d0a1ead",
+      "branch": "feat/t02-ios-chinese-textbox",
+      "base": "50b992d79160a6fc17aa95aa57ca92fa1d8a4340",
+      "note": "实现 iOS 笔记页文本框点按新建/编辑、中文 IME 组合防重入与手势互斥、选区复制粘贴、字号/颜色/加粗与取消不改原文、一次撤销及确认保存重开逐字一致，证据归档至 reports/beta-t02/。"
     }
   ]
 }
