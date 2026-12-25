@@ -3,7 +3,7 @@
   "id": "T01",
   "parent": "F03",
   "title": "[高] iOS 混排编译接线（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP）",
-  "status": "running",
+  "status": "review",
   "owner": "antigravity/0d0a1ead",
   "branch": "feat/t01-ios-mixed-compile",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t01",
@@ -22,10 +22,16 @@
     "F03-IMAGE-ZORDER-MVP"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T11:53:48Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "把现有 TextBoxOverlay.swift 和 ImageResourceStore.swift 纳入 NoteCorePreview App target，核对共享导出与构建输入，干净构建并启动验证两个类型来自真实 App target，不引入测试替身，验收证据归档至 reports/beta-t01/。",
+  "updated_at": "2026-12-25T12:00:34Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-25T12:00:34Z",
+      "owner": "antigravity/0d0a1ead",
+      "value": "reports/beta-t01/verification.json"
+    }
+  ],
+  "last_note": "已将 TextBoxOverlay.swift 与 ImageResourceStore.swift 纳入 NoteCorePreview App target，核对 NoteCanvasPrototype.framework 混排共享导出与二进制符号，干净构建并启动 NoteCorePreview 模拟器，120/120 宿主测试、core/dispatch/ci 套件全过，待合并推送 main。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -40,6 +46,29 @@
       "branch": "feat/t01-ios-mixed-compile",
       "base": "24559d8ebdbc037287918169076c170d2d8d5743",
       "note": "把现有 TextBoxOverlay.swift 和 ImageResourceStore.swift 纳入 NoteCorePreview App target，核对共享导出与构建输入，干净构建并启动验证两个类型来自真实 App target，不引入测试替身，验收证据归档至 reports/beta-t01/。"
+    },
+    {
+      "at": "2026-12-25T12:00:34Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/0d0a1ead",
+      "updated_by": "antigravity/0d0a1ead",
+      "forced": false,
+      "commit": "03f322e3c37c51274fcc4786c0a8fe8ce8f3d4b8",
+      "note": "已将 TextBoxOverlay.swift 与 ImageResourceStore.swift 纳入 NoteCorePreview App target，核对 NoteCanvasPrototype.framework 混排共享导出与二进制符号，干净构建并启动 NoteCorePreview 模拟器，120/120 宿主测试、core/dispatch/ci 套件全过，待合并推送 main。",
+      "evidence": [
+        "reports/beta-t01/verification.json"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreview/TextBoxOverlay.swift",
+        "ios-app/NoteCorePreview/ImageResourceStore.swift",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t01/**"
+      ]
     }
-  ]
+  ],
+  "commit": "03f322e3c37c51274fcc4786c0a8fe8ce8f3d4b8"
 }
