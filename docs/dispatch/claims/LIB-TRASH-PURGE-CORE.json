@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "LIB-TRASH-PURGE-CORE",
+  "parent": null,
+  "title": "统一库手动清空回收站两步范围预览与安全清空（零 Schema 变更）",
+  "status": "running",
+  "owner": "antigravity/456fa0f6",
+  "branch": "feat/lib-trash-purge-core",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-lib-trash-purge-core",
+  "base": "fadd3f0b7dce8356c66fd2ea2e655fe011646cbe",
+  "scope": [
+    "shared-core/src/commonMain/appIntegration/kotlin/dev/notecore/storage/UnifiedStoreCoordinator.kt,shared-core/src/jvmTest/kotlin/dev/notecore/storage/UnifiedStoreRealSqliteTest.kt,android-app/src/main/java/dev/notecore/app/storage/UnifiedPreviewDatabase.kt,android-app/src/test/java/dev/notecore/app/storage/UnifiedStoreAndroidTest.kt,docs/当前开发状态.md"
+  ],
+  "depends_on": [],
+  "created_at": "2026-12-25T11:16:46Z",
+  "updated_at": "2026-12-25T11:16:46Z",
+  "revision": 1,
+  "evidence": [],
+  "last_note": "",
+  "history": [
+    {
+      "at": "2026-12-25T11:16:46Z",
+      "status": "open",
+      "note": "registered"
+    },
+    {
+      "at": "2026-12-25T11:16:46Z",
+      "from": null,
+      "status": "running",
+      "owner": "antigravity/456fa0f6",
+      "branch": "feat/lib-trash-purge-core",
+      "base": "fadd3f0b7dce8356c66fd2ea2e655fe011646cbe",
+      "note": "claimed new card"
+    }
+  ]
+}
