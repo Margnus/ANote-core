@@ -37,7 +37,7 @@
 | S01 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] 正文增量索引（前置 T08） | — |
 | S02 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] Android 正文搜索定位（前置 S01） | — |
 | S03 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] iOS 正文搜索定位（前置 S01） | — |
-| T05 | 执行中 | antigravity/a6c2a4f8 | feat/t05-ios-image-transform-zorder | 2026-12-25T14:22:03Z | [高] iOS 图片变换与层级（前置 T04、T02） | — |
+| T05 | 待复核 | antigravity/a6c2a4f8 | feat/t05-ios-image-transform-zorder | 2026-12-25T14:26:32Z | [高] iOS 图片变换与层级（前置 T04、T02） | reports/beta-t05/verification.json |
 | T06 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] Android 混排普通 App 验收（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP、D03-ANDROID-E2E） | — |
 | T07 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] Apple 混排普通 App 验收（前置 T03、T05、D03-IOS-STORE-WIRE） | — |
 | T08 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] 双端混排结果复核（前置 T06、T07） | — |
