@@ -3,7 +3,7 @@
   "id": "T02",
   "parent": "F03",
   "title": "[高] iOS 中文输入与编辑（前置 T01）",
-  "status": "running",
+  "status": "review",
   "owner": "antigravity/0d0a1ead",
   "branch": "feat/t02-ios-chinese-textbox",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t02",
@@ -22,10 +22,16 @@
     "T01"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T12:02:42Z",
-  "revision": 2,
-  "evidence": [],
-  "last_note": "实现 iOS 笔记页文本框点按新建/编辑、中文 IME 组合防重入与手势互斥、选区复制粘贴、字号/颜色/加粗与取消不改原文、一次撤销及确认保存重开逐字一致，证据归档至 reports/beta-t02/。",
+  "updated_at": "2026-12-25T12:10:10Z",
+  "revision": 3,
+  "evidence": [
+    {
+      "at": "2026-12-25T12:10:10Z",
+      "owner": "antigravity/0d0a1ead",
+      "value": "reports/beta-t02/verification.json"
+    }
+  ],
+  "last_note": "已完成 iOS 文本框点按新建/编辑、中文 IME 组合防重入与手势互斥、选区复制粘贴、字号/颜色/加粗、取消不改原文、原子撤销重做及 SQLite 保存重开逐字一致，122/122 宿主测试、普通 App 恢复与启动冒烟、core/dispatch/ci 校验全过，待合并推送 main。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -40,6 +46,30 @@
       "branch": "feat/t02-ios-chinese-textbox",
       "base": "50b992d79160a6fc17aa95aa57ca92fa1d8a4340",
       "note": "实现 iOS 笔记页文本框点按新建/编辑、中文 IME 组合防重入与手势互斥、选区复制粘贴、字号/颜色/加粗与取消不改原文、一次撤销及确认保存重开逐字一致，证据归档至 reports/beta-t02/。"
+    },
+    {
+      "at": "2026-12-25T12:10:10Z",
+      "from": "running",
+      "status": "review",
+      "owner": "antigravity/0d0a1ead",
+      "updated_by": "antigravity/0d0a1ead",
+      "forced": false,
+      "commit": "a71bd5abb88d29eeabdc479c7cd96bde255ee5d2",
+      "note": "已完成 iOS 文本框点按新建/编辑、中文 IME 组合防重入与手势互斥、选区复制粘贴、字号/颜色/加粗、取消不改原文、原子撤销重做及 SQLite 保存重开逐字一致，122/122 宿主测试、普通 App 恢复与启动冒烟、core/dispatch/ci 校验全过，待合并推送 main。",
+      "evidence": [
+        "reports/beta-t02/verification.json"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/TextBoxOverlay.swift",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t02/**"
+      ]
     }
-  ]
+  ],
+  "commit": "a71bd5abb88d29eeabdc479c7cd96bde255ee5d2"
 }
