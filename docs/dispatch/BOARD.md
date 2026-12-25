@@ -37,7 +37,6 @@
 | S01 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] 正文增量索引（前置 T08） | — |
 | S02 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] Android 正文搜索定位（前置 S01） | — |
 | S03 | 可领取 | — | — | 2026-12-25T11:45:35Z | [中] iOS 正文搜索定位（前置 S01） | — |
-| T04 | 待复核 | antigravity/a6c2a4f8 | feat/t04-ios-image-import | 2026-12-25T14:21:00Z | [高] iOS 原图导入与重开（前置 T01） | reports/beta-t04/verification.json |
 | T05 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] iOS 图片变换与层级（前置 T04、T02） | — |
 | T06 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] Android 混排普通 App 验收（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP、D03-ANDROID-E2E） | — |
 | T07 | 可领取 | — | — | 2026-12-25T11:45:35Z | [高] Apple 混排普通 App 验收（前置 T03、T05、D03-IOS-STORE-WIRE） | — |
@@ -132,6 +131,7 @@
 | T01 | 已核销 | antigravity/0d0a1ead | feat/t01-ios-mixed-compile | 2026-12-25T12:01:18Z | [高] iOS 混排编译接线（前置 F03-TEXTBOX-MVP、F03-IMAGE-ZORDER-MVP） | reports/beta-t01/verification.json<br>reports/beta-t01/verification.json<br>https://github.com/Margnus/ANote-core/commit/a9202f4c9b3de83596c85999073df7e6328adab2 |
 | T02 | 已核销 | antigravity/0d0a1ead | feat/t02-ios-chinese-textbox | 2026-12-25T12:10:45Z | [高] iOS 中文输入与编辑（前置 T01） | reports/beta-t02/verification.json<br>reports/beta-t02/verification.json<br>https://github.com/Margnus/ANote-core/commit/e12081b8a060276385eeae3c4ce8caa2823a7009 |
 | T03 | 已核销 | antigravity/0d0a1ead | feat/t03-ios-font-fallback-overflow | 2026-12-25T14:05:09Z | [高] iOS 字体替代与溢出（前置 T02） | reports/beta-t03/verification.json<br>reports/beta-t03/verification.json<br>https://github.com/Margnus/ANote-core/commit/4ac79decf427fd515791e622d63a393cfb953498 |
+| T04 | 已核销 | antigravity/a6c2a4f8 | feat/t04-ios-image-import | 2026-12-25T14:21:20Z | [高] iOS 原图导入与重开（前置 T01） | reports/beta-t04/verification.json<br>reports/beta-t04/verification.json<br>https://github.com/Margnus/ANote-core/commit/c34047a0c96f2c39719d9b71ab0ce5f19f828b2d |
 
 常用命令（在任意 NoteCore worktree 中执行）：
 

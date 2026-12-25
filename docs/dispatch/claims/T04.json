@@ -3,7 +3,7 @@
   "id": "T04",
   "parent": "F03",
   "title": "[高] iOS 原图导入与重开（前置 T01）",
-  "status": "review",
+  "status": "done",
   "owner": "antigravity/a6c2a4f8",
   "branch": "feat/t04-ios-image-import",
   "worktree": "/Users/lixiaofan/StudioProjects/notecore-t04",
@@ -22,16 +22,26 @@
     "T01"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T14:21:00Z",
-  "revision": 3,
+  "updated_at": "2026-12-25T14:21:20Z",
+  "revision": 4,
   "evidence": [
     {
       "at": "2026-12-25T14:21:00Z",
       "owner": "antigravity/a6c2a4f8",
       "value": "reports/beta-t04/verification.json"
+    },
+    {
+      "at": "2026-12-25T14:21:20Z",
+      "owner": "antigravity/a6c2a4f8",
+      "value": "reports/beta-t04/verification.json"
+    },
+    {
+      "at": "2026-12-25T14:21:20Z",
+      "owner": "antigravity/a6c2a4f8",
+      "value": "https://github.com/Margnus/ANote-core/commit/c34047a0c96f2c39719d9b71ab0ce5f19f828b2d"
     }
   ],
-  "last_note": "已完成 PNG/EXIF JPEG 系统入口（Photos/Files）与内容寻址资源存储、容器完整性/摘要/超限校验、原始方向缩略解码渲染及 SQLite 重开验证；126/126 iOS 宿主测试、普通 App 恢复/启动冒烟、core/dispatch/ci 校验全过。",
+  "last_note": "已合入并推送 main（c34047a0c96f2c39719d9b71ab0ce5f19f828b2d）。PNG 与带 EXIF 6/3/8 方向 JPEG 已接入 iOS 系统入口与内容寻址存储，完整性校验/摘要/缩略解码尺寸/方向像素/取消与损坏零半对象/SQLite 重开均通过验证（126/126 宿主测试、普通 App 恢复与启动冒烟、core/dispatch/ci 全过）。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
@@ -69,7 +79,31 @@
         "tools/verify_ios_host.py",
         "reports/beta-t04/**"
       ]
+    },
+    {
+      "at": "2026-12-25T14:21:20Z",
+      "from": "review",
+      "status": "done",
+      "owner": "antigravity/a6c2a4f8",
+      "updated_by": "antigravity/a6c2a4f8",
+      "forced": false,
+      "commit": "c34047a0c96f2c39719d9b71ab0ce5f19f828b2d",
+      "note": "已合入并推送 main（c34047a0c96f2c39719d9b71ab0ce5f19f828b2d）。PNG 与带 EXIF 6/3/8 方向 JPEG 已接入 iOS 系统入口与内容寻址存储，完整性校验/摘要/缩略解码尺寸/方向像素/取消与损坏零半对象/SQLite 重开均通过验证（126/126 宿主测试、普通 App 恢复与启动冒烟、core/dispatch/ci 全过）。",
+      "evidence": [
+        "reports/beta-t04/verification.json",
+        "https://github.com/Margnus/ANote-core/commit/c34047a0c96f2c39719d9b71ab0ce5f19f828b2d"
+      ],
+      "scope": [
+        "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
+        "ios-app/NoteCorePreview/ImageResourceStore.swift",
+        "ios-app/NoteCorePreview/NativeInkCanvas.swift",
+        "ios-app/NoteCorePreview.xcodeproj/project.pbxproj",
+        "ios-app/NoteCorePreviewTests/**",
+        "ios-app/NoteCorePreviewUITests/**",
+        "tools/verify_ios_host.py",
+        "reports/beta-t04/**"
+      ]
     }
   ],
-  "commit": "b7e2442a6ba7e0ddeb495455c7c5e6f4731d47d6"
+  "commit": "c34047a0c96f2c39719d9b71ab0ce5f19f828b2d"
 }
