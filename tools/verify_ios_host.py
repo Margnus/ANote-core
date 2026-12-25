@@ -131,6 +131,8 @@ EXPECTED = {
     'testLibraryViewModePreferencePersistsAndFallsBackOnInvalidRawValue()',
     'testLibraryManualTrashPurgeInspectDriftPinProtectionAndConfirm()',
     'testMixedMediaAppTargetTypesAndSharedExportsCompiledFromApp()',
+    'testTextBoxTapCreateChineseImeGestureMutexCancelAndUndo()',
+    'testTextBoxConfirmSaveAndFreshModelReopenExactUnicodeAndStyle()',
 }
 
 

@@ -2820,6 +2820,8 @@ struct PreviewRoot: View {
     @State private var movingFolder: LocalFolder?
     @State private var movingNote: LocalNote?
     @State private var searchDraft = ""
+    @State private var textBoxSession: TextBoxOverlaySession?
+    @State private var textBoxOverlayRef = TextBoxOverlayRef()
     private let penStore = PenSlotStore()
     private let colorControls: [(raw: UInt32, id: String)] = [
         (0xff253247, "ink"), (0xff3568be, "blue"), (0xffce4d52, "red"), (0xff21816b, "green"),
@@ -2841,13 +2843,69 @@ struct PreviewRoot: View {
     private func commitPenState(_ next: PenSlotState) {
         window.cancelInput(); penState = next; penStore.save(next)
     }
+    private func handleTextCanvasTap(_ point: CGPoint, note: PagedPreviewNotebook) {
+        if textBoxSession != nil {
+            if let overlay = textBoxOverlayRef.view, !overlay.isCompositionConfirmed {
+                model.status = "中文输入组合未完成，请先确认候选或取消"
+                return
+            }
+            if textBoxOverlayRef.view?.commitAndClose(forceFinish: false) == true {
+                textBoxSession = nil
+            }
+            return
+        }
+        guard tool == .text, !note.isReadOnly else { return }
+        if let hit = TextBoxSessionFacade.shared.hitTestTextBox(
+            notebook: note,
+            sceneX: Double(point.x),
+            sceneY: Double(point.y),
+            availableFonts: Set<String>()
+        ) {
+            textBoxSession = TextBoxOverlaySession(
+                token: UUID(),
+                boxId: hit.id,
+                x: hit.x,
+                y: hit.y,
+                width: hit.width,
+                height: hit.height,
+                initialText: hit.text,
+                initialStyle: .fromSharedStyle(hit.style)
+            )
+        } else {
+            textBoxSession = TextBoxOverlaySession(
+                token: UUID(),
+                boxId: nil,
+                x: Double(point.x),
+                y: Double(point.y),
+                width: TextBoxSessionFacade.shared.DEFAULT_WIDTH,
+                height: TextBoxSessionFacade.shared.DEFAULT_HEIGHT,
+                initialText: "",
+                initialStyle: TextBoxOverlayView.Style()
+            )
+        }
+    }
+    private func dismissTextBoxForSwitch() {
+        guard textBoxSession != nil else { return }
+        if let overlay = textBoxOverlayRef.view, !overlay.isCompositionConfirmed {
+            overlay.cancelCurrent()
+            textBoxSession = nil
+            model.status = "中文输入组合未完成，已取消未确认草稿"
+            return
+        }
+        if textBoxOverlayRef.view?.commitAndClose(forceFinish: false) == true {
+            textBoxSession = nil
+        } else {
+            textBoxOverlayRef.view?.cancelCurrent()
+            textBoxSession = nil
+        }
+    }
     var body: some View {
         let exportAtRender = exportingRequest
         return ZStack {
             if let note = window.current {
                 VStack(spacing: 8) {
                     HStack {
-                        Button("返回") { window.leave() }
+                        Button("返回") { dismissTextBoxForSwitch(); window.leave() }
                         Spacer()
                         Button(note.title) { window.cancelInput(); title = note.title; renaming = true }
                             .font(.headline).lineLimit(1).disabled(note.isReadOnly)
@@ -2856,10 +2914,11 @@ struct PreviewRoot: View {
                         Button("导出") { window.prepareExport() }.disabled(model.transferBusy)
                     }.padding(.horizontal)
                     HStack {
-                        Button("撤销") { model.applyEdit(PreviewEditUndo.shared) }.disabled(!note.canUndo || note.isReadOnly)
-                        Button("重做") { model.applyEdit(PreviewEditRedo.shared) }.disabled(!note.canRedo || note.isReadOnly)
+                        Button("撤销") { dismissTextBoxForSwitch(); model.applyEdit(PreviewEditUndo.shared) }.disabled(!note.canUndo || note.isReadOnly)
+                        Button("重做") { dismissTextBoxForSwitch(); model.applyEdit(PreviewEditRedo.shared) }.disabled(!note.canRedo || note.isReadOnly)
                         Spacer()
                         Button(note.isReadOnly ? "退出阅读" : "阅读模式") {
+                            dismissTextBoxForSwitch()
                             window.cancelInput()
                             _ = model.setReadOnly(!note.isReadOnly)
                         }
@@ -2910,11 +2969,13 @@ struct PreviewRoot: View {
                     }.frame(height: 36)
                     .accessibilityIdentifier("pen-slots")
                     HStack {
-                        Button(tool == .pen ? "钢笔✓" : "钢笔") { window.cancelInput(); tool = .pen }.accessibilityLabel("钢笔工具").disabled(note.isReadOnly)
+                        Button(tool == .pen ? "钢笔✓" : "钢笔") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .pen }.accessibilityLabel("钢笔工具").disabled(note.isReadOnly)
                         Spacer()
-                        Button(tool == .eraser ? "橡皮✓" : "橡皮") { window.cancelInput(); tool = .eraser }.accessibilityLabel("橡皮工具").disabled(note.isReadOnly)
+                        Button(tool == .eraser ? "橡皮✓" : "橡皮") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .eraser }.accessibilityLabel("橡皮工具").disabled(note.isReadOnly)
                         Spacer()
-                        Button(tool == .lasso ? "套索✓" : "套索") { window.cancelInput(); tool = .lasso }.accessibilityLabel("套索工具").disabled(note.isReadOnly)
+                        Button(tool == .lasso ? "套索✓" : "套索") { dismissTextBoxForSwitch(); window.cancelInput(); tool = .lasso }.accessibilityLabel("套索工具").disabled(note.isReadOnly)
+                        Spacer()
+                        Button(tool == .text ? "文本✓" : "文本") { window.cancelInput(); tool = .text }.accessibilityLabel("文本工具").accessibilityIdentifier("tool-text").disabled(note.isReadOnly)
                         Spacer()
                         Button("删选") { model.applyEdit(PreviewEditDeleteSelection.shared) }.accessibilityLabel("删除选区").disabled(note.isReadOnly)
                     }.padding(.horizontal)
@@ -3009,8 +3070,69 @@ struct PreviewRoot: View {
                         )
                     }
                     Text(model.status).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("note-status")
+                    if let activeTextSession = textBoxSession {
+                        TextBoxOverlayHost(
+                            session: activeTextSession,
+                            onBindView: { view in textBoxOverlayRef.view = view },
+                            onCreate: { x, y, text, style, confirmed in
+                                let created = TextBoxSessionFacade.shared.createTextBox(
+                                    notebook: note,
+                                    x: x,
+                                    y: y,
+                                    width: activeTextSession.width,
+                                    height: activeTextSession.height,
+                                    text: text,
+                                    style: style.toSharedStyle(),
+                                    compositionConfirmed: confirmed
+                                )
+                                if created != nil {
+                                    model.changed()
+                                } else {
+                                    model.status = previewFailureMessage(note.lastFailure)
+                                }
+                                return created
+                            },
+                            onCommit: { id, text, style, confirmed in
+                                let ok = TextBoxSessionFacade.shared.updateTextBox(
+                                    notebook: note,
+                                    id: id,
+                                    text: text,
+                                    style: style.toSharedStyle(),
+                                    x: activeTextSession.x,
+                                    y: activeTextSession.y,
+                                    width: activeTextSession.width,
+                                    height: activeTextSession.height,
+                                    compositionConfirmed: confirmed
+                                )
+                                if ok {
+                                    model.changed()
+                                } else {
+                                    model.status = previewFailureMessage(note.lastFailure)
+                                }
+                                return ok
+                            },
+                            onDelete: { id in
+                                if TextBoxSessionFacade.shared.deleteTextBox(notebook: note, id: id) {
+                                    model.changed()
+                                } else {
+                                    model.status = previewFailureMessage(note.lastFailure)
+                                }
+                            },
+                            onCancel: {
+                                textBoxSession = nil
+                            },
+                            onClosed: {
+                                textBoxSession = nil
+                            }
+                        )
+                        .frame(minHeight: 170, maxHeight: 220)
+                        .padding(.horizontal, 12)
+                    }
                     NativeInkCanvas(note: note, renderModel: model, color: activePen.argb, width: activePen.width, kind: activePen.kind, tool: tool, finger: finger, readOnly: note.isReadOnly, revision: model.revision, viewportRequest: viewportRequest, viewportRatio: viewportRatio,
                         changed: { model.changed() }, failed: { model.status = $0 },
+                        editingTextBoxId: textBoxSession?.boxId,
+                        editingTextBoxActive: textBoxSession != nil,
+                        onTextCanvasTap: { point in handleTextCanvasTap(point, note: note) },
                         onZoomChanged: { zoom in
                             if abs(viewportZoom - zoom) > 0.0005 { viewportZoom = zoom }
                         },

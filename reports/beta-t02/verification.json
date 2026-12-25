@@ -1,0 +1,99 @@
+{
+  "card": "T02",
+  "parent": "F03",
+  "requirements": [
+    "OBJ-01"
+  ],
+  "status": "passed",
+  "observed_at": "2026-12-25T12:10:04.895233+00:00",
+  "platform": "macOS arm64 / Xcode 27.3 (27C47) / iOS 27.0 Simulator arm64",
+  "device": {
+    "name": "NoteCorePreview",
+    "udid": "7F2A0226-A39E-4A86-BB26-B77DB5E3C1B0",
+    "state": "Booted"
+  },
+  "runtime": {
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "version": "27.0",
+    "buildversion": "24A434",
+    "supportedArchitectures": [
+      "arm64"
+    ]
+  },
+  "source_sha256": {
+    "ios-app/NoteCorePreview/TextBoxOverlay.swift": "75b3282222d13d9a6f09f2183b12347a08124937f4e7a3b160286cdf133b77d1",
+    "ios-app/NoteCorePreview/NativeInkCanvas.swift": "c83de7ab898b49792e466404815c944abf27013b90601f0a82c051bc886016e8",
+    "ios-app/NoteCorePreview/NoteCorePreviewApp.swift": "8365bc11b13e390fae9aee40b205e93ac1ddb963e3a39cf589cf63a721f2cab5",
+    "ios-app/NoteCorePreviewTests/PagedHostTests.swift": "dd7e82a2f4ded990b7be054822205761cc4b59901303fd1316530881403e078d",
+    "tools/verify_ios_host.py": "0f0ec282b282d31844b141cbf0603938db2f8a00e6ce595372f0ecf0a5a3d81a"
+  },
+  "ordinary_app_build": {
+    "bundle": "dev.notecore.preview",
+    "artifact": "dist/NoteCore-0.1.0-preview-ios-simulator-arm64.app.zip",
+    "artifact_bytes": 3791878,
+    "artifact_sha256": "7f41fed18cf4e8e99230e88a068aebbbcc4b4b2cd7f0b20cfb14d1f145fad627",
+    "xcode": "Xcode 27.3\nBuild version 27C47",
+    "installed_payload_sha256": {
+      "NoteCorePreview": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+      "__preview.dylib": "47390de687fbad78610de177c0e86e8cc0569ea8e7bfe4e62a93ed013a649282",
+      "NoteCorePreview.debug.dylib": "666b2eb35d3cdd85dbe28d97c096c8bba72883c4ee4e2748e4f6c9e19bc5ed6d",
+      "Info.plist": "10ed04379fc05821caec5e9f662b7bb7d344dcf774dc7044d6c50e3447be7cd9",
+      "PkgInfo": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0"
+    }
+  },
+  "host_tests": {
+    "status": "passed",
+    "total_passed": 122,
+    "failed": 0,
+    "skipped": 0,
+    "s2_window_cases_excluded_by_design": 11,
+    "new_cases": [
+      "testTextBoxTapCreateChineseImeGestureMutexCancelAndUndo()",
+      "testTextBoxConfirmSaveAndFreshModelReopenExactUnicodeAndStyle()"
+    ],
+    "verified_scenarios": [
+      "Tap page in .text tool mode triggers textbox creation at page coordinates with 0 strokes",
+      "Cancel during create-draft leaves canonical document and undo stack untouched",
+      "Chinese IME composing (markedTextRange != nil) rejects unconfirmed commit with INVALID_INPUT",
+      "Gesture switch on canvas while composing intercepts touch without ink strokes or text duplication",
+      "Confirming IME candidate via UITextInput.insertText replaces marked text once cleanly",
+      "Selection copy & paste via TextBoxOverlayView.copySelection/pasteAtSelection + UIPasteboard",
+      "Size (14/18/26), color palette (4 colors), and bold controls commit atomically",
+      "Cancel during edit preserves original text and style verbatim",
+      "Single-step undo/redo reverts and restores text + style atomically",
+      "Save, close, owner retire, and fresh PreviewModel SQLite reopen preserve exact UTF-16 Unicode (CJK + ASCII + emoji + combining mark) and style, and InkUIView draws page cleanly"
+    ]
+  },
+  "ordinary_app_restore": {
+    "status": "passed",
+    "ordinary_package_restored_after_host_tests": true,
+    "no_xctest_plugin": true,
+    "data_deleted": false
+  },
+  "runtime_launch_smoke": {
+    "status": "passed",
+    "checks": [
+      "dedicated_device_and_runtime",
+      "install",
+      "installed_executable_matches_build",
+      "installed_payload_matches_build",
+      "launch",
+      "process_alive_after_screenshot",
+      "screenshot_capture"
+    ],
+    "pid": 25371,
+    "executable_sha256": "03ab7bd00b1dd7c7337c8d0d8bb8a82f58532ea4b86d520db1447daf27b58ad9",
+    "screenshot_sha256": "5e500f5e56cca613fdb3b4d958c5012335cf1bbbf68c894d884da69594086781"
+  },
+  "repo_checks": {
+    "verify_core_suite": "passed (exit 0; check_architecture 89 files / 114 imports)",
+    "dispatch_unit_tests": "7/7 passed (exit 0)",
+    "dispatch_validate": "119 records valid (exit 0)",
+    "ci_python_tests": "131/131 passed (exit 0)"
+  },
+  "unverified_scope": [
+    "Verified via iOS Simulator ARM64 app-host XCTest and ordinary app launch smoke; no physical device Pinyin IME keyboard taps or XCUITest keyboard typing.",
+    "Font substitution/overflow verification belongs to T03; image import/transform/Z-order belong to T04-T05; ordinary mixed-media acceptance belongs to T07.",
+    "Physical device, Apple Pencil, and C1-Perf remain unverified."
+  ]
+}

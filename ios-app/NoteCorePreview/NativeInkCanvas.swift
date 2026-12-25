@@ -26,8 +26,8 @@ func previewFailureMessage(_ failure: PreviewSessionFailure?) -> String {
     }
 }
 
-/** Preview tool routing: pen strokes, whole-stroke eraser gestures, or lasso selection. */
-enum InkTool { case pen, eraser, lasso }
+/** Preview tool routing: pen strokes, whole-stroke eraser gestures, lasso selection, or text boxes. */
+enum InkTool { case pen, eraser, lasso, text }
 
 struct NativeInkCanvas: UIViewRepresentable {
     let note: PagedPreviewNotebook
@@ -43,6 +43,9 @@ struct NativeInkCanvas: UIViewRepresentable {
     let viewportRatio: Double
     let changed: () -> Void
     let failed: (String) -> Void
+    var editingTextBoxId: String? = nil
+    var editingTextBoxActive: Bool = false
+    var onTextCanvasTap: ((CGPoint) -> Void)? = nil
     var onZoomChanged: ((Double) -> Void)? = nil
     var onBoundsChanged: ((CGSize) -> Void)? = nil
     var onViewportSettled: (() -> Void)? = nil
@@ -50,6 +53,9 @@ struct NativeInkCanvas: UIViewRepresentable {
     func makeUIView(context: Context) -> InkUIView {
         let view = InkUIView(note: note); view.renderModel = renderModel
         view.inputWindow = inputOwner
+        view.editingTextBoxId = editingTextBoxId
+        view.editingTextBoxActive = editingTextBoxActive
+        view.onTextCanvasTap = onTextCanvasTap
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
         view.onViewportGestureSettled = onViewportSettled
@@ -80,11 +86,14 @@ struct NativeInkCanvas: UIViewRepresentable {
     }
     func updateUIView(_ view: InkUIView, context: Context) {
         view.inputWindow = inputOwner
+        view.editingTextBoxId = editingTextBoxId
+        view.editingTextBoxActive = editingTextBoxActive
+        view.onTextCanvasTap = onTextCanvasTap
         view.onZoomChanged = onZoomChanged
         view.onBoundsChanged = onBoundsChanged
         view.onViewportGestureSettled = onViewportSettled
         inputOwner?.bindInput(view)
-        if (!note.hasActiveStroke && view.hasInk) || readOnly || view.fingerDrawing != finger || view.penColor != color || view.penWidth != width || view.penKind != kind || view.tool != tool { view.cancelInk() }
+        if (!note.hasActiveStroke && view.hasInk) || readOnly || editingTextBoxActive || view.fingerDrawing != finger || view.penColor != color || view.penWidth != width || view.penKind != kind || view.tool != tool { view.cancelInk() }
         view.refreshPage()
         view.penColor = color; view.penWidth = width; view.penKind = kind; view.fingerDrawing = finger; view.tool = tool
         if view.lastViewportRequest != viewportRequest {
@@ -188,6 +197,9 @@ final class InkUIView: UIView {
     let surfaceIdentity = UUID()
     var changed: () -> Void = { }
     var failed: (String) -> Void = { _ in }
+    var editingTextBoxId: String?
+    var editingTextBoxActive = false
+    var onTextCanvasTap: ((CGPoint) -> Void)?
     var onZoomChanged: ((Double) -> Void)?
     var onBoundsChanged: ((CGSize) -> Void)?
     var onViewportReady: ((CGSize, CGSize) -> Void)?
@@ -198,6 +210,8 @@ final class InkUIView: UIView {
     var tool: InkTool = .pen
     var eraserRadius: Double = 8.0
     private var toolTouch: UITouch?
+    private var textTapTouch: UITouch?
+    private var textTapPoint: CGPoint?
     // Same point ceiling as shared EraserRules/LassoRules, before native retention.
     private let maxToolPathPoints = 4096
     private var eraserPoints: [CGPoint] = []
@@ -387,6 +401,7 @@ final class InkUIView: UIView {
             }
         }
         if committedFrameDrawn { renderModel?.drawCommittedAppends(in: c) }
+        drawTextBoxes(in: c)
         if ownsInput, let path = path {
             if penKind == .pressure {
                 let frame = pressurePreview.update(note: note)
@@ -493,6 +508,17 @@ final class InkUIView: UIView {
             if !navigating { cancelInk(); navigating = true }
             navigate(direct, moving: false); return
         }
+        if editingTextBoxActive || tool == .text {
+            guard textTapTouch == nil else { return }
+            guard let touch = touches.first(where: { $0.type == .pencil || $0.type == .direct }) else { return }
+            guard let point = pagePoint(touch) else { return }
+            if !editingTextBoxActive {
+                guard (0...note.currentPage.width).contains(point.x), (0...note.currentPage.height).contains(point.y) else { return }
+            }
+            textTapTouch = touch
+            textTapPoint = point
+            return
+        }
         if tool != .pen {
             guard toolTouch == nil else { return }
             guard !note.hasActiveStroke else { failed("其他画布正在输入，请完成后重试"); return }
@@ -536,6 +562,8 @@ final class InkUIView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         if note.isReadOnly { navigate(readOnlyTouches(event), moving: true); return }
         if navigating { navigate(fingers(event), moving: true); return }
+        if let tapTouch = textTapTouch, touches.contains(tapTouch) { return }
+        if editingTextBoxActive || tool == .text { return }
         if tool != .pen {
             guard !suppressSequence, let touch = toolTouch, touches.contains(touch) else { return }
             guard let points = pagePoints(touch, event: event) else { rejectToolGesture(); return }
@@ -575,6 +603,13 @@ final class InkUIView: UIView {
             } else { navigate(remaining, moving: false) }
             return
         }
+        if let tapTouch = textTapTouch, touches.contains(tapTouch) {
+            let point = pagePoint(tapTouch) ?? textTapPoint
+            textTapTouch = nil; textTapPoint = nil
+            if let point { onTextCanvasTap?(point) }
+            return
+        }
+        if editingTextBoxActive || tool == .text { return }
         if tool != .pen {
             guard let touch = toolTouch, touches.contains(touch) else { return }
             // UIKit may deliver the whole final segment as coalesced touches; consume them before committing.
@@ -672,8 +707,45 @@ final class InkUIView: UIView {
         }
         return true
     }
+    private func drawTextBoxes(in c: CGContext) {
+        let boxes = TextBoxSessionFacade.shared.listTextBoxes(
+            notebook: note,
+            availableFonts: Set<String>(),
+            fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
+        )
+        guard !boxes.isEmpty else { return }
+        UIGraphicsPushContext(c)
+        defer { UIGraphicsPopContext() }
+        for box in boxes {
+            let rect = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+            let isSelected = editingTextBoxId == box.id
+            let border = UIBezierPath(roundedRect: rect, cornerRadius: 4)
+            (isSelected ? UIColor.systemBlue : UIColor.systemGray4.withAlphaComponent(0.5)).setStroke()
+            border.lineWidth = (isSelected ? 1.5 : 0.75) / max(scale, 0.25)
+            border.stroke()
+            let resolved = TextBoxOverlayView.resolveFont(
+                requested: box.style.fontRequest,
+                size: CGFloat(box.style.sizePoints),
+                bold: box.style.bold
+            )
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byWordWrapping
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: resolved.font,
+                .foregroundColor: inkColor(box.style.argb),
+                .paragraphStyle: paragraph,
+            ]
+            let insetRect = rect.insetBy(dx: 4, dy: 4)
+            (box.text as NSString).draw(
+                with: insetRect,
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: attributes,
+                context: nil
+            )
+        }
+    }
     private func clearToolGesture() {
-        toolTouch = nil; eraserPoints = []; eraserPath = nil
+        toolTouch = nil; textTapTouch = nil; textTapPoint = nil; eraserPoints = []; eraserPath = nil
         lassoPolygon = []; lassoPath = nil; lassoDragStart = nil; lassoDragCurrent = nil
     }
     /// Page-space union bounds of the current lasso selection; nil when nothing is selected.

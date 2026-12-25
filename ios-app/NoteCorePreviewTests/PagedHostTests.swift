@@ -5143,4 +5143,242 @@ extension PagedHostTests {
         XCTAssertTrue(ImageOrderSessionFacade.shared.sendToBack(notebook: notebook, id: imageId))
         XCTAssertEqual(ImageOrderSessionFacade.shared.pageDrawOrder(notebook: notebook), [imageId, textId])
     }
+
+    @MainActor func testTextBoxTapCreateChineseImeGestureMutexCancelAndUndo() throws {
+        let note = try PagedPreviewNotebook.companion.create(
+            documentId: "t02-ime-edit",
+            title: "T02 IME",
+            sessionNonce: "t02-nonce"
+        )
+        let canvas = InkUIView(note: note)
+        canvas.frame = CGRect(x: 0, y: 0, width: 600, height: 800)
+        canvas.layoutSubviews()
+        canvas.tool = .text
+
+        var tappedPoint: CGPoint?
+        canvas.onTextCanvasTap = { point in tappedPoint = point }
+
+        // 1. Tap on page in .text tool mode triggers text creation tap without drawing ink.
+        let tapTouch = SyntheticInkTouch(180, 220)
+        canvas.touchesBegan([tapTouch], with: nil)
+        canvas.touchesEnded([tapTouch], with: nil)
+        let origin = try XCTUnwrap(tappedPoint)
+        XCTAssertEqual(note.totalStrokeCount, 0)
+        XCTAssertFalse(note.hasActiveStroke)
+
+        let hostWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
+        let overlay = TextBoxOverlayView(frame: CGRect(x: 0, y: 0, width: 360, height: 190))
+        hostWindow.addSubview(overlay)
+        hostWindow.makeKeyAndVisible()
+        defer {
+            overlay.removeFromSuperview()
+            hostWindow.isHidden = true
+        }
+        overlay.onCreate = { x, y, text, style, confirmed in
+            TextBoxSessionFacade.shared.createTextBox(
+                notebook: note,
+                x: x,
+                y: y,
+                width: TextBoxSessionFacade.shared.DEFAULT_WIDTH,
+                height: TextBoxSessionFacade.shared.DEFAULT_HEIGHT,
+                text: text,
+                style: style.toSharedStyle(),
+                compositionConfirmed: confirmed
+            )
+        }
+        overlay.onCommit = { id, text, style, confirmed in
+            guard let existing = TextBoxSessionFacade.shared.findTextBox(notebook: note, id: id, availableFonts: Set<String>()) else {
+                return false
+            }
+            return TextBoxSessionFacade.shared.updateTextBox(
+                notebook: note,
+                id: id,
+                text: text,
+                style: style.toSharedStyle(),
+                x: existing.x,
+                y: existing.y,
+                width: existing.width,
+                height: existing.height,
+                compositionConfirmed: confirmed
+            )
+        }
+        overlay.onDelete = { id in
+            _ = TextBoxSessionFacade.shared.deleteTextBox(notebook: note, id: id)
+        }
+
+        // 2. Cancel during create-draft leaves document & undo stack untouched.
+        overlay.openForCreate(at: origin)
+        XCTAssertTrue(overlay.isOpen)
+        XCTAssertTrue(overlay.isCreatingNew)
+        overlay.textView.text = "临时取消草稿"
+        overlay.cancelCurrent()
+        XCTAssertFalse(overlay.isOpen)
+        XCTAssertTrue(TextBoxSessionFacade.shared.listTextBoxes(notebook: note, availableFonts: Set<String>(), fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT).isEmpty)
+        XCTAssertFalse(note.canUndo)
+
+        // 3. Chinese IME composing guard + gesture switch mutex (no duplicate characters, no stray ink).
+        overlay.openForCreate(at: origin)
+        overlay.textView.setMarkedText("zhongwen", selectedRange: NSRange(location: 8, length: 0))
+        XCTAssertFalse(overlay.isCompositionConfirmed)
+        XCTAssertFalse(overlay.commitCurrent(forceFinish: false))
+        XCTAssertEqual(note.lastFailure?.kind, .invalidInput)
+        XCTAssertTrue(TextBoxSessionFacade.shared.listTextBoxes(notebook: note, availableFonts: Set<String>(), fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT).isEmpty)
+
+        // Switch gesture on canvas while IME composing: canvas intercepts tap, creates 0 strokes, does not duplicate text.
+        canvas.tool = .pen
+        canvas.editingTextBoxActive = true
+        var gestureTapCount = 0
+        canvas.onTextCanvasTap = { _ in
+            gestureTapCount += 1
+            if !overlay.isCompositionConfirmed {
+                // Keep composing draft without committing or duplicating.
+                return
+            }
+            _ = overlay.commitAndClose(forceFinish: false)
+        }
+        let dragTouch = SyntheticInkTouch(240, 260)
+        canvas.touchesBegan([dragTouch], with: nil)
+        canvas.touchesMoved([dragTouch], with: nil)
+        canvas.touchesEnded([dragTouch], with: nil)
+        XCTAssertEqual(gestureTapCount, 1)
+        XCTAssertEqual(note.totalStrokeCount, 0)
+        XCTAssertFalse(note.hasActiveStroke)
+        XCTAssertEqual(overlay.textView.text, "zhongwen")
+        XCTAssertFalse(overlay.isCompositionConfirmed)
+
+        // Confirm Chinese candidate via UITextInput: replaces marked text cleanly without duplication.
+        overlay.textView.insertText("中文混排")
+        XCTAssertTrue(overlay.isCompositionConfirmed)
+        XCTAssertEqual(overlay.textView.text, "中文混排")
+
+        // 4. Selection copy & paste via TextBoxOverlayView selection + UIPasteboard.
+        let savedPasteboard = UIPasteboard.general.string
+        defer { UIPasteboard.general.string = savedPasteboard }
+        overlay.textView.selectedRange = NSRange(location: 0, length: 2)
+        XCTAssertEqual(overlay.copySelection(), "中文")
+        overlay.textView.selectedRange = NSRange(location: 4, length: 0)
+        XCTAssertTrue(overlay.pasteAtSelection())
+        XCTAssertEqual(overlay.textView.text, "中文混排中文")
+
+        // 5. Size, color, bold style controls + confirm create.
+        overlay.selectSize(26)
+        overlay.selectColor(0xffce4d52)
+        overlay.toggleBold()
+        XCTAssertEqual(overlay.currentStyle.sizePoints, 26)
+        XCTAssertEqual(overlay.currentStyle.argb, 0xffce4d52)
+        XCTAssertTrue(overlay.currentStyle.bold)
+        XCTAssertTrue(overlay.commitAndClose(forceFinish: true))
+        XCTAssertFalse(overlay.isOpen)
+
+        let created = try XCTUnwrap(TextBoxSessionFacade.shared.listTextBoxes(
+            notebook: note,
+            availableFonts: Set<String>(),
+            fallbackFont: TextBoxFontRules.shared.DEFAULT_FALLBACK_FONT
+        ).first)
+        XCTAssertEqual(created.text, "中文混排中文")
+        XCTAssertEqual(created.style.sizePoints, 26)
+        XCTAssertEqual(created.style.argb, Int32(bitPattern: 0xffce4d52))
+        XCTAssertTrue(created.style.bold)
+
+        // 6. Cancel on edit preserves original text & style verbatim.
+        overlay.openFor(id: created.id, text: created.text, style: .fromSharedStyle(created.style))
+        overlay.textView.text = "被取消的修改"
+        overlay.selectSize(14)
+        overlay.selectColor(0xff21816b)
+        overlay.toggleBold()
+        overlay.cancelCurrent()
+        let afterCancel = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: created.id, availableFonts: Set<String>()))
+        XCTAssertEqual(afterCancel.text, "中文混排中文")
+        XCTAssertEqual(afterCancel.style.sizePoints, 26)
+        XCTAssertEqual(afterCancel.style.argb, Int32(bitPattern: 0xffce4d52))
+        XCTAssertTrue(afterCancel.style.bold)
+
+        // 7. Confirm edit, then single-step undo & redo revert/restore text + style atomically.
+        overlay.openFor(id: created.id, text: created.text, style: .fromSharedStyle(created.style))
+        overlay.textView.text = "中文混排中文-已确认"
+        overlay.selectSize(14)
+        overlay.selectColor(0xff3568be)
+        overlay.toggleBold()
+        XCTAssertTrue(overlay.commitAndClose(forceFinish: true))
+
+        let edited = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: created.id, availableFonts: Set<String>()))
+        XCTAssertEqual(edited.text, "中文混排中文-已确认")
+        XCTAssertEqual(edited.style.sizePoints, 14)
+        XCTAssertEqual(edited.style.argb, Int32(bitPattern: 0xff3568be))
+        XCTAssertFalse(edited.style.bold)
+
+        XCTAssertTrue(note.undo())
+        let undoneEdit = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: created.id, availableFonts: Set<String>()))
+        XCTAssertEqual(undoneEdit.text, "中文混排中文")
+        XCTAssertEqual(undoneEdit.style.sizePoints, 26)
+        XCTAssertEqual(undoneEdit.style.argb, Int32(bitPattern: 0xffce4d52))
+        XCTAssertTrue(undoneEdit.style.bold)
+
+        XCTAssertTrue(note.undo())
+        XCTAssertNil(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: created.id, availableFonts: Set<String>()))
+
+        XCTAssertTrue(note.redo())
+        XCTAssertTrue(note.redo())
+        let redone = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: note, id: created.id, availableFonts: Set<String>()))
+        XCTAssertEqual(redone.text, "中文混排中文-已确认")
+        XCTAssertEqual(redone.style.sizePoints, 14)
+        XCTAssertEqual(redone.style.argb, Int32(bitPattern: 0xff3568be))
+        XCTAssertFalse(redone.style.bold)
+    }
+
+    @MainActor func testTextBoxConfirmSaveAndFreshModelReopenExactUnicodeAndStyle() async throws {
+        let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
+        let sampleText = "中文笔记 Hello 😀e\u{0301}"
+        let first = PreviewModel(directory: dir)
+        first.create()
+        let note = try XCTUnwrap(first.current)
+        let style = TextBoxOverlayView.Style(sizePoints: 26, argb: 0xffce4d52, bold: true, fontRequest: nil)
+        let boxId = try XCTUnwrap(TextBoxSessionFacade.shared.createTextBox(
+            notebook: note,
+            x: 42,
+            y: 64,
+            width: 240,
+            height: 88,
+            text: sampleText,
+            style: style.toSharedStyle(),
+            compositionConfirmed: true
+        ))
+        let docId = note.documentId
+        first.changed()
+        first.close()
+        try await eventually("textbox write acknowledged") {
+            first.current == nil && first.ownerRetirementStatus.pendingWrites == 0
+        }
+        XCTAssertEqual(first.beginOwnerRetirement(), .started)
+        try await eventually("first model retired") { first.ownerRetirementStatus.phase == .retired }
+
+        let fresh = PreviewModel(directory: dir)
+        fresh.open(docId)
+        try await eventually("fresh model reopened textbox note") { fresh.current != nil }
+        let reopened = try XCTUnwrap(fresh.current)
+        let box = try XCTUnwrap(TextBoxSessionFacade.shared.findTextBox(notebook: reopened, id: boxId, availableFonts: Set<String>()))
+        XCTAssertEqual(box.text, sampleText)
+        XCTAssertEqual(Array(box.text.utf16), Array(sampleText.utf16))
+        XCTAssertEqual(box.style.sizePoints, 26)
+        XCTAssertEqual(box.style.argb, Int32(bitPattern: 0xffce4d52))
+        XCTAssertTrue(box.style.bold)
+        XCTAssertEqual(box.x, 42)
+        XCTAssertEqual(box.y, 64)
+
+        // Render reopened page with textbox via real InkUIView to verify drawing path.
+        let canvas = InkUIView(note: reopened)
+        canvas.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        canvas.layoutSubviews()
+        let renderer = UIGraphicsImageRenderer(size: canvas.bounds.size)
+        let image = renderer.image { _ in
+            canvas.draw(canvas.bounds)
+        }
+        XCTAssertGreaterThan(image.size.width, 0)
+        XCTAssertGreaterThan(image.size.height, 0)
+
+        fresh.close()
+        try await eventually("fresh model closed") { fresh.current == nil && fresh.ownerRetirementStatus.pendingWrites == 0 }
+        XCTAssertEqual(fresh.beginOwnerRetirement(), .started)
+        try await eventually("fresh model retired") { fresh.ownerRetirementStatus.phase == .retired }
+    }
 }
