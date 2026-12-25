@@ -3,11 +3,11 @@
   "id": "T04",
   "parent": "F03",
   "title": "[高] iOS 原图导入与重开（前置 T01）",
-  "status": "open",
-  "owner": null,
-  "branch": null,
-  "worktree": null,
-  "base": "c7417c5da727f6b88f86ae2e1ebb1ed5fe7f6a40",
+  "status": "running",
+  "owner": "antigravity/a6c2a4f8",
+  "branch": "feat/t04-ios-image-import",
+  "worktree": "/Users/lixiaofan/StudioProjects/notecore-t04",
+  "base": "ec9d358583cc492cac610abbb1c703b0bac46baf",
   "scope": [
     "ios-app/NoteCorePreview/NoteCorePreviewApp.swift",
     "ios-app/NoteCorePreview/ImageResourceStore.swift",
@@ -22,15 +22,24 @@
     "T01"
   ],
   "created_at": "2026-12-25T11:45:35Z",
-  "updated_at": "2026-12-25T11:45:35Z",
-  "revision": 1,
+  "updated_at": "2026-12-25T14:12:39Z",
+  "revision": 2,
   "evidence": [],
-  "last_note": "F03 · OBJ-03。PNG 和带方向 JPEG 从系统入口插入，核原图摘要、缩略解码尺寸与方向。取消、损坏不产生半个对象，确认后重启能显示。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t04/**。",
+  "last_note": "F03 · OBJ-03：在 iOS 普通 App 接入 PNG 与带 EXIF 方向 JPEG 系统入口插入（Photos/Files），核对原图 SHA-256、缩略解码尺寸与方向；取消与损坏输入不产生半个对象；确认保存并重开后正确显示。证据归档至 reports/beta-t04/。",
   "history": [
     {
       "at": "2026-12-25T11:45:35Z",
       "status": "open",
       "note": "F03 · OBJ-03。PNG 和带方向 JPEG 从系统入口插入，核原图摘要、缩略解码尺寸与方向。取消、损坏不产生半个对象，确认后重启能显示。 依赖全部核销并复核输入后才领。按 docs/上线任务板.md 的样本与 docs/Agent推进规则.md 归档，证据路径 reports/beta-t04/**。"
+    },
+    {
+      "at": "2026-12-25T14:12:39Z",
+      "from": "open",
+      "status": "running",
+      "owner": "antigravity/a6c2a4f8",
+      "branch": "feat/t04-ios-image-import",
+      "base": "ec9d358583cc492cac610abbb1c703b0bac46baf",
+      "note": "F03 · OBJ-03：在 iOS 普通 App 接入 PNG 与带 EXIF 方向 JPEG 系统入口插入（Photos/Files），核对原图 SHA-256、缩略解码尺寸与方向；取消与损坏输入不产生半个对象；确认保存并重开后正确显示。证据归档至 reports/beta-t04/。"
     }
   ]
 }
